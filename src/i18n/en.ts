@@ -11,7 +11,6 @@ export const en = {
     railTools: "Settings and help",
     collapseRail: "Collapse sidebar",
     expandRail: "Expand sidebar",
-    brand: "Photo Chronicle",
     timeline: "Timeline",
     albums: "Albums",
     stories: "Stories",
@@ -20,14 +19,11 @@ export const en = {
     settings: "Settings",
   },
   controls: {
-    gridScale: "Grid size",
     scaleSmall: "Small",
     scaleMedium: "Medium",
     scaleLarge: "Large",
-    spacing: "Spacing",
     /** `{value}` is the gap in pixels. */
     spacingValue: "{value} px",
-    dateGrouping: "Group by month",
     themeSystem: "System",
     themeLight: "Light",
     themeDark: "Dark",
@@ -152,9 +148,6 @@ export const en = {
     seeAll: "See all {count} photos for “{query}”",
     seeAllOne: "See the 1 photo for “{query}”",
     clearRecents: "Clear",
-    clearRecentsLabel: "Clear recent searches",
-    hintOpen: "Open",
-    hintNewTab: "New tab",
     groups: {
       photos: "Photos",
       pages: "Pages",
@@ -309,7 +302,6 @@ export const en = {
     next: "Next photo",
     nearby: "Nearby photos",
     details: "Photo details",
-    currentPhoto: "Current photo",
     labels: {
       taken: "Taken",
       file: "File",
