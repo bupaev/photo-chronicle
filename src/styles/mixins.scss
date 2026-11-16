@@ -1,12 +1,6 @@
 @use "variables";
 
 // Semantic breakpoint mixins
-@mixin small-mobile {
-  @media screen and (max-width: (variables.$breakpoint-sm - 1px)) {
-    @content;
-  }
-}
-
 @mixin mobile {
   @media screen and (max-width: (variables.$breakpoint-md - 1px)) {
     @content;
@@ -15,42 +9,6 @@
 
 @mixin tablet {
   @media screen and (min-width: variables.$breakpoint-md) {
-    @content;
-  }
-}
-
-@mixin tablet-only {
-  @media screen and (min-width: variables.$breakpoint-md) and (max-width: (variables.$breakpoint-lg - 1px)) {
-    @content;
-  }
-}
-
-@mixin touch {
-  @media screen and (max-width: (variables.$breakpoint-lg - 1px)) {
-    @content;
-  }
-}
-
-@mixin desktop {
-  @media screen and (min-width: variables.$breakpoint-lg) {
-    @content;
-  }
-}
-
-@mixin desktop-only {
-  @media screen and (min-width: variables.$breakpoint-lg) and (max-width: (variables.$breakpoint-xl - 1px)) {
-    @content;
-  }
-}
-
-@mixin widescreen {
-  @media screen and (min-width: variables.$breakpoint-xl) {
-    @content;
-  }
-}
-
-@mixin fullhd {
-  @media screen and (min-width: variables.$breakpoint-2xl) {
     @content;
   }
 }
@@ -111,14 +69,6 @@
   }
 }
 
-@mixin text-contour($color: #fff, $distance: 0.1em, $blur-radius: 0) {
-  text-shadow:
-    -1 * $distance -1 * $distance $blur-radius #{$color},
-    $distance -1 * $distance $blur-radius #{$color},
-    -1 * $distance $distance $blur-radius #{$color},
-    $distance $distance $blur-radius #{$color};
-}
-
 @mixin rhombus($color: #000) {
   position: absolute;
   display: block;
@@ -127,25 +77,6 @@
   margin-bottom: 0.05em;
   border: 1px solid #{$color};
   transform: rotate(45deg);
-}
-
-@mixin triangle($color: #000) {
-  position: absolute;
-  display: block;
-  width: 0;
-  height: 0;
-  border-color: #{$color} transparent transparent transparent;
-  border-style: solid;
-  border-width: 0.4em 0.4em 0;
-}
-
-@mixin arrow($color: #000, $border-width: 2px) {
-  position: absolute;
-  display: block;
-  width: 0.5em;
-  height: 0.5em;
-  border-top: $border-width solid #{$color};
-  border-left: $border-width solid #{$color};
 }
 
 // Navigation rail breakpoints (docs/ui-spec.md): compact rail 769-1215 px, wide rail from 1216 px.
