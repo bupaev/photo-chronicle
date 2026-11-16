@@ -1,0 +1,35 @@
+{
+  "exports": [
+    {
+      "file": "*.config.*",
+      "names": ["default"],
+      "reason": "Tool configuration files are loaded by their tools, not imported."
+    },
+    {
+      "file": "src/content.config.ts",
+      "names": ["collections"],
+      "reason": "Astro reads the content collections from this file by convention."
+    },
+    {
+      "file": "src/pages/**",
+      "names": ["GET", "getStaticPaths", "prerender"],
+      "reason": "Astro route exports."
+    },
+    {
+      "file": "src/scripts/palette.ts",
+      "names": ["openPalette", "togglePalette"],
+      "reason": "Loaded with a dynamic import() by palette-trigger.ts, whose members are not tracked."
+    },
+    {
+      "file": "src/scripts/settings.ts",
+      "names": ["toggleSettings", "openSettings"],
+      "reason": "Loaded with a dynamic import() by settings-trigger.ts."
+    },
+    {
+      "file": "src/scripts/shortcuts.ts",
+      "names": ["openShortcuts", "toggleShortcuts"],
+      "reason": "Loaded with a dynamic import() by shortcuts-trigger.ts."
+    }
+  ],
+  "dictionary": []
+}
