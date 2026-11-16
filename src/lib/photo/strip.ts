@@ -103,7 +103,7 @@ export function renderStripItems(
       const thumbnail =
         offset === 0
           ? `<span class="thumb current" aria-current="page">${image}</span>`
-          : `<a class="thumb" href="${photoHref(item.id, contextQuery)}">${image}</a>`;
+          : `<a class="thumb" href="${escapeHtml(photoHref(item.id, contextQuery))}">${image}</a>`;
       return `<li data-offset="${offset}">${thumbnail}</li>`;
     })
     .join("");

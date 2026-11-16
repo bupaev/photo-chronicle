@@ -1,4 +1,4 @@
-import { iconPaths, type IconName } from "@/lib/icons";
+import { svgIcon, type IconName } from "@/lib/icons";
 import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media";
 import type { PaletteGroup, PaletteItem } from "./items";
 import { rowName } from "./items";
@@ -7,11 +7,7 @@ import { escapeHtml } from "@/lib/html";
 /** The palette's list markup. Like the timeline's, this is the only place that writes it. */
 
 function icon(name: IconName): string {
-  return (
-    `<svg class="pal-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" ` +
-    `stroke="currentColor" stroke-width="2" stroke-linecap="round" ` +
-    `stroke-linejoin="round" aria-hidden="true" focusable="false">${iconPaths[name]}</svg>`
-  );
+  return svgIcon(name, 20, { class: "pal-icon" });
 }
 
 /** The smallest timeline variant of a photo, as a URL. */
@@ -73,7 +69,7 @@ function renderRow(row: PaletteItem): string {
 
 function renderGroup(group: PaletteGroup): string {
   return (
-    `<ui-command-group data-group="${group.id}">` +
+    `<ui-command-group data-group="${escapeHtml(group.id)}">` +
     `<ui-command-group-label>${icon(group.icon)}<span>${escapeHtml(group.label)}</span>` +
     `</ui-command-group-label>${group.items.map(renderRow).join("")}</ui-command-group>`
   );

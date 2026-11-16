@@ -52,7 +52,7 @@ function row(shortcut: Shortcut, apple: boolean): string {
 }
 
 function group(entry: ShortcutGroup, apple: boolean): string {
-  const heading = `sc-heading-${entry.id}`;
+  const heading = escapeHtml(`sc-heading-${entry.id}`);
   return (
     `<section class="sc-group" aria-labelledby="${heading}">` +
     `<h3 class="sc-heading" id="${heading}">${escapeHtml(en.shortcuts.groups[entry.id])}</h3>` +

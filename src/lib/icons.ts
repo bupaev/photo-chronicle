@@ -1,12 +1,14 @@
+import { escapeHtml } from "@/lib/html";
+
 /**
- * Line icons on a 24 px grid, 2 px stroke, round joins. The markup goes inside an `<svg>` that
- * sets `stroke="currentColor"` and `fill="none"` (see icon.astro). Every icon lives here.
+ * Line icons on a 24 px grid, 2 px stroke, round joins. Every icon lives here; `svgIcon` wraps one
+ * in the `<svg>` that sets `stroke="currentColor"` and `fill="none"`.
  *
  * The three grid-scale icons follow the Figma "Mode Selectors": a rounded square that is empty
  * (Large), split by one horizontal line (Medium) or divided into four unequal tiles (Small).
  * Their outline carries the `icon-body` class so a selected state can fill it.
  */
-export const iconPaths = {
+const iconPaths = {
   timeline:
     '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   albums:
@@ -47,3 +49,22 @@ export const iconPaths = {
 } as const;
 
 export type IconName = keyof typeof iconPaths;
+
+/**
+ * The one place that writes an icon's `<svg>`: server components and client scripts share it.
+ * `attrs` (for example `class`) come first and are escaped; the icon is decorative.
+ */
+export function svgIcon(
+  name: IconName,
+  size: number,
+  attrs: Readonly<Record<string, string>> = {},
+): string {
+  const extra = Object.entries(attrs)
+    .map(([key, value]) => ` ${key}="${escapeHtml(value)}"`)
+    .join("");
+  return (
+    `<svg${extra} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
+    `stroke="currentColor" stroke-width="2" stroke-linecap="round" ` +
+    `stroke-linejoin="round" aria-hidden="true" focusable="false">${iconPaths[name]}</svg>`
+  );
+}
