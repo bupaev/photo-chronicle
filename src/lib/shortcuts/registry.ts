@@ -69,6 +69,7 @@ export const shortcutGroups = [
       { id: "search", description: "openSearch", keys: [["mod", "k"], ["/"]] },
       { id: "help", description: "showShortcuts", keys: [["?"]] },
       { id: "settings", description: "showSettings", keys: [["s"]] },
+      { id: "rail", description: "toggleRail", keys: [["["]] },
       { id: "close", description: "closeDialog", keys: [["esc"]] },
     ],
   },

@@ -2,7 +2,7 @@ import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media"
 import type { GridScale } from "@/lib/preferences-config";
 import { formatMonth } from "./dates";
 import { aspectRatio, resolveAlt, type TimelineItem } from "./item";
-import { sizesFor } from "./sizes";
+import { sizesFor, type RailMode } from "./sizes";
 
 /**
  * The only place that writes timeline markup. The Astro page inserts the result with `set:html`
@@ -26,6 +26,8 @@ export type ItemOptions = {
   scale?: GridScale;
   /** Spacing slider position for `sizes` (0-4); the default position when omitted. */
   gap?: number;
+  /** Navigation rail mode for `sizes`; the wide rail when omitted. */
+  rail?: RailMode;
   /** Above-the-fold items: loaded eagerly with high priority. */
   eager?: boolean;
   /** Media base URL; defaults to `PUBLIC_MEDIA_BASE`. */
@@ -62,6 +64,7 @@ export function renderItem(item: TimelineItem, options: ItemOptions = {}): strin
   const {
     scale = "medium",
     gap,
+    rail,
     eager = false,
     base = mediaBase(),
     contextQuery = "",
@@ -72,7 +75,7 @@ export function renderItem(item: TimelineItem, options: ItemOptions = {}): strin
     `<a class="tl-item" href="${escapeHtml(photoHref(item.id, contextQuery))}" data-id="${escapeHtml(item.id)}" ` +
     `style="--ar:${ratio.toFixed(4)};--bg:#${item.color}">` +
     `<img src="${escapeHtml(srcFor(item, base))}" srcset="${escapeHtml(srcsetFor(item, base))}" ` +
-    `sizes="${escapeHtml(sizesFor(scale, ratio, gap))}" width="${item.width}" height="${item.height}" ` +
+    `sizes="${escapeHtml(sizesFor(scale, ratio, gap, rail))}" width="${item.width}" height="${item.height}" ` +
     `alt="${escapeHtml(resolveAlt(item))}" ${loading} decoding="async">` +
     `</a>`
   );

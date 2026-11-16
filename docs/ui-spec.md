@@ -13,14 +13,14 @@ comes from `src/i18n/en.ts`.
 - State that changes layout is stored on `<html>` as data attributes and applied by CSS:
   `data-color-scheme`, `data-grid-scale` (`small` | `medium` | `large`),
   `data-grid-gap` (`0`-`4`, see "Grid spacing"), `data-date-grouping` (`on` | `off`),
-  `data-info-panel` (`open` | `closed`).
+  `data-info-panel` (`open` | `closed`), `data-rail` (`full` | `compact`).
   An inline head script restores them before first paint (no flash); controls only flip the
   attribute and persist it. Theme has three
   settings (see "Theme" below); `data-color-scheme` holds the resulting look and
   `data-theme-setting` the setting. Light and Dark are persisted in the `color-scheme` cookie
   (shared with paulbu.com), System is the absence of that cookie; the rest is in `localStorage`
-  (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`). Defaults: System theme,
-  `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`.
+  (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`, `pc:rail`). Defaults:
+  System theme, `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`, rail `full`.
 - Works without JavaScript for reading: pages are static HTML with real links.
 - Accessibility: WCAG A at least — landmarks, visible focus (2 px accent outline),
   keyboard access to every control, `alt` on every image, hit targets ≥ 44 px on touch.
@@ -33,7 +33,7 @@ background or border of its own, as on paulbu.com/cv/: the items read as one gro
 position alone.
 
 - Desktop: 168 px wide, icon with the label to its right. Tablet: 80 px wide, label under
-  the icon.
+  the icon. That is the `full` mode (`data-rail="full"`, the default); see "Compact rail" below.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
   bottom (Settings and Shortcuts). Only destinations that exist are rendered: today the middle group
   is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
@@ -41,6 +41,24 @@ position alone.
   sentence case. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
   edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
   movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
+
+**Compact rail** (`pc:rail` = `compact`, `data-rail` on `<html>`, restored before first paint so
+nothing jumps). From 769 px, at every width, the rail is one 56 px column of icons: icons centred,
+items 44 px or more, the labels visually hidden but still the accessible names and shown as a
+tooltip at the item's right on hover and on keyboard focus. The tooltip is `ui-tooltip` from
+`@ui-sdk/web` (it behaves: it is a popover in the top layer, so the rail's `overflow` does not clip
+it), imported when the browser is idle or on the first hover; the item tooltips are only enabled
+while the rail is compact. The active item's plate is a square around the icon with the accent
+edge on the left. `--rail-width` (tokens.scss) is 56 px in this mode, so the content offset, the
+story cover and heading offset, the map and the `sizes` of the grid images (`sizes.ts`) all follow
+it; nothing else hard-codes the width (the album and story card `sizes` in `lib/collection/
+format.ts` still assume the full rail). The rail's own box animates for 160 ms (none under
+reduced motion); the content offset changes at once, so the grid reflows once. Toggles: a small
+chevron button at the very bottom of the rail ("Collapse sidebar" / "Expand sidebar", with a
+tooltip in both modes), the *Sidebar* row (Full / Compact) in the Settings dialog, a palette row
+("Compact sidebar" / "Full sidebar", hint `[`) and the `[` key (not while typing or in a dialog,
+and not on phones, which have the bottom bar). The mobile bottom bar is unaffected and the sheet
+has no Sidebar row.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
 hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens the settings sheet.
@@ -62,7 +80,7 @@ headings:
   Large, split in two = Medium, mosaic = Small; the selected one is filled gold), *Spacing*
   (see below) and *Group by month* (a switch, with the note "Applies to the timeline."). These are
   global preferences, so they are shown on every page, also where there is no grid.
-- **Navigation**: *Keyboard shortcuts*, a link-style row that closes the panel and opens the
+- **Navigation**: *Sidebar* (Full / Compact segmented control, dialog only), *Keyboard shortcuts*, a link-style row that closes the panel and opens the
   shortcuts dialog (the `?` key is shown at its right).
 
 Opens from the **Settings** item in the rail's bottom group (sliders icon; the group holds only
@@ -291,7 +309,7 @@ then "See all N photos for “…”"); **Pages** (Timeline, Albums, Stories, Ma
 **Recents** (the last 5 choices that led to the results page, kept in `localStorage` under
 `pc:search-recents`, with a Clear row); **Dates** (years, plus month rows when a typed word
 starts a month name); **Albums**; **Stories**; **Places** (countries, then cities); **Tags**;
-**Cameras**; **Lenses**; **Settings** ("Settings" with an `s` hint, theme System/Light/Dark, grid scale small/medium/large, date grouping, and "Keyboard shortcuts" with a `?` hint; nine rows, never folded behind "Show all", the current ones marked),
+**Cameras**; **Lenses**; **Settings** ("Settings" with an `s` hint, theme System/Light/Dark, grid scale small/medium/large, date grouping, compact/full sidebar with a `[` hint, and "Keyboard shortcuts" with a `?` hint; ten rows, never folded behind "Show all", the current ones marked),
 the settings run in place through the preferences module and leave the palette open, while "Settings" and "Keyboard shortcuts" close it and open their dialog. Long groups show
 six rows and a "Show all N …" row that expands them in place. Typing filters every group (case-
 and diacritics-insensitive, every word must match, prefix matches above substring matches);
@@ -369,7 +387,7 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 `mobile-chrome`) that run against the production build served by `pnpm preview:local` on port 4400
 (`playwright.config.ts` starts it; `--ignore-lock` keeps it in the foreground). One focused spec per
 flow: timeline loading, keyboard shortcuts dialog, the settings panel (every control, spacing per
-scale, persistence), photo navigation with Back restoring
-scroll, album and story context, search palette and results, zoom, map, swipe, no horizontal
+scale, persistence), the compact rail, the timeline deep link and story caption links, photo
+navigation with Back restoring scroll, album and story context, search palette and results, zoom, map, swipe, no horizontal
 overflow and no console errors on every page type. The map's OpenStreetMap tiles are stubbed. No
 screenshots or baselines are kept.

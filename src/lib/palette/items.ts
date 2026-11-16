@@ -44,7 +44,8 @@ export type PaletteCommand =
   | { type: "grid-scale"; scale: GridScale }
   | { type: "date-grouping"; value: "on" | "off" }
   | { type: "shortcuts" }
-  | { type: "settings" };
+  | { type: "settings" }
+  | { type: "rail"; value: "full" | "compact" };
 
 export type PaletteItem = {
   /** Unique within the palette; the value of the command row. */
@@ -79,6 +80,7 @@ export type PaletteSettings = {
   theme: ThemeSetting;
   gridScale: GridScale;
   dateGrouping: "on" | "off";
+  rail: "full" | "compact";
 };
 
 export type PaletteInput = {
@@ -211,6 +213,7 @@ function settingRows(settings: PaletteSettings): Row[] {
     { scale: "large", name: en.controls.scaleLarge, icon: "scaleLarge" },
   ];
   const groupingOn = settings.dateGrouping === "on";
+  const compact = settings.rail === "compact";
   return [
     {
       item: item({
@@ -254,6 +257,16 @@ function settingRows(settings: PaletteSettings): Row[] {
         command: { type: "date-grouping", value: groupingOn ? "off" : "on" },
       }),
       keywords: en.palette.settings.groupingKeywords,
+    },
+    {
+      item: item({
+        id: "setting:rail",
+        label: compact ? en.palette.settings.railFull : en.palette.settings.railCompact,
+        icon: compact ? "chevronRight" : "chevronLeft",
+        hint: shortcutKey("rail"),
+        command: { type: "rail", value: compact ? "full" : "compact" },
+      }),
+      keywords: en.palette.settings.railKeywords,
     },
     {
       item: item({

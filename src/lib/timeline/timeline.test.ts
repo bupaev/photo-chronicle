@@ -239,6 +239,20 @@ describe("grid gap", () => {
     expect(parseGapIndex(1.5)).toBe(DEFAULT_GAP_INDEX);
   });
 
+  it("follows the width of the rail", () => {
+    // Desktop: 168 px wide rail + 2 x 24 px padding, or 56 + 48 when compact.
+    expect(sizesFor("medium", 1.5)).toContain("min(100vw - 216px, 1352px)");
+    expect(sizesFor("medium", 1.5, 3, "compact")).toContain("min(100vw - 104px, 1352px)");
+    // Tablet: 80 px wide rail, or 56.
+    expect(sizesFor("small", 1.5, 3, "full")).toContain("(100vw - 128px)");
+    expect(sizesFor("small", 1.5, 3, "compact")).toContain("(100vw - 104px)");
+    // The phone has no rail.
+    expect(sizesFor("small", 1.5, 3, "compact")).toContain("(max-width: 768px) min((100vw - 16px)");
+    expect(renderItem(landscape, { scale: "large", rail: "compact" })).toContain(
+      "min(100vw - 104px, 1352px)",
+    );
+  });
+
   it("is what sizes are computed from", () => {
     expect(sizesFor("medium", 1.5, 4)).toContain("- 48px) / 3");
     expect(sizesFor("small", 1.5, 0)).toContain("(100vw - 128px) - 0px) / 4");

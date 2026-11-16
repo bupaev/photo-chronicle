@@ -38,6 +38,9 @@ function isToggleName(value: unknown): value is ToggleName {
   return typeof value === "string" && value in TOGGLES;
 }
 
+/** Fired on `document` after a preference changed; `detail.name` is the `PreferenceName`. */
+export const PREFERENCE_EVENT = "pc:preferencechange";
+
 const root = document.documentElement;
 
 function isPreferenceName(value: unknown): value is PreferenceName {
@@ -104,7 +107,8 @@ export function setPreference(name: PreferenceName, value: string): void {
     // Storage can be blocked; the choice then lasts until the page is closed.
   }
   syncControls();
-  if (name === "gridScale" || name === "gridGap") updateImageSizes();
+  document.dispatchEvent(new CustomEvent(PREFERENCE_EVENT, { detail: { name } }));
+  if (name === "gridScale" || name === "gridGap" || name === "rail") updateImageSizes();
   if (name === "infoPanel") updatePhotoSizes();
 }
 
@@ -130,11 +134,12 @@ export function updatePhotoSizes(): void {
 function updateImageSizes(): void {
   const scale = getPreference("gridScale");
   if (!isGridScale(scale)) return;
+  const rail = getPreference("rail") === "compact" ? "compact" : "full";
   for (const image of document.querySelectorAll<HTMLImageElement>(".tl-item img")) {
     const ratio =
       Number(image.getAttribute("width")) / Number(image.getAttribute("height"));
     if (Number.isFinite(ratio) && ratio > 0)
-      image.sizes = sizesFor(scale, ratio, parseGapIndex(getPreference("gridGap")));
+      image.sizes = sizesFor(scale, ratio, parseGapIndex(getPreference("gridGap")), rail);
   }
 }
 
@@ -180,9 +185,9 @@ function syncControls(): void {
       fill(en.controls.spacingValue, { value: String(gapBase(parseGapIndex(gap))) }),
     );
   }
-  const scale = getPreference("gridScale");
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
-    setSegment(control, scale);
+    const name = control.getAttribute("data-pref");
+    if (isPreferenceName(name)) setSegment(control, getPreference(name));
   }
 }
 

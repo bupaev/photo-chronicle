@@ -1,5 +1,6 @@
 ---
 import Icon from "@/components/icon/icon.astro";
+import RailTip from "./rail-tip.astro";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
 
@@ -12,43 +13,67 @@ const { current } = Astro.props;
 
 <div class="rail">
   <nav class="rail-top" aria-label={en.nav.railSearch}>
-    <a
-      class="rail-link"
-      href={SEARCH_ITEM.href}
-      data-palette-open
-      aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
-    >
-      <Icon name={SEARCH_ITEM.icon} />
-      <span class="rail-label">{SEARCH_ITEM.label}</span>
-    </a>
+    <RailTip label={SEARCH_ITEM.label}>
+      <a
+        class="rail-link"
+        href={SEARCH_ITEM.href}
+        data-palette-open
+        aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
+      >
+        <Icon name={SEARCH_ITEM.icon} />
+        <span class="rail-label">{SEARCH_ITEM.label}</span>
+      </a>
+    </RailTip>
   </nav>
   <nav class="rail-sections" aria-label={en.nav.rail}>
     <ul>
       {NAV_ITEMS.map((item) => (
         <li>
-          <a
-            class="rail-link"
-            href={item.href}
-            aria-current={current === item.id ? "page" : undefined}
-          >
-            <Icon name={item.icon} />
-            <span class="rail-label">{item.label}</span>
-          </a>
+          <RailTip label={item.label}>
+            <a
+              class="rail-link"
+              href={item.href}
+              aria-current={current === item.id ? "page" : undefined}
+            >
+              <Icon name={item.icon} />
+              <span class="rail-label">{item.label}</span>
+            </a>
+          </RailTip>
         </li>
       ))}
     </ul>
   </nav>
   <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
-    <button class="rail-link" type="button" data-settings-trigger>
-      <Icon name="settings" />
-      <span class="rail-label">{en.nav.settings}</span>
-    </button>
-    <button class="rail-link rail-link--shortcuts" type="button" data-shortcuts-trigger>
-      <Icon name="keyboard" />
-      <span class="rail-label">{en.controls.shortcuts}</span>
-    </button>
+    <RailTip label={en.nav.settings}>
+      <button class="rail-link" type="button" data-settings-trigger>
+        <Icon name="settings" />
+        <span class="rail-label">{en.nav.settings}</span>
+      </button>
+    </RailTip>
+    <RailTip label={en.controls.shortcuts}>
+      <button class="rail-link rail-link--shortcuts" type="button" data-shortcuts-trigger>
+        <Icon name="keyboard" />
+        <span class="rail-label">{en.controls.shortcuts}</span>
+      </button>
+    </RailTip>
+    <RailTip label={en.nav.collapseRail} always>
+      <button
+        class="rail-toggle"
+        type="button"
+        data-rail-toggle
+        aria-label={en.nav.collapseRail}
+        aria-keyshortcuts="["
+      >
+        <Icon name="chevronLeft" class="rail-toggle-collapse" />
+        <Icon name="chevronRight" class="rail-toggle-expand" />
+      </button>
+    </RailTip>
   </div>
 </div>
+
+<script>
+  import "@/scripts/rail";
+</script>
 
 <style lang="scss">
   @use "../../styles/mixins";
@@ -70,6 +95,12 @@ const { current } = Astro.props;
 
       // The rail stays put while pages cross-fade.
       view-transition-name: navigation-rail;
+
+      // Collapsing or expanding: the rail's own box animates (it is fixed, so the page does not
+      // reflow for it); the content offset follows `--rail-width` at once, in a single layout.
+      @media (prefers-reduced-motion: no-preference) {
+        transition: width 160ms ease;
+      }
     }
   }
 
@@ -96,5 +127,86 @@ const { current } = Astro.props;
     &[aria-current="page"] {
       @include rail-item.rail-item-current;
     }
+  }
+
+  .rail-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 20px;
+    color: var(--color-text);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    opacity: 0.6;
+
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
+    }
+
+    @include mixins.rail-compact {
+      justify-content: center;
+      padding-inline: 4px;
+    }
+  }
+
+  :global(.rail-toggle-expand) {
+    display: none;
+  }
+
+  // Compact rail: a single 56 px column of icons. The labels stay as the accessible names (visually
+  // hidden) and show as tooltips; the plate around the active icon is a square with the accent
+  // edge on the left.
+  :global([data-rail="compact"]) {
+    .rail-link {
+      flex-direction: row;
+      gap: 0;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0;
+
+      &::before {
+        inset: 2px 6px;
+      }
+
+      &:hover::before {
+        opacity: 0.55;
+      }
+
+      &[aria-current="page"]::before {
+        opacity: 1;
+      }
+    }
+
+    .rail-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    .rail-toggle {
+      justify-content: center;
+      padding-inline: 0;
+    }
+
+    :global(.rail-toggle-collapse) {
+      display: none;
+    }
+
+    :global(.rail-toggle-expand) {
+      display: block;
+    }
+  }
+
+  // Without JavaScript the toggle does nothing, so it is not offered.
+  :global(html:not([data-theme-setting])) .rail-toggle {
+    display: none;
   }
 </style>

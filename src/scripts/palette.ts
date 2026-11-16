@@ -68,6 +68,7 @@ function currentSettings(): PaletteSettings {
     theme: getThemeSetting(),
     gridScale: isGridScale(scale) ? scale : "medium",
     dateGrouping: getPreference("dateGrouping") === "off" ? "off" : "on",
+    rail: getPreference("rail") === "compact" ? "compact" : "full",
   };
 }
 
@@ -190,6 +191,9 @@ function run(commandToRun: PaletteCommand, id: string): void {
       break;
     case "date-grouping":
       setPreference("dateGrouping", commandToRun.value);
+      break;
+    case "rail":
+      setPreference("rail", commandToRun.value);
       break;
     case "settings":
       // The panel is a dialog of its own: the palette closes and the panel opens in its place.

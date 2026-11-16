@@ -29,8 +29,9 @@ function currentScale(): GridScale {
 function append(container: HTMLElement, items: TimelineItem[]): void {
   const scale = currentScale();
   const gap = parseGapIndex(getPreference("gridGap"));
+  const rail = getPreference("rail") === "compact" ? "compact" : "full";
   for (const group of groupByMonth(items)) {
-    const html = group.items.map((item) => renderItem(item, { scale, gap })).join("");
+    const html = group.items.map((item) => renderItem(item, { scale, gap, rail })).join("");
     const grid = container.querySelector(`.tl-month[data-month="${group.key}"] .tl-grid`);
     if (grid) grid.insertAdjacentHTML("beforeend", html);
     else container.insertAdjacentHTML("beforeend", renderMonth(group.key, html));

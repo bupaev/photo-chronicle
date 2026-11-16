@@ -29,3 +29,16 @@ test("the bottom bar opens the settings sheet with the same controls", async ({
     .evaluate((grid) => getComputedStyle(grid).rowGap);
   expect(gap).toBe("0px");
 });
+
+test("phones keep the bottom bar: no rail, no sidebar row, [ does nothing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".rail")).toBeHidden();
+  await page.keyboard.press("[");
+  await expect(page.locator("html")).toHaveAttribute("data-rail", "full");
+  await page.locator(".bottom-bar [data-settings-trigger]").click();
+  const sheet = page.locator("ui-drawer[data-settings-drawer] ui-drawer-content");
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("Sidebar")).toHaveCount(0);
+});

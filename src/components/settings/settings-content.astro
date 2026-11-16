@@ -3,14 +3,16 @@ import { en } from "@/i18n/en";
 import { shortcutKey } from "@/lib/shortcuts/registry";
 import GridScaleControl from "./grid-scale-control.astro";
 import SpacingControl from "./spacing-control.astro";
-import ThemeControl from "./theme-control.astro";
+import TextSegmentedControl from "./text-segmented-control.astro";
 
 type Props = {
+  /** The sidebar only exists from 769 px; the sheet for phones leaves the row out. */
+  showSidebar?: boolean;
   /** Keeps the ids unique: the content is rendered once per container (dialog and sheet). */
   idSuffix: string;
 };
 
-const { idSuffix } = Astro.props;
+const { idSuffix, showSidebar = true } = Astro.props;
 const id = (name: string): string => `settings-${name}-${idSuffix}`;
 const labels = en.settings.rows;
 ---
@@ -24,7 +26,16 @@ const labels = en.settings.rows;
       <span class="row-label" id={id("theme")}>
         {labels.theme}
       </span>
-      <ThemeControl labelledby={id("theme")} />
+      <TextSegmentedControl
+        labelledby={id("theme")}
+        defaultValue="system"
+        bind={{ "data-theme-control": "" }}
+        options={[
+          { value: "system", label: en.controls.themeSystem },
+          { value: "light", label: en.controls.themeLight },
+          { value: "dark", label: en.controls.themeDark },
+        ]}
+      />
     </div>
   </section>
 
@@ -71,6 +82,22 @@ const labels = en.settings.rows;
     <h3 class="group-title" id={id("navigation")}>
       {en.settings.groups.navigation}
     </h3>
+    {showSidebar && (
+      <div class="row">
+        <span class="row-label" id={id("sidebar")}>
+          {labels.sidebar}
+        </span>
+        <TextSegmentedControl
+          labelledby={id("sidebar")}
+          defaultValue="full"
+          bind={{ "data-pref": "rail" }}
+          options={[
+            { value: "full", label: labels.sidebarFull },
+            { value: "compact", label: labels.sidebarCompact },
+          ]}
+        />
+      </div>
+    )}
     <button class="row row--link" type="button" data-settings-shortcuts>
       <span class="row-label">{labels.shortcuts}</span>
       <kbd>{shortcutKey("help")}</kbd>

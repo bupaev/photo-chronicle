@@ -1,0 +1,140 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const rail = (page: Page) => page.locator(".rail");
+const toggle = (page: Page) => page.locator(".rail [data-rail-toggle]");
+
+/** Width of the rail, and where the page content starts. */
+async function geometry(page: Page): Promise<{ rail: number; content: number }> {
+  return page.evaluate(() => ({
+    rail: document.querySelector(".rail")?.getBoundingClientRect().width ?? -1,
+    content: document.querySelector("main")?.getBoundingClientRect().left ?? -1,
+  }));
+}
+
+test("the chevron collapses the rail to 56 px of icons, the content follows, and it persists", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-rail", "full");
+  await expect(toggle(page)).toHaveAccessibleName("Collapse sidebar");
+  await expect.poll(() => geometry(page)).toEqual({ rail: 168, content: 168 });
+  const before = await page.locator(".tl-item").first().boundingBox();
+
+  await toggle(page).click();
+  await expect(html).toHaveAttribute("data-rail", "compact");
+  await expect(toggle(page)).toHaveAccessibleName("Expand sidebar");
+  await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
+  const after = await page.locator(".tl-item").first().boundingBox();
+  expect(after?.width ?? 0).toBeGreaterThan(before?.width ?? 0);
+
+  // Labels are hidden but remain the accessible names; the items are 44 px or more.
+  const timeline = rail(page).getByRole("link", { name: "Timeline" });
+  await expect(timeline).toBeVisible();
+  const label = rail(page).locator(".rail-label").first();
+  expect((await label.boundingBox())?.width ?? 99).toBeLessThanOrEqual(1);
+  expect((await timeline.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect((await timeline.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+
+  // Restored before first paint: the attribute and the width are right right after a reload.
+  await page.reload();
+  await expect(html).toHaveAttribute("data-rail", "compact");
+  await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
+
+  await toggle(page).click();
+  await expect(html).toHaveAttribute("data-rail", "full");
+  await expect.poll(() => geometry(page)).toEqual({ rail: 168, content: 168 });
+});
+
+test("the compact rail shows each item's label in a tooltip on hover and on focus", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("pc:rail", "compact"));
+  await page.goto("/");
+  const tooltip = (name: string) =>
+    page.locator("ui-tooltip-content:popover-open", { hasText: name });
+
+  await rail(page).getByRole("link", { name: "Map" }).hover();
+  await expect(tooltip("Map")).toBeVisible();
+  await page.mouse.move(700, 400);
+  await expect(tooltip("Map")).toBeHidden();
+
+  await rail(page).getByRole("link", { name: "Albums" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(tooltip("Albums")).toBeVisible();
+
+  await toggle(page).focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(tooltip("Expand sidebar")).toBeVisible();
+});
+
+test("on the full rail the item tooltips stay off", async ({ page }) => {
+  await page.goto("/");
+  await rail(page).getByRole("link", { name: "Map" }).hover();
+  await page.waitForTimeout(800);
+  await expect(page.locator("ui-tooltip-content:popover-open")).toHaveCount(0);
+});
+
+test("[ toggles the rail, but not while typing or in a dialog", async ({ page }) => {
+  await page.goto("/");
+  const html = page.locator("html");
+  await page.keyboard.press("[");
+  await expect(html).toHaveAttribute("data-rail", "compact");
+  await page.keyboard.press("[");
+  await expect(html).toHaveAttribute("data-rail", "full");
+
+  await page.keyboard.press("/");
+  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  await expect(palette).toBeVisible();
+  await page.keyboard.type("[");
+  await expect(palette.locator("input")).toHaveValue("[");
+  await expect(html).toHaveAttribute("data-rail", "full");
+});
+
+test("the Sidebar row in the settings and the palette row toggle it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const html = page.locator("html");
+  await page.keyboard.press("s");
+  const dialog = page.locator("ui-dialog[data-settings-dialog] ui-dialog-content");
+  await expect(dialog).toBeVisible();
+  await dialog.locator("ui-segmented-control-item[value=compact]").click();
+  await expect(html).toHaveAttribute("data-rail", "compact");
+  await dialog.locator("ui-segmented-control-item[value=full]").click();
+  await expect(html).toHaveAttribute("data-rail", "full");
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("/");
+  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const row = palette.locator('ui-command-item[value="setting:rail"]');
+  await expect(row).toContainText("Compact sidebar");
+  await expect(row.locator(".pal-hint")).toHaveText("[");
+  await row.click();
+  await expect(html).toHaveAttribute("data-rail", "compact");
+  await expect(row).toContainText("Full sidebar");
+});
+
+test("at tablet width the full rail stays 80 px and the compact one is 56 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await page.goto("/");
+  await expect.poll(() => geometry(page)).toEqual({ rail: 80, content: 80 });
+  await toggle(page).click();
+  await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
+});
+
+test("the story cover and the map follow the rail width", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("pc:rail", "compact"));
+  await page.goto("/map/");
+  await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
+  await page.goto("/stories/");
+  await page.locator('a[href^="/story/"]').first().click();
+  // The cover spans the window; the heading starts after the rail.
+  const heading = await page.locator("h1").first().boundingBox();
+  expect(heading?.x ?? 0).toBeGreaterThanOrEqual(56);
+  expect(heading?.x ?? 999).toBeLessThan(168);
+});

@@ -83,7 +83,7 @@ const input = (over: Partial<PaletteInput> = {}): PaletteInput => ({
   query: "",
   base: EMPTY_QUERY,
   recents: [],
-  settings: { theme: "system", gridScale: "medium", dateGrouping: "on" },
+  settings: { theme: "system", gridScale: "medium", dateGrouping: "on", rail: "full" },
   expanded: new Set<PaletteGroupId>(),
   ...over,
 });
@@ -194,12 +194,14 @@ describe("palette items, empty query", () => {
 
   it("builds settings that reflect the current state", () => {
     const dark = labels("settings", {
-      settings: { theme: "dark", gridScale: "large", dateGrouping: "off" },
+      settings: { theme: "dark", gridScale: "large", dateGrouping: "off", rail: "compact" },
     });
     expect(dark).toEqual(
       expect.arrayContaining(["Theme: System", "Theme: Light", "Theme: Dark"]),
     );
     expect(dark).toContain("Turn date grouping on");
+    expect(dark).toContain("Full sidebar");
+    expect(labels("settings")).toContain("Compact sidebar");
     const settings = buildPalette(input()).find((group) => group.id === "settings");
     expect(settings?.items.filter((row) => row.current).map((row) => row.label)).toEqual([
       "Theme: System",
@@ -255,6 +257,15 @@ describe("palette items, typing", () => {
       label: "Settings",
       hint: "s",
       command: { type: "settings" },
+    });
+  });
+
+  it("offers the compact sidebar as a command with the key as a hint", () => {
+    const rows = buildPalette(input()).find((group) => group.id === "settings")?.items;
+    expect(rows?.find((row) => row.id === "setting:rail")).toMatchObject({
+      label: "Compact sidebar",
+      hint: "[",
+      command: { type: "rail", value: "compact" },
     });
   });
 

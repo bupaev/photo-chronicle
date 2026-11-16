@@ -214,6 +214,9 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   `src/scripts/preferences.ts` (`data-pref` segmented controls, `data-pref-range` slider,
   `data-pref-switch` switch); the segmented controls are upgraded only when the panel opens, so
   the chosen value is also written to their `default-value`.
+- **Navigation rail** (`src/components/navigation-rail`): `data-rail` (`pc:rail`) switches it between
+  the full and the compact 56 px column through `--rail-width`; `src/scripts/rail.ts` (initial
+  load) owns the chevron, the `[` key and the tooltips, importing `@ui-sdk/web/tooltip` when idle.
 - **Photo page behaviour** is split into small modules under `src/scripts/photo/` (context,
   zoom controller, gestures: pan, pinch, tap, swipe, image warming) on top of
   `src/scripts/photo-page.ts` (Back with its trail, copy link, keys); the maths and rules are pure

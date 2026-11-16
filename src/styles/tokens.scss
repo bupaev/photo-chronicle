@@ -53,6 +53,14 @@
   }
 }
 
+// Compact rail (docs/ui-spec.md): icons only at every width where the rail exists. The attribute
+// is restored before first paint by the boot script (preferences-config.ts).
+@include mixins.from(769px) {
+  [data-rail="compact"] {
+    --rail-width: 56px;
+  }
+}
+
 // Colors (dark). The attribute is set by the boot script in base-layout.astro.
 [data-color-scheme="dark"] {
   color-scheme: dark;

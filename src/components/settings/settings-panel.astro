@@ -30,7 +30,7 @@ import SettingsContent from "./settings-content.astro";
     <ui-drawer-description class="sheet-description">
       {en.settings.description}
     </ui-drawer-description>
-    <SettingsContent idSuffix="sheet" />
+    <SettingsContent idSuffix="sheet" showSidebar={false} />
     <ui-drawer-close class="sheet-close">
       <button type="button">{en.settings.close}</button>
     </ui-drawer-close>

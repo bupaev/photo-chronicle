@@ -2,7 +2,7 @@
  * Single source of truth for the view preferences stored on `<html>`. The inline boot script in
  * the layout is generated from this, and `src/scripts/preferences.ts` uses it at runtime.
  */
-export type PreferenceName = "gridScale" | "gridGap" | "dateGrouping" | "infoPanel";
+export type PreferenceName = "gridScale" | "gridGap" | "dateGrouping" | "infoPanel" | "rail";
 
 export type PreferenceDefinition = {
   /** Attribute on `<html>`. */
@@ -38,6 +38,13 @@ export const preferenceDefinitions = {
     storageKey: "pc:info-panel",
     values: ["open", "closed"],
     fallback: "closed",
+  },
+  /** Navigation rail from 769 px: `full` (labels) or `compact` (icons only, 56 px). */
+  rail: {
+    attribute: "data-rail",
+    storageKey: "pc:rail",
+    values: ["full", "compact"],
+    fallback: "full",
   },
 } as const satisfies Record<PreferenceName, PreferenceDefinition>;
 

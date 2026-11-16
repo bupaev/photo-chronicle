@@ -81,12 +81,13 @@ function start(
   function renderBatch(): string {
     const scale = currentScale();
     const gap = parseGapIndex(getPreference("gridGap"));
+    const rail = getPreference("rail") === "compact" ? "compact" : "full";
     const batch = matched.slice(shown, shown + PAGE_SIZE);
     shown += batch.length;
     // Photos open in the context of this search (its results, in this order).
     const photoContext = contextQuery(searchContext(serializeQuery(query)));
     return batch
-      .map((entry) => renderItem(entry.item, { scale, gap, contextQuery: photoContext }))
+      .map((entry) => renderItem(entry.item, { scale, gap, rail, contextQuery: photoContext }))
       .join("");
   }
 
