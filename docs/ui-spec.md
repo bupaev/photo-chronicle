@@ -154,6 +154,13 @@ Desktop / tablet:
   (opening it changes the stage size and resets the zoom). The pure maths (clamp, anchored
   scaling, pan bounds, pinch) is in `src/lib/photo/zoom.ts`. The zoom button is not shown on
   mobile, where gestures do it.
+- **Zoomed view is immersive.** While zoomed the photo is shown over the whole window, on an
+  opaque backdrop in the page colour; the toolbar, arrows, filmstrip, info panel and the mobile
+  bottom bar are hidden (also from the tab order). The stage keeps its size so the fitted box
+  and the meaning of 100% do not change; pan bounds are the window. One round close button
+  stays at the top right (safe-area aware) for pointer and touch; `Esc`, `z`, a click or tap on
+  the photo and pinching back to fit also leave the zoom. The behaviour is the same on desktop
+  and mobile.
 - **Swipe** (touch, not zoomed): a horizontal swipe on the photo moves it with the finger
   (resisting where there is no photo in that direction) and releases to the next or previous photo of the context
   when it covers a quarter of the width or is a flick (0.5 px/ms, at least 40 px); otherwise it

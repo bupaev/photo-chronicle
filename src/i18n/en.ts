@@ -271,6 +271,7 @@ export const en = {
     linkCopied: "Link copied",
     copyFailed: "Could not copy",
     info: "Photo info",
+    zoomExit: "Leave the zoom",
     zoom: "Zoom",
     shortcuts: "Keyboard shortcuts (?)",
     previous: "Previous photo",

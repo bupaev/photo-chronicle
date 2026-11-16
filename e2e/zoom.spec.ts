@@ -35,14 +35,14 @@ test("zoom toggles and loads the 4096 variant", async ({ page }) => {
   });
   expect(scale).toBeCloseTo(expected, 2);
 
-  // The arrows and the filmstrip stay out of the way while zoomed.
+  // The photo takes the whole window: the rest of the interface is hidden and one button
+  // to leave the zoom is left.
   await expect(page.locator(".filmstrip")).toBeHidden();
-  await expect(page.locator("[data-zoom-toggle]")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.locator(".toolbar")).toBeHidden();
+  await expect(page.locator(".zoom-exit")).toBeVisible();
+  await expect(page.locator(".zoom-exit")).toHaveAttribute("aria-pressed", "true");
 
-  // Drag pans, but never out of view.
+  // Drag pans, but never out of the window.
   const stage = page.locator(".stage");
   const box = (await stage.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   await page.mouse.move(box.x + 300, box.y + 300);
@@ -50,8 +50,18 @@ test("zoom toggles and loads the 4096 variant", async ({ page }) => {
   await page.mouse.move(box.x + 5000, box.y + 5000, { steps: 10 });
   await page.mouse.up();
   const rect = await figure.evaluate((node) => node.getBoundingClientRect().toJSON());
-  expect(rect.left).toBeLessThanOrEqual(box.x + 1);
-  expect(rect.top).toBeLessThanOrEqual(box.y + 1);
+  expect(rect.left).toBeLessThanOrEqual(1);
+  expect(rect.top).toBeLessThanOrEqual(1);
+  expect(rect.left).toBeGreaterThanOrEqual(-1);
+  expect(rect.top).toBeGreaterThanOrEqual(-1);
+
+  // The close button leaves the zoom and the interface comes back.
+  await page.locator(".zoom-exit").click();
+  await expect(html).not.toHaveAttribute("data-zoomed", "");
+  await expect(page.locator(".toolbar")).toBeVisible();
+  await expect(page.locator(".zoom-exit")).toBeHidden();
+  await figure.click({ position: { x: 100, y: 80 } });
+  await expect(html).toHaveAttribute("data-zoomed", "");
 
   // Keys: z toggles, + zooms, 0 resets; the first Esc leaves the zoom, the second goes back.
   await page.keyboard.press("z");
@@ -60,7 +70,7 @@ test("zoom toggles and loads the 4096 variant", async ({ page }) => {
   await expect(html).toHaveAttribute("data-zoomed", "");
   await page.keyboard.press("0");
   await expect(html).not.toHaveAttribute("data-zoomed", "");
-  await page.locator("[data-zoom-toggle]").click();
+  await page.locator(".icon-btn.zoom").click();
   await expect(html).toHaveAttribute("data-zoomed", "");
   await page.keyboard.press("Escape");
   await expect(html).not.toHaveAttribute("data-zoomed", "");
