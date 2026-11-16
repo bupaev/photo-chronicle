@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { en } from "@/i18n/en";
+import { keyCap, renderShortcuts } from "./markup";
+import {
+  NAMED_KEYS,
+  orderGroups,
+  shortcutGroups,
+  shortcutKey,
+  type PageKind,
+  type Shortcut,
+} from "./registry";
+
+const shortcuts: Shortcut[] = shortcutGroups.flatMap((group) => [...group.shortcuts]);
+
+describe("shortcut registry", () => {
+  it("has unique shortcut ids and unique group ids", () => {
+    const ids = shortcuts.map((shortcut) => shortcut.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const groups = shortcutGroups.map((group) => group.id);
+    expect(new Set(groups).size).toBe(groups.length);
+  });
+
+  it("has a dictionary string for every group and description", () => {
+    for (const group of shortcutGroups) {
+      expect(en.shortcuts.groups[group.id], group.id).toBeTruthy();
+      expect(group.shortcuts.length, group.id).toBeGreaterThan(0);
+    }
+    for (const shortcut of shortcuts) {
+      expect(en.shortcuts.actions[shortcut.description], shortcut.id).toBeTruthy();
+    }
+  });
+
+  it("uses every description once and has no unused action strings", () => {
+    const used = shortcuts.map((shortcut) => shortcut.description).sort();
+    expect(used).toEqual(Object.keys(en.shortcuts.actions).sort());
+  });
+
+  it("has key tokens that are a known name or one character", () => {
+    for (const shortcut of shortcuts) {
+      expect(shortcut.keys.length, shortcut.id).toBeGreaterThan(0);
+      for (const combination of shortcut.keys) {
+        expect(combination.length, shortcut.id).toBeGreaterThan(0);
+        for (const token of combination) {
+          const named = (NAMED_KEYS as readonly string[]).includes(token);
+          expect(named || [...token].length === 1, `${shortcut.id}: "${token}"`).toBe(
+            true,
+          );
+        }
+      }
+    }
+  });
+
+  it("has a label for every named key", () => {
+    for (const name of NAMED_KEYS) {
+      for (const apple of [true, false]) {
+        expect(keyCap(name, apple).label, name).not.toBe("");
+      }
+    }
+  });
+
+  it("does not offer the same key twice in a group", () => {
+    for (const group of shortcutGroups) {
+      const seen = new Set<string>();
+      for (const shortcut of group.shortcuts) {
+        for (const combination of shortcut.keys) {
+          const key = combination.join("+");
+          expect(seen.has(key), `${group.id}: ${key}`).toBe(false);
+          seen.add(key);
+        }
+      }
+    }
+  });
+
+  it("looks up the key of a shortcut for the handlers", () => {
+    expect(shortcutKey("search", 0, 1)).toBe("k");
+    expect(shortcutKey("search", 1, 0)).toBe("/");
+    expect(shortcutKey("help")).toBe("?");
+  });
+});
+
+describe("page order", () => {
+  const first = (page: PageKind) => orderGroups(page).map((group) => group.id);
+
+  it("lists every group exactly once", () => {
+    for (const page of ["photo", "grid", "map", "other"] as const) {
+      expect(first(page).sort()).toEqual(shortcutGroups.map((group) => group.id).sort());
+    }
+  });
+
+  it("puts the groups of the page first", () => {
+    expect(first("photo").slice(0, 2)).toEqual(["photo", "zoom"]);
+    expect(first("grid")[0]).toBe("grids");
+    expect(first("map")[0]).toBe("map");
+    expect(first("other")[0]).toBe("global");
+  });
+});
+
+describe("shortcut markup", () => {
+  it("shows Cmd as the command sign on Apple platforms and Ctrl elsewhere", () => {
+    expect(renderShortcuts("other", true)).toContain('<kbd aria-label="Command">⌘</kbd>');
+    expect(renderShortcuts("other", false)).toContain(
+      '<kbd aria-label="Control">Ctrl</kbd>',
+    );
+    expect(renderShortcuts("other", false)).not.toContain("⌘");
+  });
+
+  it("renders a heading and a row per group and shortcut, alternatives with 'or'", () => {
+    const html = renderShortcuts("photo", false);
+    expect(html.match(/<section /g)).toHaveLength(shortcutGroups.length);
+    expect(html.match(/<li class="sc-row">/g)).toHaveLength(shortcuts.length);
+    expect(html).toContain(`<span class="sc-or">${en.shortcuts.or}</span>`);
+    expect(html.indexOf(en.shortcuts.groups.photo)).toBeLessThan(
+      html.indexOf(en.shortcuts.groups.global),
+    );
+  });
+});
