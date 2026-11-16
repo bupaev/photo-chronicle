@@ -211,7 +211,7 @@ describe("palette items, typing", () => {
     expect(rows.map((row) => row.id)).toEqual(["photo:p2", "photo:p1", "see-all"]);
     expect(rows.at(-1)?.label).toBe("See all 2 photos for “bar”");
     expect(rows.at(-1)?.href).toBe("/search/?q=bar");
-    expect(rows[0]).toMatchObject({
+    expect(rows[1]).toMatchObject({
       label: "Lanterns at the bar",
       detail: "10 September 2026",
     });
