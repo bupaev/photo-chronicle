@@ -4,7 +4,7 @@ import { en } from "@/i18n/en";
 import { BOTTOM_BAR_ITEMS, type NavSection } from "@/lib/nav";
 
 type Props = {
-  current?: NavSection;
+  current?: NavSection | undefined;
 };
 
 const { current } = Astro.props;

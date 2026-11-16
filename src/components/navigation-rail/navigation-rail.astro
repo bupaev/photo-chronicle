@@ -5,7 +5,7 @@ import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
 
 type Props = {
-  current?: NavSection;
+  current?: NavSection | undefined;
 };
 
 const { current } = Astro.props;
