@@ -5,6 +5,13 @@ import { resolveAlt, type TimelineItem } from "./item";
 import { buildManifest, parseManifest } from "./manifest";
 import { escapeHtml, renderItem, renderMonth, srcsetFor } from "./markup";
 import { sizesFor } from "./sizes";
+import {
+  feedWheel,
+  INITIAL_WHEEL,
+  pinchStep,
+  scaleForKey,
+  stepScale,
+} from "./scale-gesture";
 import { decodeTuple, decodeYear, encodeTuple } from "./tuples";
 
 const landscape: TimelineItem = {
@@ -142,5 +149,54 @@ describe("tuples", () => {
     expect(decodeTuple(["a", 1, 1, "zz", "a1b2c3", "2026-09-10T16:24", ""])).toBeNull();
     expect(decodeYear([encodeTuple(landscape), 5])).toEqual([landscape]);
     expect(decodeYear("nope")).toEqual([]);
+  });
+});
+
+describe("grid scale gestures", () => {
+  it("steps between the stops and stays at the ends", () => {
+    expect(stepScale("small", 1)).toBe("medium");
+    expect(stepScale("medium", 1)).toBe("large");
+    expect(stepScale("large", 1)).toBe("large");
+    expect(stepScale("medium", -1)).toBe("small");
+    expect(stepScale("small", -1)).toBe("small");
+  });
+
+  it("gives one step per wheel gesture", () => {
+    let state = INITIAL_WHEEL;
+    const steps: number[] = [];
+    // A trackpad pinch: many small deltas in quick succession.
+    for (let index = 0; index < 20; index++) {
+      const result = feedWheel(state, -8, 1000 + index * 16);
+      state = result.state;
+      steps.push(result.step);
+    }
+    expect(steps.filter((step) => step !== 0)).toEqual([1]);
+  });
+
+  it("starts a new gesture after a pause, and in the other direction", () => {
+    let result = feedWheel(INITIAL_WHEEL, -100, 0);
+    expect(result.step).toBe(1);
+    result = feedWheel(result.state, -100, 50);
+    expect(result.step).toBe(0);
+    result = feedWheel(result.state, 100, 1000);
+    expect(result.step).toBe(-1);
+  });
+
+  it("ignores tiny movements", () => {
+    expect(feedWheel(INITIAL_WHEEL, -10, 0).step).toBe(0);
+  });
+
+  it("steps for a pinch that spreads or closes enough", () => {
+    expect(pinchStep(100, 120)).toBe(0);
+    expect(pinchStep(100, 140)).toBe(1);
+    expect(pinchStep(100, 70)).toBe(-1);
+    expect(pinchStep(0, 70)).toBe(0);
+  });
+
+  it("maps the number keys to the scales", () => {
+    expect(scaleForKey("1")).toBe("small");
+    expect(scaleForKey("2")).toBe("medium");
+    expect(scaleForKey("3")).toBe("large");
+    expect(scaleForKey("4")).toBeNull();
   });
 });

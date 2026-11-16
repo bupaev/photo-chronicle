@@ -25,6 +25,10 @@
 
   container-type: inline-size;
 
+  // A two-finger pinch over the grid changes the grid scale (scripts/grid-gestures.ts), so the
+  // browser must not zoom the page; one-finger scrolling is untouched.
+  touch-action: pan-x pan-y;
+
   @include mixins.mobile {
     --n: 2;
     --gap: 4px;
