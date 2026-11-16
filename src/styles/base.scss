@@ -41,7 +41,7 @@
     navigation: auto;
   }
 
-  // The shared element of the thumbnail <-> photo morph (scripts/view-transitions.ts).
+  // The shared element of the thumbnail <-> photo morph (src/lib/view-transition-script.ts).
   ::view-transition-group(photo-hero) {
     animation-duration: 300ms;
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);

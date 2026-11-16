@@ -1,6 +1,7 @@
 /**
- * `sizes` for the photo page image. Mirrors the geometry in src/styles/photo.scss: the image
- * fits inside the free area and is never wider than the viewport allows.
+ * `sizes` for the photo page image. Mirrors the geometry in the photo page components
+ * (photo-image.astro, info-panel.astro): the image fits inside the free area and is never wider
+ * than the viewport allows.
  *
  * Desktop and tablet: the area is the viewport minus the arrow columns (2 x 72 px) and, when the
  * info panel is open, its 340 px; its height is the viewport minus toolbar, filmstrip and gaps.

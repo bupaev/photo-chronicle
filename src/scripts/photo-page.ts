@@ -118,7 +118,7 @@ function setUpKeyboard(zoom: ZoomController | null): void {
     // Shift only belongs to "+"; other shifted keys are not ours.
     if (event.shiftKey && event.key !== "+") return;
     if (isEditable(event.target)) return;
-    // The search palette and the shortcuts dialog are modal and have their own keys.
+    // The modal dialogs (search palette, shortcuts, settings) have their own keys.
     if (modalOpen()) return;
     // Until the context is known the neighbours are the timeline's, which may be wrong.
     const pending = document.documentElement.hasAttribute("data-context-pending");
