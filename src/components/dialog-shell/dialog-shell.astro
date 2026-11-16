@@ -1,0 +1,127 @@
+---
+import Icon from "@/components/icon/icon.astro";
+
+type Props = {
+  title: string;
+  closeLabel: string;
+  /** Panel width in px on a wide window; narrower windows leave a margin. */
+  width: number;
+  /** Attributes of the `ui-dialog`: the hooks that the overlay's module and the tests look for. */
+  bind: Record<string, string>;
+  /** The dialog only exists from 769 px (a sheet takes over below). */
+  tabletUp?: boolean;
+};
+
+const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
+---
+
+<!--
+  The panel of the shortcuts and settings dialogs: a title bar that stays in view, a close button
+  and the body in the default slot (which brings its own padding). Placement and chrome are the
+  shared overlay mixins (styles/overlay.scss), which the palette uses too.
+-->
+<ui-dialog class:list={["shell", { "shell--tablet": tabletUp }]} {...bind}>
+  <ui-dialog-backdrop class="shell-backdrop" hidden></ui-dialog-backdrop>
+  <ui-dialog-content
+    class="shell-content"
+    initial-focus="content"
+    style={`--shell-width: ${width}px`}
+    hidden
+  >
+    <header class="shell-head">
+      <ui-dialog-title class="shell-title">{title}</ui-dialog-title>
+      <ui-dialog-close class="shell-close">
+        <button type="button" aria-label={closeLabel}>
+          <Icon name="close" />
+        </button>
+      </ui-dialog-close>
+    </header>
+    <slot />
+  </ui-dialog-content>
+</ui-dialog>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+  @use "../../styles/overlay";
+
+  .shell--tablet {
+    @include mixins.mobile {
+      display: none;
+    }
+  }
+
+  .shell-backdrop {
+    @include overlay.backdrop;
+    @include overlay.backdrop-motion;
+  }
+
+  // Centred with equal insets and automatic margins. The panel itself scrolls when it is taller
+  // than the window; the title bar stays in view.
+  .shell-content {
+    @include overlay.panel;
+    @include overlay.panel-motion;
+
+    position: fixed;
+    inset: 0;
+    width: min(var(--shell-width), calc(100vw - 32px));
+    height: fit-content;
+    max-height: calc(100dvh - 48px);
+    padding: 0;
+    margin: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    &:focus {
+      outline: 0;
+    }
+
+    @include mixins.until(769px) {
+      width: calc(100vw - 24px);
+      max-height: calc(100dvh - 24px);
+    }
+  }
+
+  .shell-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 4px 24px;
+    background: inherit;
+    border-bottom: 1px solid var(--shell-border);
+  }
+
+  .shell-title {
+    display: block;
+    font-family: var(--font-accent);
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .shell-close {
+    display: block;
+    flex: none;
+
+    button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      color: var(--color-text);
+      cursor: pointer;
+      background: none;
+      border: 0;
+      border-radius: 50%;
+
+      &:hover {
+        background: color-mix(in srgb, var(--color-text) 9%, transparent);
+      }
+    }
+  }
+</style>

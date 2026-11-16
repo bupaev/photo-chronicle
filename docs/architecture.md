@@ -201,8 +201,7 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   `/data/search.json` and the same matching function as the results page).
 - **Command palette** (`src/components/command-palette`, in the base layout, so on every
   page including the photo page): a `ui-dialog` around a `ui-command`. Only a tiny trigger
-  (`src/scripts/palette-trigger.ts`: Cmd/Ctrl+K, `/`, `[data-palette-trigger]` links) is in the
-  initial load; the dialog, command and `src/scripts/overlays/palette.ts` are imported on first use
+  (the overlay host, below) is in the initial load; the dialog, command and `src/scripts/overlays/palette.ts` are imported on first use
   and the two data files are fetched on first open. What the list contains is decided by
   pure functions in `src/lib/palette/` (facets, ranking, groups, recents); the results page
   (`src/scripts/search.ts`) shows the current search as chips and the palette only ever
@@ -214,6 +213,21 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   `src/scripts/preferences.ts` (`data-pref` segmented controls, `data-pref-range` slider,
   `data-pref-switch` switch); the segmented controls are upgraded only when the panel opens, so
   the chosen value is also written to their `default-value`.
+- **Overlays** (`src/scripts/overlays/`): the command palette, the settings panel and the
+  shortcuts dialog share one host. `registry.ts` lists them as `{ id, load() }`; each overlay
+  module exports `open(options?)` and `close()` and is imported on first use (a failed import is
+  retried). `host.ts` owns which overlay is open, as `data-overlay="palette" | "settings" |
+  "shortcuts"` on `<html>`, with `openOverlay`, `closeOverlay`, `toggleOverlay`, `activeOverlay`
+  and `replaceOverlay`. The policy is the same for all: one at a time; opening while another is
+  open is ignored, except as a replacement (settings to shortcuts, a palette row to settings or
+  shortcuts). Anything that asks "is a modal open?" (photo keys, zoom, grid gestures, the rail)
+  calls `activeOverlay()`. Triggers are markup: `data-overlay-trigger="<id>"` (the host adds
+  `aria-haspopup` and `aria-keyshortcuts`, derived from the shortcut registry; a trigger inside an
+  open overlay replaces it). `bindDialog` shares the `openchange` bookkeeping of the `ui-dialog` /
+  `ui-drawer` containers, `components/dialog-shell` is the markup of the shortcuts and settings
+  dialogs and `styles/overlay.scss` the chrome (backdrop, panel, dark tint, motion) that the
+  palette uses too. A new overlay is one registry entry, one module with `open` and `close`,
+  markup built on the shell and, if it has a key, `toggles` in the shortcut registry.
 - **Navigation rail** (`src/components/navigation-rail`): `data-rail` (`pc:rail`) switches it between
   the full and the compact 56 px column through `--rail-width`; `src/scripts/rail.ts` (initial
   load) owns the chevron, the `[` key and the tooltips, importing `@ui-sdk/web/tooltip` when idle.

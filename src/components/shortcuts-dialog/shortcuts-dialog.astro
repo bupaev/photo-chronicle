@@ -1,119 +1,19 @@
 ---
-import Icon from "@/components/icon/icon.astro";
+import DialogShell from "@/components/dialog-shell/dialog-shell.astro";
 import { en } from "@/i18n/en";
 ---
 
-<ui-dialog class="shortcuts" data-shortcuts>
-  <ui-dialog-backdrop class="shortcuts-backdrop" hidden></ui-dialog-backdrop>
-  <ui-dialog-content class="shortcuts-content" initial-focus="content" hidden>
-    <header class="shortcuts-head">
-      <ui-dialog-title class="shortcuts-title">{en.shortcuts.title}</ui-dialog-title>
-      <ui-dialog-close class="shortcuts-close">
-        <button type="button" aria-label={en.shortcuts.close}>
-          <Icon name="close" />
-        </button>
-      </ui-dialog-close>
-    </header>
-    <div class="shortcuts-body" data-shortcuts-body></div>
-  </ui-dialog-content>
-</ui-dialog>
+<DialogShell
+  title={en.shortcuts.title}
+  closeLabel={en.shortcuts.close}
+  width={760}
+  bind={{ "data-shortcuts": "" }}
+>
+  <div class="shortcuts-body" data-shortcuts-body></div>
+</DialogShell>
 
 <style lang="scss">
   @use "../../styles/mixins";
-
-  // Same panel as the command palette: backdrop, radius, border, shadow, dark-theme tint.
-  .shortcuts-backdrop {
-    inset: 0;
-    width: 100vw;
-    height: 100dvh;
-    padding: 0;
-    margin: 0;
-    background: rgb(0 0 0 / 45%);
-    border: 0;
-    backdrop-filter: blur(3px);
-  }
-
-  // Centred with equal insets and automatic margins, like the palette (half of the scroll-lock
-  // gutter is added back where classic scrollbars take space). The panel itself scrolls when it
-  // is taller than the window; the header stays in view.
-  .shortcuts-content {
-    position: fixed;
-    inset: 0;
-    width: min(760px, calc(100vw - 32px));
-    height: fit-content;
-    max-height: calc(100dvh - 48px);
-    padding: 0;
-    margin: auto;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    color: var(--color-text);
-    background: var(--color-background);
-    border: 1px solid var(--shell-border);
-    border-radius: 8px;
-    box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
-    translate: calc(var(--scrollbar-width, 0px) / 2) 0;
-
-    &:focus {
-      outline: 0;
-    }
-
-    @include mixins.until(769px) {
-      width: calc(100vw - 24px);
-      max-height: calc(100dvh - 24px);
-    }
-  }
-
-  :global([data-color-scheme="dark"]) .shortcuts-content {
-    background: color-mix(in srgb, var(--color-background) 92%, var(--color-text));
-  }
-
-  .shortcuts-content[hidden] {
-    display: none;
-  }
-
-  .shortcuts-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px 8px 4px 24px;
-    background: inherit;
-    border-bottom: 1px solid var(--shell-border);
-  }
-
-  .shortcuts-title {
-    display: block;
-    font-family: var(--font-accent);
-    font-size: 1.25rem;
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-
-  .shortcuts-close {
-    display: block;
-    flex: none;
-
-    button {
-      display: grid;
-      place-items: center;
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      color: var(--color-text);
-      cursor: pointer;
-      background: none;
-      border: 0;
-      border-radius: 50%;
-
-      &:hover {
-        background: color-mix(in srgb, var(--color-text) 9%, transparent);
-      }
-    }
-  }
 
   // The groups are written by the script, so they are styled globally within the dialog.
   .shortcuts-body {
@@ -126,12 +26,12 @@ import { en } from "@/i18n/en";
     }
   }
 
-  .shortcuts :global(.sc-group) {
+  .shortcuts-body :global(.sc-group) {
     padding-top: 12px;
     break-inside: avoid;
   }
 
-  .shortcuts :global(.sc-heading) {
+  .shortcuts-body :global(.sc-heading) {
     padding-block: 4px;
     margin: 0;
     font-family: var(--font-accent);
@@ -142,13 +42,13 @@ import { en } from "@/i18n/en";
     letter-spacing: 0.1em;
   }
 
-  .shortcuts :global(.sc-list) {
+  .shortcuts-body :global(.sc-list) {
     padding: 0;
     margin: 0;
     list-style: none;
   }
 
-  .shortcuts :global(.sc-row) {
+  .shortcuts-body :global(.sc-row) {
     display: flex;
     gap: 16px;
     align-items: center;
@@ -163,7 +63,7 @@ import { en } from "@/i18n/en";
     }
   }
 
-  .shortcuts :global(.sc-keys) {
+  .shortcuts-body :global(.sc-keys) {
     display: flex;
     flex: none;
     flex-wrap: wrap;
@@ -173,18 +73,18 @@ import { en } from "@/i18n/en";
     max-width: 55%;
   }
 
-  .shortcuts :global(.sc-combo) {
+  .shortcuts-body :global(.sc-combo) {
     display: inline-flex;
     gap: 4px;
   }
 
-  .shortcuts :global(.sc-or) {
+  .shortcuts-body :global(.sc-or) {
     font-size: 0.8125rem;
     color: color-mix(in srgb, var(--color-text) 60%, transparent);
   }
 
   // Key caps: the palette's ESC chip, with a thicker bottom edge.
-  .shortcuts :global(kbd) {
+  .shortcuts-body :global(kbd) {
     min-width: 28px;
     padding: 2px 8px;
     font-family: var(--font-accent);
@@ -199,28 +99,5 @@ import { en } from "@/i18n/en";
     border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
     border-bottom-width: 2px;
     border-radius: 4px;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .shortcuts-content {
-      transition:
-        opacity 120ms ease,
-        translate 120ms ease;
-    }
-
-    .shortcuts-content[data-starting-style],
-    .shortcuts-content[data-ending-style] {
-      opacity: 0;
-      translate: calc(var(--scrollbar-width, 0px) / 2) -8px;
-    }
-
-    .shortcuts-backdrop {
-      transition: opacity 120ms ease;
-    }
-
-    .shortcuts-backdrop[data-starting-style],
-    .shortcuts-backdrop[data-ending-style] {
-      opacity: 0;
-    }
   }
 </style>

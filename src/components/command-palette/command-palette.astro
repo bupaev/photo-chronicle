@@ -42,25 +42,19 @@ import { en } from "@/i18n/en";
 
 <style lang="scss">
   @use "../../styles/mixins";
+  @use "../../styles/overlay";
 
-  // The parts are popovers: reset the user-agent box so the backdrop covers the viewport.
   .palette-backdrop {
-    inset: 0;
-    width: 100vw;
-    height: 100dvh;
-    padding: 0;
-    margin: 0;
-    background: rgb(0 0 0 / 45%);
-    border: 0;
-    backdrop-filter: blur(3px);
+    @include overlay.backdrop;
+    @include overlay.backdrop-motion;
   }
 
   // Centred with equal insets and automatic side margins, not `left: 50%` plus a transform: it
-  // does not depend on the popover's user-agent box. While the dialog is open the page is locked
-  // with `scrollbar-gutter: stable` (ui-sdk sets `--scrollbar-width`), so on systems with
-  // classic scrollbars the fixed box is that much narrower than the window; half of it is
-  // added back to keep the panel under the middle of the window, like the backdrop.
+  // does not depend on the popover's user-agent box. The chrome is the shared overlay panel.
   .palette-content {
+    @include overlay.panel;
+    @include overlay.panel-motion;
+
     position: fixed;
     inset: 12vh 0 auto;
     display: flex;
@@ -70,12 +64,6 @@ import { en } from "@/i18n/en";
     padding: 0;
     margin: 0 auto;
     overflow: hidden;
-    color: var(--color-text);
-    background: var(--color-background);
-    border: 1px solid var(--shell-border);
-    border-radius: 8px;
-    box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
-    translate: calc(var(--scrollbar-width, 0px) / 2) 0;
 
     @include mixins.until(769px) {
       inset: var(--palette-top, 0) 0 auto;
@@ -87,15 +75,6 @@ import { en } from "@/i18n/en";
       border-radius: 0 0 12px 12px;
       translate: none;
     }
-  }
-
-  // A little lighter than the page, so the panel reads as raised in the dark theme.
-  :global([data-color-scheme="dark"]) .palette-content {
-    background: color-mix(in srgb, var(--color-background) 92%, var(--color-text));
-  }
-
-  .palette-content[hidden] {
-    display: none;
   }
 
   .palette-command {
@@ -377,28 +356,5 @@ import { en } from "@/i18n/en";
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
     border: 1px solid var(--shell-border);
     border-radius: 4px;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .palette-content {
-      transition:
-        opacity 120ms ease,
-        translate 120ms ease;
-    }
-
-    .palette-content[data-starting-style],
-    .palette-content[data-ending-style] {
-      opacity: 0;
-      translate: 0 -8px;
-    }
-
-    .palette-backdrop {
-      transition: opacity 120ms ease;
-    }
-
-    .palette-backdrop[data-starting-style],
-    .palette-backdrop[data-ending-style] {
-      opacity: 0;
-    }
   }
 </style>

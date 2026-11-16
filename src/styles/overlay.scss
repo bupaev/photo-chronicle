@@ -1,0 +1,65 @@
+// Chrome shared by every overlay: the palette, the shortcuts and settings dialogs (through
+// `components/dialog-shell`) and the settings sheet. Each overlay adds its own placement.
+
+// The backdrop popover covers the viewport (the user-agent popover box is reset).
+@mixin backdrop($blur: true) {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  background: rgb(0 0 0 / 45%);
+  border: 0;
+
+  @if $blur {
+    backdrop-filter: blur(3px);
+  }
+}
+
+// The raised panel. While a dialog is open the page is locked with `scrollbar-gutter: stable`
+// (ui-sdk sets `--scrollbar-width`), so on systems with classic scrollbars the fixed box is that
+// much narrower than the window; half of it is added back to keep the panel under the middle of
+// the window, like the backdrop. A little lighter than the page in the dark theme, so that the
+// panel reads as raised.
+@mixin panel {
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
+  translate: calc(var(--scrollbar-width, 0px) / 2) 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  :global([data-color-scheme="dark"]) & {
+    background: color-mix(in srgb, var(--color-background) 92%, var(--color-text));
+  }
+}
+
+// Fade and a small drop for the panel, a fade for the backdrop; none with reduced motion.
+@mixin panel-motion {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 120ms ease,
+      translate 120ms ease;
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      translate: calc(var(--scrollbar-width, 0px) / 2) -8px;
+    }
+  }
+}
+
+@mixin backdrop-motion {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity 120ms ease;
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+    }
+  }
+}

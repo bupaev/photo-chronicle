@@ -66,9 +66,9 @@ hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (sm
 **Settings panel.** The view preferences live in one panel, not inline in the rail. One content
 component (`src/components/settings/settings-content.astro`), two containers in the base layout
 (so every page has them, the photo page included): a centred `ui-dialog` from 769 px (max 520 px,
-the shortcuts dialog's panel: radius, backdrop, shadow, header with a close button), and the
-`ui-drawer` bottom sheet below. Both are loaded on first use (`src/scripts/settings.ts`; only
-`settings-trigger.ts` is in the initial load); changes apply immediately, there is no Save button.
+the shared dialog shell: radius, backdrop, shadow, header with a close button), and the
+`ui-drawer` bottom sheet below. Both are loaded on first use (`src/scripts/overlays/settings.ts`; only the overlay host is in
+the initial load); changes apply immediately, there is no Save button.
 Rows are label at the left, control at the right, in this order, under small uppercase muted
 headings:
 
@@ -365,7 +365,7 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 
 - **The registry is the single source of truth.** `src/lib/shortcuts/registry.ts` holds the
   groups, key tokens and dictionary keys of every shortcut; the dialog is built from it and the
-  trigger scripts read their keys from it. Add an entry with every new shortcut, remove it with
+  overlay triggers derive their `aria-keyshortcuts` from it. Add an entry with every new shortcut, remove it with
   the handler. `registry.test.ts` fails on duplicate ids or missing dictionary strings.
 - **Settings** has its own key, `s` (Global group), described under "Settings panel".
 - **Opens** with `?` (matched as the character, so it works on every layout) when focus is not in
@@ -378,8 +378,8 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 - **Dialog behaviour.** A `ui-dialog` loaded on first use, styled like the palette (radius,
   backdrop, shadow, Dosis headings, Nunito text). Focus is trapped and returns to the opener, the
   page is inert, and while it is open the photo page's keys, grid gestures and the palette
-  shortcuts do nothing (`data-shortcuts-open` on `<html>`, see `src/scripts/modal-state.ts`; the
-  settings panel marks itself `data-settings-open` the same way).
+  shortcuts do nothing (`data-overlay` on `<html>` names the open overlay, see "Overlays" in
+  architecture.md).
 
 ## End-to-end tests
 
