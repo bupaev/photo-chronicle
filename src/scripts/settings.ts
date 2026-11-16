@@ -4,9 +4,9 @@
  * The controls are bound by `preferences.ts`; this module only opens and closes the container.
  * ui-sdk provides the focus trap, Escape, the backdrop, the inert page and the return of focus.
  */
+import { MOBILE_QUERY } from "@/lib/layout";
 
 const OPEN_ATTRIBUTE = "data-settings-open";
-const PHONE = "(max-width: 768px)";
 
 const dialog = document.querySelector<HTMLElement>("ui-dialog[data-settings-dialog]");
 const drawer = document.querySelector<HTMLElement>("ui-drawer[data-settings-drawer]");
@@ -38,7 +38,7 @@ function closeSettings(): void {
 
 export async function openSettings(): Promise<void> {
   if (isOpen()) return;
-  const phone = matchMedia(PHONE).matches;
+  const phone = matchMedia(MOBILE_QUERY).matches;
   const container = phone ? drawer : dialog;
   if (!container) return;
   await Promise.all([

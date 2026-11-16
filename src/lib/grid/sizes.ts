@@ -1,3 +1,10 @@
+import {
+  COMPACT_QUERY,
+  CONTENT_PADDING,
+  GRID_MAX_WIDTH,
+  MOBILE_QUERY,
+  RAIL_WIDTH,
+} from "@/lib/layout";
 import type { GridScale } from "@/lib/preferences-config";
 import { DEFAULT_GAP_INDEX, gridGap } from "./gap";
 
@@ -10,19 +17,7 @@ const LAYOUT = {
   medium: { mobile: 2, compact: 2, wide: 3 },
 } as const;
 
-const MOBILE_QUERY = "(max-width: 768px)";
-const COMPACT_QUERY = "(max-width: 1215px)";
-
 export type RailMode = "full" | "compact";
-
-/** Width of the navigation rail in px (docs/ui-spec.md), mirrored from `--rail-width`. */
-const RAIL_WIDTH = {
-  full: { compact: 80, wide: 168 },
-  compact: { compact: 56, wide: 56 },
-} as const;
-
-/** The content column's padding on each side next to the rail. */
-const CONTENT_PADDING = 24;
 
 /** Grid width at each breakpoint: viewport minus rail and padding, capped at the content column. */
 function gridWidth(breakpoint: Breakpoint, rail: RailMode): string {
@@ -30,7 +25,7 @@ function gridWidth(breakpoint: Breakpoint, rail: RailMode): string {
   const taken = RAIL_WIDTH[rail][breakpoint] + 2 * CONTENT_PADDING;
   return breakpoint === "compact"
     ? `(100vw - ${taken}px)`
-    : `min(100vw - ${taken}px, 1352px)`;
+    : `min(100vw - ${taken}px, ${GRID_MAX_WIDTH}px)`;
 }
 
 /** Rows stretch a little to fill, and mixed aspect ratios shift widths: ask for 10% more. */

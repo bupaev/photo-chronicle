@@ -7,7 +7,8 @@
  * info panel is open, its 340 px; its height is the viewport minus toolbar, filmstrip and gaps.
  * Mobile (< 769 px): full width, minus toolbar, filmstrip and bottom bar in height.
  */
-const MOBILE_QUERY = "(max-width: 768px)";
+import { MOBILE_QUERY } from "@/lib/layout";
+
 const PANEL_WIDTH = 340;
 const ARROWS_WIDTH = 144;
 const DESKTOP_CHROME_HEIGHT = 160;

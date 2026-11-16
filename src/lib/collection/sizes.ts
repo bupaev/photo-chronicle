@@ -1,3 +1,15 @@
+import {
+  COMPACT_QUERY,
+  CONTENT_PADDING,
+  GRID_MAX_WIDTH,
+  MOBILE_QUERY,
+  RAIL_WIDTH,
+  STORY_MAX_WIDTH,
+} from "@/lib/layout";
+
+/** Viewport width taken by the wide rail and the content padding. */
+const WIDE_TAKEN = RAIL_WIDTH.full.wide + 2 * CONTENT_PADDING;
+
 const round = (value: number): number => Math.round(value * 100) / 100;
 
 /**
@@ -6,9 +18,9 @@ const round = (value: number): number => Math.round(value * 100) / 100;
  */
 export function cardSizes(): string {
   return [
-    "(max-width: 768px) calc(100vw - 16px)",
-    "(max-width: 1215px) calc((100vw - 148px) / 2)",
-    "calc((min(100vw - 216px, 1352px) - 40px) / 3)",
+    `${MOBILE_QUERY} calc(100vw - 16px)`,
+    `${COMPACT_QUERY} calc((100vw - 148px) / 2)`,
+    `calc((min(100vw - ${WIDE_TAKEN}px, ${GRID_MAX_WIDTH}px) - 40px) / 3)`,
   ].join(", ");
 }
 
@@ -18,7 +30,8 @@ export function cardSizes(): string {
  */
 export function storyPhotoSizes(widthPercent: number): string {
   const share = round(widthPercent / 100);
-  return ["(max-width: 768px) 100vw", `calc(min(100vw - 216px, 1360px) * ${share})`].join(
-    ", ",
-  );
+  return [
+    `${MOBILE_QUERY} 100vw`,
+    `calc(min(100vw - ${WIDE_TAKEN}px, ${STORY_MAX_WIDTH}px) * ${share})`,
+  ].join(", ");
 }
