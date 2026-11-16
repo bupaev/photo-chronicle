@@ -13,8 +13,8 @@ import {
   TILE_LAYER,
 } from "@/lib/map/config";
 import { decodeMapRecords, type MapPoint } from "@/lib/map/records";
-import { escapeHtml, photoHref } from "@/lib/timeline/markup";
-import { resolveAlt } from "@/lib/timeline/item";
+import { escapeHtml, photoHref } from "@/lib/grid/markup";
+import { resolveAlt } from "@/lib/grid/item";
 import "@/styles/map.scss";
 
 /**

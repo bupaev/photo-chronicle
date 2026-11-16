@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getPhotos } from "@/lib/chronicle";
+import { getPhotos } from "@/lib/build/chronicle";
 import { toMapRecord, type MapRecord } from "@/lib/map/records";
 
 /** Photos with coordinates, newest first, for the map page. */

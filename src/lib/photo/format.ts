@@ -1,7 +1,7 @@
 import type { Photo } from "@/lib/schema";
-import { formatDate } from "@/lib/timeline/dates";
-import { photoToItem } from "@/lib/timeline/from-photo";
-import { resolveAlt } from "@/lib/timeline/item";
+import { formatDate } from "@/lib/dates";
+import { photoToItem } from "@/lib/grid/from-photo";
+import { resolveAlt } from "@/lib/grid/item";
 
 /** Pure formatting for the photo page. Everything works on the stored wall-clock values. */
 

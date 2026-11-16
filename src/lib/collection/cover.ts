@@ -2,9 +2,9 @@ import { mediaBase, mediaUrl } from "@/lib/media";
 import { photoAlt } from "@/lib/photo/format";
 import { photoSrcset, photoVariants } from "@/lib/photo/image";
 import type { Photo } from "@/lib/schema";
-import { photoToItem } from "@/lib/timeline/from-photo";
-import { resolveAlt } from "@/lib/timeline/item";
-import { srcFor, srcsetFor } from "@/lib/timeline/markup";
+import { photoToItem } from "@/lib/grid/from-photo";
+import { resolveAlt } from "@/lib/grid/item";
+import { srcFor, srcsetFor } from "@/lib/grid/markup";
 
 export type ImageAttributes = {
   src: string;

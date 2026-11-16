@@ -6,7 +6,7 @@ import {
   scaleForKey,
   stepScale,
   type WheelState,
-} from "@/lib/timeline/scale-gesture";
+} from "@/lib/grid/scale-gesture";
 import { modalOpen } from "@/scripts/modal-state";
 import { getPreference, setPreference } from "@/scripts/preferences";
 

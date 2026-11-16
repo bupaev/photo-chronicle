@@ -20,7 +20,7 @@ export const preferenceDefinitions = {
     values: ["small", "medium", "large"],
     fallback: "medium",
   },
-  /** Position of the spacing slider (0-4), see `lib/timeline/gap.ts`. */
+  /** Position of the spacing slider (0-4), see `lib/grid/gap.ts`. */
   gridGap: {
     attribute: "data-grid-gap",
     storageKey: "pc:grid-gap",

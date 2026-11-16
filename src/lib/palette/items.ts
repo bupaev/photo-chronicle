@@ -1,4 +1,4 @@
-import type { IconName } from "@/components/icon/icon-paths";
+import type { IconName } from "@/lib/icons";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { collectionHref } from "@/lib/collection/format";
@@ -10,9 +10,9 @@ import { filterEntries } from "@/lib/search/match";
 import { normalizeText, queryWords } from "@/lib/search/normalize";
 import { searchHref, type FacetKey, type SearchQuery } from "@/lib/search/query";
 import type { SearchEntry } from "@/lib/search/records";
-import { formatDate, formatMonth } from "@/lib/timeline/dates";
-import type { TimelineItem } from "@/lib/timeline/item";
-import { photoHref } from "@/lib/timeline/markup";
+import { formatDate, formatMonth } from "@/lib/dates";
+import type { TimelineItem } from "@/lib/grid/item";
+import { photoHref } from "@/lib/grid/markup";
 import type { PaletteCollection, PaletteCollections } from "./collections";
 import { buildFacets, type FacetCount } from "./facets";
 import { rankItems } from "./rank";

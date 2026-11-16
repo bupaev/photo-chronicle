@@ -15,7 +15,7 @@ import {
 } from "./format";
 import { photoJpeg, photoSrcset, photoVariants } from "./image";
 import { neighboursAt } from "./neighbours";
-import { placeholderDataUrl } from "./placeholder";
+import { placeholderDataUrl } from "@/lib/build/placeholder";
 import { photoSizes } from "./sizes";
 
 const variant = (width: number, height: number, hash = "3f9a1c72", ext = "avif") => ({

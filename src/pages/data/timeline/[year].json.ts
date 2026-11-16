@@ -1,7 +1,7 @@
 import type { APIRoute, GetStaticPaths } from "astro";
-import { getPhotos } from "@/lib/chronicle";
-import { photoToItem } from "@/lib/timeline/from-photo";
-import { encodeTuple, type TimelineTuple } from "@/lib/timeline/tuples";
+import { getPhotos } from "@/lib/build/chronicle";
+import { photoToItem } from "@/lib/grid/from-photo";
+import { encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
 
 type Props = { tuples: TimelineTuple[] };
 

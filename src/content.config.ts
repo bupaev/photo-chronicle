@@ -3,7 +3,7 @@ import { relative } from "node:path";
 import { defineCollection } from "astro:content";
 import { file } from "astro/loaders";
 import { z } from "zod";
-import { chronicleIndexPath } from "@/lib/chronicle-paths";
+import { chronicleIndexPath } from "@/lib/build/chronicle-paths";
 import { albumSchema, photoSchema, storySchema } from "@/lib/schema";
 
 const indexPath = chronicleIndexPath();
@@ -21,7 +21,7 @@ const rawIndexSchema = z.object({
 /**
  * Astro's `file()` loader logs and swallows parser errors, so the parser only checks the
  * file's shape. Each entry is validated by the collection `schema` (which fails the build),
- * and `src/lib/chronicle.ts` validates the whole index, cross-references included.
+ * and `src/lib/build/chronicle.ts` validates the whole index, cross-references included.
  */
 function parseIndex(text: string) {
   return rawIndexSchema.parse(JSON.parse(text));

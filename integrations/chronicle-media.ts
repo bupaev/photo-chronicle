@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
-import { chronicleMediaDir } from "../src/lib/chronicle-paths.ts";
+import { chronicleMediaDir } from "../src/lib/build/chronicle-paths.ts";
 
 const CONTENT_TYPES: Record<string, string> = {
   ".avif": "image/avif",

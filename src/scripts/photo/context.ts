@@ -19,8 +19,8 @@ import {
 import { filterEntries } from "@/lib/search/match";
 import { parseQuery } from "@/lib/search/query";
 import { decodeRecords } from "@/lib/search/records";
-import type { TimelineItem } from "@/lib/timeline/item";
-import { photoHref } from "@/lib/timeline/markup";
+import type { TimelineItem } from "@/lib/grid/item";
+import { photoHref } from "@/lib/grid/markup";
 import { setWarmTargets } from "@/scripts/photo/warm";
 
 /**

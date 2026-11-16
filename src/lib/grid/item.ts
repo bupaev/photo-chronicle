@@ -1,6 +1,6 @@
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
-import { formatDate } from "./dates";
+import { formatDate } from "@/lib/dates";
 
 /** What the timeline needs to know about a photo. Media paths are derived from it. */
 export type TimelineItem = {

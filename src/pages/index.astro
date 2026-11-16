@@ -1,11 +1,11 @@
 ---
 import AppLayout from "@/layouts/app-layout.astro";
 import { en } from "@/i18n/en";
-import { getPhotos } from "@/lib/chronicle";
-import { photoToItem } from "@/lib/timeline/from-photo";
+import { getPhotos } from "@/lib/build/chronicle";
+import { photoToItem } from "@/lib/grid/from-photo";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { buildManifest } from "@/lib/timeline/manifest";
-import { renderItem, renderMonth } from "@/lib/timeline/markup";
+import { renderItem, renderMonth } from "@/lib/grid/markup";
 import "@/styles/timeline.scss";
 
 /** Photos rendered into the HTML; the rest is fetched by year as the visitor scrolls. */

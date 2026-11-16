@@ -1,6 +1,6 @@
 @use "mixins";
 
-// Timeline markup comes from src/lib/timeline/markup.ts via `set:html` and the client loader,
+// Timeline markup comes from src/lib/grid/markup.ts via `set:html` and the client loader,
 // so these styles are global (classes are prefixed `tl-`) rather than scoped.
 
 .tl-page {
@@ -15,7 +15,7 @@
 
 // Spacing slider (Settings): `data-grid-gap` on <html> is the position 0-4, the base gap is
 // 0, 2, 4, 8 or 12 px. Each grid scale multiplies the base (small x1, medium x2, large x3; on a
-// phone small and medium use the base capped at 8 px and large x2), see src/lib/timeline/gap.ts,
+// phone small and medium use the base capped at 8 px and large x2), see src/lib/grid/gap.ts,
 // which `sizes` is computed from. No attribute (no JavaScript) is the default, 8 px.
 :root {
   --gap-base: 8px;
@@ -44,7 +44,7 @@
 // Row height is derived from the grid's own width (container query units) so that `--n` landscape
 // 3:2 photos fit in a row; a fixed pixel height lets a single photo stretch across a narrow
 // grid. `--n` per scale and breakpoint (docs/ui-spec.md) and the gap are mirrored in
-// src/lib/timeline/sizes.ts. Both the month grid and, with grouping off, the root are size
+// src/lib/grid/sizes.ts. Both the month grid and, with grouping off, the root are size
 // containers; whichever has a box is the nearest one for the items.
 .tl-root {
   --n: 3;

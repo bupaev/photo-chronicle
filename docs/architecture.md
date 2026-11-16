@@ -222,7 +222,7 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   `src/scripts/photo-page.ts` (Back with its trail, copy link, keys); the maths and rules are pure
   functions in `src/lib/photo/` (`context`, `zoom`, `swipe`, `trail`, `strip`) with unit tests.
   The thumbnail morph is one inline script (`src/lib/view-transition-script.ts`); the grid scale
-  gestures are `src/scripts/grid-gestures.ts` with `src/lib/timeline/scale-gesture.ts`.
+  gestures are `src/scripts/grid-gestures.ts` with `src/lib/grid/scale-gesture.ts`.
 - **Theme** has three settings (`src/lib/theme.ts`): System (no cookie, follows
   `prefers-color-scheme` live), Light and Dark (the `color-scheme` cookie shared with paulbu.com).
   The boot script sets `data-color-scheme` (the look) and `data-theme-setting` before first paint.

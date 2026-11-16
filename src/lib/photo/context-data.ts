@@ -1,5 +1,5 @@
-import type { TimelineItem } from "@/lib/timeline/item";
-import { decodeYear, encodeTuple, type TimelineTuple } from "@/lib/timeline/tuples";
+import type { TimelineItem } from "@/lib/grid/item";
+import { decodeYear, encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
 
 /**
  * `/data/context/album/<id>.json` and `/data/context/story/<id>.json`: the title and the photos

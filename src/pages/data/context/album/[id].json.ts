@@ -1,7 +1,7 @@
 import type { APIRoute, GetStaticPaths } from "astro";
-import { getAlbums, getPhotos } from "@/lib/chronicle";
+import { getAlbums, getPhotos } from "@/lib/build/chronicle";
 import { toContextFile, type ContextFile } from "@/lib/photo/context-data";
-import { photoToItem } from "@/lib/timeline/from-photo";
+import { photoToItem } from "@/lib/grid/from-photo";
 
 type Props = { file: ContextFile };
 

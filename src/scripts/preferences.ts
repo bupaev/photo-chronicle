@@ -16,8 +16,8 @@ import {
 import { photoSizes } from "@/lib/photo/sizes";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
-import { gapBase, parseGapIndex } from "@/lib/timeline/gap";
-import { sizesFor } from "@/lib/timeline/sizes";
+import { gapBase, parseGapIndex } from "@/lib/grid/gap";
+import { sizesFor } from "@/lib/grid/sizes";
 
 /**
  * Owns the view preferences on `<html>` (the boot script in the layout restores them before

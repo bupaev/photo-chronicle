@@ -1,6 +1,6 @@
-import { iconPaths, type IconName } from "@/components/icon/icon-paths";
+import { iconPaths, type IconName } from "@/lib/icons";
 import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media";
-import { escapeHtml } from "@/lib/timeline/markup";
+import { escapeHtml } from "@/lib/grid/markup";
 import type { PaletteGroup, PaletteItem } from "./items";
 import { rowName } from "./items";
 

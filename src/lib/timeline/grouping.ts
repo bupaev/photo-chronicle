@@ -1,4 +1,4 @@
-import { monthKey } from "./dates";
+import { monthKey } from "@/lib/dates";
 
 type MonthGroup<T> = { key: string; items: T[] };
 

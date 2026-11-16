@@ -1,5 +1,5 @@
 import { en } from "@/i18n/en";
-import { escapeHtml } from "@/lib/timeline/markup";
+import { escapeHtml } from "@/lib/grid/markup";
 import {
   NAMED_KEYS,
   orderGroups,

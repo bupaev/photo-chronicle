@@ -3,15 +3,15 @@ import type { GetStaticPaths } from "astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import AppLayout from "@/layouts/app-layout.astro";
-import { getAlbums, getPhotos } from "@/lib/chronicle";
+import { getAlbums, getPhotos } from "@/lib/build/chronicle";
 import { formatHeading, plainText, truncate } from "@/lib/collection/format";
 import { contextQuery } from "@/lib/photo/context";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Album, Photo } from "@/lib/schema";
-import { photoToItem } from "@/lib/timeline/from-photo";
+import { photoToItem } from "@/lib/grid/from-photo";
 import { photoAlt } from "@/lib/photo/format";
-import { formatDate } from "@/lib/timeline/dates";
-import { renderGrid, renderItem } from "@/lib/timeline/markup";
+import { formatDate } from "@/lib/dates";
+import { renderGrid, renderItem } from "@/lib/grid/markup";
 import "@/styles/timeline.scss";
 
 export const getStaticPaths = (async () => {

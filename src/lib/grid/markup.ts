@@ -1,6 +1,6 @@
 import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media";
 import type { GridScale } from "@/lib/preferences-config";
-import { formatMonth } from "./dates";
+import { formatMonth } from "@/lib/dates";
 import { aspectRatio, resolveAlt, type TimelineItem } from "./item";
 import { sizesFor, type RailMode } from "./sizes";
 

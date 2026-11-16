@@ -2,7 +2,7 @@
 import CollectionList from "@/components/collection/collection-list.astro";
 import { en } from "@/i18n/en";
 import AppLayout from "@/layouts/app-layout.astro";
-import { getAlbums, getPhotos } from "@/lib/chronicle";
+import { getAlbums, getPhotos } from "@/lib/build/chronicle";
 import { toCards } from "@/lib/collection/cards";
 
 const [entries, photos] = await Promise.all([getAlbums(), getPhotos()]);

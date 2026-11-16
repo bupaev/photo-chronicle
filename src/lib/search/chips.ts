@@ -1,6 +1,6 @@
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
-import { formatMonth } from "@/lib/timeline/dates";
+import { formatMonth } from "@/lib/dates";
 import { EMPTY_QUERY, type SearchQuery } from "./query";
 
 /** One active search parameter as shown in the results bar. */

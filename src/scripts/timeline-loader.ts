@@ -1,11 +1,11 @@
 import { isGridScale, type GridScale } from "@/lib/preferences-config";
-import { parseGapIndex } from "@/lib/timeline/gap";
+import { parseGapIndex } from "@/lib/grid/gap";
 import { AT_PARAMETER, yearsToFetch } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
-import { renderItem, renderMonth } from "@/lib/timeline/markup";
-import type { TimelineItem } from "@/lib/timeline/item";
-import { decodeYear } from "@/lib/timeline/tuples";
+import { renderItem, renderMonth } from "@/lib/grid/markup";
+import type { TimelineItem } from "@/lib/grid/item";
+import { decodeYear } from "@/lib/grid/tuples";
 import { getPreference } from "@/scripts/preferences";
 
 /**

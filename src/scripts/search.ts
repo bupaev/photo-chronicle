@@ -1,6 +1,6 @@
-import { parseGapIndex } from "@/lib/timeline/gap";
+import { parseGapIndex } from "@/lib/grid/gap";
 import { isGridScale, type GridScale } from "@/lib/preferences-config";
-import { iconPaths } from "@/components/icon/icon-paths";
+import { iconPaths } from "@/lib/icons";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { contextQuery, searchContext } from "@/lib/photo/context";
@@ -15,7 +15,7 @@ import {
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { PAGE_SIZE, resultsSummary } from "@/lib/search/results";
 import { isApplePlatform } from "@/lib/shortcuts/platform";
-import { escapeHtml, renderItem } from "@/lib/timeline/markup";
+import { escapeHtml, renderItem } from "@/lib/grid/markup";
 import { getPreference } from "@/scripts/preferences";
 
 /**

@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getAlbums, getStories } from "@/lib/chronicle";
+import { getAlbums, getStories } from "@/lib/build/chronicle";
 import { toCollectionTuples, type PaletteData } from "@/lib/palette/collections";
 
 /** Albums and stories (id, title, photo count) for the command palette, newest first. */

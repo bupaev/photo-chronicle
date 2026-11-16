@@ -1,5 +1,5 @@
 import type { Photo } from "@/lib/schema";
-import { thumbhashToHex } from "@/lib/thumbhash-color";
+import { thumbhashToHex } from "@/lib/build/thumbhash-color";
 import type { TimelineItem } from "./item";
 
 /** `<year>/<id>.w<edge>.<hash8>.avif` → hash8. */

@@ -6,8 +6,8 @@ import {
   avifLongEdges,
   variantSize,
 } from "@/lib/media";
-import { escapeHtml, photoHref } from "@/lib/timeline/markup";
-import { aspectRatio, resolveAlt, type TimelineItem } from "@/lib/timeline/item";
+import { escapeHtml, photoHref } from "@/lib/grid/markup";
+import { aspectRatio, resolveAlt, type TimelineItem } from "@/lib/grid/item";
 import { photoSizes } from "./sizes";
 
 /**

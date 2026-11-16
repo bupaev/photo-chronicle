@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatMonth, monthKey } from "./dates";
+import { formatDate, formatMonth, monthKey } from "@/lib/dates";
 import { groupByMonth } from "./grouping";
-import { resolveAlt, type TimelineItem } from "./item";
+import { resolveAlt, type TimelineItem } from "@/lib/grid/item";
 import { buildManifest, parseManifest } from "./manifest";
-import { escapeHtml, renderItem, renderMonth, srcsetFor } from "./markup";
-import { DEFAULT_GAP_INDEX, GAP_BASES, gapBase, gridGap, parseGapIndex } from "./gap";
+import { escapeHtml, renderItem, renderMonth, srcsetFor } from "@/lib/grid/markup";
+import { DEFAULT_GAP_INDEX, GAP_BASES, gapBase, gridGap, parseGapIndex } from "@/lib/grid/gap";
 import { timelineAtHref, yearFromPhotoId, yearsToFetch } from "./locate";
-import { sizesFor } from "./sizes";
+import { sizesFor } from "@/lib/grid/sizes";
 import {
   feedWheel,
   INITIAL_WHEEL,
   pinchStep,
   scaleForKey,
   stepScale,
-} from "./scale-gesture";
-import { decodeTuple, decodeYear, encodeTuple } from "./tuples";
+} from "@/lib/grid/scale-gesture";
+import { decodeTuple, decodeYear, encodeTuple } from "@/lib/grid/tuples";
 
 const landscape: TimelineItem = {
   id: "20260910-dsc00454",

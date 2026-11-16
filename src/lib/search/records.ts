@@ -1,7 +1,7 @@
 import type { Photo } from "@/lib/schema";
-import { photoToItem } from "@/lib/timeline/from-photo";
-import type { TimelineItem } from "@/lib/timeline/item";
-import { decodeTuple, encodeTuple, type TimelineTuple } from "@/lib/timeline/tuples";
+import { photoToItem } from "@/lib/grid/from-photo";
+import type { TimelineItem } from "@/lib/grid/item";
+import { decodeTuple, encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
 import { normalizeText, tagKey } from "./normalize";
 
 /**

@@ -8,7 +8,7 @@ import {
   variantPath,
   variantSize,
 } from "./media";
-import { thumbhashToHex } from "./thumbhash-color";
+import { thumbhashToHex } from "./build/thumbhash-color";
 
 describe("media URLs", () => {
   it("defaults to /media and trims trailing slashes", () => {

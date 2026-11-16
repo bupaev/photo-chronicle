@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { storyPhotoOrder } from "@/lib/collection/story-order";
 import type { StoryBlock } from "@/lib/schema";
-import { photoHref } from "@/lib/timeline/markup";
+import { photoHref } from "@/lib/grid/markup";
 import {
   backHref,
   backLabel,

@@ -94,7 +94,7 @@ sits at the right end of the toolbar). Focus returns to the opener.
 medium x2, large x3, so the default gives today's 8 / 16 / 24 px. On mobile small and medium use
 the base capped at 8 px (x1), large uses x2. CSS derives `--gap` from `--gap-base`
 (`src/styles/timeline.scss`); the row-height formula uses `--gap`, and the `sizes` attribute is
-computed from the same mapping (`src/lib/timeline/gap.ts`, unit-tested). Month headings and
+computed from the same mapping (`src/lib/grid/gap.ts`, unit-tested). Month headings and
 section spacing do not change. The control is a native `<input type="range" min="0" max="4"
 step="1">` styled to the site: thin track, accent thumb, five CSS tick marks and no value labels,
 44 px high, a visible "Spacing" label, `aria-valuetext` "8 px", live while dragging. The

@@ -1,4 +1,4 @@
-import type { IconName } from "@/components/icon/icon-paths";
+import type { IconName } from "@/lib/icons";
 import { en } from "@/i18n/en";
 
 /** The sections of the main navigation; detail pages highlight the section they belong to. */
