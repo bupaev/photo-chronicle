@@ -18,6 +18,10 @@ separately.
 
 Copy `.env.example` to `.env` and set `CHRONICLE_CONTENT_DIR`.
 
+Album and story markdown for the development photo set is versioned in
+`pipeline/fixtures/test-content/` (folder names mirror the content root); copy the files into
+the matching folders of the content root by hand, the JPEGs are not part of the repo.
+
 ## Docs
 
 Start with [CLAUDE.md](CLAUDE.md) and [docs/architecture.md](docs/architecture.md).
