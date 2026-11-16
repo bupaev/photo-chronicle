@@ -110,7 +110,23 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 - Styling: SCSS Modules and design tokens shared with paulbu.com
   (`src/styles/`, fonts Dosis + Nunito self-hosted). Note: the Dosis subset has no Cyrillic,
   so Cyrillic headings fall back to Nunito.
-- In development the media folder is served at `/media` by a dev-server middleware.
+- **No UI framework.** Pages are static HTML; behaviour comes from small processed
+  `<script>` modules. Layout state lives in data attributes on `<html>` (see
+  [ui-spec.md](ui-spec.md)), so first paint never waits for JavaScript.
+- **Interactive widgets with real behaviour** (segmented control, bottom sheet, later the
+  command palette, menus, tooltips) use `@ui-sdk/web` — Web Components from ui-sdk.dev,
+  light DOM, headless, styled through `data-*` state attributes. It is a days-old beta:
+  the version is pinned exactly (`0.1.0-beta.5`), components are imported per entry
+  (`@ui-sdk/web/<name>`), and heavy ones (drawer, dialog, command) are loaded on first use.
+  Simple toggles are native buttons with `aria-pressed`. React is not installed.
+- The site reads `.chronicle/index.json` through Astro content collections (`file()` loader,
+  which also reloads in dev when the pipeline rewrites the file).
+- In development the media folder is served at `/media` by a local integration
+  (`astro:server:setup`). `astro preview` cannot be extended, so `pnpm preview:local` builds
+  and symlinks `dist/media` to the media folder for local production checks.
+- Navigation between pages is ordinary full page loads with native cross-document view
+  transitions (`@view-transition { navigation: auto }`) as progressive enhancement; Astro's
+  `<ClientRouter />` is not used.
 - URL scheme (from requirements.md): `/` timeline, `/photo/<id>/`, `/albums/`,
   `/album/<id>/`, `/story/<id>/`, `/map/`.
 - **Localization (planned, not implemented):** the default locale has no URL prefix; other
@@ -135,5 +151,6 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 4. Stories (Obsidian layout syntax).
 5. Later: map, search, video, panoramas, PWA, localization.
 
-UI primitives for interactive widgets (search palette, menus, dialogs) will be built with
-ui-sdk.dev (Vercel Labs, beta) as an experiment; Base UI is the fallback.
+ui-sdk.dev is used as an experiment. If the beta proves unstable, the fallback is native
+`<dialog>` / `popover` and hand-written behaviour; Base UI is React-only and would force
+React islands.
