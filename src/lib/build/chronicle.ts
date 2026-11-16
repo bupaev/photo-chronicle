@@ -1,5 +1,5 @@
 import { getCollection } from "astro:content";
-import { chronicleIndexSchema, type Album, type Photo, type Story } from "@/lib/schema";
+import type { Album, Photo, Story } from "@/lib/schema";
 
 type Chronicle = { photos: Photo[]; albums: Album[]; stories: Story[] };
 
@@ -19,23 +19,19 @@ function chronicle(): Promise<Chronicle> {
 }
 
 async function load(): Promise<Chronicle> {
-  const [photoEntries, albumEntries, storyEntries] = await Promise.all([
-    getCollection("photos"),
-    getCollection("albums"),
-    getCollection("stories"),
-  ]);
-  // Collection order is not guaranteed, so sort here; this also re-runs the cross-reference
-  // checks of the index schema (unknown album or story, unknown photo, cover not in album).
-  const index = chronicleIndexSchema.parse({
-    version: 2,
-    photos: photoEntries.map((entry) => entry.data),
-    albums: albumEntries.map((entry) => entry.data),
-    stories: storyEntries.map((entry) => entry.data),
-  });
+  // The collection schema has validated the index, cross-references included.
+  const [entry] = await getCollection("chronicle");
+  if (!entry) {
+    throw new Error(
+      'The photo index is missing or unreadable (see the content log above). Run "pnpm pipeline".',
+    );
+  }
+  // Collection order is not guaranteed, so sort here.
+  const { photos, albums, stories } = entry.data;
   return {
-    photos: [...index.photos].sort(compareByTakenAtDesc),
-    albums: [...index.albums].sort(newestFirst),
-    stories: [...index.stories].sort(newestFirst),
+    photos: [...photos].sort(compareByTakenAtDesc),
+    albums: [...albums].sort(newestFirst),
+    stories: [...stories].sort(newestFirst),
   };
 }
 

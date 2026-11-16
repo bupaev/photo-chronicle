@@ -95,7 +95,7 @@ const collectionFields = {
   coverId: z.string().min(1),
 };
 
-export const albumSchema = z.object({
+const albumSchema = z.object({
   ...collectionFields,
   type: z.enum(["event", "place"]),
   /** Sanitised HTML of the markdown body: paragraphs with inline formatting. */
@@ -131,7 +131,7 @@ const storyBlockSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const storySchema = z.object({
+const storySchema = z.object({
   ...collectionFields,
   blocks: z.array(storyBlockSchema),
 });

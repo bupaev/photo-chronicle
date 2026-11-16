@@ -2,44 +2,30 @@ import { existsSync } from "node:fs";
 import { relative } from "node:path";
 import { defineCollection } from "astro:content";
 import { file } from "astro/loaders";
-import { z } from "zod";
 import { chronicleIndexPath } from "@/lib/build/chronicle-paths";
-import { albumSchema, photoSchema, storySchema } from "@/lib/schema";
+import { chronicleIndexSchema } from "@/lib/schema";
 
 const indexPath = chronicleIndexPath();
 if (!existsSync(indexPath)) {
   throw new Error(`Photo index not found at ${indexPath}. Run "pnpm pipeline" first.`);
 }
 
-const rawIndexSchema = z.object({
-  version: z.literal(2),
-  photos: z.array(z.record(z.string(), z.unknown())),
-  albums: z.array(z.record(z.string(), z.unknown())),
-  stories: z.array(z.record(z.string(), z.unknown())),
-});
-
 /**
- * Astro's `file()` loader logs and swallows parser errors, so the parser only checks the
- * file's shape. Each entry is validated by the collection `schema` (which fails the build),
- * and `src/lib/build/chronicle.ts` validates the whole index, cross-references included.
+ * The whole index is one entry: it is parsed once and validated once, by the collection `schema`
+ * (every field and every cross-reference), and a failure there fails the build. Astro's `file()`
+ * loader logs and swallows errors of its parser, so the parser only wraps the parsed JSON; a
+ * file that cannot be read leaves the collection empty, which `src/lib/build/chronicle.ts`
+ * reports. The loader watches the file, so `astro dev` reloads when the pipeline rewrites it.
  */
-function parseIndex(text: string) {
-  return rawIndexSchema.parse(JSON.parse(text));
-}
+const INDEX_ENTRY_ID = "index";
 
 const loaderPath = relative(process.cwd(), indexPath);
 
 export const collections = {
-  photos: defineCollection({
-    loader: file(loaderPath, { parser: (text) => parseIndex(text).photos }),
-    schema: photoSchema,
-  }),
-  albums: defineCollection({
-    loader: file(loaderPath, { parser: (text) => parseIndex(text).albums }),
-    schema: albumSchema,
-  }),
-  stories: defineCollection({
-    loader: file(loaderPath, { parser: (text) => parseIndex(text).stories }),
-    schema: storySchema,
+  chronicle: defineCollection({
+    loader: file(loaderPath, {
+      parser: (text) => ({ [INDEX_ENTRY_ID]: JSON.parse(text) }),
+    }),
+    schema: chronicleIndexSchema,
   }),
 };
