@@ -34,8 +34,7 @@ const { variant, showGridControls = true } = Astro.props;
     class="toggle toggle--theme"
     type="button"
     data-theme-toggle
-    aria-pressed="false"
-    aria-label={en.controls.theme}
+    aria-label={en.controls.themeIsLight}
   >
     <span class="theme-icon">
       <Icon name="sun" class="theme-icon-light" />
@@ -96,10 +95,11 @@ const { variant, showGridControls = true } = Astro.props;
     grid-area: 1 / 1;
   }
 
+  // Light is the state without JavaScript; the boot script sets the attribute otherwise.
   :global([data-color-scheme="dark"] .theme-icon-light),
   :global([data-color-scheme="dark"]) .theme-word-light,
-  :global([data-color-scheme="light"] .theme-icon-dark),
-  :global([data-color-scheme="light"]) .theme-word-dark {
+  :global(:root:not([data-color-scheme="dark"]) .theme-icon-dark),
+  :global(:root:not([data-color-scheme="dark"]) .theme-word-dark) {
     display: none;
   }
 </style>

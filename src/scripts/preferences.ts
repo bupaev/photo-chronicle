@@ -7,6 +7,7 @@ import {
   THEME_COOKIE_MAX_AGE,
   type PreferenceName,
 } from "@/lib/preferences-config";
+import { en } from "@/i18n/en";
 import { sizesFor } from "@/lib/timeline/sizes";
 
 /**
@@ -78,7 +79,11 @@ function syncControls(): void {
     }
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")) {
-    button.setAttribute("aria-pressed", String(getTheme() === "dark"));
+    // Not a pressed button: the visible word is the current theme and the name says what a press does.
+    button.setAttribute(
+      "aria-label",
+      getTheme() === "dark" ? en.controls.themeIsDark : en.controls.themeIsLight,
+    );
   }
   const scale = getPreference("gridScale");
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
