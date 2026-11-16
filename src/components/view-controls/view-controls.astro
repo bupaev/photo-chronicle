@@ -51,6 +51,12 @@ const { variant, showGridControls = true, showDateGrouping = false } = Astro.pro
       <span class="theme-word-dark">{en.controls.themeDark}</span>
     </span>
   </button>
+  {variant === "rail" && (
+    <button class="toggle toggle--shortcuts" type="button" data-shortcuts-trigger>
+      <Icon name="keyboard" />
+      <span class="rail-label">{en.controls.shortcuts}</span>
+    </button>
+  )}
 </div>
 
 <script>
@@ -91,6 +97,17 @@ const { variant, showGridControls = true, showDateGrouping = false } = Astro.pro
 
   :global([data-date-grouping="off"]) .toggle--grouping .rail-label {
     opacity: 0.65;
+  }
+
+  // Opens a dialog for keyboard users: nothing without JavaScript or without a fine pointer.
+  :global(html:not([data-theme-setting])) .toggle--shortcuts {
+    display: none;
+  }
+
+  @media (hover: none) {
+    .toggle--shortcuts {
+      display: none;
+    }
   }
 
   .theme-icon {

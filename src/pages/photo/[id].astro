@@ -118,6 +118,15 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
       />
 
       <div class="bar" data-photo-controls>
+        <button
+          class="icon-btn shortcuts"
+          type="button"
+          data-shortcuts-trigger
+          title={en.photo.shortcuts}
+          aria-label={en.photo.shortcuts}
+        >
+          <Icon name="keyboard" />
+        </button>
         <a
           class="icon-btn prev"
           href={previous ? photoHref(previous.id) : undefined}
@@ -264,7 +273,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     }
 
     @include mixins.tablet {
-      max-width: calc(100% - 2 * #{$edge} - 3 * 48px - 140px);
+      max-width: calc(100% - 2 * #{$edge} - 4 * 48px - 140px);
     }
   }
 
@@ -450,6 +459,23 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     display: contents;
   }
 
+  // Leftmost of the top-right group, for keyboard users only: not on touch, not on mobile.
+  .shortcuts {
+    @include mixins.tablet {
+      position: absolute;
+      top: 10px;
+      right: calc(#{$edge} + 144px);
+    }
+
+    @include mixins.mobile {
+      display: none;
+    }
+
+    @media (hover: none) {
+      display: none;
+    }
+  }
+
   // Zoom sits to the left of copy on tablet and desktop; touch zooms with gestures.
   .zoom {
     @include mixins.tablet {
@@ -489,8 +515,13 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     @include mixins.tablet {
       position: absolute;
       top: 10px;
-      right: calc(#{$edge} + 144px);
+      right: calc(#{$edge} + 192px);
       line-height: 44px;
+
+      // The shortcuts button is not there on touch.
+      @media (hover: none) {
+        right: calc(#{$edge} + 144px);
+      }
     }
 
     @include mixins.mobile {
@@ -514,6 +545,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
   :global(html:not([data-info-panel])) {
     .info,
     .zoom,
+    .shortcuts,
     .copy {
       display: none;
     }

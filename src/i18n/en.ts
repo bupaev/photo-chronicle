@@ -30,6 +30,8 @@ export const en = {
     themeSystem: "System",
     themeLight: "Light",
     themeDark: "Dark",
+    /** Rail button that opens the keyboard-shortcuts dialog. */
+    shortcuts: "Shortcuts",
   },
   settings: {
     title: "Settings",
@@ -268,6 +270,7 @@ export const en = {
     copyFailed: "Could not copy",
     info: "Photo info",
     zoom: "Zoom",
+    shortcuts: "Keyboard shortcuts (?)",
     previous: "Previous photo",
     next: "Next photo",
     nearby: "Nearby photos",
