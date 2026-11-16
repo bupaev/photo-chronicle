@@ -8,12 +8,14 @@ import {
   formatExposure,
   formatLocation,
   formatPixelSize,
+  locationParts,
   osmUrl,
   resolveTitle,
 } from "@/lib/photo/format";
 import type { PhotoCollection } from "@/lib/collection/format";
 import { mapHref } from "@/lib/map/config";
-import { tagSearchHref } from "@/lib/search/query";
+import { facetSearchHref, tagSearchHref } from "@/lib/search/query";
+import { cameraLabel } from "@/lib/search/records";
 import type { Photo } from "@/lib/schema";
 
 type Props = {
@@ -25,6 +27,8 @@ const { photo, collection } = Astro.props;
 const labels = en.photo.labels;
 
 const place = formatLocation(photo.location);
+const placeParts = locationParts(photo.location);
+const cameraFilter = cameraLabel(photo.camera);
 const coordinates = photo.gps ? formatCoordinates(photo.gps) : "";
 const hasLocation = place !== "" || photo.gps !== undefined;
 const camera = formatCamera(photo.camera);
@@ -74,7 +78,16 @@ const exposure = formatExposure(photo.exposure);
       {hasLocation && (
         <div class="fact">
           <dt>{labels.location}</dt>
-          {place !== "" && <dd>{place}</dd>}
+          {place !== "" && (
+            <dd>
+              {placeParts.map(({ text, facet }, index) => (
+                <>
+                  {index > 0 && ", "}
+                  {facet ? <a href={facetSearchHref(facet, text)}>{text}</a> : text}
+                </>
+              ))}
+            </dd>
+          )}
           {coordinates !== "" && <dd>{coordinates}</dd>}
           {photo.gps && (
             <dd>
@@ -101,13 +114,21 @@ const exposure = formatExposure(photo.exposure);
       {camera !== "" && (
         <div class="fact">
           <dt>{labels.camera}</dt>
-          <dd>{camera}</dd>
+          <dd>
+            {cameraFilter !== "" ? (
+              <a href={facetSearchHref("camera", cameraFilter)}>{camera}</a>
+            ) : (
+              camera
+            )}
+          </dd>
         </div>
       )}
       {photo.lens && (
         <div class="fact">
           <dt>{labels.lens}</dt>
-          <dd>{photo.lens}</dd>
+          <dd>
+            <a href={facetSearchHref("lens", photo.lens)}>{photo.lens}</a>
+          </dd>
         </div>
       )}
       {exposure !== "" && (

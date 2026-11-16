@@ -10,6 +10,7 @@ import {
   formatPixelSize,
   formatShutter,
   formatTags,
+  locationParts,
   osmUrl,
   resolveTitle,
 } from "./format";
@@ -112,6 +113,23 @@ describe("place", () => {
     expect(formatLocation({ country: "Germany" })).toBe("Germany");
     expect(formatLocation({})).toBe("");
     expect(formatLocation(undefined)).toBe("");
+  });
+
+  it("marks the city and the country as searchable location parts", () => {
+    expect(
+      locationParts({ sublocation: "Tiergarten", city: "Berlin", country: "Germany" }),
+    ).toEqual([
+      { text: "Tiergarten", facet: null },
+      { text: "Berlin", facet: "city" },
+      { text: "Germany", facet: "country" },
+    ]);
+    expect(
+      locationParts({ city: "Berlin", state: "Berlin", country: "Germany" }),
+    ).toEqual([
+      { text: "Berlin", facet: "city" },
+      { text: "Germany", facet: "country" },
+    ]);
+    expect(locationParts(undefined)).toEqual([]);
   });
 
   it("builds the OpenStreetMap link", () => {

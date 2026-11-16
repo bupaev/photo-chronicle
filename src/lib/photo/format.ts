@@ -85,6 +85,25 @@ export function formatLocation(location: Photo["location"]): string {
   return parts.filter((part, index) => part !== parts[index - 1]).join(", ");
 }
 
+/** One part of the location line; `facet` is set where the part is a searchable city or country. */
+export type LocationPart = { text: string; facet: "city" | "country" | null };
+
+/**
+ * The parts `formatLocation` joins, with the city and the country marked so that the photo
+ * page can link them to the results page. A part equal to the previous one is dropped.
+ */
+export function locationParts(location: Photo["location"]): LocationPart[] {
+  if (!location) return [];
+  const candidates: LocationPart[] = [
+    { text: location.sublocation ?? "", facet: null },
+    { text: location.city ?? "", facet: "city" },
+    { text: location.state ?? "", facet: null },
+    { text: location.country ?? "", facet: "country" },
+  ];
+  const parts = candidates.filter((part) => part.text.trim() !== "");
+  return parts.filter((part, index) => part.text !== parts[index - 1]?.text);
+}
+
 /** OpenStreetMap link centred on the photo at zoom 16 with a marker. */
 export function osmUrl(gps: NonNullable<Photo["gps"]>): string {
   return `https://www.openstreetmap.org/?mlat=${gps.lat}&mlon=${gps.lon}#map=16/${gps.lat}/${gps.lon}`;
