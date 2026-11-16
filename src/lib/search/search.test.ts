@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Photo } from "@/lib/schema";
-import { countTags, filterEntries } from "./match";
+import { filterEntries } from "./match";
 import { normalizeText, queryWords, tagKey } from "./normalize";
 import {
   EMPTY_QUERY,
@@ -301,17 +301,5 @@ describe("filtering", () => {
   it("combines every kind of filter with AND", () => {
     expect(ids("berlin", ["evening"], { year: 2026, city: "Berlin" })).toEqual(["a"]);
     expect(ids("", ["bar"], { year: 2025 })).toEqual([]);
-  });
-});
-
-describe("countTags", () => {
-  it("counts per photo, merges case, sorts by count then name", () => {
-    expect(
-      countTags([["Bar", "evening"], ["bar", "bar"], ["Cafe"], ["evening"], ["bar"]]),
-    ).toEqual([
-      { key: "bar", label: "Bar", count: 3 },
-      { key: "evening", label: "evening", count: 2 },
-      { key: "cafe", label: "Cafe", count: 1 },
-    ]);
   });
 });

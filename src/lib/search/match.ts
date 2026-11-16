@@ -53,21 +53,3 @@ export function filterEntries(
   const wanted = prepare(query);
   return entries.filter((entry) => matches(entry, wanted));
 }
-
-export type TagCount = { key: string; label: string; count: number };
-
-/** Every tag with its photo count: most used first, then alphabetical. */
-export function countTags(photoTags: readonly (readonly string[])[]): TagCount[] {
-  const counts = new Map<string, TagCount>();
-  for (const tags of photoTags) {
-    for (const key of new Set(tags.map(tagKey))) {
-      const label = tags.find((tag) => tagKey(tag) === key) ?? key;
-      const existing = counts.get(key);
-      if (existing) existing.count += 1;
-      else counts.set(key, { key, label, count: 1 });
-    }
-  }
-  return [...counts.values()].sort(
-    (a, b) => b.count - a.count || a.label.localeCompare(b.label),
-  );
-}

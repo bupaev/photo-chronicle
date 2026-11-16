@@ -72,15 +72,11 @@ export const en = {
   },
   search: {
     title: "Search",
-    description: "Find photos by words and tags.",
-    inputLabel: "Search photos",
-    inputPlaceholder: "Title, place, album, file name",
-    tags: "Tags",
-    /** `{tag}` is the tag, `{count}` the number of photos that have it. */
-    tagLabel: "{tag}, {count} photos",
+    description: "Find photos by words, tags, places, dates and cameras.",
     loading: "Loading photos",
     failed: "Could not load the photos. Reload the page to try again.",
-    noScript: "Search needs JavaScript. Browse the timeline instead.",
+    noScript:
+      "The search needs JavaScript. Browse the timeline instead, or open a tag from a photo's info panel.",
     empty: "No photos match. Try fewer words or tags.",
     /** `{count}` is the number of matching photos. */
     resultsOne: "1 photo found",
@@ -91,11 +87,12 @@ export const en = {
     results: "Results",
     /** Fixed bar on the results page. */
     barLabel: "Current search",
-    refine: "Search",
-    refineLabel: "Change the search",
+    refine: "Refine",
     clearAll: "Clear all",
     /** `{label}` is the chip text, e.g. "Tag: evening". */
     removeChip: "Remove filter: {label}",
+    shortcutApple: "⌘K",
+    shortcutOther: "Ctrl K",
     /** `{shortcut}` is the key combination, e.g. "Ctrl K". */
     prompt: "Press {shortcut} to search by words, tags, places, dates and cameras.",
     promptTouch: "Tap Search to look up words, tags, places, dates and cameras.",

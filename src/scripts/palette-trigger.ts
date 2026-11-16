@@ -36,7 +36,10 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key !== "/" || event.metaKey || event.ctrlKey) return;
-  if (isEditable(event.target) || document.documentElement.hasAttribute("data-palette-open")) {
+  if (
+    isEditable(event.target) ||
+    document.documentElement.hasAttribute("data-palette-open")
+  ) {
     return;
   }
   event.preventDefault();

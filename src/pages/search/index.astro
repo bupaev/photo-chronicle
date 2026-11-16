@@ -1,12 +1,8 @@
 ---
 import AppLayout from "@/layouts/app-layout.astro";
+import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
-import { fill } from "@/i18n/format";
-import { getPhotos } from "@/lib/chronicle";
-import { countTags } from "@/lib/search/match";
 import "@/styles/timeline.scss";
-
-const tags = countTags((await getPhotos()).map((photo) => photo.tags));
 ---
 
 <AppLayout
@@ -20,40 +16,17 @@ const tags = countTags((await getPhotos()).map((photo) => photo.tags));
       <p class="notice">{en.search.noScript}</p>
     </noscript>
     <div class="search" id="search-ui" hidden>
-      <form class="form" role="search" id="search-form">
-        <label class="visually-hidden" for="search-input">
-          {en.search.inputLabel}
-        </label>
-        <input
-          class="input"
-          id="search-input"
-          type="search"
-          name="q"
-          autocomplete="off"
-          placeholder={en.search.inputPlaceholder}
-        />
-      </form>
-      {tags.length > 0 && (
-        <div class="tags" role="group" aria-label={en.search.tags} id="search-tags">
-          {tags.map((tag) => (
-            <button
-              class="chip"
-              type="button"
-              aria-pressed="false"
-              data-tag={tag.key}
-              aria-label={fill(en.search.tagLabel, {
-                tag: tag.label,
-                count: String(tag.count),
-              })}
-            >
-              <span>{tag.label}</span>
-              <span class="count" aria-hidden="true">
-                {tag.count}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div class="bar" role="group" aria-label={en.search.barLabel}>
+        <ul class="chips" id="search-chips"></ul>
+        <button class="clear" type="button" id="search-clear" hidden>
+          {en.search.clearAll}
+        </button>
+        <a class="refine" href="/search/" data-palette-open>
+          <Icon name="search" />
+          <span>{en.search.refine}</span>
+        </a>
+      </div>
+      <p class="prompt" id="search-prompt" hidden></p>
       <p class="status" id="search-status" role="status" aria-live="polite">
         {en.search.loading}
       </p>
@@ -71,6 +44,8 @@ const tags = countTags((await getPhotos()).map((photo) => photo.tags));
 </script>
 
 <style lang="scss">
+  @use "../../styles/mixins";
+
   .notice {
     margin: 0;
     font-size: var(--text-body-large);
@@ -78,69 +53,121 @@ const tags = countTags((await getPhotos()).map((photo) => photo.tags));
 
   .search {
     display: grid;
-    gap: 16px;
+    gap: 12px;
   }
 
   .search[hidden] {
     display: none;
   }
 
-  .input {
-    width: 100%;
-    max-width: 640px;
-    min-height: 48px;
-    padding: 8px 16px;
-    font: inherit;
-    font-size: var(--text-body-large);
-    color: var(--color-text);
-    appearance: none;
-    background: transparent;
-    border: 0;
-    border-bottom: 2px solid var(--color-text);
-    border-radius: 0;
+  // The current search stays in view while the results scroll under it.
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    gap: 8px 12px;
+    align-items: center;
+    padding-block: 10px;
+    background: var(--color-background);
+    border-bottom: 1px solid var(--shell-border);
 
-    &::placeholder {
-      color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    @include mixins.until(769px) {
+      padding-inline: var(--content-padding);
+      margin-inline: calc(var(--content-padding) * -1);
     }
   }
 
-  .tags {
+  .chips {
     display: flex;
+    flex: 1;
     flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    list-style: none;
   }
 
-  .chip {
+  .chips :global(.chip) {
     display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 8px 0 14px;
+    font: inherit;
+    font-size: var(--text-body-small);
+    color: var(--color-text);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+    border: 1px solid var(--shell-border);
+    border-radius: 6px;
+  }
+
+  .chips :global(.chip:hover) {
+    background: color-mix(in srgb, var(--color-text) 14%, transparent);
+  }
+
+  .chips :global(.chip-label) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chips :global(.chip .icon) {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    opacity: 0.7;
+  }
+
+  .clear,
+  .refine {
+    display: inline-flex;
+    flex: none;
     gap: 8px;
     align-items: center;
     min-height: 44px;
-    padding: 4px 14px;
+    padding: 0 14px;
     font-family: var(--font-accent);
     font-size: 1rem;
     font-weight: var(--font-weight-semibold);
     color: var(--color-text);
     text-transform: uppercase;
     letter-spacing: 0.06em;
+    text-decoration: none;
     cursor: pointer;
     background: none;
-    border: 1px solid var(--shell-border);
-    transform: skewX(-15deg);
+    border: 0;
+  }
 
-    > span {
-      transform: skewX(15deg);
-    }
+  .clear {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 
-    &[aria-pressed="true"] {
-      color: var(--ink-on-accent);
-      background: var(--color-accent);
-      border-color: var(--color-accent);
+  .clear[hidden] {
+    display: none;
+  }
+
+  .refine {
+    color: var(--ink-on-accent);
+    background: var(--color-accent);
+
+    :global(.icon) {
+      width: 20px;
+      height: 20px;
     }
   }
 
-  .count {
-    font-size: 0.8rem;
-    opacity: 0.65;
+  .prompt {
+    margin: 0;
+    font-size: var(--text-body-large);
+  }
+
+  .prompt[hidden] {
+    display: none;
   }
 
   .status {

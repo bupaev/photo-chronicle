@@ -103,7 +103,9 @@ function showMessage(text: string, retry: boolean): void {
 function render(keep?: string): void {
   if (!list || !status) return;
   const groups = groupsNow();
-  rows = new Map(groups.flatMap((group) => group.items.map((row) => [row.id, row] as const)));
+  rows = new Map(
+    groups.flatMap((group) => group.items.map((row) => [row.id, row] as const)),
+  );
   list.innerHTML = renderGroups(groups);
   if (loadState === "loading") {
     showMessage(en.palette.loading, false);
@@ -128,9 +130,15 @@ function loadData(): Promise<void> {
   if (loadRequest) return loadRequest;
   loadState = "loading";
   render();
-  loadRequest = Promise.all([fetchJson("/data/search.json"), fetchJson("/data/palette.json")])
+  loadRequest = Promise.all([
+    fetchJson("/data/search.json"),
+    fetchJson("/data/palette.json"),
+  ])
     .then(([search, collections]) => {
-      data = { entries: decodeRecords(search), collections: decodeCollections(collections) };
+      data = {
+        entries: decodeRecords(search),
+        collections: decodeCollections(collections),
+      };
       loadState = "ready";
     })
     .catch(() => {
@@ -253,7 +261,9 @@ function prepare(): void {
   if (command) Reflect.set(command, "query", "");
   if (input) input.value = "";
   expanded = new Set();
-  base = location.pathname.startsWith("/search") ? parseQuery(location.search) : EMPTY_QUERY;
+  base = location.pathname.startsWith("/search")
+    ? parseQuery(location.search)
+    : EMPTY_QUERY;
   followViewport();
   render();
   if (!data) void loadData();
@@ -262,7 +272,8 @@ function prepare(): void {
 /** Escape, the backdrop and choosing a row close the dialog; the page is live again. */
 function onOpenChange(event: Event): void {
   if (!(event instanceof CustomEvent)) return;
-  if (event.detail?.value === false) document.documentElement.removeAttribute(OPEN_ATTRIBUTE);
+  if (event.detail?.value === false)
+    document.documentElement.removeAttribute(OPEN_ATTRIBUTE);
 }
 
 if (dialog && command && input && list) {

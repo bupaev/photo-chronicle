@@ -1,4 +1,8 @@
 import { isGridScale, type GridScale } from "@/lib/preferences-config";
+import { iconPaths } from "@/components/icon/icon-paths";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { queryChips, removeChip } from "@/lib/search/chips";
 import { filterEntries } from "@/lib/search/match";
 import {
   EMPTY_QUERY,
@@ -8,21 +12,19 @@ import {
 } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { PAGE_SIZE, resultsSummary } from "@/lib/search/results";
-import { en } from "@/i18n/en";
-import { renderItem } from "@/lib/timeline/markup";
+import { escapeHtml, renderItem } from "@/lib/timeline/markup";
 import { getPreference } from "@/scripts/preferences";
 
 /**
- * The search page: the state lives in the URL (`?q=...&tags=a,b`), `/data/search.json` is
- * fetched once and filtered in the browser, results use the timeline's item markup.
+ * The results page: the search lives in the URL (`?q=…&tags=…&year=…`), the palette changes it,
+ * the fixed bar shows it as removable chips. `/data/search.json` is fetched once and filtered
+ * in the browser; results use the timeline's item markup.
  */
 
-const DEBOUNCE_MS = 150;
-
 const ui = document.getElementById("search-ui");
-const form = document.getElementById("search-form");
-const input = document.getElementById("search-input");
-const tagGroup = document.getElementById("search-tags");
+const chipList = document.getElementById("search-chips");
+const clearAll = document.getElementById("search-clear");
+const prompt = document.getElementById("search-prompt");
 const status = document.getElementById("search-status");
 const results = document.getElementById("search-results");
 const more = document.getElementById("search-more");
@@ -32,29 +34,46 @@ function currentScale(): GridScale {
   return isGridScale(scale) ? scale : "medium";
 }
 
+const CLOSE_ICON =
+  `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" ` +
+  `stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ` +
+  `aria-hidden="true" focusable="false">${iconPaths.close}</svg>`;
+
+function shortcutText(): string {
+  if (matchMedia("(hover: none)").matches) return en.search.promptTouch;
+  const apple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+  return fill(en.search.prompt, {
+    shortcut: apple ? en.search.shortcutApple : en.search.shortcutOther,
+  });
+}
+
 function start(
   ui: HTMLElement,
-  input: HTMLInputElement,
+  chipList: HTMLElement,
+  clearAll: HTMLElement,
+  prompt: HTMLElement,
   status: HTMLElement,
   results: HTMLElement,
   more: HTMLElement,
 ): void {
-  const chips = [
-    ...(tagGroup?.querySelectorAll<HTMLButtonElement>("button[data-tag]") ?? []),
-  ];
   let entries: SearchEntry[] | undefined;
   let query: SearchQuery = EMPTY_QUERY;
   let matched: SearchEntry[] = [];
   let shown = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function showChips(): void {
-    for (const chip of chips) {
-      chip.setAttribute(
-        "aria-pressed",
-        String(query.tags.includes(chip.dataset["tag"] ?? "")),
-      );
-    }
+  function renderBar(): void {
+    const chips = queryChips(query);
+    chipList.innerHTML = chips
+      .map(
+        (chip) =>
+          `<li><button class="chip" type="button" data-chip="${escapeHtml(chip.key)}" ` +
+          `aria-label="${escapeHtml(fill(en.search.removeChip, { label: chip.label }))}">` +
+          `<span class="chip-label">${escapeHtml(chip.label)}</span>${CLOSE_ICON}</button></li>`,
+      )
+      .join("");
+    clearAll.hidden = chips.length === 0;
+    prompt.hidden = chips.length > 0;
+    prompt.textContent = chips.length === 0 ? shortcutText() : "";
   }
 
   function renderBatch(): string {
@@ -77,50 +96,41 @@ function start(
     summarise();
   }
 
-  function apply(next: SearchQuery, updateInput: boolean): void {
+  function apply(next: SearchQuery): void {
     query = next;
-    if (updateInput) input.value = next.text;
-    showChips();
+    renderBar();
     run();
   }
 
-  function writeUrl(): void {
-    const url = `${location.pathname}${serializeQuery(query)}${location.hash}`;
-    history.replaceState(history.state, "", url);
+  /** A change made on this page (a chip): it gets its own history entry. */
+  function change(next: SearchQuery): void {
+    const url = `${location.pathname}${serializeQuery(next)}${location.hash}`;
+    history.pushState(history.state, "", url);
+    apply(next);
   }
 
-  input.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      query = { ...query, text: input.value };
-      run();
-      writeUrl();
-    }, DEBOUNCE_MS);
+  chipList.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const key = event.target.closest<HTMLElement>("[data-chip]")?.dataset["chip"];
+    if (key === undefined) return;
+    change(removeChip(query, key));
+    document.querySelector<HTMLElement>(".refine")?.focus();
   });
 
-  form?.addEventListener("submit", (event) => event.preventDefault());
-
-  for (const chip of chips) {
-    chip.addEventListener("click", () => {
-      const key = chip.dataset["tag"] ?? "";
-      const tags = query.tags.includes(key)
-        ? query.tags.filter((tag) => tag !== key)
-        : [...query.tags, key];
-      apply({ ...query, text: input.value, tags }, false);
-      writeUrl();
-    });
-  }
+  clearAll.addEventListener("click", () => {
+    change(EMPTY_QUERY);
+    document.querySelector<HTMLElement>(".refine")?.focus();
+  });
 
   more.addEventListener("click", () => {
     results.querySelector(".tl-grid")?.insertAdjacentHTML("beforeend", renderBatch());
     summarise();
   });
 
-  window.addEventListener("popstate", () => apply(parseQuery(location.search), true));
+  window.addEventListener("popstate", () => apply(parseQuery(location.search)));
 
   query = parseQuery(location.search);
-  input.value = query.text;
-  showChips();
+  renderBar();
   ui.hidden = false;
 
   fetch("/data/search.json")
@@ -137,6 +147,6 @@ function start(
     });
 }
 
-if (ui && input instanceof HTMLInputElement && status && results && more) {
-  start(ui, input, status, results, more);
+if (ui && chipList && clearAll && prompt && status && results && more) {
+  start(ui, chipList, clearAll, prompt, status, results, more);
 }
