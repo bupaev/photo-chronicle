@@ -1,11 +1,10 @@
 ---
-import { photoAlt } from "@/lib/photo/format";
 import { photoJpeg, photoSrcset, photoZoomVariant } from "@/lib/photo/image";
 import { placeholderDataUrl } from "@/lib/build/placeholder";
 import { photoSizes } from "@/lib/photo/sizes";
 import { warmTarget } from "@/lib/photo/strip";
 import type { Photo } from "@/lib/schema";
-import { photoToItem } from "@/lib/grid/from-photo";
+import { photoAlt, photoToItem } from "@/lib/grid/from-photo";
 
 type Props = {
   photo: Photo;
