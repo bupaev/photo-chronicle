@@ -80,8 +80,10 @@ const description =
     position: relative;
     height: 75dvh;
     min-height: 360px;
+    container-type: size;
     overflow: hidden;
     background-color: var(--bg);
+    isolation: isolate;
 
     img {
       display: block;
@@ -95,31 +97,47 @@ const description =
     }
   }
 
-  // Pinstriped, semi-transparent band over the upper part of the photo keeps the text readable.
+  // The heading sits at the top of the photo. A pinstriped veil in the page colour lies over
+  // the photo behind it and fades out downwards, so the text stays readable without a box.
   .band {
-    --band-bg: rgb(255 255 255 / 72%);
+    --band-bg: rgb(255 255 255 / 82%);
     --band-stripe: rgb(0 0 0 / 5%);
 
     position: absolute;
-    inset: 12% 0 auto;
-    padding-block: 20px 24px;
-    background-color: var(--band-bg);
-    background-image: repeating-linear-gradient(
-      105deg,
-      var(--band-stripe) 0,
-      var(--band-stripe) 10px,
-      transparent 10px,
-      transparent 13px
-    );
+    inset: 0 0 auto;
+    z-index: 1;
+    padding-block: 40px 24px;
+
+    &::before {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: -1;
+      height: 62dvh;
+      max-height: 85cqh;
+      pointer-events: none;
+      content: "";
+      background-color: var(--band-bg);
+      background-image: repeating-linear-gradient(
+        105deg,
+        var(--band-stripe) 0,
+        var(--band-stripe) 10px,
+        transparent 10px,
+        transparent 13px
+      );
+      mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 85%) 30%, transparent 100%);
+    }
 
     @include mixins.mobile {
-      inset-block-start: 8%;
-      padding-block: 14px 16px;
+      padding-block: 20px 16px;
+
+      &::before {
+        height: 48dvh;
+      }
     }
   }
 
   :global([data-color-scheme="dark"]) .band {
-    --band-bg: rgb(18 30 43 / 68%);
+    --band-bg: rgb(18 30 43 / 80%);
     --band-stripe: rgb(255 255 255 / 6%);
   }
 
