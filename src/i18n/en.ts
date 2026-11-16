@@ -12,6 +12,7 @@ export const en = {
     timeline: "Timeline",
     albums: "Albums",
     stories: "Stories",
+    map: "Map",
     search: "Search",
     settings: "Settings",
   },
@@ -54,6 +55,20 @@ export const en = {
     empty: "There are no stories yet.",
     pageTitle: "{title} — Photo Chronicle",
     descriptionFallback: "A photo story from {date}",
+  },
+  map: {
+    title: "Map",
+    description: "Photos on the map, placed by their coordinates.",
+    mapLabel: "Map of photos",
+    empty: "No photo has coordinates yet.",
+    noScript: "The map needs JavaScript. Browse the timeline instead.",
+    failed: "Could not load the photos for the map. Reload the page to try again.",
+    /** `{alt}` is the photo description. */
+    markerPhoto: "Open photo: {alt}",
+    /** `{count}` photos, `{alt}` is the description of the newest one. */
+    markerCluster: "{count} photos, newest: {alt}",
+    /** Popup heading for photos that zooming cannot separate. */
+    popupTitle: "{count} photos here",
   },
   search: {
     title: "Search",
@@ -105,6 +120,7 @@ export const en = {
       exposure: "Exposure",
     },
     openInMap: "Open in OpenStreetMap",
+    showOnMap: "Show on map",
     opensInNewTab: "(opens in a new tab)",
   },
 } as const;

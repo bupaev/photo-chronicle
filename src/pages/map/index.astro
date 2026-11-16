@@ -1,0 +1,46 @@
+---
+import AppLayout from "@/layouts/app-layout.astro";
+import { en } from "@/i18n/en";
+import { getPhotos } from "@/lib/chronicle";
+
+const hasPhotos = (await getPhotos()).some((photo) => photo.gps !== undefined);
+---
+
+<AppLayout
+  current="map"
+  title={`${en.map.title} — ${en.siteName}`}
+  description={en.map.description}
+  showGridControls={false}
+>
+  <h1 class="visually-hidden">{en.map.title}</h1>
+  {hasPhotos ? (
+    <>
+      <noscript>
+        <p class="notice">{en.map.noScript}</p>
+      </noscript>
+      <div class="map" id="map" role="region" aria-label={en.map.mapLabel} hidden />
+      <p class="notice" id="map-error" role="alert" hidden>
+        {en.map.failed}
+      </p>
+    </>
+  ) : (
+    <p class="notice">{en.map.empty}</p>
+  )}
+</AppLayout>
+
+{hasPhotos && <script>
+  import "@/scripts/map";
+</script>}
+
+<style lang="scss">
+  .notice {
+    padding: 24px var(--content-padding);
+    margin: 0;
+    font-size: var(--text-body-large);
+  }
+
+  .map[hidden],
+  .notice[hidden] {
+    display: none;
+  }
+</style>

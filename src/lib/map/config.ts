@@ -16,3 +16,8 @@ export const CLUSTER_CELL = 64;
 export const PHOTO_ZOOM = 17;
 /** Most thumbnails listed in the popup of a cluster that cannot be split further. */
 export const POPUP_LIMIT = 12;
+
+/** Link to the map centred on one photo. */
+export function mapHref(photoId: string): string {
+  return `/map/?photo=${encodeURIComponent(photoId)}`;
+}

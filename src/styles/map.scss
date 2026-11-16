@@ -1,0 +1,140 @@
+// The map fills the content area: full height next to the rail, above the bottom bar on mobile.
+// Leaflet's own stylesheet is imported by src/scripts/map.ts; this file sets sizes and makes the
+// controls and the popup follow the theme tokens. Specificity is raised with `.map` because
+// Leaflet's CSS is not layered.
+
+.map {
+  position: relative;
+  z-index: 0; // contains Leaflet's panes (z-index up to 1000) below the rail and bottom bar
+  height: calc(100dvh - var(--bottom-bar-height));
+  overflow: hidden;
+  font-family: var(--font-main);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--color-text) 10%, var(--color-background));
+
+  .leaflet-bar {
+    border: 1px solid var(--shell-border);
+    box-shadow: none;
+
+    a,
+    a:hover {
+      color: var(--color-text);
+      background-color: var(--color-background);
+      border-bottom-color: var(--shell-border);
+    }
+
+    a:hover {
+      background-color: color-mix(in srgb, var(--color-text) 8%, var(--color-background));
+    }
+
+    a.leaflet-disabled {
+      color: color-mix(in srgb, var(--color-text) 40%, transparent);
+    }
+  }
+
+  .leaflet-control-attribution {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-background) 80%, transparent);
+
+    a {
+      color: var(--color-text);
+      text-decoration: underline;
+    }
+  }
+
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    color: var(--color-text);
+    background: var(--color-background);
+    border-radius: 0;
+    box-shadow: 0 1px 6px rgb(0 0 0 / 35%);
+  }
+
+  .leaflet-popup-content {
+    margin: 12px;
+    font-size: var(--text-body-small);
+  }
+
+  .leaflet-container a.leaflet-popup-close-button {
+    color: var(--color-text);
+  }
+}
+
+// Photo markers: a square thumbnail with a border in the page colour and an optional count.
+.map-marker {
+  background: none;
+  border: 0;
+
+  &:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .map-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background-color: var(--bg);
+    border: 2px solid var(--color-background);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .map-count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 22px;
+    padding: 0 5px;
+    font-family: var(--font-accent);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-bold);
+    line-height: 22px;
+    color: var(--ink-on-accent);
+    text-align: center;
+    background: var(--color-accent);
+    border: 2px solid var(--color-background);
+    border-radius: 11px;
+  }
+
+  &.is-highlighted .map-thumb {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+}
+
+.map-popup-title {
+  margin: 0 0 8px;
+  font-family: var(--font-accent);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.map-popup-list {
+  display: grid;
+  grid-template-columns: repeat(4, 56px);
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  a {
+    display: block;
+    width: 56px;
+    height: 56px;
+    background-color: var(--bg);
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}

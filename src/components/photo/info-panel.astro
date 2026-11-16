@@ -12,6 +12,7 @@ import {
   resolveTitle,
 } from "@/lib/photo/format";
 import type { PhotoCollection } from "@/lib/collection/format";
+import { mapHref } from "@/lib/map/config";
 import { tagSearchHref } from "@/lib/search/query";
 import type { Photo } from "@/lib/schema";
 
@@ -81,6 +82,11 @@ const exposure = formatExposure(photo.exposure);
                 {en.photo.openInMap}
                 <span class="visually-hidden"> {en.photo.opensInNewTab}</span>
               </a>
+            </dd>
+          )}
+          {photo.gps && (
+            <dd>
+              <a href={mapHref(photo.id)}>{en.photo.showOnMap}</a>
             </dd>
           )}
         </div>
