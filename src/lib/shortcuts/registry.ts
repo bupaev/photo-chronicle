@@ -330,7 +330,7 @@ export function isDispatchedId(id: string): id is DispatchedId {
   return allShortcuts().some((shortcut) => shortcut.id === id && shortcut.handled === "dispatcher");
 }
 
-function shortcutById(id: ShortcutId): Shortcut {
+export function shortcutById(id: ShortcutId): Shortcut {
   const shortcut = allShortcuts().find((entry) => entry.id === id);
   if (!shortcut) throw new Error(`Unknown shortcut ${id}`);
   return shortcut;

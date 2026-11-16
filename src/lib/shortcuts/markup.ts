@@ -65,6 +65,12 @@ export function ariaKeyShortcuts(shortcut: Shortcut, apple: boolean): string {
     .join(" ");
 }
 
+/** What a shortcut's first key combination looks like as text: `S`, `?`, `⌘K`, `Ctrl K`. */
+export function shortcutText(shortcut: Shortcut, apple: boolean): string {
+  const tokens = shortcut.keys[0] ?? [];
+  return tokens.map((token) => keyCap(token, apple).label).join(apple ? "" : " ");
+}
+
 function combination(tokens: readonly string[], apple: boolean): string {
   return tokens
     .map((token) => {

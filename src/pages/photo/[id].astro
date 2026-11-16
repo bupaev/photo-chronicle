@@ -18,6 +18,8 @@ import { formatDate } from "@/lib/dates";
 import { photoAlt, photoToItem } from "@/lib/grid/from-photo";
 import { photoHref } from "@/lib/photo/href";
 import type { PhotoCollection } from "@/lib/collection/href";
+import { ariaKeyShortcuts, shortcutText } from "@/lib/shortcuts/markup";
+import { shortcutById } from "@/lib/shortcuts/registry";
 
 export const getStaticPaths = (async () => {
   const [photos, albums, stories] = await Promise.all([
@@ -57,6 +59,12 @@ const description =
     : fill(en.photo.descriptionFallbackWithPlace, { date, place }));
 const jpeg = photoJpeg(photo);
 const canonical = new URL(photoHref(photo.id), Astro.site).toString();
+const settingsLabel = fill(en.photo.settings, {
+  key: shortcutText(shortcutById("settings"), false),
+});
+const shortcutsLabel = fill(en.photo.shortcuts, {
+  key: shortcutText(shortcutById("help"), false),
+});
 ---
 
 <BaseLayout
@@ -104,8 +112,8 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
           class="icon-btn settings"
           type="button"
           data-overlay-trigger="settings"
-          title={en.photo.settings}
-          aria-label={en.photo.settings}
+          title={settingsLabel}
+          aria-label={settingsLabel}
         >
           <Icon name="settings" />
         </button>
@@ -140,8 +148,8 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
           class="icon-btn shortcuts"
           type="button"
           data-overlay-trigger="shortcuts"
-          title={en.photo.shortcuts}
-          aria-label={en.photo.shortcuts}
+          title={shortcutsLabel}
+          aria-label={shortcutsLabel}
         >
           <Icon name="keyboard" />
         </button>
@@ -170,7 +178,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
           type="button"
           data-zoom-toggle
           aria-pressed="false"
-          aria-keyshortcuts="z"
+          aria-keyshortcuts={ariaKeyShortcuts(shortcutById("zoom-toggle"), false)}
           aria-label={en.photo.zoom}
         >
           <Icon name="zoomIn" />

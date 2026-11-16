@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
-import { ariaKeyShortcuts, keyCap, renderShortcuts } from "./markup";
+import { ariaKeyShortcuts, keyCap, renderShortcuts, shortcutText } from "./markup";
 import {
   NAMED_KEYS,
   orderGroups,
   shortcutGroups,
+  shortcutById,
   shortcutKey,
   shortcutToggling,
   type PageKind,
@@ -134,5 +135,14 @@ describe("overlay shortcuts", () => {
       .flatMap((group) => [...group.shortcuts])
       .find((shortcut) => shortcut.id === "grid-step");
     expect(wheel && ariaKeyShortcuts(wheel, true)).toBe("");
+  });
+});
+
+describe("shortcut text", () => {
+  it("writes the first combination as it appears on the keys", () => {
+    expect(shortcutText(shortcutById("search"), true)).toBe("⌘K");
+    expect(shortcutText(shortcutById("search"), false)).toBe("Ctrl K");
+    expect(shortcutText(shortcutById("settings"), false)).toBe("S");
+    expect(shortcutText(shortcutById("help"), false)).toBe("?");
   });
 });

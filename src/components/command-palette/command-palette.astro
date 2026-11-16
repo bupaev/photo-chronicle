@@ -1,6 +1,7 @@
 ---
 import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
+import { keyCap } from "@/lib/shortcuts/markup";
 ---
 
 <ui-dialog class="palette" data-palette>
@@ -25,7 +26,7 @@ import { en } from "@/i18n/en";
         <ui-dialog-close class="palette-close">
           <button type="button" aria-label={en.palette.close}>
             <span class="palette-key" aria-hidden="true">
-              {en.palette.escape}
+              {keyCap("esc", false).label.toUpperCase()}
             </span>
             <Icon name="close" class="palette-x" />
           </button>

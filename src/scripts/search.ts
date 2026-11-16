@@ -14,7 +14,9 @@ import {
 } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { PAGE_SIZE, resultsSummary } from "@/lib/search/results";
+import { shortcutText as keysText } from "@/lib/shortcuts/markup";
 import { isApplePlatform } from "@/lib/shortcuts/platform";
+import { shortcutById } from "@/lib/shortcuts/registry";
 import { renderItem } from "@/lib/grid/markup";
 import { fetchJson } from "@/scripts/fetch-json";
 import { getPreference } from "@/scripts/preferences";
@@ -44,7 +46,7 @@ const CLOSE_ICON = svgIcon("close", 16, { class: "icon" });
 function shortcutText(): string {
   if (matchMedia("(hover: none)").matches) return en.search.promptTouch;
   return fill(en.search.prompt, {
-    shortcut: isApplePlatform() ? en.search.shortcutApple : en.search.shortcutOther,
+    shortcut: keysText(shortcutById("search"), isApplePlatform()),
   });
 }
 

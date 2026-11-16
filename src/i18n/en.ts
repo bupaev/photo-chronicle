@@ -108,8 +108,6 @@ export const en = {
     clearAll: "Clear all",
     /** `{label}` is the chip text, e.g. "Tag: evening". */
     removeChip: "Remove filter: {label}",
-    shortcutApple: "⌘K",
-    shortcutOther: "Ctrl K",
     /** `{shortcut}` is the key combination, e.g. "Ctrl K". */
     prompt: "Press {shortcut} to search by words, tags, places, dates and cameras.",
     promptTouch: "Tap Search to look up words, tags, places, dates and cameras.",
@@ -130,7 +128,6 @@ export const en = {
     dialogTitle: "Search",
     inputLabel: "Search photos, places, tags and more",
     placeholder: "Search photos, places, tags …",
-    escape: "ESC",
     close: "Close search",
     loading: "Loading",
     failed: "Could not load the search data.",
@@ -296,8 +293,9 @@ export const en = {
     info: "Photo info",
     zoomExit: "Leave the zoom",
     zoom: "Zoom",
-    shortcuts: "Keyboard shortcuts (?)",
-    settings: "Settings (S)",
+    /** `{key}` is the shortcut, from the registry. */
+    shortcuts: "Keyboard shortcuts ({key})",
+    settings: "Settings ({key})",
     previous: "Previous photo",
     next: "Next photo",
     nearby: "Nearby photos",

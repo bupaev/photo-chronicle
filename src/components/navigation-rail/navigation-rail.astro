@@ -3,6 +3,8 @@ import Icon from "@/components/icon/icon.astro";
 import RailTip from "./rail-tip.astro";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
+import { ariaKeyShortcuts } from "@/lib/shortcuts/markup";
+import { shortcutById } from "@/lib/shortcuts/registry";
 
 type Props = {
   current?: NavSection | undefined;
@@ -62,7 +64,7 @@ const { current } = Astro.props;
         type="button"
         data-rail-toggle
         aria-label={en.nav.collapseRail}
-        aria-keyshortcuts="["
+        aria-keyshortcuts={ariaKeyShortcuts(shortcutById("rail"), false)}
       >
         <Icon name="chevronLeft" class="rail-toggle-collapse" />
         <Icon name="chevronRight" class="rail-toggle-expand" />
