@@ -1,3 +1,4 @@
+import { cameraLabel, fileName } from "@/lib/photo/format";
 import type { Photo } from "@/lib/schema";
 import { photoToItem } from "@/lib/grid/from-photo";
 import type { TimelineItem } from "@/lib/grid/item";
@@ -35,15 +36,6 @@ export type SearchEntry = {
   lens: string;
 };
 
-/** The camera as shown to visitors: the model (`ILCE-7CM2`), else the make. */
-export function cameraLabel(camera: Photo["camera"]): string {
-  return camera?.model ?? camera?.make ?? "";
-}
-
-function fileBaseName(file: string): string {
-  return file.split("/").at(-1) ?? file;
-}
-
 /**
  * Everything free text matches against: title, description, tags, album or story title,
  * location parts and file name, normalised and joined with spaces.
@@ -60,7 +52,7 @@ export function searchText(photo: Photo, collectionTitle: string | undefined): s
       location?.city,
       location?.state,
       location?.country,
-      fileBaseName(photo.file),
+      fileName(photo.file),
     ]
       .filter((part) => part !== undefined)
       .join(" "),

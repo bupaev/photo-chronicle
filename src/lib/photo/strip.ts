@@ -6,9 +6,10 @@ import {
   avifLongEdges,
   variantSize,
 } from "@/lib/media";
-import { escapeHtml, photoHref } from "@/lib/grid/markup";
 import { aspectRatio, resolveAlt, type TimelineItem } from "@/lib/grid/item";
 import { photoSizes } from "./sizes";
+import { escapeHtml } from "@/lib/html";
+import { photoHref } from "@/lib/photo/href";
 
 /**
  * Filmstrip and image warming from the compact `TimelineItem`, so the server (timeline order) and

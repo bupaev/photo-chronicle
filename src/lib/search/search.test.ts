@@ -12,13 +12,8 @@ import {
   tagSearchHref,
   type SearchQuery,
 } from "./query";
-import {
-  cameraLabel,
-  decodeRecord,
-  decodeRecords,
-  searchText,
-  toSearchRecord,
-} from "./records";
+import { decodeRecord, decodeRecords, searchText, toSearchRecord } from "./records";
+import { cameraLabel } from "@/lib/photo/format";
 
 const q = (partial: Partial<SearchQuery>): SearchQuery => ({
   ...EMPTY_QUERY,

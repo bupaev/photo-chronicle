@@ -117,6 +117,11 @@ export function formatCamera(camera: Photo["camera"]): string {
   return [make, model].filter((part) => part !== undefined).join(" ");
 }
 
+/** The camera as shown to visitors: the model (`ILCE-7CM2`), else the make. */
+export function cameraLabel(camera: Photo["camera"]): string {
+  return camera?.model ?? camera?.make ?? "";
+}
+
 /** File name only, without the folders of the content root. */
 export function fileName(file: string): string {
   return file.split("/").at(-1) ?? file;

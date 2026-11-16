@@ -15,8 +15,9 @@ import {
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { PAGE_SIZE, resultsSummary } from "@/lib/search/results";
 import { isApplePlatform } from "@/lib/shortcuts/platform";
-import { escapeHtml, renderItem } from "@/lib/grid/markup";
+import { renderItem } from "@/lib/grid/markup";
 import { getPreference } from "@/scripts/preferences";
+import { escapeHtml } from "@/lib/html";
 
 /**
  * The results page: the search lives in the URL (`?q=…&tags=…&year=…`), the palette changes it,

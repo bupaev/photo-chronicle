@@ -5,8 +5,9 @@ import { getPhotos } from "@/lib/build/chronicle";
 import { photoToItem } from "@/lib/grid/from-photo";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { buildManifest } from "@/lib/timeline/manifest";
-import { renderItem, renderMonth } from "@/lib/grid/markup";
+import { renderItem } from "@/lib/grid/markup";
 import "@/styles/timeline.scss";
+import { renderMonth } from "@/lib/timeline/markup";
 
 /** Photos rendered into the HTML; the rest is fetched by year as the visitor scrolls. */
 const INITIAL_COUNT = 60;

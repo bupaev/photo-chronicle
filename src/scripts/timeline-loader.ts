@@ -3,10 +3,11 @@ import { parseGapIndex } from "@/lib/grid/gap";
 import { AT_PARAMETER, yearsToFetch } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
-import { renderItem, renderMonth } from "@/lib/grid/markup";
+import { renderItem } from "@/lib/grid/markup";
 import type { TimelineItem } from "@/lib/grid/item";
 import { decodeYear } from "@/lib/grid/tuples";
 import { getPreference } from "@/scripts/preferences";
+import { renderMonth } from "@/lib/timeline/markup";
 
 /**
  * Appends the rest of the timeline: when the sentinel comes within ~1500 px of the viewport it

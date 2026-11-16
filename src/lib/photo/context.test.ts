@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { storyPhotoOrder } from "@/lib/collection/story-order";
 import type { StoryBlock } from "@/lib/schema";
-import { photoHref } from "@/lib/grid/markup";
 import {
   backHref,
   backLabel,
@@ -16,6 +15,7 @@ import {
 import { decodeContextFile, toContextFile } from "./context-data";
 import { extendTrail, parseTrail, stepsBack } from "./trail";
 import { photoPageSrcset, renderStripItems, stripMetrics, stripThumbnail } from "./strip";
+import { photoHref } from "@/lib/photo/href";
 
 const item = (id: string, width = 6000, height = 4000) => ({
   id,

@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  blockCaptionParts,
-  cardSizes,
-  collectionHref,
-  formatHeading,
-  plainText,
-  storyPhotoSizes,
-  truncate,
-} from "./format";
 import { collectionOf } from "./membership";
+import { collectionHref } from "@/lib/collection/href";
+import { blockCaptionParts, formatHeading } from "@/lib/collection/headings";
+import { cardSizes, storyPhotoSizes } from "@/lib/collection/sizes";
 
 describe("formatHeading", () => {
   it("joins title, place and date and skips a missing place", () => {
@@ -56,17 +50,6 @@ describe("blockCaptionParts", () => {
       }),
     ).toEqual({ time: "14:31", coordinates: "52.5208° N, 13.4094° E" });
     expect(blockCaptionParts({ takenAt: "2026-09-10T08:05:00" }).coordinates).toBe("");
-  });
-});
-
-describe("plainText and truncate", () => {
-  it("strips tags and decodes the entities the renderer writes", () => {
-    expect(plainText("<p>A <strong>b</strong> &amp; c</p>\n<p>d</p>")).toBe("A b & c d");
-  });
-
-  it("cuts at a word boundary", () => {
-    expect(truncate("one two three", 100)).toBe("one two three");
-    expect(truncate("one two three", 9)).toBe("one two…");
   });
 });
 

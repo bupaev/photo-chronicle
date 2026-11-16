@@ -1,13 +1,14 @@
 ---
 import { largeImage } from "@/lib/collection/cover";
-import { blockCaptionParts, storyPhotoSizes } from "@/lib/collection/format";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { mapHref } from "@/lib/map/config";
 import { timelineAtHref } from "@/lib/timeline/locate";
 import type { Photo, StoryBlock } from "@/lib/schema";
 import { contextQuery } from "@/lib/photo/context";
-import { photoHref } from "@/lib/grid/markup";
+import { photoHref } from "@/lib/photo/href";
+import { blockCaptionParts } from "@/lib/collection/headings";
+import { storyPhotoSizes } from "@/lib/collection/sizes";
 
 type Props = {
   /** Photo links carry it, so the photo page steps through the story's photos. */

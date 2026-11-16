@@ -1,6 +1,7 @@
 import type { Album, Photo, Story } from "@/lib/schema";
 import { cardImage, type ImageAttributes } from "./cover";
-import { collectionHref, formatHeading, type CollectionKind } from "./format";
+import { collectionHref, type CollectionKind } from "@/lib/collection/href";
+import { formatHeading } from "@/lib/collection/headings";
 
 export type Card = {
   href: string;

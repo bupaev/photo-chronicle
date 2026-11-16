@@ -13,9 +13,10 @@ import {
   TILE_LAYER,
 } from "@/lib/map/config";
 import { decodeMapRecords, type MapPoint } from "@/lib/map/records";
-import { escapeHtml, photoHref } from "@/lib/grid/markup";
 import { resolveAlt } from "@/lib/grid/item";
 import "@/styles/map.scss";
+import { escapeHtml } from "@/lib/html";
+import { photoHref } from "@/lib/photo/href";
 
 /**
  * The map page: fetches `/data/map.json`, shows photos as thumbnail markers and re-clusters them

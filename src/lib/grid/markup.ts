@@ -1,6 +1,7 @@
 import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media";
 import type { GridScale } from "@/lib/preferences-config";
-import { formatMonth } from "@/lib/dates";
+import { escapeHtml } from "@/lib/html";
+import { photoHref } from "@/lib/photo/href";
 import { aspectRatio, resolveAlt, type TimelineItem } from "./item";
 import { sizesFor, type RailMode } from "./sizes";
 
@@ -8,18 +9,6 @@ import { sizesFor, type RailMode } from "./sizes";
  * The only place that writes timeline markup. The Astro page inserts the result with `set:html`
  * and the client loader appends it, so server and client items are identical.
  */
-
-const ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
-}
 
 type ItemOptions = {
   /** Scale used for `sizes`; the build always uses the default, the client the current one. */
@@ -35,11 +24,6 @@ type ItemOptions = {
   /** Appended to the photo link so that the photo page knows where it was opened from. */
   contextQuery?: string;
 };
-
-/** The canonical photo URL; `contextQuery` (`?in=album:…`, see `lib/photo/context.ts`) is optional. */
-export function photoHref(id: string, contextQuery = ""): string {
-  return `/photo/${encodeURIComponent(id)}/${contextQuery}`;
-}
 
 /** `srcset` of the 400/800/1600 variants with their real pixel widths. */
 export function srcsetFor(item: TimelineItem, base: string): string {
@@ -84,14 +68,4 @@ export function renderItem(item: TimelineItem, options: ItemOptions = {}): strin
 /** A justified grid of rendered items; used by every month and by the album page. */
 export function renderGrid(itemsHtml: string): string {
   return `<div class="tl-grid">${itemsHtml}</div>`;
-}
-
-/** One month: a heading (hidden when grouping is off) and its grid. */
-export function renderMonth(key: string, itemsHtml: string): string {
-  return (
-    `<section class="tl-month" data-month="${escapeHtml(key)}">` +
-    `<h2 class="tl-heading">${escapeHtml(formatMonth(key))}</h2>` +
-    renderGrid(itemsHtml) +
-    `</section>`
-  );
 }

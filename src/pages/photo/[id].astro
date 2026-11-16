@@ -9,7 +9,6 @@ import { fill } from "@/i18n/format";
 import BaseLayout from "@/layouts/base-layout.astro";
 import { getAlbums, getPhotos, getStories } from "@/lib/build/chronicle";
 import { collectionOf } from "@/lib/collection/membership";
-import type { PhotoCollection } from "@/lib/collection/format";
 import { formatLocation, photoAlt, resolveTitle } from "@/lib/photo/format";
 import { photoJpeg } from "@/lib/photo/image";
 import { neighboursAt } from "@/lib/photo/neighbours";
@@ -17,7 +16,8 @@ import { STRIP_RADIUS } from "@/lib/photo/strip";
 import type { Photo } from "@/lib/schema";
 import { formatDate } from "@/lib/dates";
 import { photoToItem } from "@/lib/grid/from-photo";
-import { photoHref } from "@/lib/grid/markup";
+import { photoHref } from "@/lib/photo/href";
+import type { PhotoCollection } from "@/lib/collection/href";
 
 export const getStaticPaths = (async () => {
   const [photos, albums, stories] = await Promise.all([

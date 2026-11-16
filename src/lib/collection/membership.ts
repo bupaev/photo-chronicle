@@ -1,5 +1,5 @@
 import type { Photo } from "@/lib/schema";
-import { collectionHref, type PhotoCollection } from "./format";
+import { collectionHref, type PhotoCollection } from "@/lib/collection/href";
 
 /** The public album or story a photo belongs to, if any. */
 export function collectionOf(

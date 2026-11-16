@@ -20,8 +20,8 @@ import { filterEntries } from "@/lib/search/match";
 import { parseQuery } from "@/lib/search/query";
 import { decodeRecords } from "@/lib/search/records";
 import type { TimelineItem } from "@/lib/grid/item";
-import { photoHref } from "@/lib/grid/markup";
 import { setWarmTargets } from "@/scripts/photo/warm";
+import { photoHref } from "@/lib/photo/href";
 
 /**
  * Photo page navigation in context. The page is static and only knows the timeline neighbours; when

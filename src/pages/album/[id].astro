@@ -4,7 +4,6 @@ import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import AppLayout from "@/layouts/app-layout.astro";
 import { getAlbums, getPhotos } from "@/lib/build/chronicle";
-import { formatHeading, plainText, truncate } from "@/lib/collection/format";
 import { contextQuery } from "@/lib/photo/context";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Album, Photo } from "@/lib/schema";
@@ -13,6 +12,9 @@ import { photoAlt } from "@/lib/photo/format";
 import { formatDate } from "@/lib/dates";
 import { renderGrid, renderItem } from "@/lib/grid/markup";
 import "@/styles/timeline.scss";
+import { plainText } from "@/lib/html";
+import { truncate } from "@/lib/text";
+import { formatHeading } from "@/lib/collection/headings";
 
 export const getStaticPaths = (async () => {
   const [albums, photos] = await Promise.all([getAlbums(), getPhotos()]);

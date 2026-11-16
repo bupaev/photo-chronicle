@@ -1,6 +1,7 @@
 ---
 import { en } from "@/i18n/en";
 import {
+  cameraLabel,
   fileName,
   formatCamera,
   formatCoordinates,
@@ -12,11 +13,10 @@ import {
   osmUrl,
   resolveTitle,
 } from "@/lib/photo/format";
-import type { PhotoCollection } from "@/lib/collection/format";
 import { mapHref } from "@/lib/map/config";
 import { facetSearchHref, tagSearchHref } from "@/lib/search/query";
-import { cameraLabel } from "@/lib/search/records";
 import type { Photo } from "@/lib/schema";
+import type { PhotoCollection } from "@/lib/collection/href";
 
 type Props = {
   photo: Photo;

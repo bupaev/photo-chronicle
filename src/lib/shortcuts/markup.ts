@@ -1,5 +1,4 @@
 import { en } from "@/i18n/en";
-import { escapeHtml } from "@/lib/grid/markup";
 import {
   NAMED_KEYS,
   orderGroups,
@@ -8,6 +7,7 @@ import {
   type Shortcut,
   type ShortcutGroup,
 } from "./registry";
+import { escapeHtml } from "@/lib/html";
 
 /** The shortcuts dialog's list markup; the registry decides what is in it. */
 

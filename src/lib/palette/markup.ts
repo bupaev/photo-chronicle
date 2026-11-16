@@ -1,8 +1,8 @@
 import { iconPaths, type IconName } from "@/lib/icons";
 import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media";
-import { escapeHtml } from "@/lib/grid/markup";
 import type { PaletteGroup, PaletteItem } from "./items";
 import { rowName } from "./items";
+import { escapeHtml } from "@/lib/html";
 
 /** The palette's list markup. Like the timeline's, this is the only place that writes it. */
 

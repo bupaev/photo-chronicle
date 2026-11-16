@@ -1,7 +1,6 @@
 import type { IconName } from "@/lib/icons";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
-import { collectionHref } from "@/lib/collection/format";
 import { contextQuery, searchContext } from "@/lib/photo/context";
 import type { GridScale } from "@/lib/preferences-config";
 import type { ThemeSetting } from "@/lib/theme";
@@ -12,12 +11,13 @@ import { searchHref, type FacetKey, type SearchQuery } from "@/lib/search/query"
 import type { SearchEntry } from "@/lib/search/records";
 import { formatDate, formatMonth } from "@/lib/dates";
 import type { TimelineItem } from "@/lib/grid/item";
-import { photoHref } from "@/lib/grid/markup";
 import type { PaletteCollection, PaletteCollections } from "./collections";
 import { buildFacets, type FacetCount } from "./facets";
 import { rankItems } from "./rank";
 import type { Recent } from "./recents";
 import { shortcutKey } from "@/lib/shortcuts/registry";
+import { photoHref } from "@/lib/photo/href";
+import { collectionHref } from "@/lib/collection/href";
 
 /** Rows a group shows before "Show all"; photos have their own limit. */
 export const GROUP_LIMIT = 6;

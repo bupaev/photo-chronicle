@@ -6,9 +6,9 @@ import { fill } from "@/i18n/format";
 import AppLayout from "@/layouts/app-layout.astro";
 import { getPhotos, getStories } from "@/lib/build/chronicle";
 import { largeImage } from "@/lib/collection/cover";
-import { formatHeading } from "@/lib/collection/format";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Photo, Story } from "@/lib/schema";
+import { formatHeading } from "@/lib/collection/headings";
 
 export const getStaticPaths = (async () => {
   const [stories, photos] = await Promise.all([getStories(), getPhotos()]);
