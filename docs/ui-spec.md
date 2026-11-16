@@ -39,7 +39,7 @@ position alone.
 - Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 400, 1.25 rem,
   sentence case. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
   edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
-  movement. The mobile bottom bar uses the same plate with the solid edge on top.
+  movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
 hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens a sheet with the view controls.
@@ -201,9 +201,11 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
 
 ## Story (`/story/<id>/`)
 
-- **Cover**: full-bleed to the right of the rail, 75 dvh (60 dvh on mobile), `object-fit: cover`.
+- **Cover**: spans the whole window width, with the rail lying over it; 75 dvh (60 dvh on mobile), `object-fit: cover`.
   The heading `Title / Place / date` (2.5 rem) and the subtitle sit at its top edge over a
-  pinstriped veil in the page colour that fades out downwards (no box).
+  pinstriped veil in the page colour that fades out downwards (no box). Where scroll-driven
+  animations are supported, the heading and veil stay pinned to the top of the window and fade
+  to transparent over the first 50 dvh of scrolling; elsewhere they scroll with the cover.
 - **Body**: column of at most 1360 px, 64 px between blocks. *Prose* blocks (max 900 px) use the
   site's content typography (body 1.1 rem). A *layout* block is rows of photos and an optional
   text column; cell widths are the percentages from the index, 16 px gap, row centred, text

@@ -53,7 +53,7 @@ const description =
       <img
         src={hero.src}
         srcset={hero.srcset}
-        sizes="(max-width: 768px) 100vw, (max-width: 1215px) calc(100vw - 80px), calc(100vw - 168px)"
+        sizes="100vw"
         width={hero.width}
         height={hero.height}
         alt={hero.alt}
@@ -76,10 +76,12 @@ const description =
 <style lang="scss">
   @use "../../styles/mixins";
 
+  // The cover spans the whole window; the navigation rail (no background of its own) lies over it.
   .hero {
     position: relative;
     height: 75dvh;
     min-height: 360px;
+    margin-left: calc(-1 * var(--rail-width));
     container-type: size;
     overflow: hidden;
     background-color: var(--bg);
@@ -107,6 +109,18 @@ const description =
     inset: 0 0 auto;
     z-index: 1;
     padding-block: 40px 24px;
+    padding-left: var(--rail-width);
+
+    // Where scroll-driven animations exist, the heading and its veil stay pinned to the top of
+    // the window and fade out as the page scrolls (as on paulbu.com, without blur or scale).
+    @supports (animation-timeline: scroll()) {
+      position: fixed;
+      z-index: 5;
+      pointer-events: none;
+      animation: band-fade linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 50dvh;
+    }
 
     &::before {
       position: absolute;
@@ -139,6 +153,12 @@ const description =
   :global([data-color-scheme="dark"]) .band {
     --band-bg: rgb(18 30 43 / 80%);
     --band-stripe: rgb(255 255 255 / 6%);
+  }
+
+  @keyframes band-fade {
+    to {
+      opacity: 0;
+    }
   }
 
   .band-inner {
