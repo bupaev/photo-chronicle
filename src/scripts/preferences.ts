@@ -5,8 +5,16 @@ import {
   THEME_COOKIE,
   THEME_COOKIE_DOMAIN,
   THEME_COOKIE_MAX_AGE,
+  THEME_SETTING_ATTRIBUTE,
   type PreferenceName,
 } from "@/lib/preferences-config";
+import {
+  nextTheme,
+  resolveTheme,
+  themeFromCookie,
+  type Theme,
+  type ThemeSetting,
+} from "@/lib/theme";
 import { en } from "@/i18n/en";
 import { photoSizes } from "@/lib/photo/sizes";
 import { sizesFor } from "@/lib/timeline/sizes";
@@ -29,8 +37,6 @@ function isToggleName(value: unknown): value is ToggleName {
   return typeof value === "string" && value in TOGGLES;
 }
 
-export type Theme = "light" | "dark";
-
 const root = document.documentElement;
 
 function isPreferenceName(value: unknown): value is PreferenceName {
@@ -43,22 +49,48 @@ export function getPreference(name: PreferenceName): string {
   return definition.values.find((value) => value === current) ?? definition.fallback;
 }
 
+/** The look: `light` or `dark`. */
 export function getTheme(): Theme {
   return root.getAttribute(THEME_ATTRIBUTE) === "dark" ? "dark" : "light";
 }
 
-function themeCookie(theme: Theme): string {
-  const host = location.hostname;
-  const shared = host === "paulbu.com" || host.endsWith(THEME_COOKIE_DOMAIN);
-  const domain = shared ? `; domain=${THEME_COOKIE_DOMAIN}` : "";
-  return `${THEME_COOKIE}=${theme}; max-age=${THEME_COOKIE_MAX_AGE}; path=/; samesite=lax${domain}`;
+/** The setting: `system`, `light` or `dark`. */
+export function getThemeSetting(): ThemeSetting {
+  return themeFromCookie(root.getAttribute(THEME_SETTING_ATTRIBUTE));
 }
 
-export function setTheme(theme: Theme): void {
-  root.setAttribute(THEME_ATTRIBUTE, theme);
-  document.cookie = themeCookie(theme);
+function cookieDomain(): string {
+  const host = location.hostname;
+  const shared = host === "paulbu.com" || host.endsWith(THEME_COOKIE_DOMAIN);
+  return shared ? `; domain=${THEME_COOKIE_DOMAIN}` : "";
+}
+
+/** `system` removes the cookie (it is the absence of a choice), the others store it. */
+function themeCookie(setting: ThemeSetting): string {
+  const attributes = `path=/; samesite=lax${cookieDomain()}`;
+  if (setting === "system") return `${THEME_COOKIE}=; max-age=0; ${attributes}`;
+  return `${THEME_COOKIE}=${setting}; max-age=${THEME_COOKIE_MAX_AGE}; ${attributes}`;
+}
+
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+function applyTheme(setting: ThemeSetting): void {
+  root.setAttribute(THEME_SETTING_ATTRIBUTE, setting);
+  root.setAttribute(THEME_ATTRIBUTE, resolveTheme(setting, systemDark.matches));
+}
+
+export function setTheme(setting: ThemeSetting): void {
+  applyTheme(setting);
+  document.cookie = themeCookie(setting);
   syncControls();
 }
+
+/** With System selected the look follows the device live (the evening switch to dark, say). */
+systemDark.addEventListener("change", () => {
+  if (getThemeSetting() !== "system") return;
+  applyTheme("system");
+  syncControls();
+});
 
 export function setPreference(name: PreferenceName, value: string): void {
   const definition = preferenceDefinitions[name];
@@ -115,11 +147,14 @@ function syncControls(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     "[data-theme-toggle]",
   )) {
-    // Not a pressed button: the visible word is the current theme and the name says what a press does.
-    button.setAttribute(
-      "aria-label",
-      getTheme() === "dark" ? en.controls.themeIsDark : en.controls.themeIsLight,
-    );
+    // Not a pressed button: the visible word is the current setting and the name starts with it
+    // and says what a press does.
+    const names = {
+      system: en.controls.themeIsSystem,
+      light: en.controls.themeIsLight,
+      dark: en.controls.themeIsDark,
+    };
+    button.setAttribute("aria-label", names[getThemeSetting()]);
   }
   const scale = getPreference("gridScale");
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
@@ -141,9 +176,7 @@ function bindControls(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     "[data-theme-toggle]",
   )) {
-    button.addEventListener("click", () =>
-      setTheme(getTheme() === "dark" ? "light" : "dark"),
-    );
+    button.addEventListener("click", () => setTheme(nextTheme(getThemeSetting())));
   }
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
     const name = control.getAttribute("data-pref");

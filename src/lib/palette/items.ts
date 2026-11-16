@@ -4,6 +4,7 @@ import { fill } from "@/i18n/format";
 import { collectionHref } from "@/lib/collection/format";
 import { contextQuery, searchContext } from "@/lib/photo/context";
 import type { GridScale } from "@/lib/preferences-config";
+import type { ThemeSetting } from "@/lib/theme";
 import { describeQuery } from "@/lib/search/chips";
 import { filterEntries } from "@/lib/search/match";
 import { normalizeText, queryWords } from "@/lib/search/normalize";
@@ -38,7 +39,7 @@ export type PaletteGroupId =
 export type PaletteCommand =
   | { type: "expand"; group: PaletteGroupId }
   | { type: "clear-recents" }
-  | { type: "theme"; theme: "light" | "dark" }
+  | { type: "theme"; theme: ThemeSetting }
   | { type: "grid-scale"; scale: GridScale }
   | { type: "date-grouping"; value: "on" | "off" };
 
@@ -70,7 +71,7 @@ export type PaletteGroup = {
 };
 
 export type PaletteSettings = {
-  theme: "light" | "dark";
+  theme: ThemeSetting;
   gridScale: GridScale;
   dateGrouping: "on" | "off";
 };
@@ -193,7 +194,11 @@ function pageRows(): Row[] {
 }
 
 function settingRows(settings: PaletteSettings): Row[] {
-  const dark = settings.theme === "dark";
+  const themes: { theme: ThemeSetting; name: string; icon: IconName }[] = [
+    { theme: "system", name: en.controls.themeSystem, icon: "monitor" },
+    { theme: "light", name: en.controls.themeLight, icon: "sun" },
+    { theme: "dark", name: en.controls.themeDark, icon: "moon" },
+  ];
   const sizes: { scale: GridScale; name: string; icon: IconName }[] = [
     { scale: "small", name: en.controls.scaleSmall, icon: "scaleSmall" },
     { scale: "medium", name: en.controls.scaleMedium, icon: "scaleMedium" },
@@ -201,15 +206,17 @@ function settingRows(settings: PaletteSettings): Row[] {
   ];
   const groupingOn = settings.dateGrouping === "on";
   return [
-    {
+    ...themes.map(({ theme, name, icon }) => ({
       item: item({
-        id: "setting:theme",
-        label: dark ? en.palette.settings.themeToLight : en.palette.settings.themeToDark,
-        icon: dark ? "sun" : "moon",
-        command: { type: "theme", theme: dark ? "light" : "dark" },
+        id: `setting:theme:${theme}`,
+        label: fill(en.palette.settings.theme, { name }),
+        icon,
+        detail: theme === settings.theme ? en.palette.settings.current : "",
+        current: theme === settings.theme,
+        command: { type: "theme" as const, theme },
       }),
       keywords: en.palette.settings.themeKeywords,
-    },
+    })),
     ...sizes.map(({ scale, name, icon }) => ({
       item: item({
         id: `setting:grid:${scale}`,
@@ -437,7 +444,8 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
       { id: "settings", label: names.settings, icon: "settings" },
       settingRows(input.settings),
       words,
-      expanded,
+      // Seven short rows that belong together: never folded behind "Show all".
+      new Set([...expanded, "settings" as const]),
     ),
   ];
 

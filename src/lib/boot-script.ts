@@ -2,6 +2,7 @@ import {
   preferenceDefinitions,
   THEME_ATTRIBUTE,
   THEME_COOKIE,
+  THEME_SETTING_ATTRIBUTE,
 } from "@/lib/preferences-config";
 
 /**
@@ -14,6 +15,7 @@ export function bootScript(): string {
     preferences: Object.values(preferenceDefinitions),
     themeCookie: THEME_COOKIE,
     themeAttribute: THEME_ATTRIBUTE,
+    themeSettingAttribute: THEME_SETTING_ATTRIBUTE,
   });
   return `(function (config) {
   var root = document.documentElement;
@@ -28,10 +30,13 @@ export function bootScript(): string {
   var match = document.cookie.match(
     new RegExp("(?:^|; )" + config.themeCookie + "=([^;]*)")
   );
-  var theme = match ? match[1] : undefined;
-  if (theme !== "light" && theme !== "dark") {
+  var setting = match ? match[1] : "system";
+  if (setting !== "light" && setting !== "dark") setting = "system";
+  var theme = setting;
+  if (setting === "system") {
     theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
   root.setAttribute(config.themeAttribute, theme);
+  root.setAttribute(config.themeSettingAttribute, setting);
 })(${config});`;
 }

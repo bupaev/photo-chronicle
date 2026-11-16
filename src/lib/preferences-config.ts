@@ -38,6 +38,8 @@ export type GridScale = (typeof preferenceDefinitions.gridScale.values)[number];
 
 export const THEME_COOKIE = "color-scheme";
 export const THEME_ATTRIBUTE = "data-color-scheme";
+/** The chosen setting (`system`, `light` or `dark`); `THEME_ATTRIBUTE` holds the resulting look. */
+export const THEME_SETTING_ATTRIBUTE = "data-theme-setting";
 /** Same lifetime as on paulbu.com. */
 export const THEME_COOKIE_MAX_AGE = 21600;
 /** The cookie is shared with the main site on this domain; on other hosts it stays host-only. */

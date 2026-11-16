@@ -38,13 +38,15 @@ const { variant, showGridControls = true, showDateGrouping = false } = Astro.pro
     class="toggle toggle--theme"
     type="button"
     data-theme-toggle
-    aria-label={en.controls.themeIsLight}
+    aria-label={en.controls.themeIsSystem}
   >
     <span class="theme-icon">
+      <Icon name="monitor" class="theme-icon-system" />
       <Icon name="sun" class="theme-icon-light" />
       <Icon name="moon" class="theme-icon-dark" />
     </span>
     <span class="rail-label" aria-hidden="true">
+      <span class="theme-word-system">{en.controls.themeSystem}</span>
       <span class="theme-word-light">{en.controls.themeLight}</span>
       <span class="theme-word-dark">{en.controls.themeDark}</span>
     </span>
@@ -99,11 +101,29 @@ const { variant, showGridControls = true, showDateGrouping = false } = Astro.pro
     grid-area: 1 / 1;
   }
 
-  // Light is the state without JavaScript; the boot script sets the attribute otherwise.
-  :global([data-color-scheme="dark"] .theme-icon-light),
-  :global([data-color-scheme="dark"]) .theme-word-light,
-  :global(:root:not([data-color-scheme="dark"]) .theme-icon-dark),
-  :global(:root:not([data-color-scheme="dark"]) .theme-word-dark) {
+  // The setting is on <html> (boot script); System is also what shows without JavaScript.
+  // The icons come from another component, so these selectors cannot be scoped.
+  :global(.theme-icon-light),
+  :global(.theme-icon-dark),
+  :global(.theme-word-light),
+  :global(.theme-word-dark) {
+    display: none;
+  }
+
+  :global([data-theme-setting="light"] .theme-icon-light),
+  :global([data-theme-setting="dark"] .theme-icon-dark) {
+    display: block;
+  }
+
+  :global([data-theme-setting="light"] .theme-word-light),
+  :global([data-theme-setting="dark"] .theme-word-dark) {
+    display: inline;
+  }
+
+  :global([data-theme-setting="light"] .theme-icon-system),
+  :global([data-theme-setting="light"] .theme-word-system),
+  :global([data-theme-setting="dark"] .theme-icon-system),
+  :global([data-theme-setting="dark"] .theme-word-system) {
     display: none;
   }
 </style>

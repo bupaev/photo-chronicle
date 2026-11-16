@@ -17,7 +17,12 @@ import { addRecent, loadRecents, saveRecents, type Recent } from "@/lib/palette/
 import { isGridScale } from "@/lib/preferences-config";
 import { EMPTY_QUERY, parseQuery, type SearchQuery } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
-import { getPreference, getTheme, setPreference, setTheme } from "@/scripts/preferences";
+import {
+  getPreference,
+  getThemeSetting,
+  setPreference,
+  setTheme,
+} from "@/scripts/preferences";
 
 /**
  * The command palette: a `ui-dialog` around a `ui-command`, loaded the first time it is opened.
@@ -60,7 +65,7 @@ function setOpen(value: boolean): void {
 function currentSettings(): PaletteSettings {
   const scale = getPreference("gridScale");
   return {
-    theme: getTheme(),
+    theme: getThemeSetting(),
     gridScale: isGridScale(scale) ? scale : "medium",
     dateGrouping: getPreference("dateGrouping") === "off" ? "off" : "on",
   };
@@ -187,9 +192,8 @@ function run(commandToRun: PaletteCommand, id: string): void {
       setPreference("dateGrouping", commandToRun.value);
       break;
   }
-  // The row's label changes with the setting; the palette stays open so the change is visible.
-  const label = id.startsWith("setting:theme") ? "setting:theme" : id;
-  render(label);
+  // The current-setting marker moves; the palette stays open so the change is visible.
+  render(id);
 }
 
 function onAction(event: Event): void {

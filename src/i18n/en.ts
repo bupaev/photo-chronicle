@@ -24,8 +24,10 @@ export const en = {
     scaleLarge: "Large",
     dateGrouping: "Group by month",
     dateGroupingShort: "By month",
+    themeIsSystem: "System theme. Switch to light",
     themeIsLight: "Light theme. Switch to dark",
-    themeIsDark: "Dark theme. Switch to light",
+    themeIsDark: "Dark theme. Switch to system",
+    themeSystem: "System",
     themeLight: "Light",
     themeDark: "Dark",
   },
@@ -155,8 +157,8 @@ export const en = {
       search: "All photos",
     },
     settings: {
-      themeToDark: "Switch to dark theme",
-      themeToLight: "Switch to light theme",
+      /** `{name}` is System, Light or Dark. */
+      theme: "Theme: {name}",
       /** `{size}` is Small, Medium or Large. */
       gridScale: "Grid scale: {size}",
       groupingOn: "Turn date grouping on",

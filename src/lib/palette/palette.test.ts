@@ -83,7 +83,7 @@ const input = (over: Partial<PaletteInput> = {}): PaletteInput => ({
   query: "",
   base: EMPTY_QUERY,
   recents: [],
-  settings: { theme: "light", gridScale: "medium", dateGrouping: "on" },
+  settings: { theme: "system", gridScale: "medium", dateGrouping: "on" },
   expanded: new Set<PaletteGroupId>(),
   ...over,
 });
@@ -196,10 +196,15 @@ describe("palette items, empty query", () => {
     const dark = labels("settings", {
       settings: { theme: "dark", gridScale: "large", dateGrouping: "off" },
     });
-    expect(dark).toContain("Switch to light theme");
+    expect(dark).toEqual(
+      expect.arrayContaining(["Theme: System", "Theme: Light", "Theme: Dark"]),
+    );
     expect(dark).toContain("Turn date grouping on");
     const settings = buildPalette(input()).find((group) => group.id === "settings");
-    expect(settings?.items.find((row) => row.current)?.label).toBe("Grid scale: Medium");
+    expect(settings?.items.filter((row) => row.current).map((row) => row.label)).toEqual([
+      "Theme: System",
+      "Grid scale: Medium",
+    ]);
   });
 });
 
@@ -230,7 +235,7 @@ describe("palette items, typing", () => {
   });
 
   it("finds settings by keyword", () => {
-    expect(labels("settings", { query: "dark" })).toEqual(["Switch to dark theme"]);
+    expect(labels("settings", { query: "dark" })).toEqual(["Theme: Dark"]);
   });
 
   it("describes nothing found", () => {

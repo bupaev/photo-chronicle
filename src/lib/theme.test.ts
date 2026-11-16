@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { bootScript } from "./boot-script";
+import { nextTheme, resolveTheme, themeFromCookie } from "./theme";
+
+describe("theme settings", () => {
+  it("cycles System, Light, Dark", () => {
+    expect(nextTheme("system")).toBe("light");
+    expect(nextTheme("light")).toBe("dark");
+    expect(nextTheme("dark")).toBe("system");
+  });
+
+  it("treats a missing or unknown cookie as System", () => {
+    expect(themeFromCookie(undefined)).toBe("system");
+    expect(themeFromCookie(null)).toBe("system");
+    expect(themeFromCookie("blue")).toBe("system");
+    expect(themeFromCookie("light")).toBe("light");
+    expect(themeFromCookie("dark")).toBe("dark");
+  });
+
+  it("resolves System with the preferred scheme and the others as they are", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+    expect(resolveTheme("light", true)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+  });
+});
+
+/** Runs the inline boot script against a fake page and returns the attributes it sets. */
+function boot(cookie: string, prefersDark: boolean): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  new Function("document", "window", "localStorage", bootScript())(
+    {
+      cookie,
+      documentElement: {
+        setAttribute: (name: string, value: string) => (attributes[name] = value),
+      },
+    },
+    { matchMedia: () => ({ matches: prefersDark }) },
+    { getItem: () => null },
+  );
+  return attributes;
+}
+
+describe("boot script", () => {
+  it("applies a stored theme", () => {
+    expect(boot("a=1; color-scheme=dark", false)).toMatchObject({
+      "data-color-scheme": "dark",
+      "data-theme-setting": "dark",
+    });
+    expect(boot("color-scheme=light", true)).toMatchObject({
+      "data-color-scheme": "light",
+      "data-theme-setting": "light",
+    });
+  });
+
+  it("follows the system when there is no cookie", () => {
+    expect(boot("", true)).toMatchObject({
+      "data-color-scheme": "dark",
+      "data-theme-setting": "system",
+    });
+    expect(boot("color-scheme=sepia", false)).toMatchObject({
+      "data-color-scheme": "light",
+      "data-theme-setting": "system",
+    });
+  });
+});
