@@ -46,7 +46,7 @@ describe("month grouping", () => {
   it("formats month and date without shifting the day", () => {
     expect(monthKey("2026-09-10T16:24")).toBe("2026-09");
     expect(formatMonth("2026-09")).toBe("September 2026");
-    expect(formatDate("2026-09-01T00:00")).toBe("September 1, 2026");
+    expect(formatDate("2026-09-01T00:00")).toBe("1 September 2026");
   });
 
   it("counts photos per year for the manifest", () => {
@@ -125,7 +125,7 @@ describe("alt text", () => {
   });
 
   it("falls back to a dated sentence", () => {
-    expect(resolveAlt(portrait)).toBe("Photo taken on September 10, 2026");
+    expect(resolveAlt(portrait)).toBe("Photo taken on 10 September 2026");
   });
 });
 

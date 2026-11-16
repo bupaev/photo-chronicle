@@ -1,5 +1,6 @@
 const monthFormatter = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
-const dateFormatter = new Intl.DateTimeFormat("en", {
+// British English gives the day-first order ("10 September 2026").
+const dateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
   year: "numeric",
