@@ -138,18 +138,58 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
 - Photos use the 400-2560 px variants with `sizes` derived from their width share and link to
   `/photo/<id>/`. The photo page's "Album"/"Story" row links back by title.
 
-## Search (`/search/`)
+## Search: command palette and results (`/search/`)
 
-A text input, below it every tag with its photo count as a toggle chip (`<button aria-pressed>`),
-then a result count in an `aria-live` region and the results in the justified grid (newest
-first, no month headings, same item markup and scale control as the timeline). With nothing
-entered every photo is shown. Tags combine with AND; free text is case- and
-diacritics-insensitive and every word must match the title, description, tags, album or story
-title, location parts or file name. At most 200 results are rendered; "Show more" adds the next
-200. Empty result: one sentence. The state lives in the URL (`?q=bar&tags=bar,evening`, updated
-with `replaceState`, input debounced 150 ms) and is restored on load and on `popstate`. The
-data comes from `/data/search.json`, fetched once. Without JavaScript the page says that search
-needs JavaScript. Tags in the photo page's info panel link to `/search/?tags=<tag>`.
+**Palette.** A modal dialog available on every page (the photo page included). It opens with
+Cmd+K (macOS) or Ctrl+K (other systems), with `/` when focus is not in an editable field, and
+from the Search item of the rail / bottom bar and the search button next to Back on the photo
+page (plain links to `/search/` without JavaScript). It closes with Esc (the first Esc clears
+a typed query, the next closes), a backdrop click, the close button (touch and narrow
+screens) or by choosing a row. Focus goes to the input and returns to the previous element;
+the page behind is inert and does not scroll; the photo page's own keys (arrows, Esc, `i`) do
+not act while it is open.
+
+Layout: desktop, a centred panel (max 640 px, 12 vh from the top, at most 640 px or 80 vh tall), small radius, dimmed and blurred backdrop; mobile, a full-width sheet from
+the top that follows the visual viewport (so the on-screen keyboard does not cover the
+list), rows at least 44 px. A large borderless input with an "ESC" chip (hidden on touch,
+where a close button takes its place); below it a scrolling list of groups, each with a small
+uppercase muted heading and icon, rows in uppercase Dosis with a muted count ("× 12") at the
+right, the active row with a soft grey fill and an accent marker on its left edge. Photo rows
+have a 40 px thumbnail, the title (or date) and the date. Reduced motion removes the fade.
+
+Groups, in order (empty groups are omitted): **Photos** (only while typing: up to 8 matches
+by title, description, tags, album or story title, place and file name, prefix matches first,
+then "See all N photos for “…”"); **Pages** (Timeline, Albums, Stories, Map, All photos);
+**Recents** (the last 5 choices that led to the results page, kept in `localStorage` under
+`pc:search-recents`, with a Clear row); **Dates** (years, plus month rows when a typed word
+starts a month name); **Albums**; **Stories**; **Places** (countries, then cities); **Tags**;
+**Cameras**; **Lenses**; **Settings** (theme, grid scale small/medium/large, date grouping),
+which run in place through the preferences module and leave the palette open. Long groups show
+six rows and a "Show all N …" row that expands them in place. Typing filters every group (case-
+and diacritics-insensitive, every word must match, prefix matches above substring matches);
+nothing found shows "Nothing found". Choosing a facet row opens `/search/` with that filter;
+on the results page the palette refines the current search (counts are within it, choices it
+already has are not offered, and a choice keeps the other filters). Arrow keys move across
+groups and wrap, Home and End jump to the first and last row (when the caret is already at
+that end of the text), Enter chooses, Cmd/Ctrl+Enter opens a link row in a new tab, hovering
+moves the active row. ARIA: the input is a combobox (`aria-controls`, `aria-activedescendant`)
+for a listbox, groups are `role="group"` labelled by their heading, rows are options named
+with their count in words ("Berlin, 9 photos"), and a live region reads the number of results.
+The data (`/data/search.json`, `/data/palette.json`) is fetched on the first opening; a short
+"Loading" message shows meanwhile and a failure shows a retry button.
+
+**Results page.** A sticky bar at the top shows the current search as removable chips
+(`“bar”`, `September 2026`, `Tag: evening`, `Country: …`, `City: …`, `Camera: …`,
+`Lens: …`), a "Clear all" action and a "Refine" button that opens the palette. Removing a chip
+or clearing changes the URL (a new history entry) and the results. Below it: a result count
+in an `aria-live` region and the results in the justified grid (newest first, no month
+headings, same item markup and scale control as the timeline). With no parameters every photo
+is shown with a line that names the shortcut. All parameters combine with AND; at most 200
+results are rendered, "Show more" adds the next 200. The state lives in the URL
+(`?q=bar&tags=bar,evening&year=2026&month=9&country=Germany&city=Berlin&camera=…&lens=…`;
+`month` needs `year`; unknown parameters are ignored) and is restored on load and on
+`popstate`. Without JavaScript the page says that search needs JavaScript. The photo page's
+info panel links tags, camera, lens, city and country to the matching results.
 
 ## Map (`/map/`)
 

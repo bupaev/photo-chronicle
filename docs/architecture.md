@@ -183,12 +183,22 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   transitions (`@view-transition { navigation: auto }`) as progressive enhancement; Astro's
   `<ClientRouter />` is not used.
 - URL scheme: `/` timeline, `/photo/<id>/`, `/albums/`, `/stories/`, `/album/<id>/`,
-  `/story/<id>/`, `/search/` (state in the query: `?q=<text>&tags=a,b`), `/map/`
+  `/story/<id>/`, `/search/` (state in the query: `?q=<text>&tags=a,b&year=2026&month=9&country=…&city=…&camera=…&lens=…`), `/map/`
   (`?photo=<id>` centres on a photo).
 - Data endpoints (static JSON, compact tuples, fetched by the page scripts):
   `/data/timeline/<year>.json`, `/data/search.json` (every photo: the timeline tuple plus
-  normalised searchable text and tags; filtering happens in the browser, fine up to about
-  10,000 photos), `/data/map.json` (photos with GPS: the timeline tuple plus lat, lon).
+  normalised searchable text, tags, title, country, city, camera and lens; filtering happens
+  in the browser, fine up to about 10,000 photos; shared by the results page and the palette),
+  `/data/palette.json` (albums and stories as `[id, title, photoCount]`),
+  `/data/map.json` (photos with GPS: the timeline tuple plus lat, lon).
+- **Command palette** (`src/components/command-palette`, in the base layout, so on every
+  page including the photo page): a `ui-dialog` around a `ui-command`. Only a tiny trigger
+  (`src/scripts/palette-trigger.ts`: Cmd/Ctrl+K, `/`, `[data-palette-open]` links) is in the
+  initial load; the dialog, command and `src/scripts/palette.ts` are imported on first use
+  and the two data files are fetched on first open. What the list contains is decided by
+  pure functions in `src/lib/palette/` (facets, ranking, groups, recents); the results page
+  (`src/scripts/search.ts`) shows the current search as chips and the palette only ever
+  navigates to `/search/?…`.
 - **Map: Leaflet 1.9.4** (npm, bundled locally, imported only by the map page's script;
   the 2.0 line is still alpha/beta). Tiles are the standard OpenStreetMap raster tiles
   (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, URL and attribution in
