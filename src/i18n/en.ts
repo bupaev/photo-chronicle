@@ -22,6 +22,9 @@ export const en = {
     scaleSmall: "Small",
     scaleMedium: "Medium",
     scaleLarge: "Large",
+    spacing: "Spacing",
+    /** `{value}` is the gap in pixels. */
+    spacingValue: "{value} px",
     dateGrouping: "Group by month",
     dateGroupingShort: "By month",
     themeIsSystem: "System theme. Switch to light",

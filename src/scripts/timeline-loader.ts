@@ -1,4 +1,5 @@
 import { isGridScale, type GridScale } from "@/lib/preferences-config";
+import { parseGapIndex } from "@/lib/timeline/gap";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
 import { renderItem, renderMonth } from "@/lib/timeline/markup";
@@ -26,8 +27,9 @@ function currentScale(): GridScale {
 
 function append(container: HTMLElement, items: TimelineItem[]): void {
   const scale = currentScale();
+  const gap = parseGapIndex(getPreference("gridGap"));
   for (const group of groupByMonth(items)) {
-    const html = group.items.map((item) => renderItem(item, { scale })).join("");
+    const html = group.items.map((item) => renderItem(item, { scale, gap })).join("");
     const grid = container.querySelector(`.tl-month[data-month="${group.key}"] .tl-grid`);
     if (grid) grid.insertAdjacentHTML("beforeend", html);
     else container.insertAdjacentHTML("beforeend", renderMonth(group.key, html));

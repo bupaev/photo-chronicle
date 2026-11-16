@@ -24,6 +24,8 @@ export function escapeHtml(text: string): string {
 export type ItemOptions = {
   /** Scale used for `sizes`; the build always uses the default, the client the current one. */
   scale?: GridScale;
+  /** Spacing slider position for `sizes` (0-4); the default position when omitted. */
+  gap?: number;
   /** Above-the-fold items: loaded eagerly with high priority. */
   eager?: boolean;
   /** Media base URL; defaults to `PUBLIC_MEDIA_BASE`. */
@@ -59,6 +61,7 @@ export function srcFor(item: TimelineItem, base: string): string {
 export function renderItem(item: TimelineItem, options: ItemOptions = {}): string {
   const {
     scale = "medium",
+    gap,
     eager = false,
     base = mediaBase(),
     contextQuery = "",
@@ -69,7 +72,7 @@ export function renderItem(item: TimelineItem, options: ItemOptions = {}): strin
     `<a class="tl-item" href="${escapeHtml(photoHref(item.id, contextQuery))}" data-id="${escapeHtml(item.id)}" ` +
     `style="--ar:${ratio.toFixed(4)};--bg:#${item.color}">` +
     `<img src="${escapeHtml(srcFor(item, base))}" srcset="${escapeHtml(srcsetFor(item, base))}" ` +
-    `sizes="${escapeHtml(sizesFor(scale, ratio))}" width="${item.width}" height="${item.height}" ` +
+    `sizes="${escapeHtml(sizesFor(scale, ratio, gap))}" width="${item.width}" height="${item.height}" ` +
     `alt="${escapeHtml(resolveAlt(item))}" ${loading} decoding="async">` +
     `</a>`
   );

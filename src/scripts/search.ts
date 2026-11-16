@@ -1,3 +1,4 @@
+import { parseGapIndex } from "@/lib/timeline/gap";
 import { isGridScale, type GridScale } from "@/lib/preferences-config";
 import { iconPaths } from "@/components/icon/icon-paths";
 import { en } from "@/i18n/en";
@@ -79,12 +80,13 @@ function start(
 
   function renderBatch(): string {
     const scale = currentScale();
+    const gap = parseGapIndex(getPreference("gridGap"));
     const batch = matched.slice(shown, shown + PAGE_SIZE);
     shown += batch.length;
     // Photos open in the context of this search (its results, in this order).
     const photoContext = contextQuery(searchContext(serializeQuery(query)));
     return batch
-      .map((entry) => renderItem(entry.item, { scale, contextQuery: photoContext }))
+      .map((entry) => renderItem(entry.item, { scale, gap, contextQuery: photoContext }))
       .join("");
   }
 

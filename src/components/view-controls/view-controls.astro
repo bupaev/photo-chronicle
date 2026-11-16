@@ -2,6 +2,7 @@
 import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
 import GridScaleControl from "./grid-scale-control.astro";
+import SpacingControl from "./spacing-control.astro";
 
 type Props = {
   variant: "rail" | "sheet";
@@ -20,6 +21,11 @@ const { variant, showGridControls = true, showDateGrouping = false } = Astro.pro
   aria-label={en.controls.group}
 >
   {showGridControls && <GridScaleControl variant={variant} />}
+  {showGridControls && (
+    <div class="spacing-slot">
+      <SpacingControl id={`spacing-${variant}`} />
+    </div>
+  )}
   {showDateGrouping && (
     <button
       class="toggle toggle--grouping"
@@ -74,6 +80,18 @@ const { variant, showGridControls = true, showDateGrouping = false } = Astro.pro
 
   .toggle {
     @include rail-item.rail-item;
+  }
+
+  .spacing-slot {
+    padding: 6px 20px;
+
+    @include mixins.rail-compact {
+      display: none;
+    }
+  }
+
+  .controls--sheet .spacing-slot {
+    padding-inline: 4px;
   }
 
   .controls--sheet .toggle {

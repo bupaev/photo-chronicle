@@ -13,14 +13,42 @@
   }
 }
 
+// Spacing slider (Settings): `data-grid-gap` on <html> is the position 0-4, the base gap is
+// 0, 2, 4, 8 or 12 px. Each grid scale multiplies the base (small x1, medium x2, large x3; on a
+// phone small and medium use the base capped at 8 px and large x2), see src/lib/timeline/gap.ts,
+// which `sizes` is computed from. No attribute (no JavaScript) is the default, 8 px.
+:root {
+  --gap-base: 8px;
+}
+
+[data-grid-gap="0"] {
+  --gap-base: 0px;
+}
+
+[data-grid-gap="1"] {
+  --gap-base: 2px;
+}
+
+[data-grid-gap="2"] {
+  --gap-base: 4px;
+}
+
+[data-grid-gap="3"] {
+  --gap-base: 8px;
+}
+
+[data-grid-gap="4"] {
+  --gap-base: 12px;
+}
+
 // Row height is derived from the grid's own width (container query units) so that `--n` landscape
 // 3:2 photos fit in a row; a fixed pixel height lets a single photo stretch across a narrow
-// grid. `--n` and `--gap` per scale and breakpoint (docs/ui-spec.md) are mirrored in
+// grid. `--n` per scale and breakpoint (docs/ui-spec.md) and the gap are mirrored in
 // src/lib/timeline/sizes.ts. Both the month grid and, with grouping off, the root are size
 // containers; whichever has a box is the nearest one for the items.
 .tl-root {
   --n: 3;
-  --gap: 16px;
+  --gap: calc(var(--gap-base) * 2);
   --row-h: calc((100cqw - (var(--n) - 1) * var(--gap)) / (var(--n) * 1.5) * 0.98);
 
   container-type: inline-size;
@@ -31,7 +59,7 @@
 
   @include mixins.mobile {
     --n: 2;
-    --gap: 4px;
+    --gap: min(var(--gap-base), 8px);
   }
 
   @include mixins.rail-compact {
@@ -45,11 +73,11 @@
 
 [data-grid-scale="small"] .tl-root {
   --n: 6;
-  --gap: 8px;
+  --gap: var(--gap-base);
 
   @include mixins.mobile {
     --n: 3;
-    --gap: 4px;
+    --gap: min(var(--gap-base), 8px);
   }
 
   @include mixins.rail-compact {
@@ -58,7 +86,11 @@
 }
 
 [data-grid-scale="large"] .tl-root {
-  --gap: 24px;
+  --gap: calc(var(--gap-base) * 3);
+
+  @include mixins.mobile {
+    --gap: calc(var(--gap-base) * 2);
+  }
 }
 
 .tl-month {

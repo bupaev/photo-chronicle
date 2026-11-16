@@ -4,6 +4,7 @@ import { groupByMonth } from "./grouping";
 import { resolveAlt, type TimelineItem } from "./item";
 import { buildManifest, parseManifest } from "./manifest";
 import { escapeHtml, renderItem, renderMonth, srcsetFor } from "./markup";
+import { DEFAULT_GAP_INDEX, GAP_BASES, gapBase, gridGap, parseGapIndex } from "./gap";
 import { sizesFor } from "./sizes";
 import {
   feedWheel,
@@ -118,7 +119,7 @@ describe("timeline markup", () => {
 
   it("changes sizes with the scale", () => {
     const small = sizesFor("small", 1.5);
-    expect(small).toContain("(100vw - 16px) - 8px) / 3");
+    expect(small).toContain("(100vw - 16px) - 16px) / 3");
     expect(small).toContain("- 40px) / 6");
     expect(sizesFor("medium", 1.5)).toContain("- 32px) / 3");
     expect(sizesFor("large", 1.5)).toContain("127.5vh");
@@ -198,5 +199,49 @@ describe("grid scale gestures", () => {
     expect(scaleForKey("2")).toBe("medium");
     expect(scaleForKey("3")).toBe("large");
     expect(scaleForKey("4")).toBeNull();
+  });
+});
+
+describe("grid gap", () => {
+  it("has five positions and the default reproduces 8 / 16 / 24 px", () => {
+    expect(GAP_BASES).toEqual([0, 2, 4, 8, 12]);
+    expect(gapBase(DEFAULT_GAP_INDEX)).toBe(8);
+    expect(gridGap(3, "small", "wide")).toBe(8);
+    expect(gridGap(3, "medium", "wide")).toBe(16);
+    expect(gridGap(3, "large", "wide")).toBe(24);
+    expect(gridGap(3, "medium", "compact")).toBe(16);
+  });
+
+  it("multiplies the base by 1, 2 and 3 for every position on tablet and desktop", () => {
+    for (const [index, base] of GAP_BASES.entries()) {
+      expect(gridGap(index, "small", "wide")).toBe(base);
+      expect(gridGap(index, "medium", "wide")).toBe(base * 2);
+      expect(gridGap(index, "large", "compact")).toBe(base * 3);
+    }
+  });
+
+  it("uses the base capped at 8 px for small and medium on a phone, twice it for large", () => {
+    expect(gridGap(4, "small", "mobile")).toBe(8);
+    expect(gridGap(4, "medium", "mobile")).toBe(8);
+    expect(gridGap(2, "medium", "mobile")).toBe(4);
+    expect(gridGap(0, "large", "mobile")).toBe(0);
+    expect(gridGap(3, "large", "mobile")).toBe(16);
+    expect(gridGap(4, "large", "mobile")).toBe(24);
+  });
+
+  it("falls back to the default for anything that is not a position", () => {
+    expect(parseGapIndex("4")).toBe(4);
+    expect(parseGapIndex(0)).toBe(0);
+    expect(parseGapIndex("5")).toBe(DEFAULT_GAP_INDEX);
+    expect(parseGapIndex("x")).toBe(DEFAULT_GAP_INDEX);
+    expect(parseGapIndex(null)).toBe(DEFAULT_GAP_INDEX);
+    expect(parseGapIndex(1.5)).toBe(DEFAULT_GAP_INDEX);
+  });
+
+  it("is what sizes are computed from", () => {
+    expect(sizesFor("medium", 1.5, 4)).toContain("- 48px) / 3");
+    expect(sizesFor("small", 1.5, 0)).toContain("(100vw - 128px) - 0px) / 4");
+    expect(sizesFor("small", 1.5)).toBe(sizesFor("small", 1.5, DEFAULT_GAP_INDEX));
+    expect(renderItem(landscape, { scale: "medium", gap: 4 })).toContain("- 48px) / 3");
   });
 });

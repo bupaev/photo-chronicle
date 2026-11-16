@@ -2,7 +2,7 @@
  * Single source of truth for the view preferences stored on `<html>`. The inline boot script in
  * the layout is generated from this, and `src/scripts/preferences.ts` uses it at runtime.
  */
-export type PreferenceName = "gridScale" | "dateGrouping" | "infoPanel";
+export type PreferenceName = "gridScale" | "gridGap" | "dateGrouping" | "infoPanel";
 
 export type PreferenceDefinition = {
   /** Attribute on `<html>`. */
@@ -19,6 +19,13 @@ export const preferenceDefinitions = {
     storageKey: "pc:grid-scale",
     values: ["small", "medium", "large"],
     fallback: "medium",
+  },
+  /** Position of the spacing slider (0-4), see `lib/timeline/gap.ts`. */
+  gridGap: {
+    attribute: "data-grid-gap",
+    storageKey: "pc:grid-gap",
+    values: ["0", "1", "2", "3", "4"],
+    fallback: "3",
   },
   dateGrouping: {
     attribute: "data-date-grouping",

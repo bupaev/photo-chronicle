@@ -17,6 +17,8 @@ import {
 } from "@/lib/theme";
 import { en } from "@/i18n/en";
 import { photoSizes } from "@/lib/photo/sizes";
+import { fill } from "@/i18n/format";
+import { gapBase, parseGapIndex } from "@/lib/timeline/gap";
 import { sizesFor } from "@/lib/timeline/sizes";
 
 /**
@@ -103,7 +105,7 @@ export function setPreference(name: PreferenceName, value: string): void {
     // Storage can be blocked; the choice then lasts until the page is closed.
   }
   syncControls();
-  if (name === "gridScale") updateImageSizes();
+  if (name === "gridScale" || name === "gridGap") updateImageSizes();
   if (name === "infoPanel") updatePhotoSizes();
 }
 
@@ -132,7 +134,7 @@ function updateImageSizes(): void {
   for (const image of document.querySelectorAll<HTMLImageElement>(".tl-item img")) {
     const ratio =
       Number(image.getAttribute("width")) / Number(image.getAttribute("height"));
-    if (Number.isFinite(ratio) && ratio > 0) image.sizes = sizesFor(scale, ratio);
+    if (Number.isFinite(ratio) && ratio > 0) image.sizes = sizesFor(scale, ratio, parseGapIndex(getPreference("gridGap")));
   }
 }
 
@@ -156,6 +158,16 @@ function syncControls(): void {
     };
     button.setAttribute("aria-label", names[getThemeSetting()]);
   }
+  const gap = getPreference("gridGap");
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    "input[data-pref-range]",
+  )) {
+    if (input.value !== gap) input.value = gap;
+    input.setAttribute(
+      "aria-valuetext",
+      fill(en.controls.spacingValue, { value: String(gapBase(parseGapIndex(gap))) }),
+    );
+  }
   const scale = getPreference("gridScale");
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
     if (control.getAttribute("value") !== scale) control.setAttribute("value", scale);
@@ -177,6 +189,14 @@ function bindControls(): void {
     "[data-theme-toggle]",
   )) {
     button.addEventListener("click", () => setTheme(nextTheme(getThemeSetting())));
+  }
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    "input[data-pref-range]",
+  )) {
+    const name = input.dataset["prefRange"];
+    if (!isPreferenceName(name)) continue;
+    // `input` fires while dragging, so the grid follows live.
+    input.addEventListener("input", () => setPreference(name, input.value));
   }
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
     const name = control.getAttribute("data-pref");
