@@ -15,7 +15,10 @@ function icon(name: IconName): string {
 }
 
 /** The smallest timeline variant of a photo, as a URL. */
-export function thumbUrl(item: NonNullable<PaletteItem["thumb"]>, base = mediaBase()): string {
+export function thumbUrl(
+  item: NonNullable<PaletteItem["thumb"]>,
+  base = mediaBase(),
+): string {
   const smallest = timelineVariants(item.width, item.height)[0];
   const edge = smallest?.longEdge ?? 400;
   return mediaUrl(variantPath(item.takenAt.slice(0, 4), item.id, edge, item.hash8), base);
@@ -29,7 +32,9 @@ function lead(row: PaletteItem): string {
       `loading="lazy" decoding="async"></span>`
     );
   }
-  return row.icon ? `<span class="pal-lead" aria-hidden="true">${icon(row.icon)}</span>` : "";
+  return row.icon
+    ? `<span class="pal-lead" aria-hidden="true">${icon(row.icon)}</span>`
+    : "";
 }
 
 function body(row: PaletteItem): string {
@@ -73,4 +78,3 @@ export function renderGroup(group: PaletteGroup): string {
 export function renderGroups(groups: readonly PaletteGroup[]): string {
   return groups.map(renderGroup).join("");
 }
-

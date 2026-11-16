@@ -36,6 +36,7 @@ const input = dialog?.querySelector<HTMLInputElement>("ui-command-input input") 
 const list = dialog?.querySelector<HTMLElement>("ui-command-list") ?? null;
 const message = dialog?.querySelector<HTMLElement>("[data-palette-message]") ?? null;
 const status = dialog?.querySelector<HTMLElement>("[data-palette-status]") ?? null;
+const body = dialog?.querySelector<HTMLElement>(".palette-body") ?? null;
 const content = dialog?.querySelector<HTMLElement>("ui-dialog-content") ?? null;
 
 let data: Data | undefined;
@@ -117,7 +118,13 @@ function render(keep?: string): void {
     showMessage(groups.length === 0 ? en.palette.empty : "", false);
     status.textContent = paletteSummary(groups);
   }
-  if (keep !== undefined && rows.has(keep)) highlight(keep);
+  if (keep !== undefined && rows.has(keep)) {
+    highlight(keep);
+    return;
+  }
+  // A new list starts at its first row, scrolled to the top.
+  highlight(rows.keys().next().value);
+  if (body) body.scrollTop = 0;
 }
 
 async function fetchJson(url: string): Promise<unknown> {
@@ -207,10 +214,21 @@ function onClick(event: MouseEvent): void {
   if (!modified) setOpen(false);
 }
 
+/** Calls a method of the command's controller (`element.api`). */
+function callApi(method: "setValue" | "setQuery", value: string): void {
+  const api: unknown = command ? Reflect.get(command, "api") : undefined;
+  if (typeof api !== "object" || api === null) return;
+  const fn: unknown = Reflect.get(api, method);
+  if (typeof fn === "function") Reflect.apply(fn, api, [value]);
+}
+
 function highlight(id: string | null | undefined): void {
   if (!command || id === null || id === undefined) return;
-  Reflect.set(command, "value", id);
+  // Through the controller: setting the `value` property would freeze the arrow keys.
+  callApi("setValue", id);
   requestAnimationFrame(() => {
+    // The command keeps a still-visible highlight after its own query change; ours wins.
+    callApi("setValue", id);
     list?.querySelector("[data-highlighted]")?.scrollIntoView({ block: "nearest" });
   });
 }
@@ -258,7 +276,7 @@ function followViewport(): void {
 function prepare(): void {
   document.documentElement.setAttribute(OPEN_ATTRIBUTE, "");
   query = "";
-  if (command) Reflect.set(command, "query", "");
+  callApi("setQuery", "");
   if (input) input.value = "";
   expanded = new Set();
   base = location.pathname.startsWith("/search")

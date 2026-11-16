@@ -114,6 +114,7 @@ export const en = {
     inputLabel: "Search photos, places, tags and more",
     placeholder: "Search photos, places, tags …",
     escape: "ESC",
+    close: "Close search",
     loading: "Loading",
     failed: "Could not load the search data.",
     retry: "Try again",

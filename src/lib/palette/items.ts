@@ -155,7 +155,7 @@ function filterRow(
       count,
       icon,
       href,
-      recent: { label: describeQuery(patch), href },
+      recent: { label: describeQuery({ ...base, ...patch }), href },
     }),
   };
 }
@@ -166,11 +166,14 @@ function facetRows(
   icon: IconName,
   base: SearchQuery,
 ): Row[] {
-  return values.map(({ value, count }) =>
-    filterRow(`${kind}:${normalizeText(value)}`, value, count, icon, base, {
-      [kind]: value,
-    }),
-  );
+  const current = normalizeText(base[kind]);
+  return values
+    .filter(({ value }) => normalizeText(value) !== current)
+    .map(({ value, count }) =>
+      filterRow(`${kind}:${normalizeText(value)}`, value, count, icon, base, {
+        [kind]: value,
+      }),
+    );
 }
 
 function pageRows(): Row[] {
@@ -310,7 +313,7 @@ function photosGroup(input: PaletteInput, words: readonly string[]): PaletteGrou
       }),
       icon: "search",
       href,
-      recent: { label: describeQuery({ text }), href },
+      recent: { label: describeQuery({ ...input.base, text }), href },
     }),
   );
   return { id: "photos", label: en.palette.groups.photos, icon: "timeline", items: rows };
@@ -329,24 +332,29 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
   const { expanded, base } = input;
   const names = en.palette.groups;
 
+  // Choices the current search already has would change nothing, so they are not offered.
   const dateRows = [
-    ...facets.years.map(({ value, count }) =>
-      filterRow(`year:${value}`, value, count, "calendar", base, {
-        year: Number(value),
-        month: null,
-      }),
-    ),
+    ...facets.years
+      .filter(({ value }) => !(Number(value) === base.year && base.month === null))
+      .map(({ value, count }) =>
+        filterRow(`year:${value}`, value, count, "calendar", base, {
+          year: Number(value),
+          month: null,
+        }),
+      ),
     ...(typing && mentionsMonth(words)
-      ? facets.months.map(({ year, month, count }) =>
-          filterRow(
-            `month:${year}-${month}`,
-            formatMonth(`${year}-${String(month).padStart(2, "0")}`),
-            count,
-            "calendar",
-            base,
-            { year, month },
-          ),
-        )
+      ? facets.months
+          .filter(({ year, month }) => !(year === base.year && month === base.month))
+          .map(({ year, month, count }) =>
+            filterRow(
+              `month:${year}-${month}`,
+              formatMonth(`${year}-${String(month).padStart(2, "0")}`),
+              count,
+              "calendar",
+              base,
+              { year, month },
+            ),
+          )
       : []),
   ];
 
@@ -359,11 +367,13 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
     }),
   }));
 
-  const tagRows = facets.tags.map(({ value, count }) =>
-    filterRow(`tag:${value}`, value, count, "tag", base, {
-      tags: base.tags.includes(value) ? base.tags : [...base.tags, value],
-    }),
-  );
+  const tagRows = facets.tags
+    .filter(({ value }) => !base.tags.includes(value))
+    .map(({ value, count }) =>
+      filterRow(`tag:${value}`, value, count, "tag", base, {
+        tags: [...base.tags, value],
+      }),
+    );
 
   const groups: (PaletteGroup | null)[] = [
     typing ? photosGroup(input, words) : null,

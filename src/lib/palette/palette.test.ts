@@ -250,6 +250,29 @@ describe("palette items, typing", () => {
     expect(labels("photos", { base, query: "zur" })).toEqual([]);
   });
 
+  it("does not offer what the current search already has", () => {
+    const base: SearchQuery = {
+      ...EMPTY_QUERY,
+      tags: ["evening"],
+      year: 2026,
+      city: "Berlin",
+    };
+    expect(labels("tags", { base })).toEqual(["bar"]);
+    expect(labels("dates", { base })).toEqual([]);
+    expect(labels("places", { base })).toEqual(["Germany"]);
+    const month = { ...EMPTY_QUERY, year: 2026, month: 9 };
+    expect(labels("dates", { base: month, query: "sep" })).toEqual([]);
+  });
+
+  it("remembers a choice together with the search it refines", () => {
+    const base: SearchQuery = { ...EMPTY_QUERY, tags: ["evening"] };
+    const tags = buildPalette(input({ base })).find((group) => group.id === "tags");
+    expect(tags?.items[0]?.recent).toEqual({
+      label: "Tag: evening · Tag: bar",
+      href: "/search/?tags=evening,bar",
+    });
+  });
+
   it("names rows with counts in words", () => {
     const tag = buildPalette(input()).find((g) => g.id === "tags")?.items[0];
     expect(tag && rowName(tag)).toBe("evening, 2 photos");

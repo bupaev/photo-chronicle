@@ -22,7 +22,12 @@ import { en } from "@/i18n/en";
             placeholder={en.palette.placeholder}
           />
         </ui-command-input>
-        <kbd class="palette-key" aria-hidden="true">{en.palette.escape}</kbd>
+        <ui-dialog-close class="palette-close">
+          <button type="button" aria-label={en.palette.close}>
+            <span class="palette-key" aria-hidden="true">{en.palette.escape}</span>
+            <Icon name="close" class="palette-x" />
+          </button>
+        </ui-dialog-close>
       </div>
       <div class="palette-body">
         <ui-command-list class="palette-list"></ui-command-list>
@@ -135,8 +140,25 @@ import { en } from "@/i18n/en";
     }
   }
 
-  .palette-key {
+  .palette-close {
+    display: block;
     flex: none;
+
+    button {
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      color: var(--color-text);
+      cursor: pointer;
+      background: none;
+      border: 0;
+    }
+  }
+
+  // Keyboard hint on pointer devices, a close button where there is no Escape key.
+  .palette-key {
     padding: 3px 8px;
     font-family: var(--font-accent);
     font-size: 0.8rem;
@@ -145,9 +167,19 @@ import { en } from "@/i18n/en";
     letter-spacing: 0.06em;
     border: 1px solid var(--shell-border);
     border-radius: 4px;
+  }
 
-    @media (hover: none) {
+  .palette-close :global(.palette-x) {
+    display: none;
+  }
+
+  @media (hover: none), (width <= 768px) {
+    .palette-key {
       display: none;
+    }
+
+    .palette-close :global(.palette-x) {
+      display: block;
     }
   }
 
@@ -222,10 +254,21 @@ import { en } from "@/i18n/en";
   .palette :global(.pal-row[data-highlighted]),
   .palette :global([data-highlighted] > .pal-row) {
     background: color-mix(in srgb, var(--color-text) 9%, transparent);
-    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  // The accent marks the active row on its left edge.
+  .palette :global(.pal-row[data-highlighted])::before,
+  .palette :global([data-highlighted] > .pal-row)::before {
+    position: absolute;
+    inset: 8px auto 8px 0;
+    width: 3px;
+    content: "";
+    background: var(--color-accent);
+    border-radius: 2px;
   }
 
   .palette :global(.pal-row) {
+    position: relative;
     display: flex;
     gap: 12px;
     align-items: center;
@@ -269,6 +312,18 @@ import { en } from "@/i18n/en";
     min-width: 0;
   }
 
+  @include mixins.until(769px) {
+    .palette :global(.pal-text) {
+      flex-direction: column;
+      gap: 0;
+      align-items: flex-start;
+    }
+
+    .palette :global(.pal-detail) {
+      font-size: 0.85rem;
+    }
+  }
+
   .palette :global(.pal-label) {
     min-width: 0;
     overflow: hidden;
@@ -287,6 +342,13 @@ import { en } from "@/i18n/en";
     font-weight: var(--font-weight-normal);
     text-transform: none;
     letter-spacing: 0;
+  }
+
+  // Echoed queries keep their case.
+  .palette :global(ui-command-item[value="see-all"] .pal-label),
+  .palette :global(ui-command-item[value^="recent:"] .pal-label) {
+    text-transform: none;
+    letter-spacing: 0.02em;
   }
 
   .palette :global(.pal-detail) {
