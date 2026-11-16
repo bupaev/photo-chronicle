@@ -5,7 +5,7 @@ test("the palette opens with the shortcut and filters; the results page has remo
   page,
 }) => {
   await page.goto("/");
-  const dialog = page.locator("ui-dialog-content");
+  const dialog = page.locator("ui-dialog[data-palette] ui-dialog-content");
   await expect(dialog).toBeHidden();
   await page.keyboard.press(await paletteShortcut(page));
   await expect(dialog).toBeVisible();
@@ -13,12 +13,16 @@ test("the palette opens with the shortcut and filters; the results page has remo
   const input = dialog.locator("input");
   await expect(input).toBeFocused();
   const rows = dialog.locator("ui-command-item");
+  // The palette lists its data after the first fetch; its "Loading" message goes away with it.
+  // Counting before that compares a partial list (pages and settings only) with the result of
+  // the filter below, and the two can have the same length.
+  await expect(dialog.locator("[data-palette-message]")).toBeHidden();
   await expect(rows.first()).toBeVisible();
   const before = await rows.count();
 
   await input.fill("berlin");
   await expect(dialog.locator('ui-command-item[value="see-all"]')).toBeVisible();
-  expect(await rows.count()).not.toBe(before);
+  await expect(rows).not.toHaveCount(before);
 
   // The dialog is centred in the window.
   const box = await dialog.boundingBox();
