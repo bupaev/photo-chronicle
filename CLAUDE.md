@@ -32,6 +32,7 @@ Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR`, `CHRON
   no Tailwind.
 - UI strings live in one dictionary file, never inline in components (localization is planned).
 - No placeholders, TODOs or mock data: the pipeline output is the only data source.
+- Keyboard shortcuts: every shortcut is an entry in `src/lib/shortcuts/registry.ts` (the help dialog is built from it); add or remove it with the handler.
 - Tests: Vitest for pipeline logic and pure functions; Playwright (`e2e/`) for the core user flows.
 - Commits: Conventional Commits with scope, e.g. `feat(pipeline): …`. Commit only when asked.
 - Keep the dependency list short; justify every new dependency.

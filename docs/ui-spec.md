@@ -238,8 +238,8 @@ then "See all N photos for “…”"); **Pages** (Timeline, Albums, Stories, Ma
 **Recents** (the last 5 choices that led to the results page, kept in `localStorage` under
 `pc:search-recents`, with a Clear row); **Dates** (years, plus month rows when a typed word
 starts a month name); **Albums**; **Stories**; **Places** (countries, then cities); **Tags**;
-**Cameras**; **Lenses**; **Settings** (theme System/Light/Dark, grid scale small/medium/large, date grouping; seven rows, never folded behind "Show all", the current ones marked),
-which run in place through the preferences module and leave the palette open. Long groups show
+**Cameras**; **Lenses**; **Settings** (theme System/Light/Dark, grid scale small/medium/large, date grouping, and "Keyboard shortcuts" with a `?` hint; eight rows, never folded behind "Show all", the current ones marked),
+the settings run in place through the preferences module and leave the palette open, while "Keyboard shortcuts" closes it and opens the dialog. Long groups show
 six rows and a "Show all N …" row that expands them in place. Typing filters every group (case-
 and diacritics-insensitive, every word must match, prefix matches above substring matches);
 nothing found shows "Nothing found". Choosing a facet row opens `/search/` with that filter;
@@ -282,12 +282,38 @@ at maximum zoom such photos open as the popup list. The photo page's location ro
 OpenStreetMap link. Without coordinates the page says so; without JavaScript it asks for
 JavaScript. Controls and the popup follow the theme tokens; tiles are not filtered in dark mode.
 
+## Keyboard shortcuts
+
+A modal sheet titled "Keyboard shortcuts" lists every shortcut the site has, in groups: Global,
+Timeline and grids, Photo, Zoom, Search palette, Map. Each row has the description at the left
+and the keys at the right as `<kbd>` chips: keys pressed together sit side by side (⌘ K),
+alternatives are separated by "or"; Cmd is shown as ⌘ on Apple platforms and as Ctrl elsewhere
+(the same detection as the palette). The groups of the current page come first (photo page: Photo,
+Zoom; grids: Timeline and grids; map: Map), the rest follow in registry order. Two columns of
+groups from 769 px, one below; the panel scrolls inside when it is taller than the window.
+
+- **The registry is the single source of truth.** `src/lib/shortcuts/registry.ts` holds the
+  groups, key tokens and dictionary keys of every shortcut; the dialog is built from it and the
+  trigger scripts read their keys from it. Add an entry with every new shortcut, remove it with
+  the handler. `registry.test.ts` fails on duplicate ids or missing dictionary strings.
+- **Opens** with `?` (matched as the character, so it works on every layout) when focus is not in
+  an editable field and no other dialog is open; `?` again or Esc closes it, as do the backdrop
+  and the close button. Also from the Shortcuts button at the end of the rail's bottom group
+  (keyboard icon; label to the right on desktop, under the icon on the compact rail), from an
+  icon button first in the photo page's top-right group (tooltip and name "Keyboard shortcuts
+  (?)") and from the palette's Settings group. The buttons are hidden without JavaScript, on
+  `(hover: none)` and on mobile widths; the bottom bar and the settings sheet do not have one.
+- **Dialog behaviour.** A `ui-dialog` loaded on first use, styled like the palette (radius,
+  backdrop, shadow, Dosis headings, Nunito text). Focus is trapped and returns to the opener, the
+  page is inert, and while it is open the photo page's keys, grid gestures and the palette
+  shortcuts do nothing (`data-shortcuts-open` on `<html>`, see `src/scripts/modal-state.ts`).
+
 ## End-to-end tests
 
 `e2e/` holds Playwright Test specs (Chromium desktop at 1440 x 900 and a 375 x 812 touch project,
 `mobile-chrome`) that run against the production build served by `pnpm preview:local` on port 4400
 (`playwright.config.ts` starts it; `--ignore-lock` keeps it in the foreground). One focused spec per
-flow: timeline loading, grid scale and theme persistence, photo navigation with Back restoring
+flow: timeline loading, keyboard shortcuts dialog, grid scale and theme persistence, photo navigation with Back restoring
 scroll, album and story context, search palette and results, zoom, map, swipe, no horizontal
 overflow and no console errors on every page type. The map's OpenStreetMap tiles are stubbed. No
 screenshots or baselines are kept.
