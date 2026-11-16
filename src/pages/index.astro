@@ -21,7 +21,9 @@ const html = groupByMonth(items.slice(0, INITIAL_COUNT))
   .map((group) =>
     renderMonth(
       group.key,
-      group.items.map((item) => renderItem(item, { eager: position++ < EAGER_COUNT })).join(""),
+      group.items
+        .map((item) => renderItem(item, { eager: position++ < EAGER_COUNT }))
+        .join(""),
     ),
   )
   .join("");

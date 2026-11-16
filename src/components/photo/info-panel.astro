@@ -1,0 +1,184 @@
+---
+import { en } from "@/i18n/en";
+import {
+  fileName,
+  formatCamera,
+  formatCoordinates,
+  formatDateTime,
+  formatExposure,
+  formatLocation,
+  formatPixelSize,
+  formatTags,
+  osmUrl,
+  resolveTitle,
+} from "@/lib/photo/format";
+import type { Photo } from "@/lib/schema";
+
+type Props = {
+  photo: Photo;
+  albumTitle: string | undefined;
+};
+
+const { photo, albumTitle } = Astro.props;
+const labels = en.photo.labels;
+
+const place = formatLocation(photo.location);
+const coordinates = photo.gps ? formatCoordinates(photo.gps) : "";
+const hasLocation = place !== "" || photo.gps !== undefined;
+const camera = formatCamera(photo.camera);
+const exposure = formatExposure(photo.exposure);
+---
+
+<aside class="panel" id="info-panel" aria-label={en.photo.details}>
+  <div class="panel-inner">
+    <!-- The page heading is the visually hidden h1 next to the photo, so this stays out of the way of screen readers. -->
+    <p class="title" aria-hidden="true">
+      {resolveTitle(photo)}
+    </p>
+    {photo.description && <p class="description">{photo.description}</p>}
+
+    <dl class="facts">
+      <div class="fact">
+        <dt>{labels.taken}</dt>
+        <dd>
+          <time datetime={photo.takenAt}>{formatDateTime(photo.takenAt)}</time>
+        </dd>
+      </div>
+      <div class="fact">
+        <dt>{labels.file}</dt>
+        <dd>{fileName(photo.file)}</dd>
+      </div>
+      {albumTitle && (
+        <div class="fact">
+          <dt>{labels.album}</dt>
+          <dd>{albumTitle}</dd>
+        </div>
+      )}
+      {photo.tags.length > 0 && (
+        <div class="fact">
+          <dt>{labels.tags}</dt>
+          <dd>{formatTags(photo.tags)}</dd>
+        </div>
+      )}
+      {hasLocation && (
+        <div class="fact">
+          <dt>{labels.location}</dt>
+          {place !== "" && <dd>{place}</dd>}
+          {coordinates !== "" && <dd>{coordinates}</dd>}
+          {photo.gps && (
+            <dd>
+              <a href={osmUrl(photo.gps)} target="_blank" rel="noopener">
+                {en.photo.openInMap}
+                <span class="visually-hidden"> {en.photo.opensInNewTab}</span>
+              </a>
+            </dd>
+          )}
+        </div>
+      )}
+    </dl>
+
+    <dl class="facts">
+      <div class="fact">
+        <dt>{labels.size}</dt>
+        <dd>{formatPixelSize(photo.width, photo.height)}</dd>
+      </div>
+      {camera !== "" && (
+        <div class="fact">
+          <dt>{labels.camera}</dt>
+          <dd>{camera}</dd>
+        </div>
+      )}
+      {photo.lens && (
+        <div class="fact">
+          <dt>{labels.lens}</dt>
+          <dd>{photo.lens}</dd>
+        </div>
+      )}
+      {exposure !== "" && (
+        <div class="fact">
+          <dt>{labels.exposure}</dt>
+          <dd>{exposure}</dd>
+        </div>
+      )}
+    </dl>
+  </div>
+</aside>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  .panel {
+    font-variant-numeric: tabular-nums;
+    background: var(--color-contrasty-transparent);
+  }
+
+  .panel-inner {
+    padding: 22px 24px 40px;
+
+    @include mixins.mobile {
+      padding: 24px 16px calc(var(--bottom-bar-height) + 24px);
+    }
+  }
+
+  .title {
+    margin: 0 0 12px;
+    font-family: var(--font-accent);
+    font-size: 1.5rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--leading-heading);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+
+  .description {
+    margin: 0 0 32px;
+    font-size: var(--text-body-small);
+    line-height: var(--leading-body);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+
+  .facts {
+    display: grid;
+    gap: 20px;
+    margin: 0;
+
+    & + & {
+      margin-top: 36px;
+    }
+  }
+
+  .title + .facts {
+    margin-top: 28px;
+  }
+
+  dt {
+    margin-bottom: 2px;
+    font-family: var(--font-accent);
+    font-size: 0.8rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.4;
+    color: color-mix(in srgb, var(--color-text) 68%, transparent);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--text-body-small);
+    line-height: 1.5;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+
+  dd a {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--color-accent);
+    text-underline-offset: 3px;
+
+    &:hover {
+      text-decoration-color: currentcolor;
+    }
+  }
+</style>

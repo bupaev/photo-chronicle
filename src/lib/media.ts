@@ -46,9 +46,15 @@ export function variantSize(
   longEdge: number,
 ): { width: number; height: number } {
   if (width >= height) {
-    return { width: longEdge, height: Math.max(1, Math.round((height * longEdge) / width)) };
+    return {
+      width: longEdge,
+      height: Math.max(1, Math.round((height * longEdge) / width)),
+    };
   }
-  return { width: Math.max(1, Math.round((width * longEdge) / height)), height: longEdge };
+  return {
+    width: Math.max(1, Math.round((width * longEdge) / height)),
+    height: longEdge,
+  };
 }
 
 /** Variants for the timeline `srcset`, with their real pixel widths. */

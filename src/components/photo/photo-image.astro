@@ -1,0 +1,67 @@
+---
+import { photoAlt } from "@/lib/photo/format";
+import { photoJpeg, photoSrcset } from "@/lib/photo/image";
+import { placeholderDataUrl } from "@/lib/photo/placeholder";
+import { photoSizes } from "@/lib/photo/sizes";
+import type { Photo } from "@/lib/schema";
+
+type Props = {
+  photo: Photo;
+  /** Photos to warm after this one has loaded: their `srcset` and size. */
+  neighbours: Photo[];
+};
+
+const { photo, neighbours } = Astro.props;
+
+const ratio = photo.width / photo.height;
+const alt = photoAlt(photo);
+const warm = neighbours.map((neighbour) => ({
+  srcset: photoSrcset(neighbour),
+  width: neighbour.width,
+  height: neighbour.height,
+}));
+---
+
+<figure
+  class="photo"
+  style={`--w:${photo.width};--h:${photo.height};background-image:url("${placeholderDataUrl(photo.thumbhash)}")`}
+  data-warm={JSON.stringify(warm)}
+>
+  <picture>
+    <source
+      type="image/avif"
+      srcset={photoSrcset(photo)}
+      sizes={photoSizes(ratio, false)}
+      data-photo-sizes={ratio}
+    />
+    <img
+      src={photoJpeg(photo).url}
+      width={photo.width}
+      height={photo.height}
+      alt={alt}
+      fetchpriority="high"
+      decoding="async"
+      data-photo-image
+    />
+  </picture>
+</figure>
+
+<style lang="scss">
+  // The box is exactly as large as the image will be: as much of the free area (a size
+  // container, see the page) as fits at the photo's aspect ratio, never beyond its own pixels.
+  // The ThumbHash placeholder is the background, so nothing moves when the image arrives.
+  .photo {
+    width: min(100cqw, calc(100cqh * var(--w) / var(--h)), calc(var(--w) * 1px));
+    aspect-ratio: var(--w) / var(--h);
+    margin: 0;
+    background-color: var(--color-contrasty-transparent);
+    background-size: 100% 100%;
+  }
+
+  picture,
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>

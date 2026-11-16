@@ -1,5 +1,7 @@
 import type { Photo } from "@/lib/schema";
 import { formatDate } from "@/lib/timeline/dates";
+import { photoToItem } from "@/lib/timeline/from-photo";
+import { resolveAlt } from "@/lib/timeline/item";
 
 /** Pure formatting for the photo page. Everything works on the stored wall-clock values. */
 
@@ -11,6 +13,11 @@ export function formatDateTime(takenAt: string): string {
 /** The title, or the formatted date (no time) when the photo has none. */
 export function resolveTitle(photo: Pick<Photo, "title" | "takenAt">): string {
   return photo.title ?? formatDate(photo.takenAt);
+}
+
+/** Alt text: the stored one, else title, else description, else "Photo taken on <date>". */
+export function photoAlt(photo: Photo): string {
+  return resolveAlt(photoToItem(photo));
 }
 
 /** `70 mm`, `24.5 mm`. */

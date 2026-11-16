@@ -17,25 +17,25 @@ const scales: { value: string; label: string; icon: IconName }[] = [
 ---
 
 <div class:list={["scale-group", `scale-group--${variant}`]}>
-  <span class="caption" aria-hidden="true">{en.controls.gridScale}</span>
+  <span class="caption" aria-hidden="true">
+    {en.controls.gridScale}
+  </span>
   <ui-segmented-control
     class="scale"
     data-pref="gridScale"
     aria-label={en.controls.gridScale}
     default-value="medium"
   >
-    {
-      scales.map((scale) => (
-        <ui-segmented-control-item
-          class="scale-item"
-          value={scale.value}
-          aria-label={scale.label}
-          title={scale.label}
-        >
-          <Icon name={scale.icon} />
-        </ui-segmented-control-item>
-      ))
-    }
+    {scales.map((scale) => (
+      <ui-segmented-control-item
+        class="scale-item"
+        value={scale.value}
+        aria-label={scale.label}
+        title={scale.label}
+      >
+        <Icon name={scale.icon} />
+      </ui-segmented-control-item>
+    ))}
   </ui-segmented-control>
 </div>
 

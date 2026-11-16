@@ -12,24 +12,26 @@ type Props = {
 const { variant, showGridControls = true } = Astro.props;
 ---
 
-<div class:list={["controls", `controls--${variant}`]} role="group" aria-label={en.controls.group}>
+<div
+  class:list={["controls", `controls--${variant}`]}
+  role="group"
+  aria-label={en.controls.group}
+>
   {showGridControls && <GridScaleControl variant={variant} />}
-  {
-    showGridControls && (
-      <button
-        class="toggle toggle--grouping"
-        type="button"
-        data-pref-toggle="dateGrouping"
-        aria-pressed="true"
-        aria-label={en.controls.dateGrouping}
-      >
-        <Icon name="calendar" />
-        <span class="rail-label" aria-hidden="true">
-          {en.controls.dateGroupingShort}
-        </span>
-      </button>
-    )
-  }
+  {showGridControls && (
+    <button
+      class="toggle toggle--grouping"
+      type="button"
+      data-pref-toggle="dateGrouping"
+      aria-pressed="true"
+      aria-label={en.controls.dateGrouping}
+    >
+      <Icon name="calendar" />
+      <span class="rail-label" aria-hidden="true">
+        {en.controls.dateGroupingShort}
+      </span>
+    </button>
+  )}
   <button
     class="toggle toggle--theme"
     type="button"

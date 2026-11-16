@@ -11,11 +11,15 @@ const { current } = Astro.props;
 
 <nav class="bottom-bar" aria-label={en.nav.bottomBar}>
   <a class="item" href="/" aria-current={current === "timeline" ? "page" : undefined}>
-    <span class="item-icon"><Icon name="timeline" /></span>
+    <span class="item-icon">
+      <Icon name="timeline" />
+    </span>
     <span class="item-label">{en.nav.timeline}</span>
   </a>
   <button class="item" type="button" aria-haspopup="dialog" data-settings-open>
-    <span class="item-icon"><Icon name="settings" /></span>
+    <span class="item-icon">
+      <Icon name="settings" />
+    </span>
     <span class="item-label">{en.nav.settings}</span>
   </button>
 </nav>
