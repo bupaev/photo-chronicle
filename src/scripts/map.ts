@@ -7,6 +7,7 @@ import { clusterPoints, type Cluster } from "@/lib/map/cluster";
 import {
   CLUSTER_CELL,
   MARKER_SIZE,
+  MERGE_DISTANCE,
   PHOTO_ZOOM,
   POPUP_LIMIT,
   TILE_LAYER,
@@ -131,7 +132,12 @@ function start(element: HTMLElement, points: MapPoint[]): void {
 
   function render(): void {
     layer.clearLayers();
-    for (const cluster of clusterPoints(clustered, map.getZoom(), CLUSTER_CELL)) {
+    for (const cluster of clusterPoints(
+      clustered,
+      map.getZoom(),
+      CLUSTER_CELL,
+      MERGE_DISTANCE,
+    )) {
       addMarker(cluster, false);
     }
     if (highlighted) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Photo } from "@/lib/schema";
-import { clusterPoints, project, type ClusterPoint } from "./cluster";
+import { clusterPoints, mergeNearby, project, type ClusterPoint } from "./cluster";
 import { decodeMapRecord, decodeMapRecords, toMapRecord } from "./records";
 
 const point = (
@@ -145,5 +145,38 @@ describe("map records", () => {
       decodeMapRecords([record, [...(record ?? []).slice(0, 7), 95, 0]]),
     ).toHaveLength(1);
     expect(decodeMapRecords({})).toEqual([]);
+  });
+});
+
+describe("overlapping markers", () => {
+  // Two photos 6 px apart at zoom 19 that a 64 px grid still puts in different cells.
+  const near = (): ClusterPoint[] => {
+    const base = project(52.5, 13.4, 19);
+    const lonAt = (x: number) => (x / (256 * 2 ** 19)) * 360 - 180;
+    // Put the pair astride a cell border.
+    const border = Math.ceil(base.x / 64) * 64;
+    const lat = 52.5;
+    return [point("a", lat, lonAt(border - 3)), point("b", lat, lonAt(border + 3))];
+  };
+
+  it("are split by the grid alone", () => {
+    expect(clusterPoints(near(), 19, 64)).toHaveLength(2);
+  });
+
+  it("form one cluster when merged by distance", () => {
+    const clusters = clusterPoints(near(), 19, 64, 16);
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0]?.points.map((p) => p.id)).toEqual(["a", "b"]);
+    expect(clusters[0]?.identical).toBe(false);
+  });
+
+  it("merge transitively but leave distant photos alone", () => {
+    const base = project(52.5, 13.4, 19);
+    const lonAt = (x: number) => (x / (256 * 2 ** 19)) * 360 - 180;
+    const row = [0, 10, 20, 200].map((dx, index) =>
+      point(String(index), 52.5, lonAt(base.x + dx)),
+    );
+    const clusters = mergeNearby(clusterPoints(row, 19, 1), 19, 16);
+    expect(clusters.map((cluster) => cluster.points.length).sort()).toEqual([1, 3]);
   });
 });

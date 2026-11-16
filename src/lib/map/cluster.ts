@@ -53,6 +53,8 @@ export function clusterPoints<T extends ClusterPoint>(
   points: readonly T[],
   zoom: number,
   cellSize: number,
+  /** Clusters whose centres are closer than this many pixels are merged (0 = off). */
+  mergeDistance = 0,
 ): Cluster<T>[] {
   const cells = new Map<string, T[]>();
   for (const point of points) {
@@ -62,7 +64,43 @@ export function clusterPoints<T extends ClusterPoint>(
     if (cell) cell.push(point);
     else cells.set(key, [point]);
   }
-  return [...cells.values()].map((members) => buildCluster(members));
+  const clusters = [...cells.values()].map((members) => buildCluster(members));
+  return mergeDistance > 0 ? mergeNearby(clusters, zoom, mergeDistance) : clusters;
+}
+
+/**
+ * Merges clusters whose centres lie within `distance` pixels at `zoom`, transitively. Grid cells
+ * split photos that sit right next to each other across a cell border; at maximum zoom nothing
+ * can pull those apart, and their markers would be stacked on top of one another. Merged
+ * clusters keep the order of their first member.
+ */
+export function mergeNearby<T extends ClusterPoint>(
+  clusters: readonly Cluster<T>[],
+  zoom: number,
+  distance: number,
+): Cluster<T>[] {
+  const parent = clusters.map((_, index) => index);
+  const find = (index: number): number => {
+    let root = index;
+    while (parent[root] !== root) root = parent[root] ?? root;
+    parent[index] = root;
+    return root;
+  };
+  const centres = clusters.map((cluster) => project(cluster.lat, cluster.lon, zoom));
+  for (let a = 0; a < clusters.length; a++) {
+    for (let b = a + 1; b < clusters.length; b++) {
+      const from = centres[a];
+      const to = centres[b];
+      if (!from || !to || Math.hypot(from.x - to.x, from.y - to.y) >= distance) continue;
+      parent[find(b)] = find(a);
+    }
+  }
+  const groups = new Map<number, T[]>();
+  clusters.forEach((cluster, index) => {
+    const root = find(index);
+    groups.set(root, [...(groups.get(root) ?? []), ...cluster.points]);
+  });
+  return [...groups.values()].map((members) => buildCluster(members));
 }
 
 function buildCluster<T extends ClusterPoint>(members: T[]): Cluster<T> {
