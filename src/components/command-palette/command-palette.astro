@@ -24,7 +24,9 @@ import { en } from "@/i18n/en";
         </ui-command-input>
         <ui-dialog-close class="palette-close">
           <button type="button" aria-label={en.palette.close}>
-            <span class="palette-key" aria-hidden="true">{en.palette.escape}</span>
+            <span class="palette-key" aria-hidden="true">
+              {en.palette.escape}
+            </span>
             <Icon name="close" class="palette-x" />
           </button>
         </ui-dialog-close>
@@ -57,33 +59,37 @@ import { en } from "@/i18n/en";
     backdrop-filter: blur(3px);
   }
 
+  // Centred with equal insets and automatic side margins, not `left: 50%` plus a transform: it
+  // does not depend on the popover's user-agent box. While the dialog is open the page is locked
+  // with `scrollbar-gutter: stable` (ui-sdk sets `--scrollbar-width`), so on systems with
+  // classic scrollbars the fixed box is that much narrower than the window; half of it is
+  // added back to keep the panel under the middle of the window, like the backdrop.
   .palette-content {
     position: fixed;
-    top: 12vh;
-    left: 50%;
+    inset: 12vh 0 auto;
     display: flex;
     flex-direction: column;
     width: min(640px, calc(100vw - 32px));
     max-height: min(640px, 80vh);
     padding: 0;
+    margin: 0 auto;
     overflow: hidden;
     color: var(--color-text);
     background: var(--color-background);
     border: 1px solid var(--shell-border);
     border-radius: 8px;
     box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
-    transform: translateX(-50%);
+    translate: calc(var(--scrollbar-width, 0px) / 2) 0;
 
     @include mixins.until(769px) {
-      top: var(--palette-top, 0);
-      left: 0;
-      width: 100%;
+      inset: var(--palette-top, 0) 0 auto;
+      width: 100vw;
       max-width: none;
       height: var(--palette-height, 100dvh);
       max-height: none;
       border-width: 0 0 1px;
       border-radius: 0 0 12px 12px;
-      transform: none;
+      translate: none;
     }
   }
 
@@ -336,7 +342,7 @@ import { en } from "@/i18n/en";
     white-space: nowrap;
   }
 
-    .palette :global(.pal-thumb + .pal-text .pal-label) {
+  .palette :global(.pal-thumb + .pal-text .pal-label) {
     font-family: var(--font-main);
     font-size: 1rem;
     font-weight: var(--font-weight-normal);
