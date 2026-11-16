@@ -28,10 +28,13 @@ export type ItemOptions = {
   eager?: boolean;
   /** Media base URL; defaults to `PUBLIC_MEDIA_BASE`. */
   base?: string;
+  /** Appended to the photo link so that the photo page knows where it was opened from. */
+  contextQuery?: string;
 };
 
-export function photoHref(id: string): string {
-  return `/photo/${encodeURIComponent(id)}/`;
+/** The canonical photo URL; `contextQuery` (`?in=album:…`, see `lib/photo/context.ts`) is optional. */
+export function photoHref(id: string, contextQuery = ""): string {
+  return `/photo/${encodeURIComponent(id)}/${contextQuery}`;
 }
 
 /** `srcset` of the 400/800/1600 variants with their real pixel widths. */
@@ -54,11 +57,16 @@ export function srcFor(item: TimelineItem, base: string): string {
 }
 
 export function renderItem(item: TimelineItem, options: ItemOptions = {}): string {
-  const { scale = "medium", eager = false, base = mediaBase() } = options;
+  const {
+    scale = "medium",
+    eager = false,
+    base = mediaBase(),
+    contextQuery = "",
+  } = options;
   const ratio = aspectRatio(item);
   const loading = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
   return (
-    `<a class="tl-item" href="${photoHref(item.id)}" data-id="${escapeHtml(item.id)}" ` +
+    `<a class="tl-item" href="${escapeHtml(photoHref(item.id, contextQuery))}" data-id="${escapeHtml(item.id)}" ` +
     `style="--ar:${ratio.toFixed(4)};--bg:#${item.color}">` +
     `<img src="${escapeHtml(srcFor(item, base))}" srcset="${escapeHtml(srcsetFor(item, base))}" ` +
     `sizes="${escapeHtml(sizesFor(scale, ratio))}" width="${item.width}" height="${item.height}" ` +

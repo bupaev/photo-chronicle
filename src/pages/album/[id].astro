@@ -5,6 +5,7 @@ import { fill } from "@/i18n/format";
 import AppLayout from "@/layouts/app-layout.astro";
 import { getAlbums, getPhotos } from "@/lib/chronicle";
 import { formatHeading, plainText, truncate } from "@/lib/collection/format";
+import { contextQuery } from "@/lib/photo/context";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Album, Photo } from "@/lib/schema";
 import { photoToItem } from "@/lib/timeline/from-photo";
@@ -35,9 +36,15 @@ const EAGER_COUNT = 6;
 
 const cover = photos.find((photo) => photo.id === album.coverId) ?? photos[0];
 const jpeg = cover ? photoJpeg(cover) : undefined;
+const photoContext = contextQuery({ kind: "album", id: album.id });
 const gridHtml = renderGrid(
   photos
-    .map((photo, index) => renderItem(photoToItem(photo), { eager: index < EAGER_COUNT }))
+    .map((photo, index) =>
+      renderItem(photoToItem(photo), {
+        eager: index < EAGER_COUNT,
+        contextQuery: photoContext,
+      }),
+    )
     .join(""),
 );
 const description =

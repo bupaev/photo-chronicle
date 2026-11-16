@@ -1,77 +1,25 @@
 ---
 import { en } from "@/i18n/en";
-import { photoHref } from "@/lib/timeline/markup";
-import { photoAlt } from "@/lib/photo/format";
-import { thumbnail } from "@/lib/photo/image";
-import type { Neighbours } from "@/lib/photo/neighbours";
-import type { Photo } from "@/lib/schema";
+import { renderStripItems, stripStyle, type StripEntry } from "@/lib/photo/strip";
 
 type Props = {
-  strip: Neighbours<Photo>["strip"];
+  /** Timeline neighbours as rendered by the build; the browser replaces them for other contexts. */
+  strip: StripEntry[];
 };
 
 const { strip } = Astro.props;
-
-/** Mobile shows two photos on each side; the outer ones are hidden by CSS. */
-const MOBILE_RADIUS = 2;
-
-const entries = strip.map(({ photo, offset }) => {
-  const image = thumbnail(photo);
-  return {
-    photo,
-    offset,
-    image,
-    ratio: photo.width / photo.height,
-    alt: photoAlt(photo),
-  };
-});
-
-/** Thumbnails share one height; this is the sum of their aspect ratios, to fit them in a row. */
-const sumAll = entries.reduce((sum, entry) => sum + entry.ratio, 0);
-const sumMobile = entries
-  .filter((entry) => Math.abs(entry.offset) <= MOBILE_RADIUS)
-  .reduce((sum, entry) => sum + entry.ratio, 0);
-const gaps = Math.max(entries.length - 1, 0);
-const gapsMobile = Math.max(Math.min(entries.length, 2 * MOBILE_RADIUS + 1) - 1, 0);
 ---
 
 <nav
   class="filmstrip"
   aria-label={en.photo.nearby}
-  style={`--sum:${sumAll.toFixed(4)};--sum-mobile:${sumMobile.toFixed(4)};--gaps:${gaps};--gaps-mobile:${gapsMobile}`}
+  style={stripStyle(strip)}
+  data-filmstrip
 >
-  <ul>
-    {entries.map((entry) => (
-      <li data-offset={entry.offset}>
-        {entry.offset === 0 ? (
-          <span class="thumb current" aria-current="page">
-            <img
-              src={entry.image.url}
-              width={entry.image.width}
-              height={entry.image.height}
-              alt={entry.alt}
-              decoding="async"
-              fetchpriority="low"
-            />
-          </span>
-        ) : (
-          <a class="thumb" href={photoHref(entry.photo.id)}>
-            <img
-              src={entry.image.url}
-              width={entry.image.width}
-              height={entry.image.height}
-              alt={entry.alt}
-              decoding="async"
-              fetchpriority="low"
-            />
-          </a>
-        )}
-      </li>
-    ))}
-  </ul>
+  <ul set:html={renderStripItems(strip, "")} />
 </nav>
 
-<style lang="scss">
+<style is:global lang="scss">
   @use "../../styles/mixins";
 
   $gap: 6px;
@@ -94,47 +42,49 @@ const gapsMobile = Math.max(Math.min(entries.length, 2 * MOBILE_RADIUS + 1) - 1,
     }
   }
 
-  ul {
-    display: flex;
-    gap: $gap;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-  }
+  .filmstrip {
+    ul {
+      display: flex;
+      gap: $gap;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
 
-  li {
-    display: block;
+    li {
+      display: block;
 
-    @include mixins.mobile {
-      &[data-offset="3"],
-      &[data-offset="-3"] {
-        display: none;
+      @include mixins.mobile {
+        &[data-offset="3"],
+        &[data-offset="-3"] {
+          display: none;
+        }
       }
     }
-  }
 
-  .thumb {
-    display: block;
-    height: var(--thumb-h);
-    opacity: 0.75;
-    transition: opacity 150ms;
+    .thumb {
+      display: block;
+      height: var(--thumb-h);
+      opacity: 0.75;
+      transition: opacity 150ms;
 
-    &:hover {
+      &:hover {
+        opacity: 1;
+      }
+    }
+
+    .current {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
       opacity: 1;
     }
-  }
 
-  .current {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    opacity: 1;
-  }
-
-  img {
-    display: block;
-    width: auto;
-    height: 100%;
+    img {
+      display: block;
+      width: auto;
+      height: 100%;
+    }
   }
 </style>

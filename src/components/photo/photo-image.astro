@@ -3,11 +3,13 @@ import { photoAlt } from "@/lib/photo/format";
 import { photoJpeg, photoSrcset } from "@/lib/photo/image";
 import { placeholderDataUrl } from "@/lib/photo/placeholder";
 import { photoSizes } from "@/lib/photo/sizes";
+import { warmTarget } from "@/lib/photo/strip";
 import type { Photo } from "@/lib/schema";
+import { photoToItem } from "@/lib/timeline/from-photo";
 
 type Props = {
   photo: Photo;
-  /** Photos to warm after this one has loaded: their `srcset` and size. */
+  /** Photos to warm after this one has loaded (timeline order; the browser swaps in other contexts). */
   neighbours: Photo[];
 };
 
@@ -15,11 +17,7 @@ const { photo, neighbours } = Astro.props;
 
 const ratio = photo.width / photo.height;
 const alt = photoAlt(photo);
-const warm = neighbours.map((neighbour) => ({
-  srcset: photoSrcset(neighbour),
-  width: neighbour.width,
-  height: neighbour.height,
-}));
+const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 ---
 
 <figure

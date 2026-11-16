@@ -2,14 +2,18 @@
 import { largeImage } from "@/lib/collection/cover";
 import { blockCaption, storyPhotoSizes } from "@/lib/collection/format";
 import type { Photo, StoryBlock } from "@/lib/schema";
+import { contextQuery } from "@/lib/photo/context";
 import { photoHref } from "@/lib/timeline/markup";
 
 type Props = {
+  /** Photo links carry it, so the photo page steps through the story's photos. */
+  storyId: string;
   blocks: StoryBlock[];
   photoById: ReadonlyMap<string, Photo>;
 };
 
-const { blocks, photoById } = Astro.props;
+const { storyId, blocks, photoById } = Astro.props;
+const photoContext = contextQuery({ kind: "story", id: storyId });
 
 /** The caption above a block's text comes from the first photo of the block. */
 function captionOf(block: StoryBlock & { kind: "layout" }): string {
@@ -45,7 +49,7 @@ function captionOf(block: StoryBlock & { kind: "layout" }): string {
             return (
               <a
                 class="cell photo"
-                href={photoHref(photo.id)}
+                href={photoHref(photo.id, photoContext)}
                 style={`--w:${cell.widthPercent};--ar:${(photo.width / photo.height).toFixed(4)};--bg:${image.background}`}
               >
                 <img

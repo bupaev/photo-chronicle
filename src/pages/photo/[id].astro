@@ -13,14 +13,13 @@ import type { PhotoCollection } from "@/lib/collection/format";
 import { formatLocation, photoAlt, resolveTitle } from "@/lib/photo/format";
 import { photoJpeg } from "@/lib/photo/image";
 import { neighboursAt } from "@/lib/photo/neighbours";
+import { STRIP_RADIUS } from "@/lib/photo/strip";
 import type { Photo } from "@/lib/schema";
 import { formatDate } from "@/lib/timeline/dates";
+import { photoToItem } from "@/lib/timeline/from-photo";
 import { photoHref } from "@/lib/timeline/markup";
 
 export const getStaticPaths = (async () => {
-  // getStaticPaths is hoisted out of the component, so the constant lives inside it.
-  /** Filmstrip photos on each side; mobile hides the outer one with CSS. */
-  const STRIP_RADIUS = 3;
   const [photos, albums, stories] = await Promise.all([
     getPhotos(),
     getAlbums(),
@@ -69,16 +68,38 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
   imageAlt={photoAlt(photo)}
   ogType="article"
 >
-  <div class="page" style={`--ar:${(photo.width / photo.height).toFixed(4)}`}>
+  <script is:inline>
+    // `?in=` (album, story or search) replaces the timeline neighbours once the context has been
+    // fetched; until then they stay hidden so that they never flash. Fallback: show them after 2 s.
+    if (/[?&]in=(album|story|search)(%3A|:)/.test(location.search)) {
+      const root = document.documentElement;
+      root.setAttribute("data-context-pending", "");
+      setTimeout(function () {
+        root.removeAttribute("data-context-pending");
+      }, 2000);
+    }
+  </script>
+
+  <div
+    class="page"
+    style={`--ar:${(photo.width / photo.height).toFixed(4)}`}
+    data-photo-id={photo.id}
+  >
     <div class="main">
       <header class="toolbar">
         <a class="back" href="/" data-back aria-label={en.photo.backLabel}>
           <Icon name="arrowLeft" />
           <span>{en.photo.back}</span>
         </a>
-        <a class="icon-btn search" href="/search/" data-palette-open aria-label={en.nav.search}>
+        <a
+          class="icon-btn search"
+          href="/search/"
+          data-palette-open
+          aria-label={en.nav.search}
+        >
           <Icon name="search" />
         </a>
+        <span class="context" data-context-label></span>
       </header>
 
       <main class="stage" id="main">
@@ -89,20 +110,24 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
         />
       </main>
 
-      <Filmstrip strip={strip} />
+      <Filmstrip
+        strip={strip.map(({ photo: entry, offset }) => ({
+          item: photoToItem(entry),
+          offset,
+        }))}
+      />
 
       <div class="bar" data-photo-controls>
-        {previous ? (
-          <a
-            class="icon-btn prev"
-            href={photoHref(previous.id)}
-            rel="prev"
-            aria-label={en.photo.previous}
-            data-astro-prefetch="load"
-          >
-            <Icon name="chevronLeft" />
-          </a>
-        ) : null}
+        <a
+          class="icon-btn prev"
+          href={previous ? photoHref(previous.id) : undefined}
+          rel="prev"
+          aria-label={en.photo.previous}
+          data-astro-prefetch={previous ? "load" : undefined}
+          hidden={!previous}
+        >
+          <Icon name="chevronLeft" />
+        </a>
         <button
           class="icon-btn info"
           type="button"
@@ -124,17 +149,16 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
             <Icon name="link" />
           </button>
         </div>
-        {next ? (
-          <a
-            class="icon-btn next"
-            href={photoHref(next.id)}
-            rel="next"
-            aria-label={en.photo.next}
-            data-astro-prefetch="load"
-          >
-            <Icon name="chevronRight" />
-          </a>
-        ) : null}
+        <a
+          class="icon-btn next"
+          href={next ? photoHref(next.id) : undefined}
+          rel="next"
+          aria-label={en.photo.next}
+          data-astro-prefetch={next ? "load" : undefined}
+          hidden={!next}
+        >
+          <Icon name="chevronRight" />
+        </a>
       </div>
     </div>
 
@@ -215,8 +239,28 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     margin-inline-start: 4px;
   }
 
+  // Where the photo was opened from and its place in it; nothing for the timeline.
+  .context {
+    min-width: 0;
+    padding-inline: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-body-small);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    white-space: nowrap;
+
+    &:empty {
+      display: none;
+    }
+
+    @include mixins.tablet {
+      max-width: calc(100% - 2 * #{$edge} - 3 * 48px - 140px);
+    }
+  }
+
   .back {
     display: inline-flex;
+    flex: none;
     gap: 8px;
     align-items: center;
     min-height: 44px;
@@ -275,6 +319,18 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
       background: var(--color-background);
       border-top: 1px solid var(--shell-border);
     }
+  }
+
+  // Opened from an album, story or search: the timeline neighbours must not show before the
+  // sequence of that context is known (layout is kept, so nothing jumps).
+  :global(html[data-context-pending]) .prev,
+  :global(html[data-context-pending]) .next,
+  :global(html[data-context-pending] .filmstrip) {
+    visibility: hidden;
+  }
+
+  .icon-btn[hidden] {
+    display: none;
   }
 
   .icon-btn {

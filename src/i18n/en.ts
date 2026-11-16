@@ -184,6 +184,13 @@ export const en = {
     descriptionFallbackWithPlace: "Photo taken on {date} in {place}",
     back: "Back",
     backLabel: "Back to the timeline",
+    /** `{title}` is the album or story title. */
+    backToAlbum: "Back to album {title}",
+    backToStory: "Back to story {title}",
+    backToSearch: "Back to search results",
+    /** Shown next to Back: `{title}` is the album, story or "Search results", then the place in it. */
+    contextPosition: "{title} · {position} / {total}",
+    contextSearch: "Search results",
     copyLink: "Copy link",
     linkCopied: "Link copied",
     copyFailed: "Could not copy",

@@ -2,6 +2,7 @@ import type { IconName } from "@/components/icon/icon-paths";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { collectionHref } from "@/lib/collection/format";
+import { contextQuery, searchContext } from "@/lib/photo/context";
 import type { GridScale } from "@/lib/preferences-config";
 import { describeQuery } from "@/lib/search/chips";
 import { filterEntries } from "@/lib/search/match";
@@ -10,6 +11,7 @@ import { searchHref, type FacetKey, type SearchQuery } from "@/lib/search/query"
 import type { SearchEntry } from "@/lib/search/records";
 import { formatDate, formatMonth } from "@/lib/timeline/dates";
 import type { TimelineItem } from "@/lib/timeline/item";
+import { photoHref } from "@/lib/timeline/markup";
 import type { PaletteCollection, PaletteCollections } from "./collections";
 import { buildFacets, type FacetCount } from "./facets";
 import { rankItems } from "./rank";
@@ -294,6 +296,8 @@ function photosGroup(input: PaletteInput, words: readonly string[]): PaletteGrou
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map(({ entry }) => entry);
   const href = searchHref({ ...input.base, text });
+  // Photos open in the context of what the palette found, so next and previous stay in it.
+  const photoContext = contextQuery(searchContext(href.replace(/^\/search\//, "")));
   const rows = ranked.slice(0, PHOTO_LIMIT).map((entry) => {
     const { label, detail } = photoLabel(entry);
     return item({
@@ -301,7 +305,7 @@ function photosGroup(input: PaletteInput, words: readonly string[]): PaletteGrou
       label,
       detail,
       thumb: entry.item,
-      href: `/photo/${encodeURIComponent(entry.item.id)}/`,
+      href: photoHref(entry.item.id, photoContext),
     });
   });
   rows.push(

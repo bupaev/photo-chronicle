@@ -2,6 +2,7 @@ import { isGridScale, type GridScale } from "@/lib/preferences-config";
 import { iconPaths } from "@/components/icon/icon-paths";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
+import { contextQuery, searchContext } from "@/lib/photo/context";
 import { queryChips, removeChip } from "@/lib/search/chips";
 import { filterEntries } from "@/lib/search/match";
 import {
@@ -80,7 +81,11 @@ function start(
     const scale = currentScale();
     const batch = matched.slice(shown, shown + PAGE_SIZE);
     shown += batch.length;
-    return batch.map((entry) => renderItem(entry.item, { scale })).join("");
+    // Photos open in the context of this search (its results, in this order).
+    const photoContext = contextQuery(searchContext(serializeQuery(query)));
+    return batch
+      .map((entry) => renderItem(entry.item, { scale, contextQuery: photoContext }))
+      .join("");
   }
 
   function summarise(): void {
