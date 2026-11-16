@@ -1,0 +1,32 @@
+# Photo Chronicle
+
+Personal photo gallery for photo.paulbu.com: a static Astro site fed by a local photo
+pipeline. Read [docs/architecture.md](docs/architecture.md) before changing structure;
+product requirements are in [docs/requirements.md](docs/requirements.md), export rules in
+[docs/photo-export.md](docs/photo-export.md).
+
+## Commands
+
+- `pnpm dev` — Astro dev server (serves `.chronicle/media` at `/media`)
+- `pnpm pipeline` — process the content root into `.chronicle/` (incremental)
+- `pnpm build` — static build to `dist/` (no media)
+- `pnpm check` — Astro + TypeScript checks
+- `pnpm lint` — ESLint + Stylelint
+- `pnpm test` — Vitest
+
+Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR`, `CHRONICLE_OUT_DIR`.
+
+## Conventions
+
+- TypeScript strict. `type` over `interface`, no `any`, no `as` casts unless unavoidable,
+  no enums. Validate external data (EXIF, JSON, front matter) with Zod.
+- Guard clauses and early returns. Named exports. kebab-case files and directories.
+- React 19 islands only where interaction needs them; plain `.astro` otherwise.
+- Styling: SCSS Modules (`*.module.scss`) or scoped Astro styles, tokens from
+  `src/styles/tokens.scss`, media queries via `src/styles/mixins.scss`. No UI kits,
+  no Tailwind.
+- UI strings live in one dictionary file, never inline in components (localization is planned).
+- No placeholders, TODOs or mock data: the pipeline output is the only data source.
+- Tests: Vitest for pipeline logic and pure functions.
+- Commits: Conventional Commits with scope, e.g. `feat(pipeline): …`. Commit only when asked.
+- Keep the dependency list short; justify every new dependency.

@@ -1,0 +1,139 @@
+# Architecture
+
+Decisions agreed on 2026-11-16. Where this file and [requirements.md](requirements.md)
+disagree, this file wins (requirements.md predates the move to static generation).
+
+## Overview
+
+```
+Lightroom export (JPEG 4096 q90)            content root, outside the repo
+        │
+        ▼
+pipeline/  (Node CLI, local)                scan → EXIF → variants → index
+        │
+        ▼
+.chronicle/                                 gitignored build data
+  ├── index.json                            photos + albums, validated by Zod
+  ├── cache.json                            per-photo source hash → skip unchanged
+  └── media/<year>/<id>.w<width>.<hash8>.<ext>
+        │
+        ▼
+Astro (static)  ──►  dist/ (HTML, CSS, JS only)
+        │
+        ▼
+Hostinger shared hosting, photo.paulbu.com  dist/ and media/ are synced separately
+```
+
+- **No server-side code, no database.** Source of truth: EXIF/XMP in the photos and
+  Obsidian-compatible markdown files.
+- **Static generation** with Astro. Interactive parts (timeline controls, photo viewer,
+  later search and map) are React islands.
+- **Media never passes through the Astro build.** It is produced once by the pipeline and
+  synced to the server incrementally, so a site rebuild stays fast at 10,000 photos.
+- **Must work from Russia without a VPN** → no Cloudflare; everything is served from the
+  Hostinger account (server in NL, no CDN).
+
+## Hosting limits (Hostinger plan)
+
+50 GB disk, **200,000 inodes**, 100 GB bandwidth/month, FTP. The inode limit is the binding
+one: keep the file count per photo low (currently 6 media files + 1 HTML page) and avoid
+per-photo directories under `media/`.
+
+## Content model
+
+- **Content root** — a folder outside the repo (`CHRONICLE_CONTENT_DIR`).
+- **Album** — a sub-folder named `YYYYMMDD - Title` (or `YYYY-MM-DD Title`).
+  Album id: `<slugified-title>-<yyyy-mm-dd>`, e.g. `rain-in-lisbon-2026-09-10`.
+  Non-Latin titles are transliterated.
+- **Photo** — a `.jpg` in an album folder (or directly in the root).
+  Photo id: lowercased file name without extension, e.g. `20260910-dsc00012`.
+  Ids must be globally unique; duplicates are a hard error.
+
+### EXIF/XMP mapping
+
+| Index field | Source tags, in priority order |
+|---|---|
+| `title` | XMP-dc:Title, IPTC:ObjectName |
+| `description` | XMP-dc:Description, IPTC:Caption-Abstract, EXIF:ImageDescription |
+| `alt` | XMP-iptcCore:AltTextAccessibility |
+| `tags` | XMP-dc:Subject, IPTC:Keywords |
+| `takenAt`, `utcOffset` | DateTimeOriginal + OffsetTimeOriginal, then CreateDate, then the date in the file name (with a warning) |
+| `camera`, `lens` | Make, Model, LensModel |
+| `exposure` | FocalLength, FocalLengthIn35mmFormat, FNumber, ExposureTime, ISO |
+| `gps` | GPSLatitude, GPSLongitude (signed decimals) |
+| `location` | Sublocation (XMP-iptcCore:Location), City, State, Country, with the IPTC equivalents as fallbacks |
+
+`takenAt` is stored as local wall-clock time (`2026-09-10T14:31:53`) and the timeline sorts
+by it, newest first; `utcOffset` is kept separately.
+
+## Media variants
+
+Generated per photo from the source JPEG. Sizes are the long edge; variants larger than the
+source are skipped (never upscale).
+
+| Purpose | Format | Long edge | Loaded |
+|---|---|---|---|
+| Timeline thumbnail | AVIF | 400, 800 | In the feed, via `srcset` |
+| Single photo view | AVIF | 1600, 2560 | On the photo page, via `srcset` |
+| Zoom | AVIF | 4096 | Only when the visitor zooms in |
+| Fallback / social image | JPEG | 2048 | `<img>` fallback, `og:image` |
+| Placeholder | ThumbHash (≈25 bytes, in the index) | — | Inline, before the image loads |
+
+File name: `media/<year>/<photoId>.w<longEdge>.<hash8>.<ext>` (`w` is the long edge, so a
+portrait `w400` file is 267×400), where `hash8` is derived from the source file content and
+the pipeline's encoding settings. Files are therefore immutable and served with a one-year
+cache lifetime. Changing any encoding setting renames every media file, so the upload step
+must also delete files that are no longer referenced.
+
+Measured on the 108-photo test set (2026-11-16, AVIF quality 50 for thumbnails and 55 for the
+rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVIF
+400 / 800 / 1600 / 2560 / 4096 and 302 KB for the JPEG — about 1.2 MB and 6 files per photo.
+
+## Pipeline
+
+- Lives in `pipeline/`, TypeScript, run locally with Node.
+- Incremental: a photo is reprocessed only if its source hash or the encoding settings
+  changed. Variants no longer referenced by the index are deleted.
+- Metadata is read with ExifTool (`exiftool-vendored`); images are encoded with `sharp`.
+- Output is validated against the Zod schema that the site also imports
+  (`src/lib/schema.ts`), so the pipeline and the site cannot drift apart.
+- If any photo fails, `index.json` is not rewritten and nothing is deleted; the previous
+  index stays valid.
+- `index.json` holds every field of every photo (about 2 KB per photo). The site must not
+  ship it to the browser whole: the timeline gets a compact per-year projection instead.
+- Test metadata for the development photo set is recorded in
+  `pipeline/fixtures/test-metadata.json` and applied with `pnpm pipeline:test-metadata`.
+
+## Site
+
+- Astro, static output, `site: https://photo.paulbu.com`.
+- Styling: SCSS Modules and design tokens shared with paulbu.com
+  (`src/styles/`, fonts Dosis + Nunito self-hosted). Note: the Dosis subset has no Cyrillic,
+  so Cyrillic headings fall back to Nunito.
+- In development the media folder is served at `/media` by a dev-server middleware.
+- URL scheme (from requirements.md): `/` timeline, `/photo/<id>/`, `/albums/`,
+  `/album/<id>/`, `/story/<id>/`, `/map/`.
+- **Localization (planned, not implemented):** the default locale has no URL prefix; other
+  locales live under `/<lang>/…`. Album/story front matter will carry per-locale variants of
+  text fields. Do not hard-code UI strings in components — keep them in one dictionary file.
+
+## Design direction
+
+- Visual style: Figma "Design" page (pinstripes, gold accent, Nunito) — echoes paulbu.com.
+- Structure: wireframes + "Main ideas" notes — left navigation rail on desktop (consonant
+  with paulbu.com/cv/), bottom bar on mobile, no top menu bar, limited grid width.
+- Minimalism modelled on Samsung Gallery and photos.sambecker.com: almost no chrome, the info
+  panel is typography rather than cards, search is a command palette.
+- The paulbu.com brand lives in the navigation rail and story headings; photo surfaces stay
+  neutral.
+
+## Delivery stages
+
+1. **Pipeline** — scan, EXIF, variants, index. *(current)*
+2. Timeline and single photo page with info panel.
+3. Albums (markdown).
+4. Stories (Obsidian layout syntax).
+5. Later: map, search, video, panoramas, PWA, localization.
+
+UI primitives for interactive widgets (search palette, menus, dialogs) will be built with
+ui-sdk.dev (Vercel Labs, beta) as an experiment; Base UI is the fallback.
