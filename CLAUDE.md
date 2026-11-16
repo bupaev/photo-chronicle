@@ -10,6 +10,7 @@ product requirements are in [docs/requirements.md](docs/requirements.md), export
 - `pnpm dev` — Astro dev server (serves `.chronicle/media` at `/media`)
 - `pnpm pipeline` — process the content root into `.chronicle/` (incremental)
 - `pnpm build` — static build to `dist/` (no media)
+- `pnpm preview:local` — build, symlink `dist/media` to the media folder, `astro preview`
 - `pnpm check` — Astro + TypeScript checks
 - `pnpm lint` — ESLint + Stylelint
 - `pnpm test` — Vitest

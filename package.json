@@ -7,6 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "preview:local": "CHRONICLE_LINK_MEDIA=1 astro build && astro preview",
     "pipeline": "node --env-file-if-exists=.env pipeline/cli.ts",
     "check": "astro check && tsc --noEmit",
     "lint": "eslint && stylelint \"**/*.{css,scss,astro}\"",
@@ -17,6 +18,8 @@
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/sitemap": "^3.7.5",
+    "@ui-sdk/core": "0.1.0-beta.5",
+    "@ui-sdk/web": "0.1.0-beta.5",
     "astro": "^7.4.12",
     "exiftool-vendored": "^39.3.0",
     "sharp": "^0.35.5",
