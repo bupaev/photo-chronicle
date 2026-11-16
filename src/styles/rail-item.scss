@@ -12,13 +12,11 @@
   min-height: 48px;
   padding: 6px 20px;
   font-family: var(--font-accent);
-  font-size: 1rem;
-  font-weight: var(--font-weight-semibold);
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-normal);
   line-height: 1.1;
   color: var(--color-text);
   text-align: left;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   cursor: pointer;
   background: none;
   border: 0;
@@ -29,40 +27,39 @@
     gap: 4px;
     justify-content: center;
     padding: 8px 4px;
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
     text-align: center;
   }
 
-  // Gold skewed parallelogram behind the active item.
+  // Soft accent plate with a solid left edge behind the active item, as on paulbu.com.
   &::before {
     position: absolute;
-    inset: 4px 8px;
+    inset: 4px 10px;
     z-index: -1;
     content: "";
-    background: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent), transparent 80%);
+    border-left: 3px solid var(--color-accent);
+    border-radius: 6px;
     opacity: 0;
-    transform: skewX(-15deg);
   }
 
-  // Underline that grows on hover; nothing moves.
+  // Skewed accent highlight that sweeps in behind the label on hover; nothing moves.
   .rail-label {
     position: relative;
 
     &::after {
       position: absolute;
-      right: 0;
-      bottom: -3px;
-      left: 0;
-      height: 2px;
+      inset: -3px -8px;
+      z-index: -1;
       content: "";
-      background: var(--color-accent);
-      transform: scaleX(0);
+      background: color-mix(in srgb, var(--color-accent), transparent 55%);
+      transform: skewX(-15deg) scaleX(0);
       transform-origin: left;
     }
   }
 
   &:hover .rail-label::after {
-    transform: scaleX(1);
+    transform: skewX(-15deg) scaleX(1);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -73,8 +70,6 @@
 }
 
 @mixin rail-item-current {
-  color: var(--ink-on-accent);
-
   &::before {
     opacity: 1;
   }

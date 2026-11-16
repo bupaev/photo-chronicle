@@ -27,17 +27,19 @@ comes from `src/i18n/en.ts`.
 
 ## Shell
 
-**Navigation rail** (tablet and desktop) — fixed to the left edge, full height, subtle
-diagonal pinstripe background as on paulbu.com / the Figma header.
+**Navigation rail** (tablet and desktop) — fixed to the left edge, full height, with no
+background or border of its own, as on paulbu.com/cv/: the items read as one group by
+position alone.
 
 - Desktop: 168 px wide, icon with the label to its right. Tablet: 80 px wide, label under
   the icon.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
   bottom (view controls). Only destinations that exist are rendered: today the middle group
   is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
-- Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 600, uppercase,
-  slight letter-spacing. Active item: gold skewed parallelogram behind it, text near-black in
-  both themes (as the active tab in Figma). Hover: accent underline that grows; no movement.
+- Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 400, 1.25 rem,
+  sentence case. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
+  edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
+  movement. The mobile bottom bar keeps the solid gold parallelogram for its active item.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
 hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens a sheet with the view controls.
@@ -200,8 +202,8 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
 ## Story (`/story/<id>/`)
 
 - **Cover**: full-bleed to the right of the rail, 75 dvh (60 dvh on mobile), `object-fit: cover`.
-  The heading `Title / Place / date` (2.5 rem) and the subtitle sit on a semi-transparent
-  pinstriped band over its upper part (light: white 72%, dark: navy 68%).
+  The heading `Title / Place / date` (2.5 rem) and the subtitle sit at its top edge over a
+  pinstriped veil in the page colour that fades out downwards (no box).
 - **Body**: column of at most 1360 px, 64 px between blocks. *Prose* blocks (max 900 px) use the
   site's content typography (body 1.1 rem). A *layout* block is rows of photos and an optional
   text column; cell widths are the percentages from the index, 16 px gap, row centred, text
