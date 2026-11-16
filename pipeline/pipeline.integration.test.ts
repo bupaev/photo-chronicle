@@ -1,0 +1,192 @@
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ExifTool } from "exiftool-vendored";
+import sharp from "sharp";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { chronicleIndexSchema } from "../src/lib/schema.ts";
+import { listFiles } from "./fs-utils.ts";
+import { PipelineError, runPipeline } from "./pipeline.ts";
+import type { PipelineConfig, PipelineResult } from "./pipeline.ts";
+
+const silent = { info: () => undefined, verbose: () => undefined };
+
+async function createJpeg(
+  path: string,
+  width: number,
+  height: number,
+  orientation?: number,
+) {
+  const image = sharp({
+    create: { width, height, channels: 3, background: { r: 120, g: 160, b: 90 } },
+  });
+  await image
+    .jpeg()
+    .withMetadata(orientation ? { orientation } : {})
+    .toFile(path);
+}
+
+async function exists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+describe("pipeline (integration)", () => {
+  let root: string;
+  let config: PipelineConfig;
+  const contentDir = () => join(root, "content");
+  const outDir = () => join(root, "out");
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), "chronicle-test-"));
+    const berlin = join(contentDir(), "20260910 - Rain in Lisbon");
+    const russian = join(contentDir(), "2026-09-18 Зимний день");
+    await mkdir(berlin, { recursive: true });
+    await mkdir(russian, { recursive: true });
+
+    await createJpeg(join(berlin, "20260910-A.jpg"), 640, 480);
+    await createJpeg(join(russian, "20260918-B.jpg"), 640, 480, 6);
+    await createJpeg(join(contentDir(), "20260101-C.JPG"), 300, 200);
+    await writeFile(join(contentDir(), "notes.txt"), "not a photo");
+    await writeFile(join(berlin, "album.md"), "# markdown is ignored");
+
+    const exiftool = new ExifTool();
+    try {
+      await exiftool.write(
+        join(berlin, "20260910-A.jpg"),
+        {
+          DateTimeOriginal: "2026:09:10 14:31:53",
+          OffsetTimeOriginal: "+01:00",
+          GPSLatitude: 52.5208,
+          GPSLatitudeRef: "N",
+          GPSLongitude: 13.409,
+          GPSLongitudeRef: "E",
+          Make: "TESTCAM",
+          Model: "T-1",
+          Title: "Grey street",
+          Subject: ["berlin", "street", "berlin"],
+        },
+        { writeArgs: ["-overwrite_original"] },
+      );
+    } finally {
+      await exiftool.end();
+    }
+
+    config = {
+      contentDir: contentDir(),
+      outDir: outDir(),
+      force: false,
+      concurrency: 2,
+      verbose: false,
+    };
+  }, 60_000);
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  let first: PipelineResult;
+
+  it("builds a valid index with variants that carry no metadata", async () => {
+    first = await runPipeline(config, silent);
+    expect(first.processed).toBe(3);
+    expect(first.reused).toBe(0);
+
+    const index = chronicleIndexSchema.parse(
+      JSON.parse(await readFile(join(outDir(), "index.json"), "utf8")),
+    );
+    expect(index.photos.map((p) => p.id)).toEqual([
+      "20260918-b",
+      "20260910-a",
+      "20260101-c",
+    ]);
+    expect(index.albums.map((a) => a.id)).toEqual([
+      "zimniy-den-2026-09-18",
+      "rain-in-lisbon-2026-09-10",
+    ]);
+
+    const a = index.photos.find((p) => p.id === "20260910-a");
+    expect(a).toMatchObject({
+      takenAt: "2026-09-10T14:31:53",
+      utcOffset: "+01:00",
+      title: "Grey street",
+      tags: ["berlin", "street"],
+      camera: { make: "TESTCAM", model: "T-1" },
+      albumId: "rain-in-lisbon-2026-09-10",
+    });
+    expect(a?.gps?.lat).toBeCloseTo(52.5208, 3);
+
+    // Orientation 6 swaps the stored 640x480 into a 480x640 portrait.
+    const b = index.photos.find((p) => p.id === "20260918-b");
+    expect([b?.width, b?.height]).toEqual([480, 640]);
+    expect(b?.variants.avif.at(-1)).toMatchObject({ width: 480, height: 640 });
+
+    const c = index.photos.find((p) => p.id === "20260101-c");
+    expect(c?.takenAt).toBe("2026-01-01T00:00:00");
+    expect(c?.albumId).toBeNull();
+    expect(first.warnings.some((w) => w.includes("20260101-C.JPG"))).toBe(true);
+    expect(first.warnings.some((w) => w.includes("notes.txt"))).toBe(true);
+    expect(first.warnings.some((w) => w.includes("album.md"))).toBe(false);
+
+    const exiftool = new ExifTool();
+    try {
+      for (const photo of index.photos) {
+        for (const variant of [...photo.variants.avif, photo.variants.jpeg]) {
+          const file = join(outDir(), "media", variant.path);
+          expect(await exists(file)).toBe(true);
+          const meta = await sharp(file).metadata();
+          expect(meta.exif).toBeUndefined();
+          expect(meta.xmp).toBeUndefined();
+          expect(meta.icc).toBeUndefined();
+          const tags = await exiftool.read(file);
+          expect(tags.GPSLatitude).toBeUndefined();
+          expect(tags.Make).toBeUndefined();
+          expect(tags.Title).toBeUndefined();
+          expect(tags.DateTimeOriginal).toBeUndefined();
+        }
+      }
+    } finally {
+      await exiftool.end();
+    }
+  }, 120_000);
+
+  it("reuses everything from the cache on the second run", async () => {
+    const second = await runPipeline(config, silent);
+    expect(second.processed).toBe(0);
+    expect(second.reused).toBe(3);
+    expect(second.index).toEqual(first.index);
+    expect(second.warnings).toEqual(first.warnings);
+  }, 60_000);
+
+  it("--force reprocesses without changing the output", async () => {
+    const forced = await runPipeline({ ...config, force: true }, silent);
+    expect(forced.processed).toBe(3);
+    expect(forced.index).toEqual(first.index);
+  }, 120_000);
+
+  it("removes variants when a source disappears", async () => {
+    const victim = first.index.photos.find((p) => p.id === "20260101-c");
+    expect(victim).toBeDefined();
+    if (!victim) return;
+    await rm(join(contentDir(), "20260101-C.JPG"));
+
+    const third = await runPipeline(config, silent);
+    expect(third.removed).toBe(1);
+    expect(third.index.photos).toHaveLength(2);
+    for (const variant of [...victim.variants.avif, victim.variants.jpeg]) {
+      expect(await exists(join(outDir(), "media", variant.path))).toBe(false);
+    }
+    const remaining = await listFiles(join(outDir(), "media"));
+    expect(remaining.every((file) => file.startsWith("2026/"))).toBe(true);
+    expect(await exists(join(outDir(), "media", "2026"))).toBe(true);
+  }, 60_000);
+
+  it("fails hard on duplicate ids and writes nothing new", async () => {
+    await createJpeg(join(contentDir(), "20260910-a.jpg"), 100, 100);
+    const before = await readFile(join(outDir(), "index.json"), "utf8");
+    await expect(runPipeline(config, silent)).rejects.toThrow(PipelineError);
+    expect(await readFile(join(outDir(), "index.json"), "utf8")).toBe(before);
+  }, 60_000);
+});

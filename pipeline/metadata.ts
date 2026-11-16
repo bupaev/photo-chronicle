@@ -1,0 +1,257 @@
+import type { Photo } from "../src/lib/schema.ts";
+import { parseFileNameDate } from "./folder-name.ts";
+
+/** A value as ExifTool reports it: a scalar, a list, or absent. */
+export type RawValue = string | number | readonly string[] | undefined;
+
+/**
+ * Tag values relevant to the index, named after the source tags in the mapping table of
+ * docs/architecture.md. Dates are ExifTool's raw text ("2026:09:10 14:31:53.4+01:00").
+ */
+export type RawExif = {
+  xmpTitle?: RawValue;
+  iptcObjectName?: RawValue;
+  xmpDescription?: RawValue;
+  iptcCaptionAbstract?: RawValue;
+  exifImageDescription?: RawValue;
+  xmpAltText?: RawValue;
+  xmpSubject?: RawValue;
+  iptcKeywords?: RawValue;
+  dateTimeOriginal?: RawValue;
+  createDate?: RawValue;
+  offsetTimeOriginal?: RawValue;
+  offsetTimeDigitized?: RawValue;
+  make?: RawValue;
+  model?: RawValue;
+  lensModel?: RawValue;
+  focalLength?: RawValue;
+  focalLength35?: RawValue;
+  fNumber?: RawValue;
+  exposureTime?: RawValue;
+  iso?: RawValue;
+  gpsLatitude?: RawValue;
+  gpsLongitude?: RawValue;
+  gpsLatitudeRef?: RawValue;
+  gpsLongitudeRef?: RawValue;
+  /** IPTC:Sub-location */
+  sublocation?: RawValue;
+  /** XMP-iptcCore:Location, the XMP twin of the IPTC sub-location (what Lightroom writes). */
+  xmpLocation?: RawValue;
+  city?: RawValue;
+  state?: RawValue;
+  /** IPTC:Province-State */
+  iptcProvinceState?: RawValue;
+  country?: RawValue;
+  /** IPTC:Country-PrimaryLocationName */
+  iptcCountryName?: RawValue;
+};
+
+/**
+ * Bump when the tag-to-field mapping changes: cached photos are re-mapped (without
+ * re-encoding) on the next run.
+ */
+export const METADATA_MAPPING_VERSION = 1;
+
+export type MappedMetadata = Omit<
+  Photo,
+  | "id"
+  | "file"
+  | "albumId"
+  | "width"
+  | "height"
+  | "aspectRatio"
+  | "thumbhash"
+  | "sourceHash"
+  | "variants"
+>;
+
+export type MappingResult = {
+  metadata: MappedMetadata;
+  warnings: string[];
+};
+
+function toList(value: RawValue): string[] {
+  if (value === undefined) return [];
+  const items = typeof value === "object" ? value : [value];
+  const result: string[] = [];
+  for (const item of items) {
+    const text = String(item).trim();
+    if (text !== "" && !result.includes(text)) result.push(text);
+  }
+  return result;
+}
+
+/** First non-empty trimmed string among the candidates, in priority order. */
+export function firstString(...candidates: RawValue[]): string | undefined {
+  for (const candidate of candidates) {
+    const [first] = toList(candidate);
+    if (first !== undefined) return first;
+  }
+  return undefined;
+}
+
+/** First candidate that yields a non-empty list; trimmed, empty dropped, de-duplicated. */
+export function firstList(...candidates: RawValue[]): string[] {
+  for (const candidate of candidates) {
+    const list = toList(candidate);
+    if (list.length > 0) return list;
+  }
+  return [];
+}
+
+function toNumber(value: RawValue): number | undefined {
+  const text = firstString(value);
+  if (text === undefined) return undefined;
+  const number = Number.parseFloat(text);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function toPositive(value: RawValue): number | undefined {
+  const number = toNumber(value);
+  return number !== undefined && number > 0 ? number : undefined;
+}
+
+/** "1/60" stays as is; numbers become "1/N" below one second, otherwise plain text. */
+export function formatShutter(value: RawValue): string | undefined {
+  const text = firstString(value);
+  if (text === undefined) return undefined;
+  if (text.includes("/")) return text;
+  const seconds = Number(text);
+  if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
+  if (seconds >= 1) return String(seconds);
+  const denominator = Math.round(1 / seconds);
+  return Math.abs(1 / denominator - seconds) < seconds * 0.01
+    ? `1/${denominator}`
+    : String(seconds);
+}
+
+export type CaptureTime = {
+  takenAt: string;
+  /** "+01:00" or null */
+  utcOffset: string | null;
+};
+
+const DATE_TIME =
+  /^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?$/;
+
+export function normalizeOffset(text: string | undefined): string | null {
+  if (text === undefined) return null;
+  if (text === "Z") return "+00:00";
+  const match = /^([+-])(\d{2}):?(\d{2})$/.exec(text);
+  if (!match) return null;
+  return `${match[1]}${match[2]}:${match[3]}`;
+}
+
+/** Parses ExifTool date text into local wall-clock time plus the offset it carries, if any. */
+export function parseExifDateTime(value: RawValue): CaptureTime | null {
+  const text = firstString(value);
+  if (text === undefined) return null;
+  const match = DATE_TIME.exec(text);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second, zone] = match;
+  if (year === "0000") return null;
+  return {
+    takenAt: `${year}-${month}-${day}T${hour}:${minute}:${second}`,
+    utcOffset: normalizeOffset(zone),
+  };
+}
+
+/**
+ * DateTimeOriginal (+ OffsetTimeOriginal), then CreateDate, then the date prefix of the file
+ * name at 00:00:00. The last fallback carries a warning; null means no date could be found.
+ */
+export function resolveCaptureTime(
+  raw: RawExif,
+  fileName: string,
+): { time: CaptureTime; warning?: string } | null {
+  const original = parseExifDateTime(raw.dateTimeOriginal);
+  if (original) {
+    const offset =
+      normalizeOffset(firstString(raw.offsetTimeOriginal)) ?? original.utcOffset;
+    return { time: { takenAt: original.takenAt, utcOffset: offset } };
+  }
+  const created = parseExifDateTime(raw.createDate);
+  if (created) {
+    const offset =
+      normalizeOffset(firstString(raw.offsetTimeDigitized)) ?? created.utcOffset;
+    return { time: { takenAt: created.takenAt, utcOffset: offset } };
+  }
+  const date = parseFileNameDate(fileName);
+  if (!date) return null;
+  return {
+    time: { takenAt: `${date}T00:00:00`, utcOffset: null },
+    warning: `${fileName}: no capture time in EXIF, using the file name date ${date} at 00:00:00`,
+  };
+}
+
+function toSignedCoordinate(
+  value: RawValue,
+  ref: RawValue,
+  negativeRef: "S" | "W",
+  limit: number,
+): number | undefined {
+  const number = toNumber(value);
+  if (number === undefined) return undefined;
+  const refText = firstString(ref)?.toUpperCase();
+  const signed = refText?.startsWith(negativeRef) && number > 0 ? -number : number;
+  return Math.abs(signed) <= limit ? signed : undefined;
+}
+
+export function mapGps(raw: RawExif): Photo["gps"] {
+  const lat = toSignedCoordinate(raw.gpsLatitude, raw.gpsLatitudeRef, "S", 90);
+  const lon = toSignedCoordinate(raw.gpsLongitude, raw.gpsLongitudeRef, "W", 180);
+  if (lat === undefined || lon === undefined) return undefined;
+  return { lat, lon };
+}
+
+function pickDefined<T extends Record<string, unknown>>(object: T): T | undefined {
+  const hasValue = Object.values(object).some((value) => value !== undefined);
+  if (!hasValue) return undefined;
+  const entries = Object.entries(object).filter(([, value]) => value !== undefined);
+  return Object.fromEntries(entries) as T;
+}
+
+export function mapExposure(raw: RawExif): Photo["exposure"] {
+  return pickDefined({
+    focalLength: toPositive(raw.focalLength),
+    focalLength35: toPositive(raw.focalLength35),
+    aperture: toPositive(raw.fNumber),
+    shutter: formatShutter(raw.exposureTime),
+    iso: toPositive(raw.iso),
+  });
+}
+
+/** Maps raw tags to the metadata part of a Photo, following the mapping table in docs/architecture.md. */
+export function mapMetadata(raw: RawExif, fileName: string): MappingResult | null {
+  const capture = resolveCaptureTime(raw, fileName);
+  if (!capture) return null;
+  const metadata: MappedMetadata = {
+    takenAt: capture.time.takenAt,
+    utcOffset: capture.time.utcOffset,
+    title: firstString(raw.xmpTitle, raw.iptcObjectName),
+    description: firstString(
+      raw.xmpDescription,
+      raw.iptcCaptionAbstract,
+      raw.exifImageDescription,
+    ),
+    alt: firstString(raw.xmpAltText),
+    tags: firstList(raw.xmpSubject, raw.iptcKeywords),
+    camera: pickDefined({ make: firstString(raw.make), model: firstString(raw.model) }),
+    lens: firstString(raw.lensModel),
+    exposure: mapExposure(raw),
+    gps: mapGps(raw),
+    location: pickDefined({
+      sublocation: firstString(raw.sublocation, raw.xmpLocation),
+      city: firstString(raw.city),
+      state: firstString(raw.state, raw.iptcProvinceState),
+      country: firstString(raw.country, raw.iptcCountryName),
+    }),
+  };
+  const withoutUndefined = Object.fromEntries(
+    Object.entries(metadata).filter(([, value]) => value !== undefined),
+  ) as MappedMetadata;
+  return {
+    metadata: withoutUndefined,
+    warnings: capture.warning ? [capture.warning] : [],
+  };
+}
