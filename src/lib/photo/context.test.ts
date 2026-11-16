@@ -14,6 +14,7 @@ import {
   sequenceView,
 } from "./context";
 import { decodeContextFile, toContextFile } from "./context-data";
+import { extendTrail, parseTrail, stepsBack } from "./trail";
 import { photoPageSrcset, renderStripItems, stripMetrics, stripThumbnail } from "./strip";
 
 const item = (id: string, width = 6000, height = 4000) => ({
@@ -239,5 +240,54 @@ describe("filmstrip and warming from compact items", () => {
     expect(metrics.sum).toBeCloseTo(10.5);
     expect(metrics.sumMobile).toBeCloseTo(7.5);
     expect([metrics.gaps, metrics.gapsMobile]).toEqual([6, 4]);
+  });
+});
+
+describe("photo trail", () => {
+  const origin = "https://photo.paulbu.com";
+  const here = (id: string) => `${origin}/photo/${id}/`;
+
+  it("starts at 1 when the photo is opened from a list", () => {
+    expect(extendTrail(`${origin}/album/a/`, here("p1"), null, origin)).toEqual({
+      url: here("p1"),
+      depth: 1,
+      origin: `${origin}/album/a/`,
+    });
+  });
+
+  it("grows with every step from a photo page of the trail", () => {
+    const first = extendTrail(`${origin}/`, here("p1"), null, origin);
+    const second = extendTrail(here("p1"), here("p2"), first, origin);
+    expect(second).toEqual({ url: here("p2"), depth: 2, origin: `${origin}/` });
+    expect(extendTrail(here("p2"), here("p3"), second, origin)?.depth).toBe(3);
+  });
+
+  it("has no trail without a usable referrer", () => {
+    expect(extendTrail("", here("p1"), null, origin)).toBeNull();
+    expect(
+      extendTrail("https://elsewhere.example/", here("p1"), null, origin),
+    ).toBeNull();
+    // A photo page that is not the last one of the trail (a new tab, say).
+    expect(extendTrail(here("p9"), here("p1"), null, origin)).toBeNull();
+    const last = { url: here("p2"), depth: 2, origin: `${origin}/` };
+    expect(extendTrail(here("p9"), here("p1"), last, origin)).toBeNull();
+  });
+
+  it("goes back through the whole trail only to the page it started on", () => {
+    const trail = { url: here("p3"), depth: 3, origin: `${origin}/album/a/` };
+    expect(stepsBack(trail, "/album/a/", origin)).toBe(3);
+    expect(stepsBack(trail, "/", origin)).toBe(0);
+    expect(stepsBack(null, "/", origin)).toBe(0);
+  });
+
+  it("reads a stored trail strictly", () => {
+    expect(parseTrail({ url: "u", depth: 2, origin: "o" })).toEqual({
+      url: "u",
+      depth: 2,
+      origin: "o",
+    });
+    expect(parseTrail({ url: "u", depth: 0, origin: "o" })).toBeNull();
+    expect(parseTrail({ url: 1, depth: 1, origin: "o" })).toBeNull();
+    expect(parseTrail(null)).toBeNull();
   });
 });
