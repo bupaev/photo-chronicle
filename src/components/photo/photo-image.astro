@@ -1,6 +1,6 @@
 ---
 import { photoAlt } from "@/lib/photo/format";
-import { photoJpeg, photoSrcset } from "@/lib/photo/image";
+import { photoJpeg, photoSrcset, photoZoomVariant } from "@/lib/photo/image";
 import { placeholderDataUrl } from "@/lib/photo/placeholder";
 import { photoSizes } from "@/lib/photo/sizes";
 import { warmTarget } from "@/lib/photo/strip";
@@ -17,6 +17,7 @@ const { photo, neighbours } = Astro.props;
 
 const ratio = photo.width / photo.height;
 const alt = photoAlt(photo);
+const zoom = photoZoomVariant(photo);
 const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 ---
 
@@ -24,6 +25,9 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
   class="photo"
   style={`--w:${photo.width};--h:${photo.height};background-image:url("${placeholderDataUrl(photo.thumbhash)}")`}
   data-warm={JSON.stringify(warm)}
+  data-zoom-src={zoom.url}
+  data-zoom-width={zoom.width}
+  data-zoom-fallback={photoJpeg(photo).url}
 >
   <picture>
     <source
@@ -49,6 +53,7 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
   // container, see the page) as fits at the photo's aspect ratio, never beyond its own pixels.
   // The ThumbHash placeholder is the background, so nothing moves when the image arrives.
   .photo {
+    position: relative;
     width: min(100cqw, calc(100cqh * var(--w) / var(--h)), calc(var(--w) * 1px));
     aspect-ratio: var(--w) / var(--h);
     margin: 0;
@@ -56,10 +61,34 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
     background-size: 100% 100%;
   }
 
-  picture,
-  img {
+  // The zoom variant is laid over the photo once decoded (see scripts/photo/zoom.ts).
+  .photo :global(picture),
+  .photo :global(img) {
     display: block;
     width: 100%;
     height: 100%;
+  }
+
+  .photo :global(.hires) {
+    position: absolute;
+    inset: 0;
+  }
+
+  .photo {
+    touch-action: pan-y;
+  }
+
+  :global(html[data-zoomed]) .photo {
+    touch-action: none;
+  }
+
+  :global(.photo.is-easing) {
+    transition: transform 220ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.photo.is-easing) {
+      transition: none;
+    }
   }
 </style>

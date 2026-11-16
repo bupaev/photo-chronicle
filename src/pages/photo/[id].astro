@@ -138,6 +138,16 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
         >
           <Icon name="info" />
         </button>
+        <button
+          class="icon-btn zoom"
+          type="button"
+          data-zoom-toggle
+          aria-pressed="false"
+          aria-keyshortcuts="z"
+          aria-label={en.photo.zoom}
+        >
+          <Icon name="zoomIn" />
+        </button>
         <div class="copy">
           <span class="status" role="status" aria-live="polite" data-copy-status></span>
           <button
@@ -321,6 +331,35 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     }
   }
 
+  // The zoomed photo is clipped to the stage and moved by the pointer.
+  .stage {
+    overflow: hidden;
+  }
+
+  :global(.stage[data-zoomable]) {
+    cursor: zoom-in;
+  }
+
+  :global(html[data-zoomed]) .stage {
+    cursor: grab;
+  }
+
+  :global(.stage.is-dragging) {
+    cursor: grabbing;
+  }
+
+  // Zoomed: arrows and filmstrip would only get in the way (the keys pan instead).
+  :global(html[data-zoomed] .filmstrip) {
+    visibility: hidden;
+  }
+
+  :global(html[data-zoomed]) .prev,
+  :global(html[data-zoomed]) .next {
+    @include mixins.tablet {
+      visibility: hidden;
+    }
+  }
+
   // Opened from an album, story or search: the timeline neighbours must not show before the
   // sequence of that context is known (layout is kept, so nothing jumps).
   :global(html[data-context-pending]) .prev,
@@ -411,6 +450,19 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     display: contents;
   }
 
+  // Zoom sits to the left of copy on tablet and desktop; touch zooms with gestures.
+  .zoom {
+    @include mixins.tablet {
+      position: absolute;
+      top: 10px;
+      right: calc(#{$edge} + 96px);
+    }
+
+    @include mixins.mobile {
+      display: none;
+    }
+  }
+
   // Copy sits to the left of the info button on tablet and desktop.
   .copy .icon-btn {
     @include mixins.tablet {
@@ -437,7 +489,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     @include mixins.tablet {
       position: absolute;
       top: 10px;
-      right: calc(#{$edge} + 96px);
+      right: calc(#{$edge} + 144px);
       line-height: 44px;
     }
 
@@ -461,6 +513,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
   // Without JavaScript the toggles do nothing, so they are not offered.
   :global(html:not([data-info-panel])) {
     .info,
+    .zoom,
     .copy {
       display: none;
     }

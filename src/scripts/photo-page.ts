@@ -1,6 +1,13 @@
 import { en } from "@/i18n/en";
 import { referrerIsTarget } from "@/lib/photo/context";
 import { applyContext } from "@/scripts/photo/context";
+import { setUpGestures } from "@/scripts/photo/gestures";
+import {
+  createZoom,
+  KEY_STEP,
+  PAN_STEP,
+  type ZoomController,
+} from "@/scripts/photo/zoom";
 import { setUpWarming } from "@/scripts/photo/warm";
 import { getPreference, setPreference } from "@/scripts/preferences";
 
@@ -65,31 +72,53 @@ function go(direction: "prev" | "next"): void {
     ?.click();
 }
 
-function setUpKeyboard(): void {
+function setUpKeyboard(zoom: ZoomController | null): void {
   document.addEventListener("keydown", (event) => {
-    if (
-      event.defaultPrevented ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.shiftKey
-    ) {
-      return;
-    }
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    // Shift only belongs to "+"; other shifted keys are not ours.
+    if (event.shiftKey && event.key !== "+") return;
     if (isEditable(event.target)) return;
     // The search palette is modal and has its own keys.
     if (document.documentElement.hasAttribute("data-palette-open")) return;
     // Until the context is known the neighbours are the timeline's, which may be wrong.
     const pending = document.documentElement.hasAttribute("data-context-pending");
+    const zoomed = zoom?.zoomed() ?? false;
     switch (event.key) {
       case "ArrowLeft":
-        if (!pending) go("prev");
+        if (zoom && zoomed) zoom.panBy(PAN_STEP, 0);
+        else if (!pending) go("prev");
         break;
       case "ArrowRight":
-        if (!pending) go("next");
+        if (zoom && zoomed) zoom.panBy(-PAN_STEP, 0);
+        else if (!pending) go("next");
+        break;
+      case "ArrowUp":
+      case "ArrowDown":
+        // Pans while zoomed; otherwise the page scrolls as usual.
+        if (!zoom || !zoomed) return;
+        zoom.panBy(0, event.key === "ArrowUp" ? PAN_STEP : -PAN_STEP);
         break;
       case "Escape":
-        document.querySelector<HTMLAnchorElement>("[data-back]")?.click();
+        // The first Esc leaves the zoom, the next one goes back.
+        if (zoom && zoomed) zoom.reset();
+        else document.querySelector<HTMLAnchorElement>("[data-back]")?.click();
+        break;
+      case "z":
+        if (!zoom) return;
+        zoom.toggle();
+        break;
+      case "+":
+      case "=":
+        if (!zoom) return;
+        zoom.zoomBy(KEY_STEP);
+        break;
+      case "-":
+        if (!zoom) return;
+        zoom.zoomBy(1 / KEY_STEP);
+        break;
+      case "0":
+        if (!zoom) return;
+        zoom.reset();
         break;
       case "i":
         setPreference(
@@ -106,6 +135,8 @@ function setUpKeyboard(): void {
 
 setUpBack();
 setUpCopy();
-setUpKeyboard();
+const zoom = createZoom();
+if (zoom) setUpGestures(zoom);
+setUpKeyboard(zoom);
 setUpWarming();
 void applyContext();

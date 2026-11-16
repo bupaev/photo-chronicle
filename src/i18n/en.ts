@@ -195,6 +195,7 @@ export const en = {
     linkCopied: "Link copied",
     copyFailed: "Could not copy",
     info: "Photo info",
+    zoom: "Zoom",
     previous: "Previous photo",
     next: "Next photo",
     nearby: "Nearby photos",

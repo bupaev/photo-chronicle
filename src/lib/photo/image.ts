@@ -46,3 +46,14 @@ export function thumbnail(
   if (!chosen) throw new Error("A photo without AVIF variants cannot be shown");
   return { ...chosen, url: mediaUrl(chosen.path, base) };
 }
+
+/** The largest AVIF variant (4096 px when the source has it), loaded only when the visitor zooms. */
+export function photoZoomVariant(
+  photo: Pick<Photo, "variants">,
+  base: string = mediaBase(),
+): Variant & { url: string } {
+  const largest = photo.variants.avif.reduce((best, variant) =>
+    longEdge(variant) > longEdge(best) ? variant : best,
+  );
+  return { ...largest, url: mediaUrl(largest.path, base) };
+}
