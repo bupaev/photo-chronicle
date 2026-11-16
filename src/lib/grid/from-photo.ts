@@ -8,9 +8,19 @@ function hash8Of(photo: Photo): string {
   return /\.([0-9a-f]{8})\.avif$/.exec(path)?.[1] ?? "";
 }
 
+/**
+ * Items by photo object. A page asks for the same photo's item many times (grid, strips, search,
+ * map, context files) and building one decodes a ThumbHash, so it is built once. Keyed by the
+ * object, not the id: the build shares one set of photo objects, and when `astro dev` reloads the
+ * index the new objects start with no stale entries.
+ */
+const items = new WeakMap<Photo, TimelineItem>();
+
 /** Build-time only: reduces a photo record to what the timeline renders. */
 export function photoToItem(photo: Photo): TimelineItem {
-  return {
+  const known = items.get(photo);
+  if (known) return known;
+  const item: TimelineItem = {
     id: photo.id,
     width: photo.width,
     height: photo.height,
@@ -19,6 +29,8 @@ export function photoToItem(photo: Photo): TimelineItem {
     takenAt: photo.takenAt.slice(0, 16),
     alt: photo.alt ?? photo.title ?? photo.description ?? "",
   };
+  items.set(photo, item);
+  return item;
 }
 
 /** Alt text: the stored one, else title, else description, else "Photo taken on <date>". */

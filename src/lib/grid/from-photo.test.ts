@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import type { Photo } from "@/lib/schema";
+import { photoAlt, photoToItem } from "./from-photo";
+
+const photo: Photo = {
+  id: "p1",
+  file: "x/P1.jpg",
+  albumId: null,
+  width: 4096,
+  height: 2731,
+  aspectRatio: 1.5,
+  takenAt: "2026-09-10T16:24:10",
+  utcOffset: null,
+  tags: [],
+  title: "Evening",
+  thumbhash: "YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw==",
+  sourceHash: "a".repeat(64),
+  variants: {
+    avif: [{ width: 400, height: 267, path: "2026/p1.w400.3f9a1c72.avif", bytes: 1 }],
+    jpeg: { width: 2048, height: 1365, path: "2026/p1.w2048.3f9a1c72.jpg", bytes: 1 },
+  },
+};
+
+describe("photoToItem", () => {
+  it("reduces a photo to what the grid renders", () => {
+    expect(photoToItem(photo)).toEqual({
+      id: "p1",
+      width: 4096,
+      height: 2731,
+      hash8: "3f9a1c72",
+      color: expect.stringMatching(/^[0-9a-f]{6}$/),
+      takenAt: "2026-09-10T16:24",
+      alt: "Evening",
+    });
+  });
+
+  it("builds the item once per photo object", () => {
+    expect(photoToItem(photo)).toBe(photoToItem(photo));
+    // A reloaded index has new objects, so nothing stale is served.
+    expect(photoToItem({ ...photo, title: "Morning" }).alt).toBe("Morning");
+  });
+
+  it("gives the alt text of a photo", () => {
+    expect(photoAlt(photo)).toBe("Evening");
+    expect(photoAlt({ ...photo, title: undefined })).toBe("Photo taken on 10 September 2026");
+  });
+});
