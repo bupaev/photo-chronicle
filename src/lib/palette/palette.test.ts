@@ -1,0 +1,359 @@
+import { describe, expect, it } from "vitest";
+import { describeQuery, queryChips, removeChip } from "@/lib/search/chips";
+import { EMPTY_QUERY, type SearchQuery } from "@/lib/search/query";
+import type { SearchEntry } from "@/lib/search/records";
+import { normalizeText } from "@/lib/search/normalize";
+import { decodeCollections } from "./collections";
+import { buildFacets } from "./facets";
+import {
+  buildPalette,
+  GROUP_LIMIT,
+  paletteSummary,
+  rowName,
+  type PaletteGroupId,
+  type PaletteInput,
+} from "./items";
+import { rankItems, rankLabel, wordScore } from "./rank";
+import {
+  addRecent,
+  loadRecents,
+  MAX_RECENTS,
+  parseRecents,
+  RECENTS_KEY,
+  saveRecents,
+} from "./recents";
+
+function entry(
+  id: string,
+  takenAt: string,
+  extra: Partial<SearchEntry> & { text?: string } = {},
+): SearchEntry {
+  return {
+    item: {
+      id,
+      width: 300,
+      height: 200,
+      hash8: "abcdef01",
+      color: "808080",
+      takenAt,
+      alt: "",
+    },
+    tags: [],
+    title: "",
+    country: "",
+    city: "",
+    camera: "",
+    lens: "",
+    ...extra,
+    text: normalizeText(extra.text ?? `${extra.title ?? ""} ${id}`),
+  };
+}
+
+const entries = [
+  entry("p1", "2026-09-10T16:24", {
+    title: "Lanterns at the bar",
+    tags: ["bar", "evening"],
+    country: "Germany",
+    city: "Berlin",
+    camera: "ILCE-7CM2",
+    lens: "FE 35mm F1.8",
+  }),
+  entry("p2", "2026-09-02T10:00", {
+    title: "Barbecue",
+    tags: ["evening"],
+    country: "Germany",
+    city: "Berlin",
+    camera: "ILCE-7CM2",
+  }),
+  entry("p3", "2025-03-02T08:00", {
+    title: "",
+    text: "morning in zürich",
+    country: "Switzerland",
+    city: "Zürich",
+    camera: "X100V",
+  }),
+];
+
+const input = (over: Partial<PaletteInput> = {}): PaletteInput => ({
+  entries,
+  collections: {
+    albums: [{ id: "grey-2026-09-10", title: "Старый Берлин", count: 2 }],
+    stories: [],
+  },
+  query: "",
+  base: EMPTY_QUERY,
+  recents: [],
+  settings: { theme: "light", gridScale: "medium", dateGrouping: "on" },
+  expanded: new Set<PaletteGroupId>(),
+  ...over,
+});
+
+const groupIds = (over?: Partial<PaletteInput>) =>
+  buildPalette(input(over)).map((group) => group.id);
+const labels = (id: PaletteGroupId, over?: Partial<PaletteInput>) =>
+  buildPalette(input(over))
+    .find((group) => group.id === id)
+    ?.items.map((row) => row.label) ?? [];
+
+describe("ranking", () => {
+  it("scores starts above word starts above substrings", () => {
+    expect(wordScore("bar", "bar berlin")).toBe(4);
+    expect(wordScore("bar", "the bar")).toBe(3);
+    expect(wordScore("bar", "barbecue")).toBe(4);
+    expect(wordScore("bar", "embargo")).toBe(1);
+    expect(wordScore("bar", "tokyo")).toBe(0);
+  });
+
+  it("requires every word and ignores case and diacritics", () => {
+    expect(rankLabel("Zürich Hauptbahnhof", ["zurich", "haupt"])).toBe(7);
+    expect(rankLabel("Zürich", ["zurich", "berlin"])).toBe(0);
+    expect(rankLabel("anything", [])).toBe(1);
+  });
+
+  it("orders by score and keeps the original order for ties", () => {
+    const items = ["embargo", "the bar", "bar", "barn"];
+    expect(rankItems(items, ["bar"], (item) => item)).toEqual([
+      "bar",
+      "barn",
+      "the bar",
+      "embargo",
+    ]);
+  });
+});
+
+describe("facets", () => {
+  it("counts per photo, merging spellings, sorted by count", () => {
+    const facets = buildFacets(entries);
+    expect(facets.years).toEqual([
+      { value: "2026", count: 2 },
+      { value: "2025", count: 1 },
+    ]);
+    expect(facets.months.map((month) => [month.year, month.month, month.count])).toEqual([
+      [2026, 9, 2],
+      [2025, 3, 1],
+    ]);
+    expect(facets.countries[0]).toEqual({ value: "Germany", count: 2 });
+    expect(facets.tags[0]).toEqual({ value: "evening", count: 2 });
+    expect(facets.lenses).toEqual([{ value: "FE 35mm F1.8", count: 1 }]);
+  });
+});
+
+describe("palette items, empty query", () => {
+  it("lists the groups in order, skipping empty ones", () => {
+    expect(groupIds()).toEqual([
+      "pages",
+      "dates",
+      "albums",
+      "places",
+      "tags",
+      "cameras",
+      "lenses",
+      "settings",
+    ]);
+  });
+
+  it("shows recents second, with a Clear row", () => {
+    const recents = [{ label: "Tag: bar", href: "/search/?tags=bar" }];
+    const groups = buildPalette(input({ recents }));
+    expect(groups.map((group) => group.id).slice(0, 2)).toEqual(["pages", "recents"]);
+    expect(groups[1]?.items.map((row) => row.label)).toEqual(["Tag: bar", "Clear"]);
+  });
+
+  it("links facet rows to the results page with counts", () => {
+    const tags = buildPalette(input()).find((group) => group.id === "tags");
+    expect(tags?.items[0]).toMatchObject({
+      label: "evening",
+      count: 2,
+      href: "/search/?tags=evening",
+      recent: { label: "Tag: evening" },
+    });
+    const dates = buildPalette(input()).find((group) => group.id === "dates");
+    expect(dates?.items[0]?.href).toBe("/search/?year=2026");
+  });
+
+  it("links albums to their page", () => {
+    const albums = buildPalette(input()).find((group) => group.id === "albums");
+    expect(albums?.items[0]).toMatchObject({
+      href: "/album/grey-2026-09-10/",
+      count: 2,
+    });
+  });
+
+  it("caps long groups and expands them in place", () => {
+    const many = Array.from({ length: 9 }, (_, index) =>
+      entry(`m${index}`, "2026-01-01T00:00", { tags: [`tag${index}`] }),
+    );
+    const capped = buildPalette(input({ entries: many })).find((g) => g.id === "tags");
+    expect(capped?.items).toHaveLength(GROUP_LIMIT + 1);
+    expect(capped?.items.at(-1)?.label).toBe("Show all 9 tags");
+    const open = buildPalette(input({ entries: many, expanded: new Set(["tags"]) })).find(
+      (g) => g.id === "tags",
+    );
+    expect(open?.items).toHaveLength(9);
+  });
+
+  it("builds settings that reflect the current state", () => {
+    const dark = labels("settings", {
+      settings: { theme: "dark", gridScale: "large", dateGrouping: "off" },
+    });
+    expect(dark).toContain("Switch to light theme");
+    expect(dark).toContain("Turn date grouping on");
+    const settings = buildPalette(input()).find((group) => group.id === "settings");
+    expect(settings?.items.find((row) => row.current)?.label).toBe("Grid scale: Medium");
+  });
+});
+
+describe("palette items, typing", () => {
+  it("puts matching photos first, prefix matches before substrings", () => {
+    const groups = buildPalette(input({ query: "bar" }));
+    expect(groups[0]?.id).toBe("photos");
+    const rows = groups[0]?.items ?? [];
+    expect(rows.map((row) => row.id)).toEqual(["photo:p2", "photo:p1", "see-all"]);
+    expect(rows.at(-1)?.label).toBe("See all 2 photos for “bar”");
+    expect(rows.at(-1)?.href).toBe("/search/?q=bar");
+    expect(rows[0]).toMatchObject({
+      label: "Lanterns at the bar",
+      detail: "10 September 2026",
+    });
+  });
+
+  it("matches facet rows by prefix and ignores diacritics", () => {
+    expect(labels("places", { query: "zur" })).toEqual(["Zürich"]);
+    expect(labels("cameras", { query: "ilce" })).toEqual(["ILCE-7CM2"]);
+    expect(labels("albums", { query: "берлин" })).toEqual(["Старый Берлин"]);
+  });
+
+  it("offers months only when a word starts a month name", () => {
+    expect(labels("dates", { query: "sep" })).toEqual(["September 2026"]);
+    expect(labels("dates", { query: "2026" })).toEqual(["2026"]);
+    expect(labels("dates", { query: "sept 2026" })).toEqual(["September 2026"]);
+  });
+
+  it("finds settings by keyword", () => {
+    expect(labels("settings", { query: "dark" })).toEqual(["Switch to dark theme"]);
+  });
+
+  it("describes nothing found", () => {
+    expect(buildPalette(input({ query: "qqqq" }))).toEqual([]);
+    expect(paletteSummary([])).toBe("Nothing found");
+  });
+
+  it("counts results for the live region, without helper rows", () => {
+    expect(paletteSummary(buildPalette(input({ query: "zur" })))).toBe("3 results");
+  });
+
+  it("refines the current search: facet counts and links keep the base", () => {
+    const base: SearchQuery = { ...EMPTY_QUERY, year: 2026 };
+    expect(labels("places", { base })).toEqual(["Germany", "Berlin"]);
+    const tags = buildPalette(input({ base, query: "bar" })).find((g) => g.id === "tags");
+    expect(tags?.items[0]?.href).toBe("/search/?tags=bar&year=2026");
+    expect(labels("photos", { base, query: "zur" })).toEqual([]);
+  });
+
+  it("names rows with counts in words", () => {
+    const tag = buildPalette(input()).find((g) => g.id === "tags")?.items[0];
+    expect(tag && rowName(tag)).toBe("evening, 2 photos");
+  });
+});
+
+describe("chips", () => {
+  const query: SearchQuery = {
+    ...EMPTY_QUERY,
+    text: " bar ",
+    tags: ["evening"],
+    year: 2026,
+    month: 9,
+    camera: "ILCE-7CM2",
+  };
+
+  it("lists a chip per parameter", () => {
+    expect(queryChips(query).map((chip) => chip.label)).toEqual([
+      "“bar”",
+      "September 2026",
+      "Tag: evening",
+      "Camera: ILCE-7CM2",
+    ]);
+    expect(queryChips({ ...EMPTY_QUERY, year: 2026 })[0]?.label).toBe("2026");
+  });
+
+  it("removes one parameter at a time", () => {
+    expect(removeChip(query, "text").text).toBe("");
+    expect(removeChip(query, "date")).toMatchObject({ year: null, month: null });
+    expect(removeChip(query, "tag:evening").tags).toEqual([]);
+    expect(removeChip(query, "camera").camera).toBe("");
+    expect(removeChip(query, "unknown")).toEqual(query);
+  });
+
+  it("describes a choice for the recents list", () => {
+    expect(describeQuery({ city: "Berlin" })).toBe("City: Berlin");
+    expect(describeQuery({ text: "bar" })).toBe("“bar”");
+  });
+});
+
+describe("collections file", () => {
+  it("drops malformed entries", () => {
+    expect(
+      decodeCollections({
+        albums: [["a", "Album", 3], ["b"], [1, "x", 1], ["c", "C", -1]],
+        stories: "nope",
+      }),
+    ).toEqual({ albums: [{ id: "a", title: "Album", count: 3 }], stories: [] });
+    expect(decodeCollections(null)).toEqual({ albums: [], stories: [] });
+  });
+});
+
+describe("recents", () => {
+  const recent = (n: number) => ({ label: `Tag: ${n}`, href: `/search/?tags=${n}` });
+
+  it("puts the newest first without duplicates and caps the list", () => {
+    let list = [recent(1), recent(2)];
+    list = addRecent(list, recent(1));
+    expect(list.map((entry) => entry.label)).toEqual(["Tag: 1", "Tag: 2"]);
+    for (let n = 3; n < 10; n++) list = addRecent(list, recent(n));
+    expect(list).toHaveLength(MAX_RECENTS);
+    expect(list[0]).toEqual(recent(9));
+  });
+
+  it("parses defensively", () => {
+    expect(parseRecents(null)).toEqual([]);
+    expect(parseRecents("{")).toEqual([]);
+    expect(parseRecents('{"a":1}')).toEqual([]);
+    expect(
+      parseRecents(
+        JSON.stringify([
+          recent(1),
+          { label: "x", href: "https://evil.test" },
+          "no",
+          recent(1),
+        ]),
+      ),
+    ).toEqual([recent(1)]);
+  });
+
+  it("round-trips through storage and survives a blocked one", () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+      removeItem: (key: string) => void data.delete(key),
+    };
+    saveRecents(storage, [recent(1)]);
+    expect(loadRecents(storage)).toEqual([recent(1)]);
+    saveRecents(storage, []);
+    expect(data.has(RECENTS_KEY)).toBe(false);
+    const blocked = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+      removeItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(loadRecents(blocked)).toEqual([]);
+    expect(() => saveRecents(blocked, [recent(1)])).not.toThrow();
+    expect(loadRecents(undefined)).toEqual([]);
+  });
+});

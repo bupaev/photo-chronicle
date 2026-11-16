@@ -1,0 +1,473 @@
+import type { IconName } from "@/components/icon/icon-paths";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { collectionHref } from "@/lib/collection/format";
+import type { GridScale } from "@/lib/preferences-config";
+import { describeQuery } from "@/lib/search/chips";
+import { filterEntries } from "@/lib/search/match";
+import { normalizeText, queryWords } from "@/lib/search/normalize";
+import { searchHref, type FacetKey, type SearchQuery } from "@/lib/search/query";
+import type { SearchEntry } from "@/lib/search/records";
+import { formatDate, formatMonth } from "@/lib/timeline/dates";
+import type { TimelineItem } from "@/lib/timeline/item";
+import type { PaletteCollection, PaletteCollections } from "./collections";
+import { buildFacets, type FacetCount } from "./facets";
+import { rankItems } from "./rank";
+import type { Recent } from "./recents";
+
+/** Rows a group shows before "Show all"; photos have their own limit. */
+export const GROUP_LIMIT = 6;
+export const PHOTO_LIMIT = 8;
+
+export type PaletteGroupId =
+  | "photos"
+  | "pages"
+  | "recents"
+  | "dates"
+  | "albums"
+  | "stories"
+  | "places"
+  | "tags"
+  | "cameras"
+  | "lenses"
+  | "settings";
+
+/** What choosing a row that does not navigate does. */
+export type PaletteCommand =
+  | { type: "expand"; group: PaletteGroupId }
+  | { type: "clear-recents" }
+  | { type: "theme"; theme: "light" | "dark" }
+  | { type: "grid-scale"; scale: GridScale }
+  | { type: "date-grouping"; value: "on" | "off" };
+
+export type PaletteItem = {
+  /** Unique within the palette; the value of the command row. */
+  id: string;
+  label: string;
+  icon: IconName | null;
+  /** Photo count shown as "× 12"; null for rows without one. */
+  count: number | null;
+  /** Muted text after the label (a date). */
+  detail: string;
+  /** Photo rows: the item whose thumbnail is shown. */
+  thumb: TimelineItem | null;
+  /** Link rows. */
+  href: string | null;
+  command: PaletteCommand | null;
+  /** Saved to the recents list when a link row is chosen. */
+  recent: Recent | null;
+  /** The setting row that reflects the current state. */
+  current: boolean;
+};
+
+export type PaletteGroup = {
+  id: PaletteGroupId;
+  label: string;
+  icon: IconName;
+  items: PaletteItem[];
+};
+
+export type PaletteSettings = {
+  theme: "light" | "dark";
+  gridScale: GridScale;
+  dateGrouping: "on" | "off";
+};
+
+export type PaletteInput = {
+  entries: readonly SearchEntry[];
+  collections: PaletteCollections;
+  /** What the visitor typed. */
+  query: string;
+  /** The results page's current search, which the palette refines; empty elsewhere. */
+  base: SearchQuery;
+  recents: readonly Recent[];
+  settings: PaletteSettings;
+  /** Groups whose "Show all" was chosen. */
+  expanded: ReadonlySet<PaletteGroupId>;
+};
+
+type Row = { item: PaletteItem; keywords?: string };
+
+function item(
+  partial: Partial<PaletteItem> & Pick<PaletteItem, "id" | "label">,
+): PaletteItem {
+  return {
+    icon: null,
+    count: null,
+    detail: "",
+    thumb: null,
+    href: null,
+    command: null,
+    recent: null,
+    current: false,
+    ...partial,
+  };
+}
+
+/** What a row is matched against: label, extra words and detail. */
+function searchable(row: Row): string {
+  return `${row.item.label} ${row.keywords ?? ""} ${row.item.detail}`;
+}
+
+/** Keeps matching rows in rank order and caps the group with a "Show all" row. */
+function finish(
+  group: Omit<PaletteGroup, "items">,
+  rows: Row[],
+  words: readonly string[],
+  expanded: ReadonlySet<PaletteGroupId>,
+): PaletteGroup | null {
+  const ranked = rankItems(rows, words, searchable).map((row) => row.item);
+  if (ranked.length === 0) return null;
+  if (ranked.length <= GROUP_LIMIT || expanded.has(group.id)) {
+    return { ...group, items: ranked };
+  }
+  return {
+    ...group,
+    items: [
+      ...ranked.slice(0, GROUP_LIMIT),
+      item({
+        id: `expand:${group.id}`,
+        label: fill(en.palette.showAll, {
+          count: String(ranked.length),
+          group: group.label.toLowerCase(),
+        }),
+        icon: "chevronDown",
+        command: { type: "expand", group: group.id },
+      }),
+    ],
+  };
+}
+
+/** A link row that refines the results page; choosing it is remembered by its own chip text. */
+function filterRow(
+  id: string,
+  label: string,
+  count: number,
+  icon: IconName,
+  base: SearchQuery,
+  patch: Partial<SearchQuery>,
+): Row {
+  const href = searchHref({ ...base, ...patch });
+  return {
+    item: item({
+      id,
+      label,
+      count,
+      icon,
+      href,
+      recent: { label: describeQuery(patch), href },
+    }),
+  };
+}
+
+function facetRows(
+  kind: FacetKey,
+  values: readonly FacetCount[],
+  icon: IconName,
+  base: SearchQuery,
+): Row[] {
+  return values.map(({ value, count }) =>
+    filterRow(`${kind}:${normalizeText(value)}`, value, count, icon, base, {
+      [kind]: value,
+    }),
+  );
+}
+
+function pageRows(): Row[] {
+  const pages = [
+    { key: "timeline", href: "/", icon: "timeline" },
+    { key: "albums", href: "/albums/", icon: "albums" },
+    { key: "stories", href: "/stories/", icon: "stories" },
+    { key: "map", href: "/map/", icon: "mapPin" },
+    { key: "search", href: "/search/", icon: "search" },
+  ] as const;
+  return pages.map(({ key, href, icon }) => ({
+    item: item({ id: `page:${href}`, label: en.palette.pages[key], icon, href }),
+    keywords: en.palette.pageKeywords[key],
+  }));
+}
+
+function settingRows(settings: PaletteSettings): Row[] {
+  const dark = settings.theme === "dark";
+  const sizes: { scale: GridScale; name: string; icon: IconName }[] = [
+    { scale: "small", name: en.controls.scaleSmall, icon: "scaleSmall" },
+    { scale: "medium", name: en.controls.scaleMedium, icon: "scaleMedium" },
+    { scale: "large", name: en.controls.scaleLarge, icon: "scaleLarge" },
+  ];
+  const groupingOn = settings.dateGrouping === "on";
+  return [
+    {
+      item: item({
+        id: "setting:theme",
+        label: dark ? en.palette.settings.themeToLight : en.palette.settings.themeToDark,
+        icon: dark ? "sun" : "moon",
+        command: { type: "theme", theme: dark ? "light" : "dark" },
+      }),
+      keywords: en.palette.settings.themeKeywords,
+    },
+    ...sizes.map(({ scale, name, icon }) => ({
+      item: item({
+        id: `setting:grid:${scale}`,
+        label: fill(en.palette.settings.gridScale, { size: name }),
+        icon,
+        detail: scale === settings.gridScale ? en.palette.settings.current : "",
+        current: scale === settings.gridScale,
+        command: { type: "grid-scale" as const, scale },
+      }),
+      keywords: en.palette.settings.gridKeywords,
+    })),
+    {
+      item: item({
+        id: "setting:grouping",
+        label: groupingOn
+          ? en.palette.settings.groupingOff
+          : en.palette.settings.groupingOn,
+        icon: "calendar",
+        command: { type: "date-grouping", value: groupingOn ? "off" : "on" },
+      }),
+      keywords: en.palette.settings.groupingKeywords,
+    },
+  ];
+}
+
+function collectionRows(
+  kind: "album" | "story",
+  entries: readonly PaletteCollection[],
+  icon: IconName,
+): Row[] {
+  return entries.map((entry) => ({
+    item: item({
+      id: `${kind}:${entry.id}`,
+      label: entry.title,
+      count: entry.count,
+      icon,
+      href: collectionHref(kind, entry.id),
+    }),
+  }));
+}
+
+const MONTH_NAMES = Array.from({ length: 12 }, (_, index) =>
+  normalizeText(
+    formatMonth(`2000-${String(index + 1).padStart(2, "0")}`).split(" ")[0] ?? "",
+  ),
+);
+
+/** Month rows are offered only when a word starts a month name ("sep", "septem"). */
+function mentionsMonth(words: readonly string[]): boolean {
+  return words.some(
+    (word) =>
+      word.length >= 3 &&
+      !/\d/.test(word) &&
+      MONTH_NAMES.some((name) => name.startsWith(word)),
+  );
+}
+
+function photoLabel(entry: SearchEntry): { label: string; detail: string } {
+  const date = formatDate(entry.item.takenAt);
+  return entry.title === ""
+    ? { label: date, detail: "" }
+    : { label: entry.title, detail: date };
+}
+
+/** How well a photo matches: title starts and word starts rank above text substrings. */
+function photoScore(entry: SearchEntry, words: readonly string[]): number {
+  const title = normalizeText(entry.title);
+  let total = 0;
+  for (const word of words) {
+    if (title.startsWith(word)) total += 4;
+    else if (title.includes(` ${word}`)) total += 3;
+    else if (` ${entry.text}`.includes(` ${word}`)) total += 2;
+    else total += 1;
+  }
+  return total;
+}
+
+function photosGroup(input: PaletteInput, words: readonly string[]): PaletteGroup | null {
+  const text = input.query.trim();
+  const matched = filterEntries(input.entries, { ...input.base, text });
+  if (matched.length === 0) return null;
+  const ranked = matched
+    .map((entry, index) => ({ entry, index, score: photoScore(entry, words) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map(({ entry }) => entry);
+  const href = searchHref({ ...input.base, text });
+  const rows = ranked.slice(0, PHOTO_LIMIT).map((entry) => {
+    const { label, detail } = photoLabel(entry);
+    return item({
+      id: `photo:${entry.item.id}`,
+      label,
+      detail,
+      thumb: entry.item,
+      href: `/photo/${encodeURIComponent(entry.item.id)}/`,
+    });
+  });
+  rows.push(
+    item({
+      id: "see-all",
+      label: fill(matched.length === 1 ? en.palette.seeAllOne : en.palette.seeAll, {
+        count: String(matched.length),
+        query: text,
+      }),
+      icon: "search",
+      href,
+      recent: { label: describeQuery({ text }), href },
+    }),
+  );
+  return { id: "photos", label: en.palette.groups.photos, icon: "timeline", items: rows };
+}
+
+/**
+ * Every group of the palette for the current input, in display order. The empty query lists
+ * everything; typing filters each group (AND over words, prefix matches first) and puts matching
+ * photos on top. On the results page, `base` narrows the facet counts and is kept by every
+ * choice, so the palette refines the current search.
+ */
+export function buildPalette(input: PaletteInput): PaletteGroup[] {
+  const words = queryWords(input.query);
+  const typing = words.length > 0;
+  const facets = buildFacets(filterEntries(input.entries, { ...input.base, text: "" }));
+  const { expanded, base } = input;
+  const names = en.palette.groups;
+
+  const dateRows = [
+    ...facets.years.map(({ value, count }) =>
+      filterRow(`year:${value}`, value, count, "calendar", base, {
+        year: Number(value),
+        month: null,
+      }),
+    ),
+    ...(typing && mentionsMonth(words)
+      ? facets.months.map(({ year, month, count }) =>
+          filterRow(
+            `month:${year}-${month}`,
+            formatMonth(`${year}-${String(month).padStart(2, "0")}`),
+            count,
+            "calendar",
+            base,
+            { year, month },
+          ),
+        )
+      : []),
+  ];
+
+  const recentRows: Row[] = input.recents.map((recent) => ({
+    item: item({
+      id: `recent:${recent.href}`,
+      label: recent.label,
+      icon: "clock",
+      href: recent.href,
+    }),
+  }));
+
+  const tagRows = facets.tags.map(({ value, count }) =>
+    filterRow(`tag:${value}`, value, count, "tag", base, {
+      tags: base.tags.includes(value) ? base.tags : [...base.tags, value],
+    }),
+  );
+
+  const groups: (PaletteGroup | null)[] = [
+    typing ? photosGroup(input, words) : null,
+    finish(
+      { id: "pages", label: names.pages, icon: "timeline" },
+      pageRows(),
+      words,
+      expanded,
+    ),
+    finish(
+      { id: "recents", label: names.recents, icon: "clock" },
+      recentRows,
+      words,
+      expanded,
+    ),
+    finish(
+      { id: "dates", label: names.dates, icon: "calendar" },
+      dateRows,
+      words,
+      expanded,
+    ),
+    finish(
+      { id: "albums", label: names.albums, icon: "albums" },
+      collectionRows("album", input.collections.albums, "albums"),
+      words,
+      expanded,
+    ),
+    finish(
+      { id: "stories", label: names.stories, icon: "stories" },
+      collectionRows("story", input.collections.stories, "stories"),
+      words,
+      expanded,
+    ),
+    finish(
+      { id: "places", label: names.places, icon: "mapPin" },
+      [
+        ...facetRows("country", facets.countries, "mapPin", base),
+        ...facetRows("city", facets.cities, "mapPin", base),
+      ],
+      words,
+      expanded,
+    ),
+    finish({ id: "tags", label: names.tags, icon: "tag" }, tagRows, words, expanded),
+    finish(
+      { id: "cameras", label: names.cameras, icon: "camera" },
+      facetRows("camera", facets.cameras, "camera", base),
+      words,
+      expanded,
+    ),
+    finish(
+      { id: "lenses", label: names.lenses, icon: "aperture" },
+      facetRows("lens", facets.lenses, "aperture", base),
+      words,
+      expanded,
+    ),
+    finish(
+      { id: "settings", label: names.settings, icon: "settings" },
+      settingRows(input.settings),
+      words,
+      expanded,
+    ),
+  ];
+
+  const result = groups.flatMap((group) => (group ? [group] : []));
+  const recents = result.find((group) => group.id === "recents");
+  if (recents && !typing) {
+    recents.items.push(
+      item({
+        id: "clear-recents",
+        label: en.palette.clearRecents,
+        icon: "close",
+        command: { type: "clear-recents" },
+      }),
+    );
+  }
+  return result;
+}
+
+/** Rows a visitor can choose: everything except the "Show all" and "Clear" helpers. */
+export function countResults(groups: readonly PaletteGroup[]): number {
+  return groups.reduce(
+    (total, group) =>
+      total +
+      group.items.filter(
+        (row) => row.command?.type !== "expand" && row.command?.type !== "clear-recents",
+      ).length,
+    0,
+  );
+}
+
+/** The sentence for the live region. */
+export function paletteSummary(groups: readonly PaletteGroup[]): string {
+  const count = countResults(groups);
+  if (count === 0) return en.palette.empty;
+  if (count === 1) return en.palette.resultsOne;
+  return fill(en.palette.resultsMany, { count: String(count) });
+}
+
+/** Accessible name of a row: the visible text with its count in words, not as "×". */
+export function rowName(row: PaletteItem): string {
+  const base = row.detail === "" ? row.label : `${row.label}, ${row.detail}`;
+  if (row.count === null) return base;
+  return fill(row.count === 1 ? en.palette.countPhotosOne : en.palette.countPhotos, {
+    label: row.label,
+    count: String(row.count),
+  });
+}
