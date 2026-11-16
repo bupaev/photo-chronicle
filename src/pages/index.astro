@@ -32,7 +32,7 @@ const html = groupByMonth(items.slice(0, INITIAL_COUNT))
 const manifestJson = JSON.stringify(manifest).replaceAll("<", "\\u003c");
 ---
 
-<AppLayout current="timeline">
+<AppLayout current="timeline" showDateGrouping>
   <div class="tl-page">
     <h1 class="visually-hidden">{en.timeline.title}</h1>
     <div class="tl-root" id="tl-root" set:html={html} />

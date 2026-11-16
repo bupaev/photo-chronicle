@@ -7,9 +7,10 @@ import { NAV_ITEMS, type NavSection } from "@/lib/nav";
 type Props = {
   current?: NavSection;
   showGridControls?: boolean;
+  showDateGrouping?: boolean;
 };
 
-const { current, showGridControls = true } = Astro.props;
+const { current, showGridControls = true, showDateGrouping = false } = Astro.props;
 ---
 
 <div class="rail">
@@ -31,7 +32,11 @@ const { current, showGridControls = true } = Astro.props;
     </ul>
   </nav>
   <div class="rail-controls">
-    <ViewControls variant="rail" showGridControls={showGridControls} />
+    <ViewControls
+      variant="rail"
+      showGridControls={showGridControls}
+      showDateGrouping={showDateGrouping}
+    />
   </div>
 </div>
 

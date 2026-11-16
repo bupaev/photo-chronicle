@@ -4,9 +4,10 @@ import { en } from "@/i18n/en";
 
 type Props = {
   showGridControls?: boolean;
+  showDateGrouping?: boolean;
 };
 
-const { showGridControls = true } = Astro.props;
+const { showGridControls = true, showDateGrouping = false } = Astro.props;
 ---
 
 <ui-drawer class="sheet" data-settings-sheet>
@@ -17,7 +18,11 @@ const { showGridControls = true } = Astro.props;
     <ui-drawer-description class="sheet-description">
       {en.settings.description}
     </ui-drawer-description>
-    <ViewControls variant="sheet" showGridControls={showGridControls} />
+    <ViewControls
+      variant="sheet"
+      showGridControls={showGridControls}
+      showDateGrouping={showDateGrouping}
+    />
     <ui-drawer-close class="sheet-close">
       <button type="button">{en.settings.close}</button>
     </ui-drawer-close>

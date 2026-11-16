@@ -44,7 +44,7 @@ hairline top border. Items: Timeline, Albums, Stories, Settings. Settings opens 
 - **Grid scale** — three-option radio group using the Figma "Mode Selectors" icons (rounded
   square: empty = Large, split in two = Medium, mosaic = Small); the selected one is filled
   gold. Shown only on pages that have a grid.
-- **Date grouping** — toggle button.
+- **Date grouping** — toggle button; shown on the timeline only (no other grid has month headings).
 - **Theme** — toggle between light and dark (sun / moon icon and the word "Light" / "Dark").
 
 ## Timeline (`/`)

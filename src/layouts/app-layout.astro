@@ -16,23 +16,29 @@ type Props = {
   imageAlt?: string | undefined;
   ogType?: string;
   current?: NavSection;
-  /** Grid scale and date grouping are hidden on pages without a grid. */
+  /** Grid scale is hidden on pages without a grid. */
   showGridControls?: boolean;
+  /** Date grouping is shown on the timeline only (other grids have no month headings). */
+  showDateGrouping?: boolean;
 };
 
-const { current, showGridControls = true, ...head } = Astro.props;
+const { current, showGridControls = true, showDateGrouping = false, ...head } = Astro.props;
 ---
 
 <BaseLayout {...head}>
   <a class="skip-link" href="#main">
     {en.nav.skipToContent}
   </a>
-  <NavigationRail current={current} showGridControls={showGridControls} />
+  <NavigationRail
+    current={current}
+    showGridControls={showGridControls}
+    showDateGrouping={showDateGrouping}
+  />
   <main id="main" class="app-main">
     <slot />
   </main>
   <BottomBar current={current} />
-  <SettingsSheet showGridControls={showGridControls} />
+  <SettingsSheet showGridControls={showGridControls} showDateGrouping={showDateGrouping} />
 </BaseLayout>
 
 <style lang="scss">

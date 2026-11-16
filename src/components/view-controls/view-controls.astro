@@ -5,11 +5,13 @@ import GridScaleControl from "./grid-scale-control.astro";
 
 type Props = {
   variant: "rail" | "sheet";
-  /** Grid scale and date grouping only make sense on pages that have a grid. */
+  /** Grid scale only makes sense on pages that have a grid. */
   showGridControls?: boolean;
+  /** Date grouping only does something where the grid has month headings (the timeline). */
+  showDateGrouping?: boolean;
 };
 
-const { variant, showGridControls = true } = Astro.props;
+const { variant, showGridControls = true, showDateGrouping = false } = Astro.props;
 ---
 
 <div
@@ -18,7 +20,7 @@ const { variant, showGridControls = true } = Astro.props;
   aria-label={en.controls.group}
 >
   {showGridControls && <GridScaleControl variant={variant} />}
-  {showGridControls && (
+  {showDateGrouping && (
     <button
       class="toggle toggle--grouping"
       type="button"
