@@ -35,28 +35,38 @@ export function resolveMediaFile(root: string, requestPath: string): string | nu
   return file.startsWith(root + sep) ? file : null;
 }
 
+async function serveMedia(
+  root: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: Next,
+): Promise<void> {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+
+  const file = resolveMediaFile(root, req.url ?? "/");
+  const contentType = file ? CONTENT_TYPES[extname(file).toLowerCase()] : undefined;
+  if (!file || !contentType) return notFound(res);
+
+  const info = await stat(file).catch(() => null);
+  if (!info?.isFile()) return notFound(res);
+
+  res.statusCode = 200;
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Content-Length", info.size);
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+  createReadStream(file)
+    .on("error", () => res.destroy())
+    .pipe(res);
+}
+
+/** Connect middleware; an unexpected failure goes to `next` instead of a rejected promise. */
 export function createMediaHandler(root: string) {
-  return async (req: IncomingMessage, res: ServerResponse, next: Next): Promise<void> => {
-    if (req.method !== "GET" && req.method !== "HEAD") return next();
-
-    const file = resolveMediaFile(root, req.url ?? "/");
-    const contentType = file ? CONTENT_TYPES[extname(file).toLowerCase()] : undefined;
-    if (!file || !contentType) return notFound(res);
-
-    const info = await stat(file).catch(() => null);
-    if (!info?.isFile()) return notFound(res);
-
-    res.statusCode = 200;
-    res.setHeader("Content-Type", contentType);
-    res.setHeader("Content-Length", info.size);
-    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-    if (req.method === "HEAD") {
-      res.end();
-      return;
-    }
-    createReadStream(file)
-      .on("error", () => res.destroy())
-      .pipe(res);
+  return (req: IncomingMessage, res: ServerResponse, next: Next): void => {
+    serveMedia(root, req, res, next).catch(next);
   };
 }
 
