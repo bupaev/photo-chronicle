@@ -4,7 +4,7 @@ import { EMPTY_QUERY, type SearchQuery } from "@/lib/search/query";
 import type { SearchEntry } from "@/lib/search/records";
 import { normalizeText } from "@/lib/search/normalize";
 import { decodeCollections } from "./collections";
-import { buildFacets } from "./facets";
+import { buildFacets, facetsFor } from "./facets";
 import {
   buildPalette,
   GROUP_LIMIT,
@@ -135,6 +135,22 @@ describe("facets", () => {
     expect(facets.countries[0]).toEqual({ value: "Germany", count: 2 });
     expect(facets.tags[0]).toEqual({ value: "evening", count: 2 });
     expect(facets.lenses).toEqual([{ value: "FE 35mm F1.8", count: 1 }]);
+  });
+});
+
+describe("facetsFor", () => {
+  it("is built once per entry list and base query, whatever is typed", () => {
+    const first = facetsFor(entries, EMPTY_QUERY);
+    expect(first).toEqual(buildFacets(entries));
+    expect(facetsFor(entries, { ...EMPTY_QUERY, text: "berlin" })).toBe(first);
+  });
+
+  it("follows the base query and the entry list", () => {
+    const base = facetsFor(entries, EMPTY_QUERY);
+    const narrowed = facetsFor(entries, { ...EMPTY_QUERY, year: 2025 });
+    expect(narrowed).not.toBe(base);
+    expect(narrowed.years).toEqual([{ value: "2025", count: 1 }]);
+    expect(facetsFor([...entries], EMPTY_QUERY)).not.toBe(base);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { IconName } from "@/lib/icons";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
+import { NAV_ITEMS, SEARCH_ITEM } from "@/lib/nav";
 import { contextQuery, searchContext } from "@/lib/photo/context";
 import type { GridScale } from "@/lib/preferences-config";
 import type { ThemeSetting } from "@/lib/theme";
@@ -12,8 +13,8 @@ import type { SearchEntry } from "@/lib/search/records";
 import { formatDate, formatMonth } from "@/lib/dates";
 import type { TimelineItem } from "@/lib/grid/item";
 import type { PaletteCollection, PaletteCollections } from "./collections";
-import { buildFacets, type FacetCount } from "./facets";
-import { rankItems } from "./rank";
+import { facetsFor, type FacetCount } from "./facets";
+import { rankItems, wordScore } from "./rank";
 import type { Recent } from "./recents";
 import { shortcutKey } from "@/lib/shortcuts/registry";
 import { photoHref } from "@/lib/photo/href";
@@ -187,17 +188,13 @@ function facetRows(
     );
 }
 
+/** The lowest `wordScore` for a match at the start of a word. */
+const WORD_START = 3;
+
 function pageRows(): Row[] {
-  const pages = [
-    { key: "timeline", href: "/", icon: "timeline" },
-    { key: "albums", href: "/albums/", icon: "albums" },
-    { key: "stories", href: "/stories/", icon: "stories" },
-    { key: "map", href: "/map/", icon: "mapPin" },
-    { key: "search", href: "/search/", icon: "search" },
-  ] as const;
-  return pages.map(({ key, href, icon }) => ({
-    item: item({ id: `page:${href}`, label: en.palette.pages[key], icon, href }),
-    keywords: en.palette.pageKeywords[key],
+  return [...NAV_ITEMS, SEARCH_ITEM].map(({ id, href, icon }) => ({
+    item: item({ id: `page:${href}`, label: en.palette.pages[id], icon, href }),
+    keywords: en.palette.pageKeywords[id],
   }));
 }
 
@@ -320,14 +317,18 @@ function photoLabel(entry: SearchEntry): { label: string; detail: string } {
     : { label: entry.title, detail: date };
 }
 
-/** How well a photo matches: title starts and word starts rank above text substrings. */
+/**
+ * How well a photo matches: a word at the start of the title (or of a title word) ranks above a
+ * word at the start of any other searchable text, which ranks above a plain substring. Uses the
+ * same word scale as the other rows (`wordScore`), with the text as the second tier.
+ */
 function photoScore(entry: SearchEntry, words: readonly string[]): number {
   const title = normalizeText(entry.title);
   let total = 0;
   for (const word of words) {
-    if (title.startsWith(word)) total += 4;
-    else if (title.includes(` ${word}`)) total += 3;
-    else if (` ${entry.text}`.includes(` ${word}`)) total += 2;
+    const inTitle = wordScore(word, title);
+    if (inTitle >= WORD_START) total += inTitle;
+    else if (wordScore(word, entry.text) >= WORD_START) total += 2;
     else total += 1;
   }
   return total;
@@ -378,7 +379,7 @@ function photosGroup(input: PaletteInput, words: readonly string[]): PaletteGrou
 export function buildPalette(input: PaletteInput): PaletteGroup[] {
   const words = queryWords(input.query);
   const typing = words.length > 0;
-  const facets = buildFacets(filterEntries(input.entries, { ...input.base, text: "" }));
+  const facets = facetsFor(input.entries, input.base);
   const { expanded, base } = input;
   const names = en.palette.groups;
 

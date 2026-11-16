@@ -1,4 +1,6 @@
+import { filterEntries } from "@/lib/search/match";
 import { normalizeText } from "@/lib/search/normalize";
+import { serializeQuery, type SearchQuery } from "@/lib/search/query";
 import type { SearchEntry } from "@/lib/search/records";
 
 /** A facet value and the number of photos that have it. */
@@ -61,4 +63,28 @@ export function buildFacets(entries: readonly SearchEntry[]): Facets {
     cameras: tally(entries.map((entry) => entry.camera)),
     lenses: tally(entries.map((entry) => entry.lens)),
   };
+}
+
+/** Facets by entry list and by the query that narrows it; the palette asks on every keystroke. */
+const cache = new WeakMap<readonly SearchEntry[], Map<string, Facets>>();
+const MAX_QUERIES_PER_LIST = 16;
+
+/**
+ * The facets of the entries that match `base` without its free text. The result depends only on
+ * the entries and `base`, so typing in the palette reuses it; a new entry list (the data is
+ * loaded once) starts a fresh cache.
+ */
+export function facetsFor(entries: readonly SearchEntry[], base: SearchQuery): Facets {
+  const key = serializeQuery({ ...base, text: "" });
+  let byQuery = cache.get(entries);
+  if (!byQuery || byQuery.size >= MAX_QUERIES_PER_LIST) {
+    byQuery = new Map();
+    cache.set(entries, byQuery);
+  }
+  let facets = byQuery.get(key);
+  if (!facets) {
+    facets = buildFacets(filterEntries(entries, { ...base, text: "" }));
+    byQuery.set(key, facets);
+  }
+  return facets;
 }
