@@ -1,14 +1,14 @@
 /** Pure rules of the horizontal swipe between photos (touch). */
 
-export type SwipeOutcome = "next" | "previous" | "cancel";
+type SwipeOutcome = "next" | "previous" | "cancel";
 
 /** A swipe goes through when it covers this share of the photo's width … */
-export const DISTANCE_SHARE = 0.25;
+const DISTANCE_SHARE = 0.25;
 /** … or is this fast (px per ms) and at least `MIN_FLICK` long. */
-export const FLICK_VELOCITY = 0.5;
-export const MIN_FLICK = 40;
+const FLICK_VELOCITY = 0.5;
+const MIN_FLICK = 40;
 /** Movement before the direction is decided. */
-export const DECIDE_DISTANCE = 8;
+const DECIDE_DISTANCE = 8;
 
 /** Which way a gesture is going once it has moved `DECIDE_DISTANCE`: horizontal, vertical or undecided. */
 export function swipeAxis(dx: number, dy: number): "x" | "y" | null {

@@ -16,10 +16,10 @@ export type PhotoContext =
   /** `query` is the results page's query string without the `?` (possibly empty). */
   | { kind: "search"; query: string };
 
-export const TIMELINE_CONTEXT: PhotoContext = { kind: "timeline" };
+const TIMELINE_CONTEXT: PhotoContext = { kind: "timeline" };
 
 /** Name of the query parameter. */
-export const CONTEXT_PARAM = "in";
+const CONTEXT_PARAM = "in";
 
 function rawParam(search: string): string | null {
   for (const pair of search.replace(/^\?/, "").split("&")) {
@@ -120,7 +120,7 @@ export function contextLabel(
   });
 }
 
-export type SequenceView<T> = Neighbours<T> & {
+type SequenceView<T> = Neighbours<T> & {
   /** Zero-based index of the photo in the sequence. */
   index: number;
   total: number;

@@ -20,11 +20,11 @@ const cacheSchema = z.object({
 export type CacheEntry = z.infer<typeof cacheEntrySchema>;
 export type Cache = z.infer<typeof cacheSchema>;
 
-export function emptyCache(): Cache {
+function emptyCache(): Cache {
   return { version: 1, entries: {} };
 }
 
-export type CacheDecision =
+type CacheDecision =
   | { action: "reuse" }
   | { action: "refresh-metadata" }
   | {
@@ -32,7 +32,7 @@ export type CacheDecision =
       reason: "forced" | "new" | "source-changed" | "settings-changed" | "media-missing";
     };
 
-export type CacheDecisionInput = {
+type CacheDecisionInput = {
   entry: CacheEntry | undefined;
   sourceHash: string;
   settingsHash: string;

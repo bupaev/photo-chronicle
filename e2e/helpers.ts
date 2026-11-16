@@ -59,7 +59,7 @@ export function photoId(url: string): string {
   return id ?? "";
 }
 
-export type PageType = { name: string; path: string };
+type PageType = { name: string; path: string };
 
 /** One page of every kind the site has, with real content behind each. */
 export async function pageTypes(page: Page): Promise<PageType[]> {

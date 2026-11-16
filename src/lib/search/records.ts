@@ -9,7 +9,7 @@ import { normalizeText, tagKey } from "./normalize";
  * normalised searchable text, the tags as written, then the title and the facets (country,
  * city, camera, lens), each an empty string when the photo has none.
  */
-export type SearchRecord = [
+type SearchRecord = [
   ...TimelineTuple,
   text: string,
   tags: string[],

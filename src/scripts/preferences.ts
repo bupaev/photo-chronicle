@@ -111,7 +111,7 @@ export function setPreference(name: PreferenceName, value: string): void {
  * the panel is closed (the larger size), so a size only ever shrinks while the image is still
  * loading; once it is loaded, opening the panel keeps it rather than fetching a smaller file.
  */
-export function updatePhotoSizes(): void {
+function updatePhotoSizes(): void {
   const open = getPreference("infoPanel") === "open";
   for (const source of document.querySelectorAll<HTMLSourceElement>(
     "source[data-photo-sizes]",

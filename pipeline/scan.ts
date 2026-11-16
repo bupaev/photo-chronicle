@@ -3,9 +3,9 @@ import { extname, join } from "node:path";
 import { photoIdFromFileName } from "./ids.ts";
 import { parseFolderName } from "./folder-name.ts";
 
-export type FileKind = "photo" | "ignored" | "unsupported";
+type FileKind = "photo" | "ignored" | "unsupported";
 
-export function isMarkdownFile(name: string): boolean {
+function isMarkdownFile(name: string): boolean {
   return !name.startsWith(".") && name.toLowerCase().endsWith(".md");
 }
 
@@ -38,13 +38,13 @@ export type AlbumFolder = {
   markdownFile: string | null;
 };
 
-export type ScanResult = {
+type ScanResult = {
   photos: SourcePhoto[];
   albumFolders: AlbumFolder[];
   warnings: string[];
 };
 
-export type DuplicateId = { id: string; files: string[] };
+type DuplicateId = { id: string; files: string[] };
 
 export function findDuplicateIds(photos: readonly SourcePhoto[]): DuplicateId[] {
   const byId = new Map<string, string[]>();

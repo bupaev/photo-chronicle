@@ -3,7 +3,7 @@ import { rgbaToThumbHash } from "thumbhash";
 import { ENCODING_SETTINGS, orientedSize } from "./variants.ts";
 import type { EncodingSettings, VariantPlan } from "./variants.ts";
 
-export type SourceInfo = {
+type SourceInfo = {
   /** Pixels after applying EXIF orientation. */
   width: number;
   height: number;

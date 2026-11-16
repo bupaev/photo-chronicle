@@ -104,7 +104,7 @@ export const albumSchema = z.object({
 
 const widthPercent = z.number().positive().max(100);
 
-export const storyCellSchema = z.discriminatedUnion("kind", [
+const storyCellSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("photo"),
     photoId: z.string().min(1),
@@ -119,7 +119,7 @@ export const storyCellSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const storyBlockSchema = z.discriminatedUnion("kind", [
+const storyBlockSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("prose"),
     /** Sanitised HTML of ordinary markdown. */

@@ -12,7 +12,7 @@ import { renderStoryMarkdown } from "./render.ts";
  * Everything else is ordinary markdown and becomes prose blocks.
  */
 
-export type LayoutToken =
+type LayoutToken =
   { kind: "photo"; name: string; width?: number; badWidth?: string } | { kind: "text" };
 
 const TOKEN = /!\[\[([^\]]*)\]\]|\[\[\s*\]\]/g;
@@ -64,7 +64,7 @@ export function resolveWidths(explicit: readonly (number | undefined)[]): number
   return widths.map((width) => round(width * scale));
 }
 
-export type ParsedStory = { blocks: StoryBlock[]; warnings: string[] };
+type ParsedStory = { blocks: StoryBlock[]; warnings: string[] };
 
 type Row = LayoutToken[];
 

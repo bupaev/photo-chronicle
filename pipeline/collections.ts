@@ -11,7 +11,7 @@ function compareText(a: string, b: string): number {
 }
 
 /** An album folder whose markdown file has been read. */
-export type CollectionSource = { folder: AlbumFolder; text: string };
+type CollectionSource = { folder: AlbumFolder; text: string };
 
 /** A parsed markdown file: the public identity of a folder and its body, before photos. */
 export type ParsedCollection = {
@@ -81,7 +81,7 @@ export function createPhotoLookup(
   };
 }
 
-export type BuiltCollections = {
+type BuiltCollections = {
   albums: Album[];
   stories: Story[];
   /** Markdown files whose folder has no photos. */

@@ -52,7 +52,7 @@ export type RawExif = {
  */
 export const METADATA_MAPPING_VERSION = 1;
 
-export type MappedMetadata = Omit<
+type MappedMetadata = Omit<
   Photo,
   | "id"
   | "file"
@@ -125,7 +125,7 @@ export function formatShutter(value: RawValue): string | undefined {
     : String(seconds);
 }
 
-export type CaptureTime = {
+type CaptureTime = {
   takenAt: string;
   /** "+01:00" or null */
   utcOffset: string | null;
@@ -134,7 +134,7 @@ export type CaptureTime = {
 const DATE_TIME =
   /^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?$/;
 
-export function normalizeOffset(text: string | undefined): string | null {
+function normalizeOffset(text: string | undefined): string | null {
   if (text === undefined) return null;
   if (text === "Z") return "+00:00";
   const match = /^([+-])(\d{2}):?(\d{2})$/.exec(text);
@@ -211,7 +211,7 @@ function pickDefined<T extends Record<string, unknown>>(object: T): T | undefine
   return Object.fromEntries(entries) as T;
 }
 
-export function mapExposure(raw: RawExif): Photo["exposure"] {
+function mapExposure(raw: RawExif): Photo["exposure"] {
   return pickDefined({
     focalLength: toPositive(raw.focalLength),
     focalLength35: toPositive(raw.focalLength35),

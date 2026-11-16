@@ -1,7 +1,7 @@
 import type { ChronicleIndex } from "../src/lib/schema.ts";
 import type { PipelineResult } from "./pipeline.ts";
 
-export type SizeStat = {
+type SizeStat = {
   label: string;
   count: number;
   totalBytes: number;
@@ -23,7 +23,7 @@ export function formatDuration(ms: number): string {
 }
 
 /** Count, total and average bytes per variant long edge, AVIF sizes ascending, then JPEG. */
-export function variantStats(index: ChronicleIndex): SizeStat[] {
+function variantStats(index: ChronicleIndex): SizeStat[] {
   const groups = new Map<string, number[]>();
   const add = (label: string, bytes: number) => {
     groups.set(label, [...(groups.get(label) ?? []), bytes]);

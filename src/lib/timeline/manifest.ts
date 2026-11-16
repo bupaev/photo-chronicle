@@ -1,4 +1,4 @@
-export type YearEntry = { year: string; count: number };
+type YearEntry = { year: string; count: number };
 
 /** Years present in a newest-first list, with their photo counts. */
 export function buildManifest(items: readonly { takenAt: string }[]): YearEntry[] {

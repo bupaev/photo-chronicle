@@ -1,4 +1,4 @@
-export type ParsedFolderName = {
+type ParsedFolderName = {
   /** yyyy-mm-dd */
   date: string;
   title: string;

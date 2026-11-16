@@ -64,7 +64,7 @@ async function serveMedia(
 }
 
 /** Connect middleware; an unexpected failure goes to `next` instead of a rejected promise. */
-export function createMediaHandler(root: string) {
+function createMediaHandler(root: string) {
   return (req: IncomingMessage, res: ServerResponse, next: Next): void => {
     serveMedia(root, req, res, next).catch(next);
   };

@@ -21,7 +21,7 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 }
 
-export type ItemOptions = {
+type ItemOptions = {
   /** Scale used for `sizes`; the build always uses the default, the client the current one. */
   scale?: GridScale;
   /** Spacing slider position for `sizes` (0-4); the default position when omitted. */

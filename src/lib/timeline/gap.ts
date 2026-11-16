@@ -10,7 +10,7 @@ export const GAP_BASES = [0, 2, 4, 8, 12] as const;
 /** The position that reproduces the original 8 / 16 / 24 px gaps. */
 export const DEFAULT_GAP_INDEX = 3;
 
-export type GapBreakpoint = "mobile" | "compact" | "wide";
+type GapBreakpoint = "mobile" | "compact" | "wide";
 
 /** On a phone the small and medium grids never use more than this base. */
 const MOBILE_BASE_CAP = 8;

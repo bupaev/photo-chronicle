@@ -28,7 +28,7 @@ export const ENCODING_SETTINGS = {
 
 export type EncodingSettings = typeof ENCODING_SETTINGS;
 
-export type VariantFormat = "avif" | "jpeg";
+type VariantFormat = "avif" | "jpeg";
 
 export type VariantPlan = {
   format: VariantFormat;
@@ -39,7 +39,7 @@ export type VariantPlan = {
   sharpen: boolean;
 };
 
-export type VariantPlans = {
+type VariantPlans = {
   avif: VariantPlan[];
   jpeg: VariantPlan;
 };
@@ -125,7 +125,7 @@ export function hashSettings(settings: EncodingSettings = ENCODING_SETTINGS): st
   return createHash("sha256").update(serializeSettings(settings)).digest("hex");
 }
 
-export function variantExtension(format: VariantFormat): "avif" | "jpg" {
+function variantExtension(format: VariantFormat): "avif" | "jpg" {
   return format === "avif" ? "avif" : "jpg";
 }
 

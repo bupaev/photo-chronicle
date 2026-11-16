@@ -30,7 +30,7 @@ function onOpenChange(event: Event): void {
 dialog?.addEventListener("openchange", onOpenChange);
 drawer?.addEventListener("openchange", onOpenChange);
 
-export function closeSettings(): void {
+function closeSettings(): void {
   if (active) Reflect.set(active, "open", false);
   document.documentElement.removeAttribute(OPEN_ATTRIBUTE);
   active = null;

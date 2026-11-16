@@ -27,8 +27,8 @@ export type NamedKey =
 /** What the page offers, to put the groups that matter there first. */
 export type PageKind = "photo" | "grid" | "map" | "other";
 
-export type ActionKey = keyof Dictionary["shortcuts"]["actions"];
-export type GroupKey = keyof Dictionary["shortcuts"]["groups"];
+type ActionKey = keyof Dictionary["shortcuts"]["actions"];
+type GroupKey = keyof Dictionary["shortcuts"]["groups"];
 
 export type Shortcut = {
   /** Unique across the registry. */
@@ -131,7 +131,7 @@ export const shortcutGroups = [
   },
 ] as const satisfies readonly ShortcutGroup[];
 
-export type ShortcutId = (typeof shortcutGroups)[number]["shortcuts"][number]["id"];
+type ShortcutId = (typeof shortcutGroups)[number]["shortcuts"][number]["id"];
 
 /** The groups with those that belong to the page first; otherwise in registry order. */
 export function orderGroups(page: PageKind): ShortcutGroup[] {

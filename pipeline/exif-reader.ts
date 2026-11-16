@@ -12,7 +12,7 @@ function toRawValue(value: unknown): RawValue {
 }
 
 /** Picks the tags the index needs out of ExifTool's merged tag record. */
-export function toRawExif(tags: TagRecord): RawExif {
+function toRawExif(tags: TagRecord): RawExif {
   const get = (name: string) => toRawValue(tags[name]);
   return {
     xmpTitle: get("Title"),

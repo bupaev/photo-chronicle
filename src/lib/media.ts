@@ -4,7 +4,7 @@ const DEFAULT_MEDIA_BASE = "/media";
 const AVIF_LONG_EDGES = [400, 800, 1600, 2560, 4096] as const;
 
 /** Variants the timeline may reference in `srcset`. */
-export const TIMELINE_LONG_EDGES = [400, 800, 1600] as const;
+const TIMELINE_LONG_EDGES = [400, 800, 1600] as const;
 
 /** Base URL of the media folder without a trailing slash (`PUBLIC_MEDIA_BASE`, default `/media`). */
 export function mediaBase(raw: unknown = import.meta.env["PUBLIC_MEDIA_BASE"]): string {

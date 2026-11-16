@@ -4,7 +4,7 @@ import { en } from "@/i18n/en";
 /** The sections of the main navigation; detail pages highlight the section they belong to. */
 export type NavSection = "timeline" | "albums" | "stories" | "map" | "search";
 
-export type NavItem = { id: NavSection; href: string; icon: IconName; label: string };
+type NavItem = { id: NavSection; href: string; icon: IconName; label: string };
 
 /** Search sits in the rail's top group (as in the wireframe). */
 export const SEARCH_ITEM: NavItem = {

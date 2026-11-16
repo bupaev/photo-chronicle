@@ -21,7 +21,7 @@ import { shortcutKey } from "@/lib/shortcuts/registry";
 
 /** Rows a group shows before "Show all"; photos have their own limit. */
 export const GROUP_LIMIT = 6;
-export const PHOTO_LIMIT = 8;
+const PHOTO_LIMIT = 8;
 
 export type PaletteGroupId =
   | "photos"
@@ -504,7 +504,7 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
 }
 
 /** Rows a visitor can choose: everything except the "Show all" and "Clear" helpers. */
-export function countResults(groups: readonly PaletteGroup[]): number {
+function countResults(groups: readonly PaletteGroup[]): number {
   return groups.reduce(
     (total, group) =>
       total +

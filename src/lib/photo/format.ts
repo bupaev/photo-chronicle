@@ -21,7 +21,7 @@ export function photoAlt(photo: Photo): string {
 }
 
 /** `70 mm`, `24.5 mm`. */
-export function formatFocalLength(millimetres: number): string {
+function formatFocalLength(millimetres: number): string {
   return `${trimNumber(millimetres, 1)} mm`;
 }
 
@@ -86,7 +86,7 @@ export function formatLocation(location: Photo["location"]): string {
 }
 
 /** One part of the location line; `facet` is set where the part is a searchable city or country. */
-export type LocationPart = { text: string; facet: "city" | "country" | null };
+type LocationPart = { text: string; facet: "city" | "country" | null };
 
 /**
  * The parts `formatLocation` joins, with the city and the country marked so that the photo

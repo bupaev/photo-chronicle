@@ -5,7 +5,7 @@
  */
 
 export type Point = { x: number; y: number };
-export type Size = { width: number; height: number };
+type Size = { width: number; height: number };
 export type Rect = { left: number; top: number; right: number; bottom: number };
 export type View = { scale: number; x: number; y: number };
 
@@ -16,7 +16,7 @@ export const MIN_ZOOMABLE = 1.05;
 /** A pinch or wheel that ends under this scale snaps back to fit. */
 export const SNAP_TO_FIT = 1.04;
 
-export function clamp(value: number, min: number, max: number): number {
+function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 

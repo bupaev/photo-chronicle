@@ -18,7 +18,7 @@ import { photoSizes } from "./sizes";
 /** Longest edge of an AVIF variant that the photo page may reference in `srcset`. */
 const MAX_SRCSET_EDGE = 2560;
 /** Mobile shows two photos on each side; the outer ones are hidden by CSS. */
-export const MOBILE_RADIUS = 2;
+const MOBILE_RADIUS = 2;
 /** Filmstrip photos on each side. */
 export const STRIP_RADIUS = 3;
 

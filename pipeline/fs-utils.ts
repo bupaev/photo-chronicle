@@ -35,7 +35,7 @@ export async function listFiles(root: string, prefix = ""): Promise<string[]> {
   return files;
 }
 
-export type PruneResult = {
+type PruneResult = {
   removedFiles: string[];
   removedDirs: string[];
 };

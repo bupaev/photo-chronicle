@@ -15,7 +15,7 @@ function icon(name: IconName): string {
 }
 
 /** The smallest timeline variant of a photo, as a URL. */
-export function thumbUrl(
+function thumbUrl(
   item: NonNullable<PaletteItem["thumb"]>,
   base = mediaBase(),
 ): string {
@@ -55,7 +55,7 @@ function body(row: PaletteItem): string {
 }
 
 /** One row: a link row wraps an anchor (`as-child`), a command row is a plain item. */
-export function renderRow(row: PaletteItem): string {
+function renderRow(row: PaletteItem): string {
   const attributes =
     `value="${escapeHtml(row.id)}" label="${escapeHtml(row.label)}"` +
     (row.current ? " data-current" : "");
@@ -71,7 +71,7 @@ export function renderRow(row: PaletteItem): string {
   return `<ui-command-item ${attributes} ${name}><span class="pal-row">${body(row)}</span></ui-command-item>`;
 }
 
-export function renderGroup(group: PaletteGroup): string {
+function renderGroup(group: PaletteGroup): string {
   return (
     `<ui-command-group data-group="${group.id}">` +
     `<ui-command-group-label>${icon(group.icon)}<span>${escapeHtml(group.label)}</span>` +

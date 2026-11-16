@@ -5,7 +5,7 @@ import { resolve } from "node:path";
  * `.chronicle`). `.env` is read here because `astro dev` does not pass it to the process
  * the way `pnpm pipeline` does; variables that are already set win.
  */
-export function chronicleOutDir(cwd: string = process.cwd()): string {
+function chronicleOutDir(cwd: string = process.cwd()): string {
   if (process.env["CHRONICLE_OUT_DIR"] === undefined) {
     try {
       process.loadEnvFile(resolve(cwd, ".env"));

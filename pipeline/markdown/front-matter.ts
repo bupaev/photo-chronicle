@@ -2,7 +2,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { isValidDate } from "../folder-name.ts";
 
-export type SplitDocument = { yaml: string; body: string };
+type SplitDocument = { yaml: string; body: string };
 
 /** Splits `---` delimited YAML from the markdown body; null when there is no front matter. */
 export function splitFrontMatter(text: string): SplitDocument | null {
@@ -64,7 +64,7 @@ export type FrontMatter = {
   coordinates?: { lat: number; lon: number };
 };
 
-export type ParsedDocument =
+type ParsedDocument =
   | { ok: true; meta: FrontMatter; body: string; warnings: string[] }
   | { ok: false; error: string };
 

@@ -5,7 +5,7 @@
  * and `<html data-theme-setting>` the setting.
  */
 export type ThemeSetting = "system" | "light" | "dark";
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
 
 /** The setting stored in a cookie value; anything but `light` and `dark` means `system`. */
 export function themeFromCookie(value: string | null | undefined): ThemeSetting {

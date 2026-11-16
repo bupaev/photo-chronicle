@@ -9,11 +9,11 @@ import { preferenceDefinitions, type GridScale } from "@/lib/preferences-config"
 const STOPS = preferenceDefinitions.gridScale.values;
 
 /** Accumulated wheel distance (px) that makes one step. */
-export const WHEEL_THRESHOLD = 60;
+const WHEEL_THRESHOLD = 60;
 /** Wheel events further apart than this (ms) belong to different gestures. */
-export const WHEEL_QUIET_MS = 250;
+const WHEEL_QUIET_MS = 250;
 /** A pinch that changed the finger distance by this ratio makes one step. */
-export const PINCH_RATIO = 1.3;
+const PINCH_RATIO = 1.3;
 
 /** The stop after `current` in `direction` (+1 = larger photos); stays at the ends. */
 export function stepScale(current: GridScale, direction: 1 | -1): GridScale {

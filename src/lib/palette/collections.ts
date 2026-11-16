@@ -9,7 +9,7 @@ export type PaletteCollections = {
 };
 
 /** `[id, title, photoCount]`, the compact form in `/data/palette.json`. */
-export type CollectionTuple = [id: string, title: string, count: number];
+type CollectionTuple = [id: string, title: string, count: number];
 
 export type PaletteData = { albums: CollectionTuple[]; stories: CollectionTuple[] };
 

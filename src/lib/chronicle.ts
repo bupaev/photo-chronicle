@@ -4,7 +4,7 @@ import { chronicleIndexSchema, type Album, type Photo, type Story } from "@/lib/
 type Chronicle = { photos: Photo[]; albums: Album[]; stories: Story[] };
 
 /** Newest first; ties broken by id so the order is stable. */
-export function compareByTakenAtDesc(a: Photo, b: Photo): number {
+function compareByTakenAtDesc(a: Photo, b: Photo): number {
   if (a.takenAt !== b.takenAt) return a.takenAt < b.takenAt ? 1 : -1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }

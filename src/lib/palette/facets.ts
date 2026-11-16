@@ -4,9 +4,9 @@ import type { SearchEntry } from "@/lib/search/records";
 /** A facet value and the number of photos that have it. */
 export type FacetCount = { value: string; count: number };
 
-export type MonthCount = { year: number; month: number; count: number };
+type MonthCount = { year: number; month: number; count: number };
 
-export type Facets = {
+type Facets = {
   years: FacetCount[];
   months: MonthCount[];
   countries: FacetCount[];

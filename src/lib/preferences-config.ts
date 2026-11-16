@@ -4,7 +4,7 @@
  */
 export type PreferenceName = "gridScale" | "gridGap" | "dateGrouping" | "infoPanel" | "rail";
 
-export type PreferenceDefinition = {
+type PreferenceDefinition = {
   /** Attribute on `<html>`. */
   attribute: string;
   /** `localStorage` key. */
