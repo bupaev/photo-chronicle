@@ -147,3 +147,16 @@
   border-top: $border-width solid #{$color};
   border-left: $border-width solid #{$color};
 }
+
+// Navigation rail breakpoints (docs/ui-spec.md): compact rail 769-1215 px, wide rail from 1216 px.
+@mixin rail-compact {
+  @media screen and (min-width: variables.$breakpoint-md) and (max-width: (variables.$breakpoint-xl - 1px)) {
+    @content;
+  }
+}
+
+@mixin rail-wide {
+  @media screen and (min-width: variables.$breakpoint-xl) {
+    @content;
+  }
+}

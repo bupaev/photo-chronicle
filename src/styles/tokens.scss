@@ -1,3 +1,5 @@
+@use "mixins";
+
 // Design tokens as CSS custom properties. Shared with paulbu.com.
 :root {
   --font-accent: "Dosis", "Avenir Next", "Century Gothic", sans-serif;
@@ -27,10 +29,34 @@
   --color-contrasty-transparent: rgb(0 0 0 / 3%);
   --border-radius-md: 12px;
   --dark-light-transition: 500ms;
+
+  // Shell geometry (docs/ui-spec.md): bottom bar on mobile, navigation rail from 769 px.
+  --rail-width: 0px;
+  --bottom-bar-height: calc(56px + env(safe-area-inset-bottom));
+  --content-max-width: 1400px;
+  --content-padding: 8px;
+  --shell-border: color-mix(in srgb, var(--color-text) 12%, transparent);
+  --ink-on-accent: #141414;
+
+  color-scheme: light;
+
+  @include mixins.rail-compact {
+    --rail-width: 80px;
+    --bottom-bar-height: 0px;
+    --content-padding: 24px;
+  }
+
+  @include mixins.rail-wide {
+    --rail-width: 168px;
+    --bottom-bar-height: 0px;
+    --content-padding: 24px;
+  }
 }
 
 // Colors (dark). The attribute is set by the boot script in base-layout.astro.
 [data-color-scheme="dark"] {
+  color-scheme: dark;
+
   --color-text: #fafafa;
   --color-background: #121e2b;
   --color-contrasty: #fff;

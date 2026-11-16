@@ -1,0 +1,122 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import type { IconName } from "@/components/icon/icon-paths";
+import { en } from "@/i18n/en";
+
+type Props = {
+  variant: "rail" | "sheet";
+};
+
+const { variant } = Astro.props;
+
+const scales: { value: string; label: string; icon: IconName }[] = [
+  { value: "small", label: en.controls.scaleSmall, icon: "scaleSmall" },
+  { value: "medium", label: en.controls.scaleMedium, icon: "scaleMedium" },
+  { value: "large", label: en.controls.scaleLarge, icon: "scaleLarge" },
+];
+---
+
+<div class:list={["scale-group", `scale-group--${variant}`]}>
+  <span class="caption" aria-hidden="true">{en.controls.gridScale}</span>
+  <ui-segmented-control
+    class="scale"
+    data-pref="gridScale"
+    aria-label={en.controls.gridScale}
+    default-value="medium"
+  >
+    {
+      scales.map((scale) => (
+        <ui-segmented-control-item
+          class="scale-item"
+          value={scale.value}
+          aria-label={scale.label}
+          title={scale.label}
+        >
+          <Icon name={scale.icon} />
+        </ui-segmented-control-item>
+      ))
+    }
+  </ui-segmented-control>
+</div>
+
+<script>
+  import "@ui-sdk/web/segmented-control";
+</script>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  .scale-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+    padding: 6px 20px;
+
+    @include mixins.rail-compact {
+      align-items: center;
+      padding-inline: 4px;
+    }
+  }
+
+  .caption {
+    font-family: var(--font-accent);
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.65;
+
+    @include mixins.rail-compact {
+      font-size: 0.625rem;
+      text-align: center;
+    }
+  }
+
+  .scale {
+    display: flex;
+    gap: 2px;
+
+    .scale-group--rail & {
+      @include mixins.rail-compact {
+        flex-direction: column;
+      }
+    }
+  }
+
+  .scale-item {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--color-text);
+    cursor: pointer;
+    border-radius: 10px;
+    -webkit-tap-highlight-color: transparent;
+
+    :global(.icon-body) {
+      fill: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.icon-body) {
+        transition: fill 150ms ease;
+      }
+    }
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-text) 8%, transparent);
+    }
+  }
+
+  // The selected scale is read from <html>, so it is right before the component upgrades.
+  :global([data-grid-scale="small"]) .scale-item[value="small"],
+  :global([data-grid-scale="medium"]) .scale-item[value="medium"],
+  :global([data-grid-scale="large"]) .scale-item[value="large"] {
+    color: var(--ink-on-accent);
+
+    :global(.icon-body) {
+      fill: var(--color-accent);
+    }
+  }
+</style>

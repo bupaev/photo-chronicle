@@ -1,0 +1,54 @@
+---
+import BottomBar from "@/components/bottom-bar/bottom-bar.astro";
+import NavigationRail from "@/components/navigation-rail/navigation-rail.astro";
+import SettingsSheet from "@/components/settings-sheet/settings-sheet.astro";
+import { en } from "@/i18n/en";
+import BaseLayout from "./base-layout.astro";
+
+type Props = {
+  title?: string;
+  description?: string;
+  image?: string;
+  current?: "timeline";
+  /** Grid scale and date grouping are hidden on pages without a grid. */
+  showGridControls?: boolean;
+};
+
+const { current, showGridControls = true, ...head } = Astro.props;
+---
+
+<BaseLayout {...head}>
+  <a class="skip-link" href="#main">{en.nav.skipToContent}</a>
+  <NavigationRail current={current} showGridControls={showGridControls} />
+  <main id="main" class="app-main">
+    <slot />
+  </main>
+  <BottomBar current={current} />
+  <SettingsSheet showGridControls={showGridControls} />
+</BaseLayout>
+
+<style lang="scss">
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 100;
+    padding: 8px 16px;
+    font-family: var(--font-accent);
+    font-weight: var(--font-weight-semibold);
+    color: var(--ink-on-accent);
+    text-transform: uppercase;
+    background: var(--color-accent);
+    transform: translateY(-200%);
+
+    &:focus-visible {
+      transform: none;
+    }
+  }
+
+  .app-main {
+    min-height: 100dvh;
+    padding-bottom: var(--bottom-bar-height);
+    margin-left: var(--rail-width);
+  }
+</style>

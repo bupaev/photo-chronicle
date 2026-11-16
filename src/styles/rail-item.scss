@@ -1,0 +1,85 @@
+@use "mixins";
+
+// Item of the navigation rail: icon with a label to its right on the wide rail, label under the
+// icon on the compact one. Shared by the Timeline link and the rail toggles.
+@mixin rail-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 20px;
+  font-family: var(--font-accent);
+  font-size: 1rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.1;
+  color: var(--color-text);
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  isolation: isolate;
+
+  @include mixins.rail-compact {
+    flex-direction: column;
+    gap: 4px;
+    justify-content: center;
+    padding: 8px 4px;
+    font-size: 0.6875rem;
+    text-align: center;
+  }
+
+  // Gold skewed parallelogram behind the active item.
+  &::before {
+    position: absolute;
+    inset: 4px 8px;
+    z-index: -1;
+    content: "";
+    background: var(--color-accent);
+    opacity: 0;
+    transform: skewX(-15deg);
+  }
+
+  // Underline that grows on hover; nothing moves.
+  .rail-label {
+    position: relative;
+
+    &::after {
+      position: absolute;
+      right: 0;
+      bottom: -3px;
+      left: 0;
+      height: 2px;
+      content: "";
+      background: var(--color-accent);
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+  }
+
+  &:hover .rail-label::after {
+    transform: scaleX(1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rail-label::after {
+      transition: transform 200ms ease;
+    }
+  }
+}
+
+@mixin rail-item-current {
+  color: var(--ink-on-accent);
+
+  &::before {
+    opacity: 1;
+  }
+
+  .rail-label::after {
+    display: none;
+  }
+}

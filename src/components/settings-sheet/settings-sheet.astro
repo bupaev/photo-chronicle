@@ -1,0 +1,104 @@
+---
+import ViewControls from "@/components/view-controls/view-controls.astro";
+import { en } from "@/i18n/en";
+
+type Props = {
+  showGridControls?: boolean;
+};
+
+const { showGridControls = true } = Astro.props;
+---
+
+<ui-drawer class="sheet" data-settings-sheet>
+  <ui-drawer-backdrop class="sheet-backdrop" hidden></ui-drawer-backdrop>
+  <ui-drawer-content class="sheet-content" hidden>
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <ui-drawer-title class="sheet-title">{en.settings.title}</ui-drawer-title>
+    <ui-drawer-description class="sheet-description">
+      {en.settings.description}
+    </ui-drawer-description>
+    <ViewControls variant="sheet" showGridControls={showGridControls} />
+    <ui-drawer-close class="sheet-close">
+      <button type="button">{en.settings.close}</button>
+    </ui-drawer-close>
+  </ui-drawer-content>
+</ui-drawer>
+
+<script>
+  // The drawer is only loaded the first time the sheet is opened.
+  const openers = document.querySelectorAll("[data-settings-open]");
+  let loading: Promise<void> | undefined;
+
+  async function openSheet(): Promise<void> {
+    await import("@ui-sdk/web/drawer");
+    await customElements.whenDefined("ui-drawer");
+    const drawer = document.querySelector("ui-drawer[data-settings-sheet]");
+    if (drawer && "open" in drawer) drawer.open = true;
+  }
+
+  for (const opener of openers) {
+    opener.addEventListener("click", () => {
+      loading ??= openSheet().finally(() => {
+        loading = undefined;
+      });
+    });
+  }
+</script>
+
+<style lang="scss">
+  .sheet-backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .sheet-content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-height: calc(100dvh - 48px);
+    padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    color: var(--color-text);
+    background: var(--color-background);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -1px 0 var(--shell-border);
+  }
+
+  .sheet-grip {
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    margin-bottom: 8px;
+    background: var(--shell-border);
+    border-radius: 2px;
+  }
+
+  .sheet-title {
+    font-family: var(--font-accent);
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .sheet-description {
+    margin-bottom: 8px;
+    font-size: var(--text-body-small);
+    opacity: 0.75;
+  }
+
+  .sheet-close button {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 8px;
+    font-family: var(--font-accent);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--ink-on-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    background: var(--color-accent);
+    border: 0;
+  }
+</style>

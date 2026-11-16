@@ -1,0 +1,105 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import { en } from "@/i18n/en";
+import GridScaleControl from "./grid-scale-control.astro";
+
+type Props = {
+  variant: "rail" | "sheet";
+  /** Grid scale and date grouping only make sense on pages that have a grid. */
+  showGridControls?: boolean;
+};
+
+const { variant, showGridControls = true } = Astro.props;
+---
+
+<div class:list={["controls", `controls--${variant}`]} role="group" aria-label={en.controls.group}>
+  {showGridControls && <GridScaleControl variant={variant} />}
+  {
+    showGridControls && (
+      <button
+        class="toggle toggle--grouping"
+        type="button"
+        data-pref-toggle="dateGrouping"
+        aria-pressed="true"
+        aria-label={en.controls.dateGrouping}
+      >
+        <Icon name="calendar" />
+        <span class="rail-label" aria-hidden="true">
+          {en.controls.dateGroupingShort}
+        </span>
+      </button>
+    )
+  }
+  <button
+    class="toggle toggle--theme"
+    type="button"
+    data-theme-toggle
+    aria-pressed="false"
+    aria-label={en.controls.theme}
+  >
+    <span class="theme-icon">
+      <Icon name="sun" class="theme-icon-light" />
+      <Icon name="moon" class="theme-icon-dark" />
+    </span>
+    <span class="rail-label" aria-hidden="true">
+      <span class="theme-word-light">{en.controls.themeLight}</span>
+      <span class="theme-word-dark">{en.controls.themeDark}</span>
+    </span>
+  </button>
+</div>
+
+<script>
+  import "@/scripts/preferences";
+</script>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+  @use "../../styles/rail-item";
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .toggle {
+    @include rail-item.rail-item;
+  }
+
+  .controls--sheet .toggle {
+    padding-inline: 4px;
+    font-size: 1rem;
+    text-align: left;
+
+    &::before {
+      inset: 4px 0;
+    }
+  }
+
+  .controls--sheet :global(.scale-group) {
+    padding-inline: 4px;
+  }
+
+  // Date grouping shows its state with the permanent underline; theme has two states.
+  :global([data-date-grouping="on"]) .toggle--grouping .rail-label::after {
+    transform: scaleX(1);
+  }
+
+  :global([data-date-grouping="off"]) .toggle--grouping .rail-label {
+    opacity: 0.65;
+  }
+
+  .theme-icon {
+    display: grid;
+  }
+
+  .theme-icon > :global(svg) {
+    grid-area: 1 / 1;
+  }
+
+  :global([data-color-scheme="dark"]) .theme-icon-light,
+  :global([data-color-scheme="dark"]) .theme-word-light,
+  :global([data-color-scheme="light"]) .theme-icon-dark,
+  :global([data-color-scheme="light"]) .theme-word-dark {
+    display: none;
+  }
+</style>

@@ -1,6 +1,7 @@
 ---
 import "@/styles/main.scss";
 import { en } from "@/i18n/en";
+import { bootScript } from "@/lib/boot-script";
 
 import nunitoLatin400 from "@/assets/fonts/Nunito-400-latin11.woff2?url";
 import nunitoLatin700 from "@/assets/fonts/Nunito-700-latin16.woff2?url";
@@ -45,27 +46,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <meta name="twitter:description" content={description} />
     {imageUrl && <meta name="twitter:image" content={imageUrl} />}
 
-    <script is:inline>
-      // Restore the theme before first paint: the `color-scheme` cookie (shared across
-      // *.paulbu.com) wins, otherwise the system preference.
-      (function () {
-        const getCookie = (name) => {
-          const matches = document.cookie.match(
-            new RegExp(
-              "(?:^|; )" + name.replace(/([.$?*|{}()[\]\\/+^])/g, "\\$1") + "=([^;]*)",
-            ),
-          );
-          return matches ? matches[1] : undefined;
-        };
-
-        const theme = getCookie("color-scheme");
-        if (theme) {
-          document.documentElement.setAttribute("data-color-scheme", theme);
-        } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-          document.documentElement.setAttribute("data-color-scheme", "dark");
-        }
-      })();
-    </script>
+    <script is:inline set:html={bootScript()} />
   </head>
   <body>
     <slot />

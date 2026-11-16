@@ -1,0 +1,48 @@
+/**
+ * Single source of truth for the view preferences stored on `<html>`. The inline boot script in
+ * the layout is generated from this, and `src/scripts/preferences.ts` uses it at runtime.
+ */
+export type PreferenceName = "gridScale" | "dateGrouping" | "infoPanel";
+
+export type PreferenceDefinition = {
+  /** Attribute on `<html>`. */
+  attribute: string;
+  /** `localStorage` key. */
+  storageKey: string;
+  values: readonly string[];
+  fallback: string;
+};
+
+export const preferenceDefinitions = {
+  gridScale: {
+    attribute: "data-grid-scale",
+    storageKey: "pc:grid-scale",
+    values: ["small", "medium", "large"],
+    fallback: "medium",
+  },
+  dateGrouping: {
+    attribute: "data-date-grouping",
+    storageKey: "pc:date-grouping",
+    values: ["on", "off"],
+    fallback: "on",
+  },
+  infoPanel: {
+    attribute: "data-info-panel",
+    storageKey: "pc:info-panel",
+    values: ["open", "closed"],
+    fallback: "closed",
+  },
+} as const satisfies Record<PreferenceName, PreferenceDefinition>;
+
+export type GridScale = (typeof preferenceDefinitions.gridScale.values)[number];
+
+export const THEME_COOKIE = "color-scheme";
+export const THEME_ATTRIBUTE = "data-color-scheme";
+/** Same lifetime as on paulbu.com. */
+export const THEME_COOKIE_MAX_AGE = 21600;
+/** The cookie is shared with the main site on this domain; on other hosts it stays host-only. */
+export const THEME_COOKIE_DOMAIN = ".paulbu.com";
+
+export function isGridScale(value: unknown): value is GridScale {
+  return preferenceDefinitions.gridScale.values.some((scale) => scale === value);
+}

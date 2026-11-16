@@ -1,9 +1,9 @@
 ---
-import BaseLayout from "@/layouts/base-layout.astro";
+import AppLayout from "@/layouts/app-layout.astro";
 import { en } from "@/i18n/en";
 ---
 
-<BaseLayout>
+<AppLayout current="timeline">
   <main class="home">
     <h1 class="title">{en.siteName}</h1>
     <div class="content">
@@ -13,7 +13,7 @@ import { en } from "@/i18n/en";
       </p>
     </div>
   </main>
-</BaseLayout>
+</AppLayout>
 
 <style>
   .home {
