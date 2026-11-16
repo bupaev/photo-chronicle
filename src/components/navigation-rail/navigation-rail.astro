@@ -18,6 +18,7 @@ const { current, showGridControls = true, showDateGrouping = false } = Astro.pro
     <a
       class="rail-link"
       href={SEARCH_ITEM.href}
+      data-palette-open
       aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
     >
       <Icon name={SEARCH_ITEM.icon} />

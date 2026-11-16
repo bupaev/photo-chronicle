@@ -15,6 +15,7 @@ const { current } = Astro.props;
     <a
       class="item"
       href={item.href}
+      data-palette-open={item.id === "search" ? "" : undefined}
       aria-current={current === item.id ? "page" : undefined}
     >
       <span class="item-icon">

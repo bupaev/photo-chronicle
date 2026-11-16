@@ -1,0 +1,59 @@
+/**
+ * The only palette code in the initial load: Cmd/Ctrl+K, "/" and the Search buttons open the
+ * palette, whose dialog, command list and data are loaded on the first use.
+ */
+
+let loading: Promise<typeof import("./palette")> | undefined;
+
+function load(): Promise<typeof import("./palette")> {
+  loading ??= import("./palette").catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
+  return loading;
+}
+
+function open(toggle: boolean): void {
+  load().then(
+    (palette) => (toggle ? palette.togglePalette() : palette.openPalette()),
+    () => undefined,
+  );
+}
+
+const apple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.closest("input, textarea, select") !== null;
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.altKey || event.isComposing) return;
+  const modifier = apple ? event.metaKey : event.ctrlKey;
+  if (modifier && !event.shiftKey && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    open(true);
+    return;
+  }
+  if (event.key !== "/" || event.metaKey || event.ctrlKey) return;
+  if (isEditable(event.target) || document.documentElement.hasAttribute("data-palette-open")) {
+    return;
+  }
+  event.preventDefault();
+  open(false);
+});
+
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!(event.target instanceof Element)) return;
+  if (!event.target.closest("[data-palette-open]")) return;
+  event.preventDefault();
+  open(false);
+});
+
+// With JavaScript the Search links open the palette, so they say so.
+for (const opener of document.querySelectorAll("[data-palette-open]")) {
+  opener.setAttribute("aria-haspopup", "dialog");
+  opener.setAttribute("aria-keyshortcuts", apple ? "Meta+K" : "Control+K");
+}

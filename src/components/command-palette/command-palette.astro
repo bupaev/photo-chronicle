@@ -1,0 +1,328 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import { en } from "@/i18n/en";
+---
+
+<ui-dialog class="palette" data-palette>
+  <ui-dialog-backdrop class="palette-backdrop" hidden></ui-dialog-backdrop>
+  <ui-dialog-content class="palette-content" initial-focus="input" hidden>
+    <ui-dialog-title class="visually-hidden">{en.palette.dialogTitle}</ui-dialog-title>
+    <ui-command class="palette-command" filter="false">
+      <div class="palette-bar">
+        <Icon name="search" class="palette-search-icon" />
+        <ui-command-input class="palette-input">
+          <input
+            type="text"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="go"
+            aria-label={en.palette.inputLabel}
+            placeholder={en.palette.placeholder}
+          />
+        </ui-command-input>
+        <kbd class="palette-key" aria-hidden="true">{en.palette.escape}</kbd>
+      </div>
+      <div class="palette-body">
+        <ui-command-list class="palette-list"></ui-command-list>
+        <div class="palette-message" data-palette-message hidden></div>
+      </div>
+      <p class="visually-hidden" role="status" aria-live="polite" data-palette-status></p>
+    </ui-command>
+  </ui-dialog-content>
+</ui-dialog>
+
+<script>
+  import "@/scripts/palette-trigger";
+</script>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  // The parts are popovers: reset the user-agent box so the backdrop covers the viewport.
+  .palette-backdrop {
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    padding: 0;
+    margin: 0;
+    background: rgb(0 0 0 / 45%);
+    border: 0;
+    backdrop-filter: blur(3px);
+  }
+
+  .palette-content {
+    position: fixed;
+    top: 12vh;
+    left: 50%;
+    display: flex;
+    flex-direction: column;
+    width: min(640px, calc(100vw - 32px));
+    max-height: min(640px, 80vh);
+    padding: 0;
+    overflow: hidden;
+    color: var(--color-text);
+    background: var(--color-background);
+    border: 1px solid var(--shell-border);
+    border-radius: 8px;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
+    transform: translateX(-50%);
+
+    @include mixins.until(769px) {
+      top: var(--palette-top, 0);
+      left: 0;
+      width: 100%;
+      max-width: none;
+      height: var(--palette-height, 100dvh);
+      max-height: none;
+      border-width: 0 0 1px;
+      border-radius: 0 0 12px 12px;
+      transform: none;
+    }
+  }
+
+  // A little lighter than the page, so the panel reads as raised in the dark theme.
+  :global([data-color-scheme="dark"]) .palette-content {
+    background: color-mix(in srgb, var(--color-background) 92%, var(--color-text));
+  }
+
+  .palette-content[hidden] {
+    display: none;
+  }
+
+  .palette-command {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .palette-bar {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    align-items: center;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--shell-border);
+  }
+
+  .palette-bar :global(.palette-search-icon) {
+    flex: none;
+    opacity: 0.6;
+  }
+
+  .palette-input {
+    display: block;
+    flex: 1;
+    min-width: 0;
+
+    input {
+      width: 100%;
+      min-height: 60px;
+      padding: 0;
+      font: inherit;
+      font-size: 1.25rem;
+      color: var(--color-text);
+      outline: 0;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+
+      &::placeholder {
+        color: color-mix(in srgb, var(--color-text) 50%, transparent);
+      }
+    }
+  }
+
+  .palette-key {
+    flex: none;
+    padding: 3px 8px;
+    font-family: var(--font-accent);
+    font-size: 0.8rem;
+    font-weight: var(--font-weight-semibold);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    letter-spacing: 0.06em;
+    border: 1px solid var(--shell-border);
+    border-radius: 4px;
+
+    @media (hover: none) {
+      display: none;
+    }
+  }
+
+  .palette-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .palette-list {
+    display: block;
+    padding: 4px 8px 12px;
+  }
+
+  .palette-message {
+    padding: 24px 16px;
+    font-size: var(--text-body);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    text-align: center;
+
+    button {
+      min-height: 44px;
+      padding: 0 20px;
+      margin-top: 8px;
+      font-family: var(--font-accent);
+      font-size: 1rem;
+      font-weight: var(--font-weight-semibold);
+      color: var(--ink-on-accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      background: var(--color-accent);
+      border: 0;
+    }
+  }
+
+  .palette-message[hidden] {
+    display: none;
+  }
+
+  // Rows are inserted from a script, so they are styled globally within the palette.
+  .palette :global(ui-command-group) {
+    display: block;
+    margin-top: 8px;
+  }
+
+  .palette :global(ui-command-group-label) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 8px 4px;
+    font-family: var(--font-accent);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+
+    :global(.pal-icon) {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .palette :global(ui-command-item) {
+    display: block;
+    cursor: pointer;
+  }
+
+  // A link row carries the item's state on its anchor (`as-child`), a command row on the item.
+  .palette :global(.pal-row[data-highlighted]),
+  .palette :global([data-highlighted] > .pal-row) {
+    background: color-mix(in srgb, var(--color-text) 9%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  .palette :global(.pal-row) {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 48px;
+    padding: 4px 12px;
+    color: inherit;
+    text-decoration: none;
+    scroll-margin-block: 36px 8px;
+    border-radius: 6px;
+  }
+
+  .palette :global(.pal-lead) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    color: color-mix(in srgb, var(--color-text) 65%, transparent);
+  }
+
+  .palette :global(.pal-thumb) {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    background: var(--bg, var(--shell-border));
+    border-radius: 4px;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .palette :global(.pal-text) {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  .palette :global(.pal-label) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--font-accent);
+    font-size: 1.125rem;
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+    .palette :global(.pal-thumb + .pal-text .pal-label) {
+    font-family: var(--font-main);
+    font-size: 1rem;
+    font-weight: var(--font-weight-normal);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .palette :global(.pal-detail) {
+    flex: none;
+    font-size: var(--text-body-small);
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  }
+
+  .palette :global(.pal-count) {
+    flex: none;
+    font-family: var(--font-accent);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--color-text) 55%, transparent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .palette-content {
+      transition:
+        opacity 120ms ease,
+        translate 120ms ease;
+    }
+
+    .palette-content[data-starting-style],
+    .palette-content[data-ending-style] {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+
+    .palette-backdrop {
+      transition: opacity 120ms ease;
+    }
+
+    .palette-backdrop[data-starting-style],
+    .palette-backdrop[data-ending-style] {
+      opacity: 0;
+    }
+  }
+</style>

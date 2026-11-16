@@ -72,6 +72,8 @@ function setUpKeyboard(): void {
       return;
     }
     if (isEditable(event.target)) return;
+    // The search palette is modal and has its own keys.
+    if (document.documentElement.hasAttribute("data-palette-open")) return;
     switch (event.key) {
       case "ArrowLeft":
         document.querySelector<HTMLAnchorElement>('a[rel="prev"]')?.click();
