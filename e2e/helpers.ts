@@ -107,3 +107,26 @@ export async function pressAndArrive(page: Page, key: string): Promise<void> {
   await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("html")).not.toHaveAttribute("data-context-pending", "");
 }
+
+/** Ids of the first landscape and the first portrait photo on the site, from the search data. */
+export async function sampleOrientations(
+  request: APIRequestContext,
+): Promise<{ landscape: string; portrait: string }> {
+  const response = await request.get("/data/search.json");
+  expect(response.ok()).toBe(true);
+  const records: unknown = await response.json();
+  const rows = Array.isArray(records) ? records : [];
+  let landscape = "";
+  let portrait = "";
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    const [id, width, height] = row;
+    if (typeof id !== "string" || typeof width !== "number") continue;
+    if (typeof height !== "number") continue;
+    if (width > height && landscape === "") landscape = id;
+    if (height > width && portrait === "") portrait = id;
+  }
+  expect(landscape, "a landscape photo").not.toBe("");
+  expect(portrait, "a portrait photo").not.toBe("");
+  return { landscape, portrait };
+}

@@ -49,6 +49,8 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 </figure>
 
 <style lang="scss">
+  @use "../../styles/mixins";
+
   // The box is exactly as large as the image will be: as much of the free area (a size
   // container, see the page) as fits at the photo's aspect ratio, never beyond its own pixels.
   // The ThumbHash placeholder is the background, so nothing moves when the image arrives.
@@ -59,6 +61,18 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
     margin: 0;
     background-color: var(--color-contrasty-transparent);
     background-size: 100% 100%;
+  }
+
+  // Mobile with the info open: the stage only has a width to offer (the photo decides its own
+  // height), so the height limit is the page's `--stage-max`.
+  :global(html[data-info-panel="open"]) .photo {
+    @include mixins.mobile {
+      width: min(
+        100cqw,
+        calc(var(--stage-max) * var(--w) / var(--h)),
+        calc(var(--w) * 1px)
+      );
+    }
   }
 
   // The zoom variant is laid over the photo once decoded (see scripts/photo/zoom.ts).

@@ -207,7 +207,6 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     --toolbar-h: 64px;
     --strip-h: 88px;
     --stage-max: calc(100dvh - var(--toolbar-h) - var(--strip-h));
-    --stage-h: var(--stage-max);
 
     display: flex;
     height: 100dvh;
@@ -235,7 +234,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     min-width: 0;
 
     @include mixins.mobile {
-      grid-template-rows: var(--toolbar-h) var(--stage-h) var(--strip-h);
+      grid-template-rows: var(--toolbar-h) var(--stage-max) var(--strip-h);
       padding-bottom: var(--bottom-bar-height);
     }
   }
@@ -316,17 +315,29 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     }
   }
 
-  // Mobile with the info open: the photo sits at the top and the info follows right below it,
-  // so the stage is only as tall as the photo.
-  :global(html[data-info-panel="open"]) .page {
+  // Mobile with the info open: the photo sits at the top and the info follows right below it.
+  // The stage is not a fixed row then: it is only as tall as the photo, which is sized from the
+  // stage's width (an inline-size container) and the maximum height, so the filmstrip below
+  // always starts where the photo ends, whatever the scrollbars or `vw` say.
+  :global(html[data-info-panel="open"]) .main {
     @include mixins.mobile {
-      --stage-h: min(var(--stage-max), calc(100vw / var(--ar)));
+      grid-template-rows: var(--toolbar-h) auto auto;
+      padding-bottom: 0;
     }
   }
 
   :global(html[data-info-panel="open"]) .stage {
     @include mixins.mobile {
       place-items: start center;
+      container-type: inline-size;
+    }
+  }
+
+  // The filmstrip keeps its thumbnails clear of the photo and leaves a deliberate gap to the
+  // info text (the panel's top padding).
+  :global(html[data-info-panel="open"]) .page :global(.filmstrip) {
+    @include mixins.mobile {
+      padding-top: 8px;
     }
   }
 
