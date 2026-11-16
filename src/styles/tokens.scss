@@ -1,0 +1,38 @@
+// Design tokens as CSS custom properties. Shared with paulbu.com.
+:root {
+  --font-accent: "Dosis", "Avenir Next", "Century Gothic", sans-serif;
+  --font-main: "Nunito", "Trebuchet MS", "Arial", sans-serif;
+
+  // Type scale
+  --text-heading-h1: 3rem;
+  --text-heading-h2: 2.5rem;
+  --text-heading-h3: 2rem;
+  --text-heading-h4: 1.25rem;
+  --text-body-large: 1.125rem;
+  --text-body: 1.1rem;
+  --text-body-small: 0.95rem;
+  --leading-heading: 1.125;
+  --leading-body: 1.6;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  // Colors (light)
+  --color-accent: #ffd700;
+  --color-secondary: #193b5e;
+  --color-secondary-light: #3e8bbf;
+  --color-text: hsl(0deg 0% 14%);
+  --color-background: #fff;
+  --color-contrasty: #000;
+  --color-contrasty-transparent: rgb(0 0 0 / 3%);
+  --border-radius-md: 12px;
+  --dark-light-transition: 500ms;
+}
+
+// Colors (dark). The attribute is set by the boot script in base-layout.astro.
+[data-color-scheme="dark"] {
+  --color-text: #fafafa;
+  --color-background: #121e2b;
+  --color-contrasty: #fff;
+  --color-contrasty-transparent: rgb(255 255 255 / 3%);
+}

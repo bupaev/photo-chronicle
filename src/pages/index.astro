@@ -1,0 +1,24 @@
+---
+import BaseLayout from "@/layouts/base-layout.astro";
+import { en } from "@/i18n/en";
+---
+
+<BaseLayout>
+  <main class="home">
+    <h1 class="title">{en.siteName}</h1>
+    <div class="content">
+      <p>{en.home.intro}</p>
+      <p>
+        <a href="https://paulbu.com">{en.home.linkLabel}</a>
+      </p>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .home {
+    max-width: 40rem;
+    padding: 4rem 1rem;
+    margin-inline: auto;
+  }
+</style>

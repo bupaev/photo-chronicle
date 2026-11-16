@@ -1,0 +1,4 @@
+dist/
+.astro/
+.chronicle/
+node_modules/
