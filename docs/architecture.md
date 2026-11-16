@@ -27,7 +27,7 @@ Hostinger shared hosting, photo.paulbu.com  dist/ and media/ are synced separate
 - **No server-side code, no database.** Source of truth: EXIF/XMP in the photos and
   Obsidian-compatible markdown files.
 - **Static generation** with Astro. Interactive parts (timeline controls, photo viewer,
-  later search and map) are React islands.
+  search, map) are small script modules (see below), not React islands.
 - **Media never passes through the Astro build.** It is produced once by the pipeline and
   synced to the server incrementally, so a site rebuild stays fast at 10,000 photos.
 - **Must work from Russia without a VPN** → no Cloudflare; everything is served from the
@@ -182,8 +182,22 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 - Navigation between pages is ordinary full page loads with native cross-document view
   transitions (`@view-transition { navigation: auto }`) as progressive enhancement; Astro's
   `<ClientRouter />` is not used.
-- URL scheme (from requirements.md): `/` timeline, `/photo/<id>/`, `/albums/`,
-  `/album/<id>/`, `/story/<id>/`, `/map/`.
+- URL scheme: `/` timeline, `/photo/<id>/`, `/albums/`, `/stories/`, `/album/<id>/`,
+  `/story/<id>/`, `/search/` (state in the query: `?q=<text>&tags=a,b`), `/map/`
+  (`?photo=<id>` centres on a photo).
+- Data endpoints (static JSON, compact tuples, fetched by the page scripts):
+  `/data/timeline/<year>.json`, `/data/search.json` (every photo: the timeline tuple plus
+  normalised searchable text and tags; filtering happens in the browser, fine up to about
+  10,000 photos), `/data/map.json` (photos with GPS: the timeline tuple plus lat, lon).
+- **Map: Leaflet 1.9.4** (npm, bundled locally, imported only by the map page's script;
+  the 2.0 line is still alpha/beta). Tiles are the standard OpenStreetMap raster tiles
+  (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, URL and attribution in
+  `src/lib/map/config.ts`). They are requested by the visitor's browser from openstreetmap.org,
+  which makes them the **only third-party request on the site**. That is acceptable because
+  it happens only on `/map/`, carries no cookies or scripts, the site works without it
+  (photos, albums and search never depend on it), and openstreetmap.org is reachable from
+  Russia. If OSM's tile usage policy becomes a problem, swap the URL for a paid or
+  self-hosted tile source. Clustering is our own grid clustering (`src/lib/map/cluster.ts`).
 - **Localization (planned, not implemented):** the default locale has no URL prefix; other
   locales live under `/<lang>/…`. Album/story front matter will carry per-locale variants of
   text fields. Do not hard-code UI strings in components — keep them in one dictionary file.
@@ -204,7 +218,7 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 2. Timeline and single photo page with info panel.
 3. Albums (markdown). *(basic version done)*
 4. Stories (Obsidian layout syntax). *(basic version done)*
-5. Later: map, search, video, panoramas, PWA, localization.
+5. Map and search *(basic versions done)*. Later: video, panoramas, PWA, localization.
 
 ui-sdk.dev is used as an experiment. If the beta proves unstable, the fallback is native
 `<dialog>` / `popover` and hand-written behaviour; Base UI is React-only and would force

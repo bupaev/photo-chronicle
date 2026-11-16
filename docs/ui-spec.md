@@ -1,6 +1,6 @@
 # UI specification — shell, timeline, photo page, albums, stories
 
-Stage 2 of [architecture.md](architecture.md#delivery-stages). Sources: Figma "Design" page
+Shell, timeline, photo page, albums, stories, search and map. Stage 2 of [architecture.md](architecture.md#delivery-stages). Sources: Figma "Design" page
 (visual style), wireframes in [wireframes/](wireframes/) (structure), paulbu.com (brand),
 Samsung Gallery and photos.sambecker.com (minimalism). UI language: English; every string
 comes from `src/i18n/en.ts`.
@@ -31,13 +31,13 @@ diagonal pinstripe background as on paulbu.com / the Figma header.
   the icon.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
   bottom (view controls). Only destinations that exist are rendered: today the middle group
-  is **Timeline**, **Albums** and **Stories**; the detail pages of a section keep it highlighted.
+  is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
 - Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 600, uppercase,
   slight letter-spacing. Active item: gold skewed parallelogram behind it, text near-black in
   both themes (as the active tab in Figma). Hover: accent underline that grows; no movement.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
-hairline top border. Items: Timeline, Albums, Stories, Settings. Settings opens a sheet with the view controls.
+hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens a sheet with the view controls.
 
 **View controls** (rail bottom group; settings sheet on mobile):
 
@@ -137,6 +137,33 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
 - **Mobile**: every row stacks, photos full width, then the text.
 - Photos use the 400-2560 px variants with `sizes` derived from their width share and link to
   `/photo/<id>/`. The photo page's "Album"/"Story" row links back by title.
+
+## Search (`/search/`)
+
+A text input, below it every tag with its photo count as a toggle chip (`<button aria-pressed>`),
+then a result count in an `aria-live` region and the results in the justified grid (newest
+first, no month headings, same item markup and scale control as the timeline). With nothing
+entered every photo is shown. Tags combine with AND; free text is case- and
+diacritics-insensitive and every word must match the title, description, tags, album or story
+title, location parts or file name. At most 200 results are rendered; "Show more" adds the next
+200. Empty result: one sentence. The state lives in the URL (`?q=bar&tags=bar,evening`, updated
+with `replaceState`, input debounced 150 ms) and is restored on load and on `popstate`. The
+data comes from `/data/search.json`, fetched once. Without JavaScript the page says that search
+needs JavaScript. Tags in the photo page's info panel link to `/search/?tags=<tag>`.
+
+## Map (`/map/`)
+
+Fills the content area (full height next to the rail, above the bottom bar on mobile). Leaflet
+with OpenStreetMap tiles and the attribution in the corner. Markers are 48 px square
+cover-cropped thumbnails with a 2 px border in the page colour; photos whose projected positions
+fall in the same 64 px cell at the current zoom form a cluster that shows the newest photo and a
+count badge (re-clustered on every zoom). A photo marker opens `/photo/<id>/`; a cluster zooms to
+its bounds, or, when its photos share coordinates or the map is at maximum zoom, opens a popup of
+up to 12 thumbnails. The map and the markers are keyboard focusable (markers carry an
+`aria-label`). `/map/?photo=<id>` centres on that photo at zoom 17 and outlines its marker (it is
+never folded into a cluster). The photo page's location row has "Show on map" next to the
+OpenStreetMap link. Without coordinates the page says so; without JavaScript it asks for
+JavaScript. Controls and the popup follow the theme tokens; tiles are not filtered in dark mode.
 
 ## Later in this stage (2b)
 
