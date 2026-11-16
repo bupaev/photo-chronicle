@@ -13,7 +13,7 @@ pipeline/  (Node CLI, local)                scan → EXIF → variants → index
         │
         ▼
 .chronicle/                                 gitignored build data
-  ├── index.json                            photos + albums, validated by Zod
+  ├── index.json                            photos, albums, stories; validated by Zod
   ├── cache.json                            per-photo source hash → skip unchanged
   └── media/<year>/<id>.w<width>.<hash8>.<ext>
         │
@@ -42,12 +42,57 @@ per-photo directories under `media/`.
 ## Content model
 
 - **Content root** — a folder outside the repo (`CHRONICLE_CONTENT_DIR`).
-- **Album** — a sub-folder named `YYYYMMDD - Title` (or `YYYY-MM-DD Title`).
-  Album id: `<slugified-title>-<yyyy-mm-dd>`, e.g. `rain-in-lisbon-2026-09-10`.
-  Non-Latin titles are transliterated.
-- **Photo** — a `.jpg` in an album folder (or directly in the root).
+- **Folder** — a sub-folder named `YYYYMMDD - Title` (or `YYYY-MM-DD Title`). Its photos
+  always appear in the timeline. A folder is *public* only if it contains a markdown file
+  (any name ending in `.md`; with several, the alphabetically first is used and a warning is
+  reported). Without markdown the folder is just a place to keep photos: no page, and the
+  photo page shows no album row.
+- **Album / story** — the markdown file of a folder. `type: event | place` (default `event`)
+  makes an album (`/album/<id>/`, listed on `/albums/`); `type: story` makes a story
+  (`/story/<id>/`, listed on `/stories/`, not among the albums). Id:
+  `<slugified-title>-<yyyy-mm-dd>` from the *front matter* title and date (the folder date if
+  the file has none), e.g. `rain-in-lisbon-2026-09-10`. Non-Latin titles are transliterated.
+  Albums and stories share one id space; a duplicate is a hard error, as is a markdown file
+  without usable front matter.
+- **Photo** — a `.jpg` in a folder (or directly in the root).
   Photo id: lowercased file name without extension, e.g. `20260910-dsc00012`.
-  Ids must be globally unique; duplicates are a hard error.
+  Ids must be globally unique; duplicates are a hard error. `albumId` / `storyId` point to
+  the public album or story of the photo's folder (never both); both are empty for loose
+  photos and folders without markdown.
+
+### Markdown format
+
+YAML front matter (validated with Zod; unknown keys are ignored with a warning) followed by
+a body:
+
+| Key | Meaning |
+|---|---|
+| `title` | required |
+| `subtitle` | optional |
+| `date` | ISO date; defaults to the folder date |
+| `place` | optional text |
+| `main-photos` | file name (with or without extension) or a list; the first one that exists is the cover, default the first photo |
+| `type` | `event` (default), `place`, `story` |
+| `coordinates` | `lat,lon`; invalid values are ignored with a warning |
+
+- **Albums:** the body is the description, rendered to HTML by the pipeline (paragraphs with
+  bold, italic, strikethrough, links, inline code).
+- **Stories:** the body is ordinary markdown (headings are shifted one level down because the
+  page owns the `h1`; lists, quotes, links) mixed with Obsidian layouts:
+  - A *layout line* contains only `![[photo.jpg]]`, `![[photo.jpg | 30%]]` and at most one
+    `[[]]` text slot, separated by spaces. Consecutive layout lines are the rows of one layout.
+  - Cells without a width share what the explicit widths leave, equally (`30%` + slot gives the
+    slot 70%); rows that overflow are scaled to 100%; explicit widths below 100% stay (the row
+    is centred). The index stores the resolved percentage of every cell.
+  - The text of a layout is the blockquote (`>`) right after it; if the layout has a `[[]]`
+    slot, blank lines may come in between. A slot on its own line puts the text below the
+    photos. A blockquote after a layout without a slot is placed below the photos.
+  - A photo name is matched against the files of the story's own folder (any case, with or
+    without extension). Unknown names are dropped with a warning; so are a slot without a
+    blockquote and a second slot.
+- Rendering uses `markdown-it` with `html: false` (raw HTML is escaped, never passed
+  through), unsafe link schemes refused and remote images disabled; the site inserts the
+  pipeline's HTML as is.
 
 ### EXIF/XMP mapping
 
@@ -99,10 +144,20 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   (`src/lib/schema.ts`), so the pipeline and the site cannot drift apart.
 - If any photo fails, `index.json` is not rewritten and nothing is deleted; the previous
   index stays valid.
-- `index.json` holds every field of every photo (about 2 KB per photo). The site must not
-  ship it to the browser whole: the timeline gets a compact per-year projection instead.
+- `index.json` (version 2) holds every field of every photo (about 2 KB per photo) plus the
+  collections. The site must not ship it to the browser whole: the timeline gets a compact
+  per-year projection instead.
+  - `albums[]`: `id`, `dirName`, `title`, `subtitle?`, `date`, `place?`, `coordinates?`,
+    `photoIds` (ascending by time), `coverId`, `type` (`event` | `place`), `descriptionHtml?`.
+  - `stories[]`: the same header fields (no `type`, no description) plus `blocks[]`, a
+    discriminated union: `{kind:"prose", html}` or `{kind:"layout", rows:[{cells:[...]}]}`
+    where a cell is `{kind:"photo", photoId, widthPercent}` or `{kind:"text", html, widthPercent}`.
+  - Folder membership and markdown never touch the media: the cache only remembers photos, so
+    editing markdown re-renders collections without re-encoding any image.
 - Test metadata for the development photo set is recorded in
   `pipeline/fixtures/test-metadata.json` and applied with `pnpm pipeline:test-metadata`.
+  Its album and story markdown is in `pipeline/fixtures/test-content/` (copied by hand into
+  the content root).
 
 ## Site
 
@@ -147,8 +202,8 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 
 1. **Pipeline** — scan, EXIF, variants, index. *(current)*
 2. Timeline and single photo page with info panel.
-3. Albums (markdown).
-4. Stories (Obsidian layout syntax).
+3. Albums (markdown). *(basic version done)*
+4. Stories (Obsidian layout syntax). *(basic version done)*
 5. Later: map, search, video, panoramas, PWA, localization.
 
 ui-sdk.dev is used as an experiment. If the beta proves unstable, the fallback is native

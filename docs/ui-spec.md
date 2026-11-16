@@ -1,4 +1,4 @@
-# UI specification — shell, timeline, photo page
+# UI specification — shell, timeline, photo page, albums, stories
 
 Stage 2 of [architecture.md](architecture.md#delivery-stages). Sources: Figma "Design" page
 (visual style), wireframes in [wireframes/](wireframes/) (structure), paulbu.com (brand),
@@ -31,13 +31,13 @@ diagonal pinstripe background as on paulbu.com / the Figma header.
   the icon.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
   bottom (view controls). Only destinations that exist are rendered: today the middle group
-  is just **Timeline**; Albums and Stories are added by their stages.
+  is **Timeline**, **Albums** and **Stories**; the detail pages of a section keep it highlighted.
 - Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 600, uppercase,
   slight letter-spacing. Active item: gold skewed parallelogram behind it, text near-black in
   both themes (as the active tab in Figma). Hover: accent underline that grows; no movement.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
-hairline top border. Items: Timeline, Settings. Settings opens a sheet with the view controls.
+hairline top border. Items: Timeline, Albums, Stories, Settings. Settings opens a sheet with the view controls.
 
 **View controls** (rail bottom group; settings sheet on mobile):
 
@@ -106,6 +106,37 @@ Desktop / tablet:
   vertically centred; with info open the photo sits at the top and the info flows below it
   as a normal scrolling page.
 - Head: title, description, canonical, `og:image` = the JPEG variant (absolute URL).
+
+## Album list (`/albums/`) and story list (`/stories/`)
+
+Same page, same cards, newest first. Content column as on the timeline. Grid of cards, 3 per
+row on desktop, 2 on tablet, 1 on mobile, gap 20 px. A card is the cover photo cropped to 3:2
+(`object-fit: cover`, square corners) with a translucent plate along its bottom edge (white 70%
+in light theme, dark 60% in dark) holding the centred bold text `Title / Place / 2026-06-04`;
+a long text wraps, the date never breaks. The place is omitted when the file has none. The
+whole card links to the page. Without entries the page shows one sentence. No grid controls.
+
+## Album (`/album/<id>/`)
+
+Heading `Title / Place / date` (Dosis, bold, 1.5 rem), the subtitle, the description (max
+900 px, body type), then the photos oldest first in the timeline's justified grid (same markup,
+styles and scale controls, no month headings). Photos link to `/photo/<id>/`. Head: title,
+description (subtitle, else the start of the text, else a photo count), `og:image` = cover JPEG.
+
+## Story (`/story/<id>/`)
+
+- **Cover**: full-bleed to the right of the rail, 75 dvh (60 dvh on mobile), `object-fit: cover`.
+  The heading `Title / Place / date` (2.5 rem) and the subtitle sit on a semi-transparent
+  pinstriped band over its upper part (light: white 72%, dark: navy 68%).
+- **Body**: column of at most 1360 px, 64 px between blocks. *Prose* blocks (max 900 px) use the
+  site's content typography (body 1.1 rem). A *layout* block is rows of photos and an optional
+  text column; cell widths are the percentages from the index, 16 px gap, row centred, text
+  vertically centred beside the photos. Above the text a small caption `12:04 / 43.6470° N,
+  51.1540° E` (time and coordinates of the block's first photo, missing parts omitted) with a
+  short accent underline.
+- **Mobile**: every row stacks, photos full width, then the text.
+- Photos use the 400-2560 px variants with `sizes` derived from their width share and link to
+  `/photo/<id>/`. The photo page's "Album"/"Story" row links back by title.
 
 ## Later in this stage (2b)
 
