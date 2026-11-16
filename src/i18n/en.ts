@@ -9,6 +9,8 @@ export const en = {
     bottomBar: "Main",
     brand: "Photo Chronicle",
     timeline: "Timeline",
+    albums: "Albums",
+    stories: "Stories",
     settings: "Settings",
   },
   controls: {
@@ -34,6 +36,23 @@ export const en = {
     /** `{date}` is replaced with the formatted date. */
     altFallback: "Photo taken on {date}",
   },
+  albums: {
+    title: "Albums",
+    description: "Albums of events and places from the photo chronicle.",
+    empty: "There are no albums yet.",
+    /** `{title}` is the album title. */
+    pageTitle: "{title} — Photo Chronicle",
+    /** `{count}` photos taken on `{date}`; used when an album has no subtitle or text. */
+    descriptionFallback: "{count} photos from {date}",
+    photos: "Photos",
+  },
+  stories: {
+    title: "Stories",
+    description: "Stories told in photographs.",
+    empty: "There are no stories yet.",
+    pageTitle: "{title} — Photo Chronicle",
+    descriptionFallback: "A photo story from {date}",
+  },
   photo: {
     /** `{title}` is the photo title or its formatted date. */
     pageTitle: "{title} — Photo Chronicle",
@@ -55,6 +74,7 @@ export const en = {
       taken: "Taken",
       file: "File",
       album: "Album",
+      story: "Story",
       tags: "Tags",
       location: "Location",
       size: "Size",

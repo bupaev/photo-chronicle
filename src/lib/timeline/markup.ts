@@ -46,7 +46,7 @@ export function srcsetFor(item: TimelineItem, base: string): string {
 }
 
 /** Fallback `src`: the middle variant (800 when the photo has one, else the largest). */
-function srcFor(item: TimelineItem, base: string): string {
+export function srcFor(item: TimelineItem, base: string): string {
   const variants = timelineVariants(item.width, item.height);
   const chosen = variants.find((variant) => variant.longEdge === 800) ?? variants.at(-1);
   const year = item.takenAt.slice(0, 4);
@@ -67,12 +67,17 @@ export function renderItem(item: TimelineItem, options: ItemOptions = {}): strin
   );
 }
 
+/** A justified grid of rendered items; used by every month and by the album page. */
+export function renderGrid(itemsHtml: string): string {
+  return `<div class="tl-grid">${itemsHtml}</div>`;
+}
+
 /** One month: a heading (hidden when grouping is off) and its grid. */
 export function renderMonth(key: string, itemsHtml: string): string {
   return (
     `<section class="tl-month" data-month="${escapeHtml(key)}">` +
     `<h2 class="tl-heading">${escapeHtml(formatMonth(key))}</h2>` +
-    `<div class="tl-grid">${itemsHtml}</div>` +
+    renderGrid(itemsHtml) +
     `</section>`
   );
 }

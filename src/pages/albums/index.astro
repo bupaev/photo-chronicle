@@ -1,0 +1,23 @@
+---
+import CollectionList from "@/components/collection/collection-list.astro";
+import { en } from "@/i18n/en";
+import AppLayout from "@/layouts/app-layout.astro";
+import { getAlbums, getPhotos } from "@/lib/chronicle";
+import { toCards } from "@/lib/collection/cards";
+
+const [entries, photos] = await Promise.all([getAlbums(), getPhotos()]);
+const cards = toCards(
+  "album",
+  entries,
+  new Map(photos.map((photo) => [photo.id, photo])),
+);
+---
+
+<AppLayout
+  current="albums"
+  showGridControls={false}
+  title={`${en.albums.title} — ${en.siteName}`}
+  description={en.albums.description}
+>
+  <CollectionList cards={cards} heading={en.albums.title} empty={en.albums.empty} />
+</AppLayout>

@@ -1,0 +1,96 @@
+---
+import type { GetStaticPaths } from "astro";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import AppLayout from "@/layouts/app-layout.astro";
+import { getAlbums, getPhotos } from "@/lib/chronicle";
+import { formatHeading, plainText, truncate } from "@/lib/collection/format";
+import { photoJpeg } from "@/lib/photo/image";
+import type { Album, Photo } from "@/lib/schema";
+import { photoToItem } from "@/lib/timeline/from-photo";
+import { photoAlt } from "@/lib/photo/format";
+import { formatDate } from "@/lib/timeline/dates";
+import { renderGrid, renderItem } from "@/lib/timeline/markup";
+import "@/styles/timeline.scss";
+
+export const getStaticPaths = (async () => {
+  const [albums, photos] = await Promise.all([getAlbums(), getPhotos()]);
+  const photoById = new Map(photos.map((photo) => [photo.id, photo]));
+  return albums.map((album) => ({
+    params: { id: album.id },
+    props: {
+      album,
+      // Oldest first, as the pipeline ordered them.
+      photos: album.photoIds.flatMap((id) => photoById.get(id) ?? []),
+    },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = { album: Album; photos: Photo[] };
+
+const { album, photos } = Astro.props;
+
+/** Photos loaded eagerly: about the first row. */
+const EAGER_COUNT = 6;
+
+const cover = photos.find((photo) => photo.id === album.coverId) ?? photos[0];
+const jpeg = cover ? photoJpeg(cover) : undefined;
+const gridHtml = renderGrid(
+  photos
+    .map((photo, index) => renderItem(photoToItem(photo), { eager: index < EAGER_COUNT }))
+    .join(""),
+);
+const description =
+  album.subtitle ??
+  (album.descriptionHtml
+    ? truncate(plainText(album.descriptionHtml), 200)
+    : fill(en.albums.descriptionFallback, {
+        count: String(photos.length),
+        date: formatDate(`${album.date}T00:00`),
+      }));
+---
+
+<AppLayout
+  current="albums"
+  title={fill(en.albums.pageTitle, { title: album.title })}
+  description={description}
+  image={jpeg?.url}
+  imageWidth={jpeg?.width}
+  imageHeight={jpeg?.height}
+  imageAlt={cover ? photoAlt(cover) : undefined}
+>
+  <div class="tl-page">
+    <header class="head">
+      <h1 class="heading">{formatHeading(album)}</h1>
+      {album.subtitle && <p class="subtitle">{album.subtitle}</p>}
+      {album.descriptionHtml && (
+        <div class="content description" set:html={album.descriptionHtml} />
+      )}
+    </header>
+    <h2 class="visually-hidden">{en.albums.photos}</h2>
+    <div class="tl-root" set:html={gridHtml} />
+  </div>
+</AppLayout>
+
+<style lang="scss">
+  .head {
+    margin-bottom: 32px;
+  }
+
+  .heading {
+    margin: 0 0 12px;
+    font-family: var(--font-accent);
+    font-size: 1.5rem;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--leading-heading);
+  }
+
+  .subtitle {
+    margin: 0 0 16px;
+    font-size: var(--text-body-large);
+  }
+
+  .description {
+    max-width: 900px;
+  }
+</style>

@@ -12,14 +12,15 @@ import {
   osmUrl,
   resolveTitle,
 } from "@/lib/photo/format";
+import type { PhotoCollection } from "@/lib/collection/format";
 import type { Photo } from "@/lib/schema";
 
 type Props = {
   photo: Photo;
-  albumTitle: string | undefined;
+  collection: PhotoCollection | undefined;
 };
 
-const { photo, albumTitle } = Astro.props;
+const { photo, collection } = Astro.props;
 const labels = en.photo.labels;
 
 const place = formatLocation(photo.location);
@@ -48,10 +49,12 @@ const exposure = formatExposure(photo.exposure);
         <dt>{labels.file}</dt>
         <dd>{fileName(photo.file)}</dd>
       </div>
-      {albumTitle && (
+      {collection && (
         <div class="fact">
-          <dt>{labels.album}</dt>
-          <dd>{albumTitle}</dd>
+          <dt>{collection.kind === "album" ? labels.album : labels.story}</dt>
+          <dd>
+            <a href={collection.href}>{collection.title}</a>
+          </dd>
         </div>
       )}
       {photo.tags.length > 0 && (
