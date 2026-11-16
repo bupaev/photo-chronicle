@@ -1,0 +1,157 @@
+---
+import { largeImage } from "@/lib/collection/cover";
+import { blockCaption, storyPhotoSizes } from "@/lib/collection/format";
+import type { Photo, StoryBlock } from "@/lib/schema";
+import { photoHref } from "@/lib/timeline/markup";
+
+type Props = {
+  blocks: StoryBlock[];
+  photoById: ReadonlyMap<string, Photo>;
+};
+
+const { blocks, photoById } = Astro.props;
+
+/** The caption above a block's text comes from the first photo of the block. */
+function captionOf(block: StoryBlock & { kind: "layout" }): string {
+  for (const cell of block.rows.flatMap((row) => row.cells)) {
+    if (cell.kind !== "photo") continue;
+    const photo = photoById.get(cell.photoId);
+    if (photo) return blockCaption(photo);
+  }
+  return "";
+}
+---
+
+{blocks.map((block) =>
+  block.kind === "prose" ? (
+    <div class="block prose content" set:html={block.html} />
+  ) : (
+    <div class="block layout">
+      {block.rows.map((row) => (
+        <div class="row" style={`--n:${row.cells.length}`}>
+          {row.cells.map((cell) => {
+            if (cell.kind === "text") {
+              const caption = captionOf(block);
+              return (
+                <div class="cell text" style={`--w:${cell.widthPercent}`}>
+                  {caption !== "" && <p class="caption">{caption}</p>}
+                  <div class="content" set:html={cell.html} />
+                </div>
+              );
+            }
+            const photo = photoById.get(cell.photoId);
+            if (!photo) return null;
+            const image = largeImage(photo);
+            return (
+              <a
+                class="cell photo"
+                href={photoHref(photo.id)}
+                style={`--w:${cell.widthPercent};--ar:${(photo.width / photo.height).toFixed(4)};--bg:${image.background}`}
+              >
+                <img
+                  src={image.src}
+                  srcset={image.srcset}
+                  sizes={storyPhotoSizes(cell.widthPercent)}
+                  width={image.width}
+                  height={image.height}
+                  alt={image.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </a>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  ),
+)}
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  .block {
+    --gap: 16px;
+
+    @include mixins.mobile {
+      --gap: 12px;
+    }
+  }
+
+  .block + .block {
+    margin-top: 64px;
+
+    @include mixins.mobile {
+      margin-top: 40px;
+    }
+  }
+
+  .prose {
+    max-width: 900px;
+  }
+
+  // The rows of one layout sit close together; their widths come from the markdown.
+  .row {
+    display: flex;
+    gap: var(--gap);
+    align-items: flex-start;
+    justify-content: center;
+
+    @include mixins.mobile {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
+  .row + .row {
+    margin-top: var(--gap);
+  }
+
+  .cell {
+    width: calc((100% - (var(--n) - 1) * var(--gap)) * var(--w) / 100);
+    min-width: 0;
+
+    @include mixins.mobile {
+      width: 100%;
+    }
+  }
+
+  .photo {
+    display: block;
+    aspect-ratio: var(--ar);
+    background-color: var(--bg);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  // Text sits beside the photos, vertically centred; on mobile it follows them.
+  .text {
+    align-self: center;
+    padding-inline: 8px;
+
+    @include mixins.mobile {
+      order: 1;
+      padding-inline: 0;
+    }
+  }
+
+  .caption {
+    margin: 0 0 1rem;
+    font-size: var(--text-body-small);
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+
+    &::after {
+      display: block;
+      width: 40px;
+      height: 3px;
+      margin-top: 8px;
+      content: "";
+      background: var(--color-accent);
+    }
+  }
+</style>

@@ -1,0 +1,160 @@
+---
+import type { GetStaticPaths } from "astro";
+import StoryBody from "@/components/story/story-body.astro";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import AppLayout from "@/layouts/app-layout.astro";
+import { getPhotos, getStories } from "@/lib/chronicle";
+import { largeImage } from "@/lib/collection/cover";
+import { formatHeading } from "@/lib/collection/format";
+import { photoJpeg } from "@/lib/photo/image";
+import type { Photo, Story } from "@/lib/schema";
+
+export const getStaticPaths = (async () => {
+  const [stories, photos] = await Promise.all([getStories(), getPhotos()]);
+  const photoById = new Map(photos.map((photo) => [photo.id, photo]));
+  return stories.flatMap((story) => {
+    const cover = photoById.get(story.coverId);
+    if (!cover) return [];
+    const used = new Set(story.photoIds);
+    return [
+      {
+        params: { id: story.id },
+        props: { story, cover, photos: photos.filter((photo) => used.has(photo.id)) },
+      },
+    ];
+  });
+}) satisfies GetStaticPaths;
+
+type Props = { story: Story; cover: Photo; photos: Photo[] };
+
+const { story, cover, photos } = Astro.props;
+const photoById = new Map(photos.map((photo) => [photo.id, photo]));
+const heading = formatHeading(story);
+const hero = largeImage(cover);
+const jpeg = photoJpeg(cover);
+const description =
+  story.subtitle ?? fill(en.stories.descriptionFallback, { date: story.date });
+---
+
+<AppLayout
+  current="stories"
+  showGridControls={false}
+  title={fill(en.stories.pageTitle, { title: story.title })}
+  description={description}
+  image={jpeg.url}
+  imageWidth={jpeg.width}
+  imageHeight={jpeg.height}
+  imageAlt={hero.alt}
+  ogType="article"
+>
+  <article class="story">
+    <header class="hero" style={`--bg:${hero.background}`}>
+      <img
+        src={hero.src}
+        srcset={hero.srcset}
+        sizes="(max-width: 768px) 100vw, (max-width: 1215px) calc(100vw - 80px), calc(100vw - 168px)"
+        width={hero.width}
+        height={hero.height}
+        alt={hero.alt}
+        fetchpriority="high"
+        decoding="async"
+      />
+      <div class="band">
+        <div class="band-inner">
+          <h1 class="heading">{heading}</h1>
+          {story.subtitle && <p class="subtitle">{story.subtitle}</p>}
+        </div>
+      </div>
+    </header>
+    <div class="body">
+      <StoryBody blocks={story.blocks} photoById={photoById} />
+    </div>
+  </article>
+</AppLayout>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  .hero {
+    position: relative;
+    height: 75dvh;
+    min-height: 360px;
+    overflow: hidden;
+    background-color: var(--bg);
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    @include mixins.mobile {
+      height: 60dvh;
+    }
+  }
+
+  // Pinstriped, semi-transparent band over the upper part of the photo keeps the text readable.
+  .band {
+    --band-bg: rgb(255 255 255 / 72%);
+    --band-stripe: rgb(0 0 0 / 5%);
+
+    position: absolute;
+    inset: 12% 0 auto;
+    padding-block: 20px 24px;
+    background-color: var(--band-bg);
+    background-image: repeating-linear-gradient(
+      105deg,
+      var(--band-stripe) 0,
+      var(--band-stripe) 10px,
+      transparent 10px,
+      transparent 13px
+    );
+
+    @include mixins.mobile {
+      inset-block-start: 8%;
+      padding-block: 14px 16px;
+    }
+  }
+
+  :global([data-color-scheme="dark"]) .band {
+    --band-bg: rgb(18 30 43 / 68%);
+    --band-stripe: rgb(255 255 255 / 6%);
+  }
+
+  .band-inner {
+    max-width: 1360px;
+    padding-inline: var(--content-padding);
+    margin-inline: auto;
+  }
+
+  .heading {
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: var(--text-heading-h2);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--leading-heading);
+
+    @include mixins.mobile {
+      font-size: 1.75rem;
+    }
+  }
+
+  .subtitle {
+    max-width: 900px;
+    margin: 12px 0 0;
+    font-size: var(--text-body-large);
+    line-height: 1.4;
+  }
+
+  .body {
+    max-width: 1360px;
+    padding: 64px var(--content-padding) 96px;
+    margin-inline: auto;
+
+    @include mixins.mobile {
+      padding-block: 32px 64px;
+    }
+  }
+</style>
