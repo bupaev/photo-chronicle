@@ -76,3 +76,26 @@ test("a photo opened from results steps through the results and Back restores th
   await expect(page).toHaveURL(/\/search\/\?q=berlin$/);
   await expect(page.locator("#search-chips .chip")).toHaveCount(1);
 });
+
+test("clicking inside the open palette keeps the query and the results", async ({ page }) => {
+  await page.goto("/");
+  const dialog = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  await page.keyboard.press(await paletteShortcut(page));
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-palette-message]")).toBeHidden();
+
+  const input = dialog.locator("input");
+  await input.fill("berlin");
+  const seeAll = dialog.locator('ui-command-item[value="see-all"]');
+  await expect(seeAll).toBeVisible();
+  const labels = await dialog.locator("ui-command-item").allInnerTexts();
+
+  // On the input, then on empty space in the panel (its top-left corner is padding).
+  await input.click();
+  await dialog.click({ position: { x: 3, y: 3 } });
+
+  await expect(dialog).toBeVisible();
+  await expect(input).toHaveValue("berlin");
+  await expect(seeAll).toBeVisible();
+  expect(await dialog.locator("ui-command-item").allInnerTexts()).toEqual(labels);
+});

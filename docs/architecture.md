@@ -201,7 +201,7 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   `/data/search.json` and the same matching function as the results page).
 - **Command palette** (`src/components/command-palette`, in the base layout, so on every
   page including the photo page): a `ui-dialog` around a `ui-command`. Only a tiny trigger
-  (`src/scripts/palette-trigger.ts`: Cmd/Ctrl+K, `/`, `[data-palette-open]` links) is in the
+  (`src/scripts/palette-trigger.ts`: Cmd/Ctrl+K, `/`, `[data-palette-trigger]` links) is in the
   initial load; the dialog, command and `src/scripts/palette.ts` are imported on first use
   and the two data files are fetched on first open. What the list contains is decided by
   pure functions in `src/lib/palette/` (facets, ranking, groups, recents); the results page

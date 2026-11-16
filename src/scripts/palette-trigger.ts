@@ -57,13 +57,13 @@ document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button !== 0) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   if (!(event.target instanceof Element)) return;
-  if (!event.target.closest("[data-palette-open]")) return;
+  if (!event.target.closest("[data-palette-trigger]")) return;
   event.preventDefault();
   open(false);
 });
 
 // With JavaScript the Search links open the palette, so they say so.
-for (const opener of document.querySelectorAll("[data-palette-open]")) {
+for (const opener of document.querySelectorAll("[data-palette-trigger]")) {
   opener.setAttribute("aria-haspopup", "dialog");
   opener.setAttribute("aria-keyshortcuts", apple ? "Meta+K" : "Control+K");
 }

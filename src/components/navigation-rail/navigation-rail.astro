@@ -17,7 +17,7 @@ const { current } = Astro.props;
       <a
         class="rail-link"
         href={SEARCH_ITEM.href}
-        data-palette-open
+        data-palette-trigger
         aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
       >
         <Icon name={SEARCH_ITEM.icon} />
