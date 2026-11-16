@@ -4,15 +4,17 @@ import { en } from "@/i18n/en";
 import { getPhotos } from "@/lib/chronicle";
 import { photoToItem } from "@/lib/timeline/from-photo";
 import { groupByMonth } from "@/lib/timeline/grouping";
+import { buildManifest } from "@/lib/timeline/manifest";
 import { renderItem, renderMonth } from "@/lib/timeline/markup";
 import "@/styles/timeline.scss";
 
-/** Photos rendered into the HTML. */
+/** Photos rendered into the HTML; the rest is fetched by year as the visitor scrolls. */
 const INITIAL_COUNT = 60;
 /** Items at the top of the page that load eagerly with high priority (about the first row). */
 const EAGER_COUNT = 6;
 
 const items = (await getPhotos()).map(photoToItem);
+const manifest = buildManifest(items);
 
 let position = 0;
 const html = groupByMonth(items.slice(0, INITIAL_COUNT))
@@ -23,11 +25,20 @@ const html = groupByMonth(items.slice(0, INITIAL_COUNT))
     ),
   )
   .join("");
+
+// `<` is escaped so that the JSON can never close its script element.
+const manifestJson = JSON.stringify(manifest).replaceAll("<", "\\u003c");
 ---
 
 <AppLayout current="timeline">
   <div class="tl-page">
     <h1 class="visually-hidden">{en.timeline.title}</h1>
     <div class="tl-root" id="tl-root" set:html={html} />
+    <div class="tl-sentinel" id="tl-sentinel" aria-hidden="true"></div>
+    <script id="tl-manifest" type="application/json" set:html={manifestJson} />
   </div>
 </AppLayout>
+
+<script>
+  import "@/scripts/timeline-loader";
+</script>
