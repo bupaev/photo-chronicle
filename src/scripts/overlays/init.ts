@@ -1,12 +1,16 @@
 import { ariaKeyShortcuts } from "@/lib/shortcuts/markup";
-import { shortcutToggling } from "@/lib/shortcuts/registry";
 import { isApplePlatform } from "@/lib/shortcuts/platform";
-import { isOverlayId, openOverlay, replaceOverlay, activeOverlay } from "./host";
+import { allShortcuts, isDispatchedId, shortcutToggling } from "@/lib/shortcuts/registry";
+import { onShortcut } from "@/scripts/hotkeys";
+import { activeOverlay, isOverlayId, openOverlay, replaceOverlay, toggleOverlay } from "./host";
 
 /**
- * Overlay triggers are declared in markup with `data-overlay-trigger="<id>"`. With JavaScript they
- * say that they open a dialog and which key does the same (`aria-keyshortcuts`, from the shortcut
- * registry); a click opens the overlay, or, on a trigger inside an open overlay, replaces it.
+ * Wires the overlays to the page: triggers declared in markup with `data-overlay-trigger="<id>"`
+ * and the key of every overlay that has one (`toggles` in the shortcut registry).
+ *
+ * With JavaScript a trigger says that it opens a dialog and which key does the same
+ * (`aria-keyshortcuts`, from the registry); a click opens the overlay, or, on a trigger inside an
+ * open overlay, replaces it.
  */
 
 const SELECTOR = "[data-overlay-trigger]";
@@ -30,7 +34,7 @@ function onClick(event: MouseEvent): void {
   else void openOverlay(id);
 }
 
-export function initOverlayTriggers(): void {
+export function initOverlays(): void {
   const apple = isApplePlatform();
   for (const trigger of document.querySelectorAll(SELECTOR)) {
     const id = overlayOf(trigger);
@@ -41,4 +45,11 @@ export function initOverlayTriggers(): void {
     if (keys !== "") trigger.setAttribute("aria-keyshortcuts", keys);
   }
   document.addEventListener("click", onClick);
+
+  for (const shortcut of allShortcuts()) {
+    const overlay = shortcut.toggles;
+    if (!isDispatchedId(shortcut.id) || !isOverlayId(overlay)) continue;
+    // Registered from the registry: a new overlay with a key needs no handler of its own.
+    onShortcut(shortcut.id, () => toggleOverlay(overlay));
+  }
 }

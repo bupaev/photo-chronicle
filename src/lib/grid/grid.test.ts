@@ -6,7 +6,6 @@ import {
   feedWheel,
   INITIAL_WHEEL,
   pinchStep,
-  scaleForKey,
   stepScale,
 } from "./scale-gesture";
 import { sizesFor } from "./sizes";
@@ -160,13 +159,6 @@ describe("grid scale gestures", () => {
     expect(pinchStep(100, 140)).toBe(1);
     expect(pinchStep(100, 70)).toBe(-1);
     expect(pinchStep(0, 70)).toBe(0);
-  });
-
-  it("maps the number keys to the scales", () => {
-    expect(scaleForKey("1")).toBe("small");
-    expect(scaleForKey("2")).toBe("medium");
-    expect(scaleForKey("3")).toBe("large");
-    expect(scaleForKey("4")).toBeNull();
   });
 });
 

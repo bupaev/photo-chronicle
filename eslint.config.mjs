@@ -101,7 +101,7 @@ export default defineConfig([
   ...astro.configs.recommended,
   {
     // Type-checked rules: promises that are neither awaited nor handled hide failures.
-    files: ["{src,pipeline,integrations,scripts,e2e}/**/*.ts"],
+    files: ["{src,pipeline,integrations,scripts,e2e,tests}/**/*.ts"],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },

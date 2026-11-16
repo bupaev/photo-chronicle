@@ -3,10 +3,10 @@ import {
   feedWheel,
   INITIAL_WHEEL,
   pinchStep,
-  scaleForKey,
   stepScale,
   type WheelState,
 } from "@/lib/grid/scale-gesture";
+import { onShortcut } from "@/scripts/hotkeys";
 import { activeOverlay } from "@/scripts/overlays/host";
 import { getPreference, setPreference } from "@/scripts/preferences";
 
@@ -22,11 +22,6 @@ const GRID = ".tl-root";
 function currentScale(): GridScale {
   const scale = getPreference("gridScale");
   return isGridScale(scale) ? scale : "medium";
-}
-
-function isEditable(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || target.closest("input, textarea, select") !== null;
 }
 
 /** The photo at a point, or the nearest one in the same row when the point is in a gap. */
@@ -136,15 +131,12 @@ function setUpPinch(): void {
 }
 
 function setUpKeys(): void {
-  document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.shiftKey || isEditable(event.target) || activeOverlay() !== null) return;
-    const scale = scaleForKey(event.key);
-    if (scale === null) return;
-    event.preventDefault();
-    // No pointer: keep what is in the middle of the screen where it is.
+  // No pointer: keep what is in the middle of the screen where it is.
+  const choose = (scale: GridScale) => (): void =>
     changeScale(scale, innerWidth / 2, innerHeight / 2);
-  });
+  onShortcut("grid-small", choose("small"));
+  onShortcut("grid-medium", choose("medium"));
+  onShortcut("grid-large", choose("large"));
 }
 
 if (document.querySelector(GRID)) {

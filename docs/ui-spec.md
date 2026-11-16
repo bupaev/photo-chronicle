@@ -366,7 +366,33 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 - **The registry is the single source of truth.** `src/lib/shortcuts/registry.ts` holds the
   groups, key tokens and dictionary keys of every shortcut; the dialog is built from it and the
   overlay triggers derive their `aria-keyshortcuts` from it. Add an entry with every new shortcut, remove it with
-  the handler. `registry.test.ts` fails on duplicate ids or missing dictionary strings.
+  the handler. `registry.test.ts` fails on duplicate ids or missing dictionary strings, and
+  `tests/hotkeys-drift.test.ts` on a shortcut without its handler or a handler without its entry.
+  Labels and `aria-keyshortcuts` that name a key ("Settings (S)", the rail toggle) are derived
+  from the registry too.
+- **One policy for every key** (`src/lib/shortcuts/match.ts`, applied by the dispatcher in
+  `src/scripts/hotkeys.ts`). A shortcut never fires: while text is being composed (IME); when
+  the event was already handled (`defaultPrevented`); when the focus is in a field that takes text
+  (text inputs, textarea, select, contenteditable), unless the combination has a modifier
+  (Cmd/Ctrl K still closes the palette from its input); with other modifiers than the ones it
+  declares (Ctrl, Cmd or Alt held turns a plain key into no shortcut; Shift is part of the key for
+  symbols like `?` and `+`; AltGraph, which some layouts report as Ctrl+Alt, counts as none); or
+  off the page kinds it declares. While an overlay is open only the toggle of that overlay fires
+  (and shortcuts that declare that overlay as their scope), the page's keys stand back. A
+  non-text control with the focus (slider, switch, checkbox, button) does not stop a key.
+  Shortcuts that widgets own (the palette's list, Leaflet's map keys) are marked as such in the
+  registry and left to them.
+- **What changed when the policy was unified.** Before, each handler had its own guards. Now:
+  `?`, `/`, `1`-`3`, `i`, the arrows, `z`, `+`, `-`, `0` and Esc on the photo page also work with
+  a slider, switch or checkbox focused (before only `s` and `[` did; in practice the only such
+  controls are in the settings dialog, where nothing but `s` fires); the grid keys and the photo
+  page's keys stand back while text is composed (the overlay keys and `[` already did);
+  `/` and `[` typed with AltGraph on layouts that need it now work (they were blocked as
+  Ctrl+Alt), while `?` with a plain Alt held no longer fires (it ignored Alt); and `/` with
+  the palette open and the focus outside its input closes it (it did nothing; `/` is a way to
+  toggle the palette). `aria-keyshortcuts` of the Search triggers now lists both ways
+  ("Meta+K /"), and the "Keyboard shortcuts" row inside the settings dialog, which opens a
+  dialog, says so (`aria-haspopup`, `aria-keyshortcuts="?"`).
 - **Settings** has its own key, `s` (Global group), described under "Settings panel".
 - **Opens** with `?` (matched as the character, so it works on every layout) when focus is not in
   an editable field and no other dialog is open; `?` again or Esc closes it, as do the backdrop

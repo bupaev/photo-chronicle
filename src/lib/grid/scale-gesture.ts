@@ -53,9 +53,3 @@ export function pinchStep(startDistance: number, distance: number): 1 | -1 | 0 {
   if (ratio <= 1 / PINCH_RATIO) return -1;
   return 0;
 }
-
-/** Number keys `1`, `2`, `3` choose small, medium, large. */
-export function scaleForKey(key: string): GridScale | null {
-  const index = ["1", "2", "3"].indexOf(key);
-  return index === -1 ? null : (STOPS[index] ?? null);
-}

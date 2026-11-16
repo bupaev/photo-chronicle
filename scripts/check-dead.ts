@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const SOURCE_DIRS = ["src", "pipeline", "integrations", "e2e", "scripts"];
+const SOURCE_DIRS = ["src", "pipeline", "integrations", "e2e", "scripts", "tests"];
 const EXTENSIONS = [".ts", ".astro", ".mjs"];
 const SKIP_DIRS = new Set(["node_modules", "dist", ".astro", ".chronicle", "fixtures"]);
 const DICTIONARY_FILE = "src/i18n/en.ts";

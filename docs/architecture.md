@@ -208,8 +208,7 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   navigates to `/search/?…`.
 - **Settings panel** (`src/components/settings`, in the base layout): one content component in two
   containers, a `ui-dialog` (from 769 px) and a `ui-drawer` (below), loaded on first use by
-  `src/scripts/overlays/settings.ts`; `src/scripts/settings-trigger.ts` (the `s` key and the
-  `[data-settings-trigger]` buttons) is all that is in the initial load. Controls are bound by
+  `src/scripts/overlays/settings.ts`; only the overlay host is in the initial load. Controls are bound by
   `src/scripts/preferences.ts` (`data-pref` segmented controls, `data-pref-range` slider,
   `data-pref-switch` switch); the segmented controls are upgraded only when the panel opens, so
   the chosen value is also written to their `default-value`.
@@ -228,6 +227,16 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   dialogs and `styles/overlay.scss` the chrome (backdrop, panel, dark tint, motion) that the
   palette uses too. A new overlay is one registry entry, one module with `open` and `close`,
   markup built on the shell and, if it has a key, `toggles` in the shortcut registry.
+- **Hotkeys** (`src/scripts/hotkeys.ts`): one `keydown` listener on `document`. Page code
+  registers what a shortcut does with `onShortcut(id, handler, { when })`, where `id` is an entry
+  of `src/lib/shortcuts/registry.ts`; no key literals live in handlers. The registry also says
+  who acts on a shortcut (`handled`: the dispatcher, a widget such as the palette's list or
+  Leaflet, or a pointer gesture), which page kinds it applies to (`appliesTo`), which overlay it
+  belongs to (`scope`) or toggles (`toggles`: the overlay host registers those itself). Matching
+  and the policy (not while composing, not when already handled, not in a text field, exact
+  modifiers, only what belongs to the open overlay) are pure functions in
+  `src/lib/shortcuts/match.ts` with unit tests; `tests/hotkeys-drift.test.ts` fails when the
+  registry and the registrations drift apart.
 - **Navigation rail** (`src/components/navigation-rail`): `data-rail` (`pc:rail`) switches it between
   the full and the compact 56 px column through `--rail-width`; `src/scripts/rail.ts` (initial
   load) owns the chevron, the `[` key and the tooltips, importing `@ui-sdk/web/tooltip` when idle.

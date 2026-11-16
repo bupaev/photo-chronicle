@@ -1,6 +1,5 @@
 import { en } from "@/i18n/en";
-import { shortcutKey } from "@/lib/shortcuts/registry";
-import { activeOverlay } from "@/scripts/overlays/host";
+import { onShortcut } from "@/scripts/hotkeys";
 import { getPreference, PREFERENCE_EVENT, setPreference } from "@/scripts/preferences";
 
 /**
@@ -10,9 +9,6 @@ import { getPreference, PREFERENCE_EVENT, setPreference } from "@/scripts/prefer
  * item tooltips are only enabled while the rail is compact (the labels are visible otherwise), the
  * toggle's tooltip always.
  */
-
-const RAIL_KEY = shortcutKey("rail");
-const rail = document.querySelector<HTMLElement>(".rail");
 
 function isCompact(): boolean {
   return getPreference("rail") === "compact";
@@ -44,16 +40,9 @@ function loadTooltips(): void {
   loading ??= import("@ui-sdk/web/tooltip").catch(() => undefined);
 }
 
-function isTextEntry(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target.closest("textarea, select") !== null)
-    return true;
-  return (
-    target.closest("input:not([type=range], [type=checkbox], [type=radio])") !== null
-  );
-}
-
-if (rail) {
+export function initRail(): void {
+  const rail = document.querySelector<HTMLElement>(".rail");
+  if (!rail) return;
   if ("requestIdleCallback" in window) requestIdleCallback(loadTooltips);
   else setTimeout(loadTooltips, 1000);
   rail.addEventListener("pointerover", loadTooltips, { once: true });
@@ -64,15 +53,8 @@ if (rail) {
     toggleRail();
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== RAIL_KEY || event.defaultPrevented || event.isComposing) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isTextEntry(event.target) || activeOverlay() !== null) return;
-    // Phones have the bottom bar: the preference would change nothing there.
-    if (getComputedStyle(rail).display === "none") return;
-    event.preventDefault();
-    toggleRail();
-  });
+  // Phones have the bottom bar: the preference would change nothing there.
+  onShortcut("rail", toggleRail, { when: () => getComputedStyle(rail).display !== "none" });
 
   document.addEventListener(PREFERENCE_EVENT, sync);
   window.addEventListener("pageshow", sync);
