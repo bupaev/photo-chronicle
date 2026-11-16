@@ -106,7 +106,7 @@ function start(
       const tags = query.tags.includes(key)
         ? query.tags.filter((tag) => tag !== key)
         : [...query.tags, key];
-      apply({ text: input.value, tags }, false);
+      apply({ ...query, text: input.value, tags }, false);
       writeUrl();
     });
   }

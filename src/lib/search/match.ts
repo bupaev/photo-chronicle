@@ -1,26 +1,57 @@
-import { queryWords, tagKey } from "./normalize";
-import type { SearchQuery } from "./query";
+import { normalizeText, queryWords, tagKey } from "./normalize";
+import { FACET_KEYS, isEmptyQuery, type SearchQuery } from "./query";
 import type { SearchEntry } from "./records";
 
-/** Free-text words and tags both combine with AND; an empty query matches everything. */
-export function matches(
-  entry: SearchEntry,
-  words: readonly string[],
-  tags: readonly string[],
-) {
-  if (!tags.every((tag) => entry.tags.includes(tag))) return false;
-  return words.every((word) => entry.text.includes(word));
+/** The query with its words and facet values normalised once, ready to test many entries. */
+type Prepared = {
+  words: string[];
+  tags: string[];
+  year: number | null;
+  month: number | null;
+  facets: [key: (typeof FACET_KEYS)[number], value: string][];
+};
+
+function prepare(query: SearchQuery): Prepared {
+  return {
+    words: queryWords(query.text),
+    tags: query.tags.map(tagKey),
+    year: query.year,
+    month: query.month,
+    facets: FACET_KEYS.flatMap((key) => {
+      const value = normalizeText(query[key]);
+      return value === "" ? [] : [[key, value] as [typeof key, string]];
+    }),
+  };
 }
 
-/** Entries that match the query, in their original order. */
+function matches(entry: SearchEntry, wanted: Prepared): boolean {
+  if (!wanted.tags.every((tag) => entry.tags.includes(tag))) return false;
+  if (wanted.year !== null) {
+    if (Number(entry.item.takenAt.slice(0, 4)) !== wanted.year) return false;
+    if (
+      wanted.month !== null &&
+      Number(entry.item.takenAt.slice(5, 7)) !== wanted.month
+    ) {
+      return false;
+    }
+  }
+  for (const [key, value] of wanted.facets) {
+    if (normalizeText(entry[key]) !== value) return false;
+  }
+  return wanted.words.every((word) => entry.text.includes(word));
+}
+
+/**
+ * Entries that match the query, in their original order. Words, tags and every facet combine
+ * with AND; an empty query matches everything.
+ */
 export function filterEntries(
   entries: readonly SearchEntry[],
   query: SearchQuery,
 ): SearchEntry[] {
-  const words = queryWords(query.text);
-  const tags = query.tags.map(tagKey);
-  if (words.length === 0 && tags.length === 0) return [...entries];
-  return entries.filter((entry) => matches(entry, words, tags));
+  if (isEmptyQuery(query)) return [...entries];
+  const wanted = prepare(query);
+  return entries.filter((entry) => matches(entry, wanted));
 }
 
 export type TagCount = { key: string; label: string; count: number };
