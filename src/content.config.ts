@@ -4,7 +4,7 @@ import { defineCollection } from "astro:content";
 import { file } from "astro/loaders";
 import { z } from "zod";
 import { chronicleIndexPath } from "@/lib/chronicle-paths";
-import { albumSchema, photoSchema } from "@/lib/schema";
+import { albumSchema, photoSchema, storySchema } from "@/lib/schema";
 
 const indexPath = chronicleIndexPath();
 if (!existsSync(indexPath)) {
@@ -12,9 +12,10 @@ if (!existsSync(indexPath)) {
 }
 
 const rawIndexSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   photos: z.array(z.record(z.string(), z.unknown())),
   albums: z.array(z.record(z.string(), z.unknown())),
+  stories: z.array(z.record(z.string(), z.unknown())),
 });
 
 /**
@@ -36,5 +37,9 @@ export const collections = {
   albums: defineCollection({
     loader: file(loaderPath, { parser: (text) => parseIndex(text).albums }),
     schema: albumSchema,
+  }),
+  stories: defineCollection({
+    loader: file(loaderPath, { parser: (text) => parseIndex(text).stories }),
+    schema: storySchema,
   }),
 };

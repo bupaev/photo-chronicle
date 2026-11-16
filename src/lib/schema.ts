@@ -43,7 +43,10 @@ export const photoSchema = z.object({
   id: z.string().min(1),
   /** Path relative to the content root, forward slashes. */
   file: z.string().min(1),
+  /** Public album the photo's folder belongs to; null for folders without album markdown. */
   albumId: z.string().min(1).nullable(),
+  /** Story the photo's folder belongs to. Mutually exclusive with `albumId`. */
+  storyId: z.string().min(1).optional(),
   /** Pixels after applying EXIF orientation. */
   width: z.number().int().positive(),
   height: z.number().int().positive(),
@@ -72,53 +75,143 @@ export const photoSchema = z.object({
   }),
 });
 
-export const albumSchema = z.object({
+const coordinatesSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+});
+
+/** Fields shared by albums and stories (the markdown front matter, resolved). */
+const collectionFields = {
   /** `<slugified-title>-<yyyy-mm-dd>`. */
   id: z.string().min(1),
   dirName: z.string().min(1),
   title: z.string().min(1),
+  subtitle: z.string().min(1).optional(),
   date: isoDate,
+  place: z.string().min(1).optional(),
+  coordinates: coordinatesSchema.optional(),
   /** Ascending by takenAt. */
   photoIds: z.array(z.string().min(1)).min(1),
   coverId: z.string().min(1),
+};
+
+export const albumSchema = z.object({
+  ...collectionFields,
+  type: z.enum(["event", "place"]),
+  /** Sanitised HTML of the markdown body: paragraphs with inline formatting. */
+  descriptionHtml: z.string().min(1).optional(),
+});
+
+const widthPercent = z.number().positive().max(100);
+
+export const storyCellSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("photo"),
+    photoId: z.string().min(1),
+    /** Resolved share of the row, 0 to 100 (explicit from the markdown or the equal share). */
+    widthPercent,
+  }),
+  z.object({
+    kind: z.literal("text"),
+    /** Sanitised HTML. */
+    html: z.string().min(1),
+    widthPercent,
+  }),
+]);
+
+export const storyBlockSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("prose"),
+    /** Sanitised HTML of ordinary markdown. */
+    html: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal("layout"),
+    rows: z.array(z.object({ cells: z.array(storyCellSchema).min(1) })).min(1),
+  }),
+]);
+
+export const storySchema = z.object({
+  ...collectionFields,
+  blocks: z.array(storyBlockSchema),
 });
 
 export const chronicleIndexSchema = z
   .object({
-    version: z.literal(1),
+    version: z.literal(2),
     /** Sorted by takenAt descending, then id. */
     photos: z.array(photoSchema),
     /** Sorted by date descending. */
     albums: z.array(albumSchema),
+    /** Sorted by date descending. */
+    stories: z.array(storySchema),
   })
   .superRefine((index, ctx) => {
     const photoIds = new Set(index.photos.map((photo) => photo.id));
     const albumIds = new Set(index.albums.map((album) => album.id));
+    const storyIds = new Set(index.stories.map((story) => story.id));
     for (const photo of index.photos) {
-      if (photo.albumId === null || albumIds.has(photo.albumId)) continue;
-      ctx.addIssue({
-        code: "custom",
-        message: `Photo ${photo.id} references unknown album ${photo.albumId}`,
-      });
+      if (photo.albumId !== null && !albumIds.has(photo.albumId)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Photo ${photo.id} references unknown album ${photo.albumId}`,
+        });
+      }
+      if (photo.storyId !== undefined && !storyIds.has(photo.storyId)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Photo ${photo.id} references unknown story ${photo.storyId}`,
+        });
+      }
+      if (photo.albumId !== null && photo.storyId !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Photo ${photo.id} is in both an album and a story`,
+        });
+      }
     }
-    for (const album of index.albums) {
-      const unknown = album.photoIds.filter((id) => !photoIds.has(id));
+    for (const id of albumIds) {
+      if (storyIds.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Id ${id} is used by an album and a story`,
+        });
+      }
+    }
+    for (const collection of [...index.albums, ...index.stories]) {
+      const unknown = collection.photoIds.filter((id) => !photoIds.has(id));
       if (unknown.length > 0) {
         ctx.addIssue({
           code: "custom",
-          message: `Album ${album.id} references unknown photos: ${unknown.join(", ")}`,
+          message: `${collection.id} references unknown photos: ${unknown.join(", ")}`,
         });
       }
-      if (!album.photoIds.includes(album.coverId)) {
+      if (!collection.photoIds.includes(collection.coverId)) {
         ctx.addIssue({
           code: "custom",
-          message: `Album ${album.id} cover ${album.coverId} is not one of its photos`,
+          message: `${collection.id} cover ${collection.coverId} is not one of its photos`,
         });
+      }
+    }
+    for (const story of index.stories) {
+      for (const block of story.blocks) {
+        if (block.kind !== "layout") continue;
+        for (const cell of block.rows.flatMap((row) => row.cells)) {
+          if (cell.kind === "photo" && !story.photoIds.includes(cell.photoId)) {
+            ctx.addIssue({
+              code: "custom",
+              message: `Story ${story.id} uses photo ${cell.photoId} that is not in its folder`,
+            });
+          }
+        }
       }
     }
   });
 
 export type Photo = z.infer<typeof photoSchema>;
 export type Album = z.infer<typeof albumSchema>;
+export type Story = z.infer<typeof storySchema>;
+export type StoryBlock = z.infer<typeof storyBlockSchema>;
+export type StoryCell = z.infer<typeof storyCellSchema>;
 export type ChronicleIndex = z.infer<typeof chronicleIndexSchema>;
 export type Variant = z.infer<typeof avifVariantSchema>;

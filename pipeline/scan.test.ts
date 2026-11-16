@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyFile, findDuplicateAlbumIds, findDuplicateIds } from "./scan.ts";
-import type { AlbumFolder, SourcePhoto } from "./scan.ts";
+import type { SourcePhoto } from "./scan.ts";
 
 const photo = (id: string, file: string): SourcePhoto => ({
   id,
@@ -19,6 +19,7 @@ describe("classifyFile", () => {
 
   it("ignores markdown and dotfiles silently", () => {
     expect(classifyFile("album.md")).toBe("ignored");
+    expect(classifyFile("Story.MD")).toBe("ignored");
     expect(classifyFile(".DS_Store")).toBe("ignored");
     expect(classifyFile(".hidden.jpg")).toBe("ignored");
   });
@@ -45,14 +46,9 @@ describe("duplicates", () => {
   });
 
   it("detects album id collisions", () => {
-    const folder = (dirName: string): AlbumFolder => ({
-      id: "berlin-2026-09-10",
-      dirName,
-      title: "Berlin",
-      date: "2026-09-10",
-    });
+    const entry = (dirName: string) => ({ id: "berlin-2026-09-10", dirName });
     expect(
-      findDuplicateAlbumIds([folder("20260910 - Berlin"), folder("2026-09-10 Berlin")]),
+      findDuplicateAlbumIds([entry("20260910 - Berlin"), entry("2026-09-10 Berlin")]),
     ).toHaveLength(1);
   });
 });

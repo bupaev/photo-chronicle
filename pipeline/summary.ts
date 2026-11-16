@@ -59,6 +59,7 @@ export function formatSummary(result: PipelineResult): string {
     "Summary",
     `  photos:      ${index.photos.length} total, ${result.processed} processed, ${result.reused} reused from cache, ${result.removed} removed${result.refreshed > 0 ? `, ${result.refreshed} metadata-only refreshed` : ""}`,
     `  albums:      ${index.albums.length}`,
+    `  stories:     ${index.stories.length}`,
     `  media files: ${stats.reduce((sum, stat) => sum + stat.count, 0)} (${result.removedFiles} stale files deleted)`,
     "  variants:",
     ...stats.map(

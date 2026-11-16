@@ -9,6 +9,10 @@ import { listFiles } from "./fs-utils.ts";
 import { PipelineError, runPipeline } from "./pipeline.ts";
 import type { PipelineConfig, PipelineResult } from "./pipeline.ts";
 
+const BERLIN_MD = "---\ntitle: Rain in Lisbon\nplace: Berlin\n---\nA **grey** day.\n";
+const RUSSIAN_MD =
+  "---\ntitle: Зимний день\ntype: story\nsubtitle: Snow\n---\nIntro\n\n![[20260918-B.jpg | 40%]] [[]]\n> Snow falls.\n\n![[missing.jpg]]\n";
+
 const silent = { info: () => undefined, verbose: () => undefined };
 
 async function createJpeg(
@@ -50,7 +54,8 @@ describe("pipeline (integration)", () => {
     await createJpeg(join(russian, "20260918-B.jpg"), 640, 480, 6);
     await createJpeg(join(contentDir(), "20260101-C.JPG"), 300, 200);
     await writeFile(join(contentDir(), "notes.txt"), "not a photo");
-    await writeFile(join(berlin, "album.md"), "# markdown is ignored");
+    await writeFile(join(berlin, "album.md"), BERLIN_MD);
+    await writeFile(join(russian, "story.md"), RUSSIAN_MD);
 
     const exiftool = new ExifTool();
     try {
@@ -102,10 +107,18 @@ describe("pipeline (integration)", () => {
       "20260910-a",
       "20260101-c",
     ]);
-    expect(index.albums.map((a) => a.id)).toEqual([
-      "zimniy-den-2026-09-18",
-      "rain-in-lisbon-2026-09-10",
+    expect(index.albums.map((a) => a.id)).toEqual(["rain-in-lisbon-2026-09-10"]);
+    expect(index.albums[0]).toMatchObject({
+      type: "event",
+      place: "Berlin",
+      descriptionHtml: "<p>A <strong>grey</strong> day.</p>",
+    });
+    expect(index.stories.map((story) => story.id)).toEqual(["zimniy-den-2026-09-18"]);
+    expect(index.stories[0]?.blocks.map((block) => block.kind)).toEqual([
+      "prose",
+      "layout",
     ]);
+    expect(first.warnings.some((w) => w.includes('"missing.jpg"'))).toBe(true);
 
     const a = index.photos.find((p) => p.id === "20260910-a");
     expect(a).toMatchObject({
@@ -126,9 +139,12 @@ describe("pipeline (integration)", () => {
     const c = index.photos.find((p) => p.id === "20260101-c");
     expect(c?.takenAt).toBe("2026-01-01T00:00:00");
     expect(c?.albumId).toBeNull();
+    expect(index.photos.find((p) => p.id === "20260918-b")).toMatchObject({
+      albumId: null,
+      storyId: "zimniy-den-2026-09-18",
+    });
     expect(first.warnings.some((w) => w.includes("20260101-C.JPG"))).toBe(true);
     expect(first.warnings.some((w) => w.includes("notes.txt"))).toBe(true);
-    expect(first.warnings.some((w) => w.includes("album.md"))).toBe(false);
 
     const exiftool = new ExifTool();
     try {
@@ -160,6 +176,36 @@ describe("pipeline (integration)", () => {
     expect(second.warnings).toEqual(first.warnings);
   }, 60_000);
 
+  it("applies markdown edits without re-encoding any image", async () => {
+    const berlin = join(contentDir(), "20260910 - Rain in Lisbon");
+    await writeFile(
+      join(berlin, "album.md"),
+      "---\ntitle: Berlin Grey\ntype: place\n---\n",
+    );
+    const renamed = await runPipeline(config, silent);
+    expect(renamed.processed).toBe(0);
+    expect(renamed.refreshed).toBe(0);
+    expect(renamed.index.albums.map((a) => [a.id, a.type])).toEqual([
+      ["berlin-grey-2026-09-10", "place"],
+    ]);
+    expect(renamed.index.photos.find((p) => p.id === "20260910-a")?.albumId).toBe(
+      "berlin-grey-2026-09-10",
+    );
+
+    await rm(join(berlin, "album.md"));
+    const unpublished = await runPipeline(config, silent);
+    expect(unpublished.processed).toBe(0);
+    expect(unpublished.index.albums).toEqual([]);
+    expect(
+      unpublished.index.photos.find((p) => p.id === "20260910-a")?.albumId,
+    ).toBeNull();
+
+    await writeFile(join(berlin, "album.md"), BERLIN_MD);
+    const restored = await runPipeline(config, silent);
+    expect(restored.processed).toBe(0);
+    expect(restored.index).toEqual(first.index);
+  }, 60_000);
+
   it("--force reprocesses without changing the output", async () => {
     const forced = await runPipeline({ ...config, force: true }, silent);
     expect(forced.processed).toBe(3);
@@ -181,6 +227,15 @@ describe("pipeline (integration)", () => {
     const remaining = await listFiles(join(outDir(), "media"));
     expect(remaining.every((file) => file.startsWith("2026/"))).toBe(true);
     expect(await exists(join(outDir(), "media", "2026"))).toBe(true);
+  }, 60_000);
+
+  it("fails hard on invalid front matter and writes nothing new", async () => {
+    const berlin = join(contentDir(), "20260910 - Rain in Lisbon");
+    await writeFile(join(berlin, "album.md"), "no front matter here");
+    const before = await readFile(join(outDir(), "index.json"), "utf8");
+    await expect(runPipeline(config, silent)).rejects.toThrow(/Invalid album markdown/);
+    expect(await readFile(join(outDir(), "index.json"), "utf8")).toBe(before);
+    await writeFile(join(berlin, "album.md"), BERLIN_MD);
   }, 60_000);
 
   it("fails hard on duplicate ids and writes nothing new", async () => {

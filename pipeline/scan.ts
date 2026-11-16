@@ -1,17 +1,20 @@
 import { readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { albumId } from "./ids.ts";
 import { photoIdFromFileName } from "./ids.ts";
 import { parseFolderName } from "./folder-name.ts";
 
 export type FileKind = "photo" | "ignored" | "unsupported";
+
+export function isMarkdownFile(name: string): boolean {
+  return !name.startsWith(".") && name.toLowerCase().endsWith(".md");
+}
 
 /** Photos are .jpg/.jpeg; dotfiles and markdown are ignored silently; the rest is unsupported. */
 export function classifyFile(name: string): FileKind {
   if (name.startsWith(".")) return "ignored";
   const extension = extname(name).toLowerCase();
   if (extension === ".jpg" || extension === ".jpeg") return "photo";
-  if (extension === ".md") return "ignored";
+  if (isMarkdownFile(name)) return "ignored";
   return "unsupported";
 }
 
@@ -25,11 +28,14 @@ export type SourcePhoto = {
   dirName: string | null;
 };
 
+/** A folder named `YYYYMMDD - Title`. It is a public album or story only if it has markdown. */
 export type AlbumFolder = {
-  id: string;
   dirName: string;
+  /** Title and date from the folder name; the front matter may override them. */
   title: string;
   date: string;
+  /** The markdown file used (alphabetically first), relative to the folder; null if none. */
+  markdownFile: string | null;
 };
 
 export type ScanResult = {
@@ -50,10 +56,13 @@ export function findDuplicateIds(photos: readonly SourcePhoto[]): DuplicateId[] 
     .map(([id, files]) => ({ id, files }));
 }
 
-export function findDuplicateAlbumIds(folders: readonly AlbumFolder[]): DuplicateId[] {
+/** Albums and stories share one id space (`/album/<id>/` and `/story/<id>/` stay unambiguous). */
+export function findDuplicateAlbumIds(
+  entries: readonly { id: string; dirName: string }[],
+): DuplicateId[] {
   const byId = new Map<string, string[]>();
-  for (const folder of folders) {
-    byId.set(folder.id, [...(byId.get(folder.id) ?? []), folder.dirName]);
+  for (const entry of entries) {
+    byId.set(entry.id, [...(byId.get(entry.id) ?? []), entry.dirName]);
   }
   return [...byId]
     .filter(([, names]) => names.length > 1)
@@ -92,20 +101,34 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
     }
 
     const parsed = parseFolderName(entry.name);
+    const children = await readDirectory(join(contentDir, entry.name));
+    const markdown = children
+      .filter((child) => child.isFile() && isMarkdownFile(child.name))
+      .map((child) => child.name);
     if (parsed) {
       albumFolders.push({
-        id: albumId(parsed.title, parsed.date),
         dirName: entry.name,
         title: parsed.title,
         date: parsed.date,
+        markdownFile: markdown[0] ?? null,
       });
+      if (markdown.length > 1) {
+        warnings.push(
+          `${entry.name}: ${markdown.length} markdown files (${markdown.join(", ")}), using ${markdown[0]}`,
+        );
+      }
     } else {
       warnings.push(
         `${entry.name}: folder name is neither "YYYYMMDD - Title" nor "YYYY-MM-DD Title"; its photos are included without an album`,
       );
+      if (markdown.length > 0) {
+        warnings.push(
+          `${entry.name}: markdown ignored because the folder name is not valid`,
+        );
+      }
     }
 
-    for (const child of await readDirectory(join(contentDir, entry.name))) {
+    for (const child of children) {
       if (child.name.startsWith(".")) continue;
       const path = `${entry.name}/${child.name}`;
       if (child.isDirectory()) {

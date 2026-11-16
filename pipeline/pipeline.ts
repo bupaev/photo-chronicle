@@ -1,8 +1,8 @@
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
 import type { ChronicleIndex, Photo, Variant } from "../src/lib/schema.ts";
-import { buildAlbums, buildIndex } from "./albums.ts";
+import { buildCollections, buildIndex, parseCollections } from "./collections.ts";
 import { decideCache, loadCache, variantPaths } from "./cache.ts";
 import type { Cache, CacheEntry } from "./cache.ts";
 import { createThumbHash, encodeVariant, readSourceInfo } from "./encode.ts";
@@ -94,6 +94,22 @@ async function encodeAndWrite(
   return { width: plan.width, height: plan.height, path, bytes: data.length };
 }
 
+/** Where a photo's folder is published: a public album, a story, or nowhere. */
+type Placement = { albumId: string | null; storyId: string | null };
+
+const NO_PLACEMENT: Placement = { albumId: null, storyId: null };
+
+function storyField(placement: Placement): { storyId?: string } {
+  return placement.storyId === null ? {} : { storyId: placement.storyId };
+}
+
+/** Re-applies folder membership to a cached photo; the encoded media is untouched. */
+function withPlacement(photo: Photo, file: string, placement: Placement): Photo {
+  const rest: Photo = { ...photo, file, albumId: placement.albumId };
+  delete rest.storyId;
+  return { ...rest, ...storyField(placement) };
+}
+
 type Processed = { photo: Photo; warnings: string[] };
 
 async function readMetadata(
@@ -111,7 +127,7 @@ async function readMetadata(
 
 async function processPhoto(
   source: SourcePhoto,
-  albumIdValue: string | null,
+  placement: Placement,
   sourceHash: string,
   hash8: string,
   mapped: MappingResult,
@@ -130,7 +146,8 @@ async function processPhoto(
   const photo: Photo = {
     id: source.id,
     file: source.file,
-    albumId: albumIdValue,
+    albumId: placement.albumId,
+    ...storyField(placement),
     width: size.width,
     height: size.height,
     aspectRatio: size.width / size.height,
@@ -152,33 +169,59 @@ export async function runPipeline(
   const settingsHash = hashSettings(ENCODING_SETTINGS);
 
   const scan = await scanContentRoot(config.contentDir);
+
+  const sources = await Promise.all(
+    scan.albumFolders.flatMap((folder) =>
+      folder.markdownFile === null
+        ? []
+        : [
+            readFile(
+              join(config.contentDir, folder.dirName, folder.markdownFile),
+              "utf8",
+            ).then((text) => ({ folder, text })),
+          ],
+    ),
+  );
+  const parsed = parseCollections(sources);
+  if (parsed.errors.length > 0) {
+    throw new PipelineError("Invalid album markdown, nothing was written", parsed.errors);
+  }
+
   const duplicates = [
     ...findDuplicateIds(scan.photos).map(
       (d) => `Duplicate photo id "${d.id}": ${d.files.join(" and ")}`,
     ),
-    ...findDuplicateAlbumIds(scan.albumFolders).map(
+    ...findDuplicateAlbumIds(parsed.collections).map(
       (d) => `Duplicate album id "${d.id}": ${d.files.join(" and ")}`,
     ),
   ];
   if (duplicates.length > 0) {
     throw new PipelineError("Duplicate ids found, nothing was written", duplicates);
   }
+  const albumCount = parsed.collections.filter((c) => c.kind === "album").length;
   log.info(
-    `Found ${scan.photos.length} photos in ${scan.albumFolders.length} albums in ${config.contentDir}`,
+    `Found ${scan.photos.length} photos, ${albumCount} albums and ${parsed.collections.length - albumCount} stories in ${config.contentDir}`,
   );
 
   const cachePath = join(config.outDir, "cache.json");
   const cache = await loadCache(cachePath);
-  const albumByDir = new Map(
-    scan.albumFolders.map((folder) => [folder.dirName, folder.id]),
+  const placementByDir = new Map<string, Placement>(
+    parsed.collections.map((collection) => [
+      collection.dirName,
+      collection.kind === "album"
+        ? { albumId: collection.id, storyId: null }
+        : { albumId: null, storyId: collection.id },
+    ]),
   );
   const exif = createExifReader();
   let finished = 0;
 
   async function handlePhoto(source: SourcePhoto): Promise<PhotoOutcome> {
     try {
-      const albumIdValue =
-        source.dirName === null ? null : (albumByDir.get(source.dirName) ?? null);
+      const placement =
+        source.dirName === null
+          ? NO_PLACEMENT
+          : (placementByDir.get(source.dirName) ?? NO_PLACEMENT);
       const { sourceHash, hash8 } = await hashSource(source.absolutePath, settingsJson);
       const entry = cache.entries[source.id];
       const decision = decideCache({
@@ -196,7 +239,7 @@ export async function runPipeline(
       };
 
       if (decision.action === "reuse" && entry) {
-        const photo: Photo = { ...entry.photo, file: source.file, albumId: albumIdValue };
+        const photo = withPlacement(entry.photo, source.file, placement);
         return { kind: "ok", photo, entry: { ...entry, photo }, mode: "reused" };
       }
 
@@ -206,7 +249,8 @@ export async function runPipeline(
         const photo: Photo = {
           id,
           file: source.file,
-          albumId: albumIdValue,
+          albumId: placement.albumId,
+          ...storyField(placement),
           width,
           height,
           aspectRatio,
@@ -225,7 +269,7 @@ export async function runPipeline(
 
       const { photo, warnings } = await processPhoto(
         source,
-        albumIdValue,
+        placement,
         sourceHash,
         hash8,
         mapped,
@@ -292,16 +336,21 @@ export async function runPipeline(
   const photoById = new Map(photos.map((photo) => [photo.id, photo]));
   for (const source of scan.photos) {
     const photo = photoById.get(source.id);
-    if (source.dirName === null || !photo?.albumId) continue;
+    if (source.dirName === null || !photo || !placementByDir.has(source.dirName))
+      continue;
     photosByDir.set(source.dirName, [...(photosByDir.get(source.dirName) ?? []), photo]);
   }
-  const { albums, empty } = buildAlbums(scan.albumFolders, photosByDir);
-  const index = chronicleIndexSchema.parse(buildIndex(photos, albums));
+  const built = buildCollections(parsed.collections, photosByDir);
+  const index = chronicleIndexSchema.parse(
+    buildIndex(photos, built.albums, built.stories),
+  );
 
   const warnings = [
     ...scan.warnings,
-    ...empty.map(
-      (folder) => `${folder.dirName}: album folder contains no photos, skipped`,
+    ...parsed.warnings,
+    ...built.warnings,
+    ...built.empty.map(
+      (collection) => `${collection.dirName}: folder contains no photos, skipped`,
     ),
     ...successes.flatMap((s) => s.entry.warnings),
   ];
