@@ -1,11 +1,5 @@
-import {
-  mediaBase,
-  mediaUrl,
-  timelineVariants,
-  variantPath,
-  avifLongEdges,
-  variantSize,
-} from "@/lib/media";
+import { itemVariantUrl, mediaBase, thumbnailSize, thumbnailUrl } from "@/lib/media";
+import { photoPageEdges, scaleToLongEdge } from "@/lib/media-spec";
 import { aspectRatio, resolveAlt, type TimelineItem } from "@/lib/grid/item";
 import { photoSizes } from "./sizes";
 import { escapeHtml } from "@/lib/html";
@@ -16,8 +10,6 @@ import { photoHref } from "@/lib/photo/href";
  * the browser (album, story and search order) draw the same thing.
  */
 
-/** Longest edge of an AVIF variant that the photo page may reference in `srcset`. */
-const MAX_SRCSET_EDGE = 2560;
 /** Mobile shows two photos on each side; the outer ones are hidden by CSS. */
 const MOBILE_RADIUS = 2;
 /** Filmstrip photos on each side. */
@@ -25,30 +17,20 @@ export const STRIP_RADIUS = 3;
 
 export type StripEntry = { item: TimelineItem; offset: number };
 
-const yearOf = (item: TimelineItem): string => item.takenAt.slice(0, 4);
-
-/** Filmstrip thumbnail: the smallest timeline variant (400 px, or the photo's own size). */
+/** Filmstrip thumbnail: the smallest grid variant (or the photo's own size). */
 export function stripThumbnail(
   item: TimelineItem,
   base: string = mediaBase(),
 ): { url: string; width: number; height: number } {
-  const edge = timelineVariants(item.width, item.height)[0]?.longEdge ?? 400;
-  const size = variantSize(item.width, item.height, edge);
-  return {
-    url: mediaUrl(variantPath(yearOf(item), item.id, edge, item.hash8), base),
-    ...size,
-  };
+  return { url: thumbnailUrl(item, base), ...thumbnailSize(item) };
 }
 
-/** `srcset` of the photo page image (up to 2560 px), identical to what the photo's own page uses. */
+/** `srcset` of the photo page image, identical to what the photo's own page uses. */
 export function photoPageSrcset(item: TimelineItem, base: string = mediaBase()): string {
-  const all = avifLongEdges(item.width, item.height);
-  const usable = all.filter((edge) => edge <= MAX_SRCSET_EDGE);
-  const edges = usable.length > 0 ? usable : all.slice(0, 1);
-  return edges
+  return photoPageEdges(item.width, item.height)
     .map((edge) => {
-      const { width } = variantSize(item.width, item.height, edge);
-      return `${mediaUrl(variantPath(yearOf(item), item.id, edge, item.hash8), base)} ${width}w`;
+      const { width } = scaleToLongEdge(item.width, item.height, edge);
+      return `${itemVariantUrl(item, edge, base)} ${width}w`;
     })
     .join(", ");
 }

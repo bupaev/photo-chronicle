@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { scaleToLongEdge, variantPath } from "../src/lib/media-spec.ts";
 import {
   hashSettings,
   orientedSize,
   planVariants,
-  scaleToLongEdge,
   serializeSettings,
-  variantPath,
+  variantExtension,
 } from "./variants.ts";
 
 const edges = (plans: ReturnType<typeof planVariants>) =>
@@ -99,10 +99,10 @@ describe("settings hash and paths", () => {
   });
 
   it("formats media paths", () => {
-    expect(variantPath("2026", "20260910-dsc00012", 800, "abcd1234", "avif")).toBe(
+    expect(variantPath("2026", "20260910-dsc00012", 800, "abcd1234", variantExtension("avif"))).toBe(
       "2026/20260910-dsc00012.w800.abcd1234.avif",
     );
-    expect(variantPath("2026", "x", 2048, "abcd1234", "jpeg")).toBe(
+    expect(variantPath("2026", "x", 2048, "abcd1234", variantExtension("jpeg"))).toBe(
       "2026/x.w2048.abcd1234.jpg",
     );
   });

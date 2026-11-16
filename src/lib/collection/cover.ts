@@ -1,4 +1,5 @@
 import { mediaBase, mediaUrl } from "@/lib/media";
+import { COVER_SRC_EDGE } from "@/lib/media-spec";
 import { photoSrcset, photoVariants } from "@/lib/photo/image";
 import type { Photo } from "@/lib/schema";
 import { photoAlt, photoToItem } from "@/lib/grid/from-photo";
@@ -15,7 +16,7 @@ export type ImageAttributes = {
   background: string;
 };
 
-/** Card image: the timeline variants (400, 800, 1600), so the media is shared with the grid. */
+/** Card image: the grid variants, so the media is shared with the grid. */
 export function cardImage(photo: Photo, base: string = mediaBase()): ImageAttributes {
   const item = photoToItem(photo);
   return {
@@ -28,11 +29,11 @@ export function cardImage(photo: Photo, base: string = mediaBase()): ImageAttrib
   };
 }
 
-/** Large image (up to 2560 px) for the story cover and the photos of story blocks. */
+/** Large image (photo page variants) for the story cover and the photos of story blocks. */
 export function largeImage(photo: Photo, base: string = mediaBase()): ImageAttributes {
   const variants = photoVariants(photo);
   const fallback = variants.find(
-    (variant) => Math.max(variant.width, variant.height) >= 1600,
+    (variant) => Math.max(variant.width, variant.height) >= COVER_SRC_EDGE,
   );
   const chosen = fallback ?? variants.at(-1);
   return {

@@ -2,7 +2,7 @@ import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
-import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media";
+import { thumbnailUrl } from "@/lib/media";
 import { clusterPoints, type Cluster } from "@/lib/map/cluster";
 import {
   CLUSTER_CELL,
@@ -27,14 +27,6 @@ import { photoHref } from "@/lib/photo/href";
 const container = document.getElementById("map");
 const errorElement = document.getElementById("map-error");
 
-/** Smallest timeline variant: plenty for a 48 px marker, light to load. */
-function thumbUrl(point: MapPoint): string {
-  const { item } = point;
-  const smallest = timelineVariants(item.width, item.height)[0]?.longEdge ?? 400;
-  const year = item.takenAt.slice(0, 4);
-  return mediaUrl(variantPath(year, item.id, smallest, item.hash8), mediaBase());
-}
-
 const altOf = (point: MapPoint): string => resolveAlt(point.item);
 
 function markerIcon(cluster: Cluster<MapPoint>, highlighted: boolean): L.DivIcon {
@@ -47,7 +39,7 @@ function markerIcon(cluster: Cluster<MapPoint>, highlighted: boolean): L.DivIcon
     iconSize: [MARKER_SIZE, MARKER_SIZE],
     html:
       `<span class="map-thumb" style="--bg:#${escapeHtml(newest.item.color)}">` +
-      `<img src="${escapeHtml(thumbUrl(newest))}" alt="" width="${MARKER_SIZE}" height="${MARKER_SIZE}" decoding="async">` +
+      `<img src="${escapeHtml(thumbnailUrl(newest.item))}" alt="" width="${MARKER_SIZE}" height="${MARKER_SIZE}" decoding="async">` +
       `</span>${badge}`,
   });
 }
@@ -74,7 +66,7 @@ function popupContent(cluster: Cluster<MapPoint>): HTMLElement {
     link.href = photoHref(point.id);
     link.style.setProperty("--bg", `#${point.item.color}`);
     const image = document.createElement("img");
-    image.src = thumbUrl(point);
+    image.src = thumbnailUrl(point.item);
     image.alt = altOf(point);
     image.width = 56;
     image.height = 56;

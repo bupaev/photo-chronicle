@@ -1,15 +1,14 @@
 import { mediaBase, mediaUrl } from "@/lib/media";
+import { PHOTO_MAX_EDGE } from "@/lib/media-spec";
 import type { Photo, Variant } from "@/lib/schema";
 
-/** Longest edge of an AVIF variant that the photo page may reference in `srcset`. */
-const MAX_SRCSET_EDGE = 2560;
 
 const longEdge = (variant: Variant): number => Math.max(variant.width, variant.height);
 
-/** AVIF variants for the photo `srcset`: everything up to 2560 px (4096 is for zoom only). */
+/** AVIF variants for the photo `srcset`: everything up to the photo page limit (the largest is for zoom only). */
 export function photoVariants(photo: Pick<Photo, "variants">): Variant[] {
   const usable = photo.variants.avif.filter(
-    (variant) => longEdge(variant) <= MAX_SRCSET_EDGE,
+    (variant) => longEdge(variant) <= PHOTO_MAX_EDGE,
   );
   // A source smaller than every standard size has only its own variant.
   return usable.length > 0 ? usable : photo.variants.avif.slice(0, 1);
@@ -33,7 +32,7 @@ export function photoJpeg(
   return { ...photo.variants.jpeg, url: mediaUrl(photo.variants.jpeg.path, base) };
 }
 
-/** The largest AVIF variant (4096 px when the source has it), loaded only when the visitor zooms. */
+/** The largest AVIF variant (the zoom edge when the source has it), loaded only when the visitor zooms. */
 export function photoZoomVariant(
   photo: Pick<Photo, "variants">,
   base: string = mediaBase(),

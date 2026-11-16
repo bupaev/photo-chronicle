@@ -13,6 +13,7 @@ import { hashSource } from "./hash.ts";
 import { METADATA_MAPPING_VERSION, mapMetadata } from "./metadata.ts";
 import type { MappingResult } from "./metadata.ts";
 import { mapPool } from "./pool.ts";
+import { variantPath } from "../src/lib/media-spec.ts";
 import { findDuplicateAlbumIds, findDuplicateIds, scanContentRoot } from "./scan.ts";
 import type { SourcePhoto } from "./scan.ts";
 import {
@@ -20,7 +21,7 @@ import {
   hashSettings,
   planVariants,
   serializeSettings,
-  variantPath,
+  variantExtension,
 } from "./variants.ts";
 import type { VariantPlan } from "./variants.ts";
 
@@ -89,7 +90,13 @@ async function encodeAndWrite(
   mediaDir: string,
 ): Promise<Variant> {
   const data = await encodeVariant(source.absolutePath, plan);
-  const path = variantPath(year, source.id, plan.longEdge, hash8, plan.format);
+  const path = variantPath(
+    year,
+    source.id,
+    plan.longEdge,
+    hash8,
+    variantExtension(plan.format),
+  );
   await writeFileAtomic(join(mediaDir, path), data);
   return { width: plan.width, height: plan.height, path, bytes: data.length };
 }

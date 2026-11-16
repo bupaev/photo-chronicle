@@ -1,10 +1,10 @@
+import type { TimelineItem } from "@/lib/grid/item";
+import { gridEdges, scaleToLongEdge, THUMBNAIL_EDGE, variantPath } from "@/lib/media-spec";
+
 const DEFAULT_MEDIA_BASE = "/media";
 
-/** Long edges of the AVIF variants; mirrors `ENCODING_SETTINGS.avif.sizes` in the pipeline. */
-const AVIF_LONG_EDGES = [400, 800, 1600, 2560, 4096] as const;
-
-/** Variants the timeline may reference in `srcset`. */
-const TIMELINE_LONG_EDGES = [400, 800, 1600] as const;
+/** The fields of a photo that name its media files. */
+type MediaItem = Pick<TimelineItem, "id" | "width" | "height" | "hash8" | "takenAt">;
 
 /** Base URL of the media folder without a trailing slash (`PUBLIC_MEDIA_BASE`, default `/media`). */
 export function mediaBase(raw: unknown = import.meta.env["PUBLIC_MEDIA_BASE"]): string {
@@ -17,52 +17,37 @@ export function mediaUrl(path: string, base: string = mediaBase()): string {
   return `${base}/${path.replace(/^\/+/, "")}`;
 }
 
-export function variantPath(
-  year: string,
-  id: string,
+/** URL of the AVIF variant of `item` with the given long edge. */
+export function itemVariantUrl(
+  item: MediaItem,
   longEdge: number,
-  hash8: string,
-  extension: "avif" | "jpg" = "avif",
+  base: string = mediaBase(),
 ): string {
-  return `${year}/${id}.w${longEdge}.${hash8}.${extension}`;
+  return mediaUrl(variantPath(item.takenAt.slice(0, 4), item.id, longEdge, item.hash8), base);
 }
 
-/**
- * Long edges of the AVIF variants the pipeline emits for a photo: the standard sizes up to the
- * source, plus the source size itself when it is smaller than the largest standard size.
- */
-export function avifLongEdges(width: number, height: number): number[] {
-  const source = Math.max(width, height);
-  const edges: number[] = AVIF_LONG_EDGES.filter((edge) => edge <= source);
-  const top = AVIF_LONG_EDGES[AVIF_LONG_EDGES.length - 1];
-  if (top !== undefined && top > source && !edges.includes(source)) edges.push(source);
-  return edges.sort((a, b) => a - b);
+/** The smallest variant of a photo (its own size when it is below the standard ones). */
+function thumbnailEdge(item: MediaItem): number {
+  return gridEdges(item.width, item.height)[0] ?? THUMBNAIL_EDGE;
 }
 
-/** Pixel size of the variant whose long edge is `longEdge` (short edge rounded, as in the pipeline). */
-export function variantSize(
-  width: number,
-  height: number,
-  longEdge: number,
-): { width: number; height: number } {
-  if (width >= height) {
-    return {
-      width: longEdge,
-      height: Math.max(1, Math.round((height * longEdge) / width)),
-    };
-  }
-  return {
-    width: Math.max(1, Math.round((width * longEdge) / height)),
-    height: longEdge,
-  };
+/** URL of the thumbnail used by the filmstrip, the palette and the map. */
+export function thumbnailUrl(item: MediaItem, base: string = mediaBase()): string {
+  return itemVariantUrl(item, thumbnailEdge(item), base);
 }
 
-/** Variants for the timeline `srcset`, with their real pixel widths. */
+/** Pixel size of that thumbnail. */
+export function thumbnailSize(item: MediaItem): { width: number; height: number } {
+  return scaleToLongEdge(item.width, item.height, thumbnailEdge(item));
+}
+
+/** Variants for the grid `srcset`, with their real pixel widths. */
 export function timelineVariants(
   width: number,
   height: number,
 ): { longEdge: number; width: number }[] {
-  return avifLongEdges(width, height)
-    .filter((edge) => edge <= (TIMELINE_LONG_EDGES[TIMELINE_LONG_EDGES.length - 1] ?? 0))
-    .map((longEdge) => ({ longEdge, width: variantSize(width, height, longEdge).width }));
+  return gridEdges(width, height).map((longEdge) => ({
+    longEdge,
+    width: scaleToLongEdge(width, height, longEdge).width,
+  }));
 }

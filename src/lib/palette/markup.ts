@@ -1,5 +1,5 @@
 import { svgIcon, type IconName } from "@/lib/icons";
-import { mediaBase, mediaUrl, timelineVariants, variantPath } from "@/lib/media";
+import { thumbnailUrl } from "@/lib/media";
 import type { PaletteGroup, PaletteItem } from "./items";
 import { rowName } from "./items";
 import { escapeHtml } from "@/lib/html";
@@ -10,21 +10,11 @@ function icon(name: IconName): string {
   return svgIcon(name, 20, { class: "pal-icon" });
 }
 
-/** The smallest timeline variant of a photo, as a URL. */
-function thumbUrl(
-  item: NonNullable<PaletteItem["thumb"]>,
-  base = mediaBase(),
-): string {
-  const smallest = timelineVariants(item.width, item.height)[0];
-  const edge = smallest?.longEdge ?? 400;
-  return mediaUrl(variantPath(item.takenAt.slice(0, 4), item.id, edge, item.hash8), base);
-}
-
 function lead(row: PaletteItem): string {
   if (row.thumb) {
     return (
       `<span class="pal-thumb" style="--bg:#${escapeHtml(row.thumb.color)}" aria-hidden="true">` +
-      `<img src="${escapeHtml(thumbUrl(row.thumb))}" alt="" width="40" height="40" ` +
+      `<img src="${escapeHtml(thumbnailUrl(row.thumb))}" alt="" width="40" height="40" ` +
       `loading="lazy" decoding="async"></span>`
     );
   }

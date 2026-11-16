@@ -1,27 +1,43 @@
 import { createHash } from "node:crypto";
+import {
+  AVIF_LONG_EDGES,
+  JPEG_LONG_EDGE,
+  avifLongEdges,
+  scaleToLongEdge,
+} from "../src/lib/media-spec.ts";
 
-/** Every encoding parameter lives here; changing any value invalidates all cached media. */
+/** Variants up to this long edge are sharpened and get the lower AVIF quality. */
+const SMALL_VARIANT_MAX_EDGE = 800;
+
+function avifQualityBySize(): Record<number, number> {
+  const quality: Record<number, number> = {};
+  for (const edge of AVIF_LONG_EDGES) quality[edge] = edge <= SMALL_VARIANT_MAX_EDGE ? 50 : 55;
+  return quality;
+}
+
+/**
+ * Every encoding parameter lives here; changing any value invalidates all cached media. The
+ * variant sizes come from `src/lib/media-spec.ts`; the serialized form (and so `hash8`) is the
+ * same as when they were written out here.
+ */
 export const ENCODING_SETTINGS = {
   avif: {
     /** Long-edge sizes. The largest one is also the "top" variant. */
-    sizes: [400, 800, 1600, 2560, 4096],
-    qualityBySize: { 400: 50, 800: 50, 1600: 55, 2560: 55, 4096: 55 } as Record<
-      number,
-      number
-    >,
+    sizes: AVIF_LONG_EDGES,
+    qualityBySize: avifQualityBySize(),
     /** Quality for a top variant emitted at a non-standard source size. */
     topQuality: 55,
     effort: 4,
   },
   jpeg: {
-    longEdge: 2048,
+    longEdge: JPEG_LONG_EDGE,
     quality: 80,
     mozjpeg: true,
     progressive: true,
   },
   sharpen: {
     /** Only variants with a long edge up to this size are sharpened. */
-    maxLongEdge: 800,
+    maxLongEdge: SMALL_VARIANT_MAX_EDGE,
     sigma: 0.6,
   },
 } as const;
@@ -54,24 +70,6 @@ export function orientedSize(
   return rotated ? { width: height, height: width } : { width, height };
 }
 
-/** Scales so that the long edge is exactly `longEdge`; the short edge is rounded. */
-export function scaleToLongEdge(
-  width: number,
-  height: number,
-  longEdge: number,
-): { width: number; height: number } {
-  if (width >= height) {
-    return {
-      width: longEdge,
-      height: Math.max(1, Math.round((height * longEdge) / width)),
-    };
-  }
-  return {
-    width: Math.max(1, Math.round((width * longEdge) / height)),
-    height: longEdge,
-  };
-}
-
 function plan(
   format: VariantFormat,
   width: number,
@@ -99,15 +97,10 @@ export function planVariants(
   settings: EncodingSettings = ENCODING_SETTINGS,
 ): VariantPlans {
   const source = Math.max(width, height);
-  const { sizes, qualityBySize, topQuality } = settings.avif;
-  const top = Math.max(...sizes);
-  const avifEdges: number[] = sizes.filter((size) => size <= source);
-  if (top > source && !avifEdges.includes(source)) avifEdges.push(source);
-  const avif = [...avifEdges]
-    .sort((a, b) => a - b)
-    .map((edge) =>
-      plan("avif", width, height, edge, qualityBySize[edge] ?? topQuality, settings),
-    );
+  const { qualityBySize, topQuality } = settings.avif;
+  const avif = avifLongEdges(width, height).map((edge) =>
+    plan("avif", width, height, edge, qualityBySize[edge] ?? topQuality, settings),
+  );
   const jpegEdge = Math.min(settings.jpeg.longEdge, source);
   return {
     avif,
@@ -125,17 +118,6 @@ export function hashSettings(settings: EncodingSettings = ENCODING_SETTINGS): st
   return createHash("sha256").update(serializeSettings(settings)).digest("hex");
 }
 
-function variantExtension(format: VariantFormat): "avif" | "jpg" {
+export function variantExtension(format: VariantFormat): "avif" | "jpg" {
   return format === "avif" ? "avif" : "jpg";
-}
-
-/** `<year>/<photoId>.w<longEdge>.<hash8>.<ext>`, relative to the media root. */
-export function variantPath(
-  year: string,
-  photoId: string,
-  longEdge: number,
-  hash8: string,
-  format: VariantFormat,
-): string {
-  return `${year}/${photoId}.w${longEdge}.${hash8}.${variantExtension(format)}`;
 }

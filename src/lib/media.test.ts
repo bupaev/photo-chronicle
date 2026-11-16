@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planVariants } from "../../pipeline/variants";
-import {
-  avifLongEdges,
-  mediaBase,
-  mediaUrl,
-  timelineVariants,
-  variantPath,
-  variantSize,
-} from "./media";
+import { mediaBase, mediaUrl, thumbnailSize, thumbnailUrl, timelineVariants } from "./media";
+import { avifLongEdges, scaleToLongEdge, variantPath } from "./media-spec";
 import { thumbhashToHex } from "./build/thumbhash-color";
 
 describe("media URLs", () => {
@@ -40,7 +34,7 @@ describe("variant geometry", () => {
       const planned = planVariants(width, height).avif;
       expect(avifLongEdges(width, height)).toEqual(planned.map((p) => p.longEdge));
       for (const plan of planned) {
-        expect(variantSize(width, height, plan.longEdge)).toEqual({
+        expect(scaleToLongEdge(width, height, plan.longEdge)).toEqual({
           width: plan.width,
           height: plan.height,
         });
@@ -55,6 +49,21 @@ describe("variant geometry", () => {
       { longEdge: 1600, width: 1067 },
     ]);
     expect(timelineVariants(1200, 800).map((v) => v.longEdge)).toEqual([400, 800, 1200]);
+  });
+});
+
+describe("thumbnails", () => {
+  const item = { id: "a", width: 2731, height: 4096, hash8: "abcd1234", takenAt: "2026-09-10T10:00" };
+
+  it("use the smallest variant and its real size", () => {
+    expect(thumbnailUrl(item, "/media")).toBe("/media/2026/a.w400.abcd1234.avif");
+    expect(thumbnailSize(item)).toEqual({ width: 267, height: 400 });
+  });
+
+  it("keep the photo's own size when it is below the standard ones", () => {
+    const small = { ...item, width: 300, height: 200 };
+    expect(thumbnailUrl(small, "/media")).toBe("/media/2026/a.w300.abcd1234.avif");
+    expect(thumbnailSize(small)).toEqual({ width: 300, height: 200 });
   });
 });
 
