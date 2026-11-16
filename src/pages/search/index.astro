@@ -53,6 +53,7 @@ import "@/styles/timeline.scss";
 
   .search {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
 
@@ -72,7 +73,9 @@ import "@/styles/timeline.scss";
     background: var(--color-background);
     border-bottom: 1px solid var(--shell-border);
 
+    // Narrow screens: Refine and Clear all on the first row, the chips below.
     @include mixins.until(769px) {
+      flex-wrap: wrap;
       padding-inline: var(--content-padding);
       margin-inline: calc(var(--content-padding) * -1);
     }
@@ -140,6 +143,22 @@ import "@/styles/timeline.scss";
     cursor: pointer;
     background: none;
     border: 0;
+  }
+
+  @include mixins.until(769px) {
+    .refine {
+      order: 0;
+    }
+
+    .clear {
+      order: 1;
+      margin-inline-start: auto;
+    }
+
+    .chips {
+      flex-basis: 100%;
+      order: 2;
+    }
   }
 
   .clear {
