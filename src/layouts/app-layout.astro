@@ -3,13 +3,19 @@ import BottomBar from "@/components/bottom-bar/bottom-bar.astro";
 import NavigationRail from "@/components/navigation-rail/navigation-rail.astro";
 import SettingsSheet from "@/components/settings-sheet/settings-sheet.astro";
 import { en } from "@/i18n/en";
+import type { NavSection } from "@/lib/nav";
 import BaseLayout from "./base-layout.astro";
 
 type Props = {
   title?: string;
   description?: string;
-  image?: string;
-  current?: "timeline";
+  /** Social image and its details, see base-layout.astro. */
+  image?: string | undefined;
+  imageWidth?: number | undefined;
+  imageHeight?: number | undefined;
+  imageAlt?: string | undefined;
+  ogType?: string;
+  current?: NavSection;
   /** Grid scale and date grouping are hidden on pages without a grid. */
   showGridControls?: boolean;
 };

@@ -2,9 +2,10 @@
 import Icon from "@/components/icon/icon.astro";
 import ViewControls from "@/components/view-controls/view-controls.astro";
 import { en } from "@/i18n/en";
+import { NAV_ITEMS, type NavSection } from "@/lib/nav";
 
 type Props = {
-  current?: "timeline";
+  current?: NavSection;
   showGridControls?: boolean;
 };
 
@@ -15,16 +16,18 @@ const { current, showGridControls = true } = Astro.props;
   <div class="rail-top"></div>
   <nav class="rail-sections" aria-label={en.nav.rail}>
     <ul>
-      <li>
-        <a
-          class="rail-link"
-          href="/"
-          aria-current={current === "timeline" ? "page" : undefined}
-        >
-          <Icon name="timeline" />
-          <span class="rail-label">{en.nav.timeline}</span>
-        </a>
-      </li>
+      {NAV_ITEMS.map((item) => (
+        <li>
+          <a
+            class="rail-link"
+            href={item.href}
+            aria-current={current === item.id ? "page" : undefined}
+          >
+            <Icon name={item.icon} />
+            <span class="rail-label">{item.label}</span>
+          </a>
+        </li>
+      ))}
     </ul>
   </nav>
   <div class="rail-controls">

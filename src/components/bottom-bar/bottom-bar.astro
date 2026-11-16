@@ -1,21 +1,28 @@
 ---
 import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
+import { NAV_ITEMS, type NavSection } from "@/lib/nav";
 
 type Props = {
-  current?: "timeline";
+  current?: NavSection;
 };
 
 const { current } = Astro.props;
 ---
 
 <nav class="bottom-bar" aria-label={en.nav.bottomBar}>
-  <a class="item" href="/" aria-current={current === "timeline" ? "page" : undefined}>
-    <span class="item-icon">
-      <Icon name="timeline" />
-    </span>
-    <span class="item-label">{en.nav.timeline}</span>
-  </a>
+  {NAV_ITEMS.map((item) => (
+    <a
+      class="item"
+      href={item.href}
+      aria-current={current === item.id ? "page" : undefined}
+    >
+      <span class="item-icon">
+        <Icon name={item.icon} />
+      </span>
+      <span class="item-label">{item.label}</span>
+    </a>
+  ))}
   <button class="item" type="button" aria-haspopup="dialog" data-settings-open>
     <span class="item-icon">
       <Icon name="settings" />

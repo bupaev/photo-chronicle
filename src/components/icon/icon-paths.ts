@@ -9,6 +9,10 @@
 export const iconPaths = {
   timeline:
     '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  albums:
+    '<path d="M17 3H5a2 2 0 0 0-2 2v12"/><rect x="7" y="7" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="1.5"/><path d="m21 17-3.5-3.5L9 21"/>',
+  stories:
+    '<path d="M12 7v14"/><path d="M3 18V5a1 1 0 0 1 1-1h4a4 4 0 0 1 4 4 4 4 0 0 1 4-4h4a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-5a3 3 0 0 0-3 3 3 3 0 0 0-3-3H4a1 1 0 0 1-1-1z"/>',
   settings:
     '<path d="M3 6h9M16 6h5M3 12h4M11 12h10M3 18h12M19 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   calendar:

@@ -11,10 +11,10 @@ type Props = {
   title?: string;
   description?: string;
   /** Absolute URL or site-relative path of the social image. */
-  image?: string;
-  imageWidth?: number;
-  imageHeight?: number;
-  imageAlt?: string;
+  image?: string | undefined;
+  imageWidth?: number | undefined;
+  imageHeight?: number | undefined;
+  imageAlt?: string | undefined;
   /** `og:type`; pages default to `website`. */
   ogType?: string;
 };
