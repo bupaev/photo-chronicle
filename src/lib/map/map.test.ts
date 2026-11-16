@@ -126,8 +126,7 @@ describe("map records", () => {
   };
 
   it("skips photos without coordinates", () => {
-    const { gps: _gps, ...withoutGps } = photo;
-    expect(toMapRecord(withoutGps)).toBeNull();
+    expect(toMapRecord({ ...photo, gps: undefined })).toBeNull();
   });
 
   it("round-trips with rounded coordinates", () => {
