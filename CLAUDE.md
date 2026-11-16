@@ -11,7 +11,7 @@ product requirements are in [docs/requirements.md](docs/requirements.md), export
 - `pnpm pipeline` — process the content root into `.chronicle/` (incremental)
 - `pnpm build` — static build to `dist/` (no media)
 - `pnpm preview:local` — build, symlink `dist/media` to the media folder, `astro preview`
-- `pnpm check` — Astro + TypeScript checks
+- `pnpm check` — Astro + TypeScript checks and `pnpm check:dead` (unused exports, unreferenced dictionary keys; allowlist in `scripts/check-dead.allowlist.json`)
 - `pnpm lint` — ESLint + Stylelint
 - `pnpm test` — Vitest
 - `pnpm test:e2e` — Playwright Test (`e2e/`) against `pnpm preview:local` on port 4400 (it builds

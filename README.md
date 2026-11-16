@@ -11,7 +11,7 @@ separately.
 | `pnpm dev`      | Astro dev server                                                                                                                                          |
 | `pnpm build`    | Static build to `dist/`                                                                                                                                   |
 | `pnpm preview`  | Preview the built site                                                                                                                                    |
-| `pnpm check`    | Astro and TypeScript checks                                                                                                                               |
+| `pnpm check`    | Astro and TypeScript checks, then `pnpm check:dead`                                                                                                       |
 | `pnpm lint`     | ESLint and Stylelint                                                                                                                                      |
 | `pnpm format`   | Prettier                                                                                                                                                  |
 | `pnpm test`     | Vitest                                                                                                                                                    |
