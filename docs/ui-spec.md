@@ -57,9 +57,15 @@ hairline top border. Items: Timeline, Settings. Settings opens a sheet with the 
   `flex: <ar> 1 calc(<ar> * var(--row-h))` with `--ar` set inline, so all photos in a row
   share one height and nothing is cropped; a growing `::after` keeps the last row from
   stretching. Square corners. No hover zoom or overlay.
-  - Small: row height 150 px (mobile 96 px), gap 8 px (mobile 4 px).
-  - Medium: row height 260 px (mobile 160 px), gap 16 px (mobile 4 px).
+  - The row height is derived from the grid's own width (container query units), so a
+    target number **N of 3:2 landscape photos** always fits in a row:
+    `--row-h: calc((100cqw - (N - 1) * gap) / (N * 1.5) * 0.98)`. A fixed pixel height
+    does not work: when only one photo fits, it stretches to the full width.
+  - Small: N = 6 desktop, 4 tablet, 3 mobile; gap 8 px (mobile 4 px).
+  - Medium: N = 3 desktop, 2 tablet, 2 mobile; gap 16 px (mobile 4 px).
   - Large: one photo per row, centred, width `min(100%, 85dvh * ar)`, gap 24 px.
+  - Rows still differ in height (portrait photos, uneven fill); that is inherent to a
+    CSS-only justified layout and accepted.
 - Item: `<a href="/photo/<id>/">` containing one `<img>` with real `width`/`height`,
   `srcset` of the 400 / 800 / 1600 variants (true pixel widths), `sizes` matched to the
   current scale, `loading="lazy"` (first row eager, high fetch priority), background colour =

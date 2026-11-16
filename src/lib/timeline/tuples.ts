@@ -12,7 +12,15 @@ export type TimelineTuple = [
 ];
 
 export function encodeTuple(item: TimelineItem): TimelineTuple {
-  return [item.id, item.width, item.height, item.hash8, item.color, item.takenAt, item.alt];
+  return [
+    item.id,
+    item.width,
+    item.height,
+    item.hash8,
+    item.color,
+    item.takenAt,
+    item.alt,
+  ];
 }
 
 const isPositiveInt = (value: unknown): value is number =>

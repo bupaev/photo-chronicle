@@ -13,24 +13,43 @@
   }
 }
 
-// Row height and gap per scale: [regular, mobile] from docs/ui-spec.md.
+// Row height is derived from the grid's own width (container query units) so that `--n` landscape
+// 3:2 photos fit in a row; a fixed pixel height lets a single photo stretch across a narrow
+// grid. `--n` and `--gap` per scale and breakpoint (docs/ui-spec.md) are mirrored in
+// src/lib/timeline/sizes.ts. Both the month grid and, with grouping off, the root are size
+// containers; whichever has a box is the nearest one for the items.
 .tl-root {
-  --row-h: 260px;
+  --n: 3;
   --gap: 16px;
+  --row-h: calc((100cqw - (var(--n) - 1) * var(--gap)) / (var(--n) * 1.5) * 0.98);
+
+  container-type: inline-size;
 
   @include mixins.mobile {
-    --row-h: 160px;
+    --n: 2;
     --gap: 4px;
+  }
+
+  @include mixins.rail-compact {
+    --n: 2;
   }
 }
 
+.tl-grid {
+  container-type: inline-size;
+}
+
 [data-grid-scale="small"] .tl-root {
-  --row-h: 150px;
+  --n: 6;
   --gap: 8px;
 
   @include mixins.mobile {
-    --row-h: 96px;
+    --n: 3;
     --gap: 4px;
+  }
+
+  @include mixins.rail-compact {
+    --n: 4;
   }
 }
 

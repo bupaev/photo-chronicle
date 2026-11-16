@@ -3,7 +3,9 @@ import { monthKey } from "./dates";
 export type MonthGroup<T> = { key: string; items: T[] };
 
 /** Groups consecutive items by month, keeping their order (newest first stays newest first). */
-export function groupByMonth<T extends { takenAt: string }>(items: readonly T[]): MonthGroup<T>[] {
+export function groupByMonth<T extends { takenAt: string }>(
+  items: readonly T[],
+): MonthGroup<T>[] {
   const groups: MonthGroup<T>[] = [];
   for (const item of items) {
     const key = monthKey(item.takenAt);

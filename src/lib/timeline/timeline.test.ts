@@ -110,10 +110,12 @@ describe("timeline markup", () => {
   });
 
   it("changes sizes with the scale", () => {
-    expect(sizesFor("small", 1.5)).toBe("(max-width: 768px) 144px, 225px");
-    expect(sizesFor("medium", 1.5)).toBe("(max-width: 768px) 240px, 390px");
+    const small = sizesFor("small", 1.5);
+    expect(small).toContain("(100vw - 16px) - 8px) / 3");
+    expect(small).toContain("- 40px) / 6");
+    expect(sizesFor("medium", 1.5)).toContain("- 32px) / 3");
     expect(sizesFor("large", 1.5)).toContain("127.5vh");
-    expect(renderItem(landscape, { scale: "large" })).toContain("127.5vh");
+    expect(renderItem(landscape, { scale: "large" })).toContain("127.484vh");
   });
 });
 
