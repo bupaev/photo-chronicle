@@ -14,6 +14,10 @@ product requirements are in [docs/requirements.md](docs/requirements.md), export
 - `pnpm check` — Astro + TypeScript checks
 - `pnpm lint` — ESLint + Stylelint
 - `pnpm test` — Vitest
+- `pnpm test:e2e` — Playwright Test (`e2e/`) against `pnpm preview:local` on port 4400 (it builds
+  first; `pnpm test:e2e:ui` opens the UI mode). Install the browser once with
+  `pnpm exec playwright install chromium`. Reports go to `playwright-report/` and
+  `test-results/` (gitignored); no screenshots or baselines are committed.
 
 Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR`, `CHRONICLE_OUT_DIR`.
 
@@ -28,6 +32,6 @@ Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR`, `CHRON
   no Tailwind.
 - UI strings live in one dictionary file, never inline in components (localization is planned).
 - No placeholders, TODOs or mock data: the pipeline output is the only data source.
-- Tests: Vitest for pipeline logic and pure functions.
+- Tests: Vitest for pipeline logic and pure functions; Playwright (`e2e/`) for the core user flows.
 - Commits: Conventional Commits with scope, e.g. `feat(pipeline): …`. Commit only when asked.
 - Keep the dependency list short; justify every new dependency.

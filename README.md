@@ -6,15 +6,16 @@ separately.
 
 ## Commands
 
-| Command        | What it does                |
-| -------------- | --------------------------- |
-| `pnpm dev`     | Astro dev server            |
-| `pnpm build`   | Static build to `dist/`     |
-| `pnpm preview` | Preview the built site      |
-| `pnpm check`   | Astro and TypeScript checks |
-| `pnpm lint`    | ESLint and Stylelint        |
-| `pnpm format`  | Prettier                    |
-| `pnpm test`    | Vitest                      |
+| Command         | What it does                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`      | Astro dev server                                                                                                                                          |
+| `pnpm build`    | Static build to `dist/`                                                                                                                                   |
+| `pnpm preview`  | Preview the built site                                                                                                                                    |
+| `pnpm check`    | Astro and TypeScript checks                                                                                                                               |
+| `pnpm lint`     | ESLint and Stylelint                                                                                                                                      |
+| `pnpm format`   | Prettier                                                                                                                                                  |
+| `pnpm test`     | Vitest                                                                                                                                                    |
+| `pnpm test:e2e` | Playwright end-to-end tests (builds and serves the site on port 4400; `pnpm test:e2e:ui` for UI mode; first run: `pnpm exec playwright install chromium`) |
 
 Copy `.env.example` to `.env` and set `CHRONICLE_CONTENT_DIR`.
 

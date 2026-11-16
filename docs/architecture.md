@@ -184,13 +184,21 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   `<ClientRouter />` is not used.
 - URL scheme: `/` timeline, `/photo/<id>/`, `/albums/`, `/stories/`, `/album/<id>/`,
   `/story/<id>/`, `/search/` (state in the query: `?q=<text>&tags=a,b&year=2026&month=9&country=…&city=…&camera=…&lens=…`), `/map/`
-  (`?photo=<id>` centres on a photo).
+  (`?photo=<id>` centres on a photo). The photo page also takes `?in=album:<id>`, `?in=story:<id>`
+  or `?in=search:<encoded search query string>`: where it was opened from. The canonical URL is
+  parameter-free; the parameter only changes what previous, next, the filmstrip and Back mean,
+  applied in the browser (`src/lib/photo/context.ts`, `src/scripts/photo/context.ts`).
 - Data endpoints (static JSON, compact tuples, fetched by the page scripts):
   `/data/timeline/<year>.json`, `/data/search.json` (every photo: the timeline tuple plus
   normalised searchable text, tags, title, country, city, camera and lens; filtering happens
   in the browser, fine up to about 10,000 photos; shared by the results page and the palette),
   `/data/palette.json` (albums and stories as `[id, title, photoCount]`),
-  `/data/map.json` (photos with GPS: the timeline tuple plus lat, lon).
+  `/data/map.json` (photos with GPS: the timeline tuple plus lat, lon),
+  `/data/context/album/<id>.json` and `/data/context/story/<id>.json` (`{title, photos}`: the
+  photos in the order the photo page steps through them, as timeline tuples, which is enough for
+  filmstrip thumbnails and image warming; album order is oldest first as on the album page,
+  story order is the order of appearance in the story, each photo once; a search context reuses
+  `/data/search.json` and the same matching function as the results page).
 - **Command palette** (`src/components/command-palette`, in the base layout, so on every
   page including the photo page): a `ui-dialog` around a `ui-command`. Only a tiny trigger
   (`src/scripts/palette-trigger.ts`: Cmd/Ctrl+K, `/`, `[data-palette-open]` links) is in the
@@ -199,6 +207,18 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   pure functions in `src/lib/palette/` (facets, ranking, groups, recents); the results page
   (`src/scripts/search.ts`) shows the current search as chips and the palette only ever
   navigates to `/search/?…`.
+- **Photo page behaviour** is split into small modules under `src/scripts/photo/` (context,
+  zoom controller, gestures: pan, pinch, tap, swipe, image warming) on top of
+  `src/scripts/photo-page.ts` (Back with its trail, copy link, keys); the maths and rules are pure
+  functions in `src/lib/photo/` (`context`, `zoom`, `swipe`, `trail`, `strip`) with unit tests.
+  The thumbnail morph is one inline script (`src/lib/view-transition-script.ts`); the grid scale
+  gestures are `src/scripts/grid-gestures.ts` with `src/lib/timeline/scale-gesture.ts`.
+- **Theme** has three settings (`src/lib/theme.ts`): System (no cookie, follows
+  `prefers-color-scheme` live), Light and Dark (the `color-scheme` cookie shared with paulbu.com).
+  The boot script sets `data-color-scheme` (the look) and `data-theme-setting` before first paint.
+- **End-to-end tests:** Playwright Test in `e2e/`, `pnpm test:e2e`. The config starts
+  `pnpm preview:local` on port 4400 as its web server and runs a desktop Chromium project and a
+  375 px touch project; unit tests stay in Vitest.
 - **Map: Leaflet 1.9.4** (npm, bundled locally, imported only by the map page's script;
   the 2.0 line is still alpha/beta). Tiles are the standard OpenStreetMap raster tiles
   (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, URL and attribution in
@@ -207,7 +227,7 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   it happens only on `/map/`, carries no cookies or scripts, the site works without it
   (photos, albums and search never depend on it), and openstreetmap.org is reachable from
   Russia. If OSM's tile usage policy becomes a problem, swap the URL for a paid or
-  self-hosted tile source. Clustering is our own grid clustering (`src/lib/map/cluster.ts`).
+  self-hosted tile source. Clustering is our own grid clustering with a merge of clusters closer than 16 px (`src/lib/map/cluster.ts`).
 - **Localization (planned, not implemented):** the default locale has no URL prefix; other
   locales live under `/<lang>/…`. Album/story front matter will carry per-locale variants of
   text fields. Do not hard-code UI strings in components — keep them in one dictionary file.

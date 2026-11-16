@@ -14,9 +14,12 @@ comes from `src/i18n/en.ts`.
   `data-color-scheme`, `data-grid-scale` (`small` | `medium` | `large`),
   `data-date-grouping` (`on` | `off`), `data-info-panel` (`open` | `closed`).
   An inline head script restores them before first paint (no flash); controls only flip the
-  attribute and persist it. Theme is persisted in the `color-scheme` cookie (shared with
-  paulbu.com), the rest in `localStorage` (`pc:grid-scale`, `pc:date-grouping`,
-  `pc:info-panel`). Defaults: system theme, `medium`, grouping `on`, info panel `closed`.
+  attribute and persist it. Theme has three
+  settings (see "Theme" below); `data-color-scheme` holds the resulting look and
+  `data-theme-setting` the setting. Light and Dark are persisted in the `color-scheme` cookie
+  (shared with paulbu.com), System is the absence of that cookie; the rest is in `localStorage`
+  (`pc:grid-scale`, `pc:date-grouping`, `pc:info-panel`). Defaults: System theme, `medium`,
+  grouping `on`, info panel `closed`.
 - Works without JavaScript for reading: pages are static HTML with real links.
 - Accessibility: WCAG A at least — landmarks, visible focus (2 px accent outline),
   keyboard access to every control, `alt` on every image, hit targets ≥ 44 px on touch.
@@ -45,7 +48,12 @@ hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (sm
   square: empty = Large, split in two = Medium, mosaic = Small); the selected one is filled
   gold. Shown only on pages that have a grid.
 - **Date grouping** — toggle button; shown on the timeline only (no other grid has month headings).
-- **Theme** — toggle between light and dark (sun / moon icon and the word "Light" / "Dark").
+- **Theme** — one button that cycles **System → Light → Dark → System**. It shows an icon
+  (monitor, sun, moon) and the word of the current setting. The accessible name starts with that
+  word and says what a press does ("System theme. Switch to light"), so the visible text is part
+  of the name. **System** removes the cookie and follows `prefers-color-scheme` live, also while
+  the page is open; Light and Dark store the cookie (6 hours, as on paulbu.com). The palette's
+  Settings group has a row for each of the three, the current one marked.
 
 ## Timeline (`/`)
 
@@ -74,6 +82,17 @@ hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (sm
   per-year JSON files (`/data/timeline/<year>.json`, compact tuples) fetched as the visitor
   approaches the end, and are appended with the same markup function the build uses.
   Month sections use `content-visibility: auto`.
+- **Grid scale by gesture** (every page with the justified grid: timeline, album, results).
+  Ctrl/Cmd + mouse wheel (a trackpad pinch arrives as ctrl + wheel) and a two-finger pinch on
+  touch step between the three stops (small, medium, large). A gesture is one step however long
+  it lasts: wheel distance accumulates to a threshold (60 px) and the gesture is spent until the
+  wheel has been quiet for 250 ms; a pinch steps when the finger distance changes by a factor of
+  1.3. The browser's page zoom is prevented only for these gestures over the grid (`touch-action:
+  pan-x pan-y` on the grid; scrolling is untouched). The photo under the pointer (or in the
+  middle of the screen, for keys) keeps its place: its viewport offset is restored by scrolling,
+  once at once and again a frame later. Everything goes through the preferences module, so the
+  segmented control and `localStorage` follow. The keys `1`, `2`, `3` choose small, medium, large
+  when focus is not in an editable field and the palette is closed.
 
 ## Photo page (`/photo/<id>/`)
 
@@ -82,7 +101,7 @@ No navigation rail: the photo gets the whole viewport (`100dvh`).
 Desktop / tablet:
 
 ```
-[← Back]                                   [copy link] [info]
+[← Back] [search]  Old Port · 12 / 56      [zoom] [copy link] [info]
 [‹]                 photo (contain)                  [›]  │ info panel
                     filmstrip                            │ 340 px, when open
 ```
@@ -90,13 +109,54 @@ Desktop / tablet:
 - **Photo**: fitted inside the free area, never upscaled beyond its pixels; `srcset`
   800 / 1600 / 2560 (4096 is for zoom only), high fetch priority, blurred ThumbHash
   placeholder behind it.
-- **Previous / next** follow timeline order (previous = newer, next = older): real links,
-  icon buttons at the left and right edges; ← / → keys. `Esc` goes back, `i` toggles info.
-- **Back** links to `/`; when the visitor came from the timeline it goes back in history so
-  the scroll position is kept.
+- **Previous / next** are real links at the left and right edges, ← / → keys. `Esc` leaves the
+  zoom, then goes back; `i` toggles info. Which photos they lead to depends on the context.
+- **Context.** The URL stays canonical (`/photo/<id>/`, the `<link rel="canonical">` never has a
+  parameter) and carries where the photo was opened from in `?in=`: `album:<id>`, `story:<id>`,
+  `search:<encoded search query string>`; no parameter means the timeline. Links from album
+  pages, story pages, search results and the palette's photo rows carry it. The page is static
+  and renders the timeline neighbours; with `?in=` an inline script sets `data-context-pending`
+  on `<html>` before first paint, which hides previous, next and the filmstrip (their space is
+  kept), and `src/scripts/photo/context.ts` fetches the ordered photos (album: `/data/context/
+  album/<id>.json`, oldest first as on the album page; story: `/data/context/story/<id>.json`,
+  order of appearance, each photo once; search: `/data/search.json` filtered by the stored
+  query) and rewrites previous / next, the filmstrip, Back, the position label and the warmed
+  images, keeping `?in=` on every link. If the photo is not part of the context, the fetch fails
+  or 2 s pass, the timeline neighbours are shown again, silently. While the context is pending
+  the arrow keys do nothing.
+- **Back** says "Back" and leads to the album, the story, the results page with its query
+  restored, or the timeline (the accessible name says which: "Back to album Old Port"). Next to it
+  a muted label shows the context and the place in it, "Old Port · 12 / 56" ("Search results ·
+  3 / 40"); nothing for the timeline. Back goes through history, so the list's scroll position
+  is kept, when the visitor came from that very page, however many photos they stepped through
+  since (a trail of photo pages is kept in the history state and `sessionStorage`: Back goes back
+  by the length of the trail); otherwise it is an ordinary link.
 - **Copy link** copies the canonical URL and confirms in a live region.
-- **Filmstrip**: the current photo with three neighbours on each side (two on mobile),
-  56 px high, current one outlined in the accent colour.
+- **Filmstrip**: the current photo with three neighbours on each side (two on mobile) in the
+  context's order, 56 px high, current one outlined in the accent colour.
+- **Zoom.** A click or tap on the photo, `z` and the zoom button toggle between fit and 100% of
+  the largest variant (4096 px; on a screen with a device pixel ratio of 2 that is half as large
+  in CSS pixels, so the scale is `variant pixels / device pixel ratio / fitted width` and never
+  more). The zoom starts at the pointer. `+`, `-` zoom in steps of 1.5, `0` resets, the mouse wheel
+  and a trackpad pinch (ctrl + wheel) zoom around the pointer, a two-finger pinch does so on
+  touch (the midpoint pans), a double-tap on touch toggles once (a second tap within 350 ms of a
+  toggle is part of the same double-tap). Dragging with the mouse or one finger pans; the photo
+  cannot leave the stage; the arrow keys pan while zoomed and move to the neighbour when not.
+  `Esc` leaves the zoom first. Mouse cursor: zoom-in, grab, grabbing. When the zoom starts the
+  4096 AVIF is loaded as a `<picture>` (the JPEG where AVIF is unsupported) and laid over the
+  current image once decoded, which stays visible meanwhile; the maximum scale follows what was
+  actually loaded. It is a CSS transform on the photo box (`translate` and `scale` about its
+  centre), driven by pointer events, with a 220 ms ease that reduced motion removes. While
+  zoomed `touch-action` is `none` on the photo, otherwise `pan-y`, so the page still scrolls
+  vertically; previous / next (tablet and up) and the filmstrip are hidden; the info panel works
+  (opening it changes the stage size and resets the zoom). The pure maths (clamp, anchored
+  scaling, pan bounds, pinch) is in `src/lib/photo/zoom.ts`. The zoom button is not shown on
+  mobile, where gestures do it.
+- **Swipe** (touch, not zoomed): a horizontal swipe on the photo moves it with the finger
+  (resisting where there is no photo in that direction) and releases to the next or previous photo of the context
+  when it covers a quarter of the width or is a flick (0.5 px/ms, at least 40 px); otherwise it
+  springs back. Vertical movement is left to the browser, so the page scrolls (info open on
+  mobile).
 - **Info panel** — a typographic column, no boxes. Small uppercase muted labels, values in
   body type, tabular numerals. Order: title (falls back to the formatted date), description,
   date and time, file name, album, tags, location (place names, coordinates, link to
@@ -106,6 +166,20 @@ Desktop / tablet:
   vertically centred; with info open the photo sits at the top and the info flows below it
   as a normal scrolling page.
 - Head: title, description, canonical, `og:image` = the JPEG variant (absolute URL).
+- **Thumbnail transition.** Navigating between a grid page (timeline, album, story, results)
+  and the photo page morphs the thumbnail into the photo's main image and back, with the
+  cross-document view transitions that are enabled globally. An inline script in the head
+  (deferred scripts would miss `pagereveal`) listens to `pageswap` on the old page and
+  `pagereveal` on the new one and gives `view-transition-name: photo-hero` to exactly one element
+  at navigation time: the thumbnail of the opened photo (only when it is on screen) or the main
+  image; the name is removed when the transition ends or when the page comes back from the
+  back/forward cache. Between photos nothing morphs. Without the events or with reduced motion
+  the script does nothing. Chromium skips a cross-document transition when the new page is
+  revealed before it can start (typically while the document is hidden) and then logs "Uncaught
+  (in promise) InvalidStateError: Transition was aborted because of invalid state. Page already
+  revealed"; the promise is internal to the browser (it is not the event's `viewTransition`, which
+  is null then), so the script only cancels that one `unhandledrejection` to keep the console
+  clean. It was reproduced with the document hidden and not in a visible tab.
 
 ## Album list (`/albums/`) and story list (`/stories/`)
 
@@ -120,7 +194,7 @@ whole card links to the page. Without entries the page shows one sentence. No gr
 
 Heading `Title / Place / date` (Dosis, bold, 1.5 rem), the subtitle, the description (max
 900 px, body type), then the photos oldest first in the timeline's justified grid (same markup,
-styles and scale controls, no month headings). Photos link to `/photo/<id>/`. Head: title,
+styles and scale controls, no month headings). Photos link to `/photo/<id>/?in=album:<id>`. Head: title,
 description (subtitle, else the start of the text, else a photo count), `og:image` = cover JPEG.
 
 ## Story (`/story/<id>/`)
@@ -136,7 +210,7 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
   short accent underline.
 - **Mobile**: every row stacks, photos full width, then the text.
 - Photos use the 400-2560 px variants with `sizes` derived from their width share and link to
-  `/photo/<id>/`. The photo page's "Album"/"Story" row links back by title.
+  `/photo/<id>/?in=story:<id>`. The photo page's "Album"/"Story" row links back by title.
 
 ## Search: command palette and results (`/search/`)
 
@@ -149,12 +223,13 @@ screens) or by choosing a row. Focus goes to the input and returns to the previo
 the page behind is inert and does not scroll; the photo page's own keys (arrows, Esc, `i`) do
 not act while it is open.
 
-Layout: desktop, a centred panel (max 640 px, 12 vh from the top, at most 640 px or 80 vh tall), small radius, dimmed and blurred backdrop; mobile, a full-width sheet from
+Layout: desktop, a centred panel (max 640 px, centred in the window within 2 px at 1280, 1440 and 1920 px: equal insets and automatic margins, plus half of the scroll-lock gutter where scrollbars take space, 12 vh from the top, at most 640 px or 80 vh tall), small radius, dimmed and blurred backdrop; mobile, a full-width sheet from
 the top that follows the visual viewport (so the on-screen keyboard does not cover the
 list), rows at least 44 px. A large borderless input with an "ESC" chip (hidden on touch,
 where a close button takes its place); below it a scrolling list of groups, each with a small
 uppercase muted heading and icon, rows in uppercase Dosis with a muted count ("× 12") at the
 right, the active row with a soft grey fill and an accent marker on its left edge. Photo rows
+(which open the photo in the context of that search, so previous and next stay among the matches)
 have a 40 px thumbnail, the title (or date) and the date. Reduced motion removes the fade.
 
 Groups, in order (empty groups are omitted): **Photos** (only while typing: up to 8 matches
@@ -163,7 +238,7 @@ then "See all N photos for “…”"); **Pages** (Timeline, Albums, Stories, Ma
 **Recents** (the last 5 choices that led to the results page, kept in `localStorage` under
 `pc:search-recents`, with a Clear row); **Dates** (years, plus month rows when a typed word
 starts a month name); **Albums**; **Stories**; **Places** (countries, then cities); **Tags**;
-**Cameras**; **Lenses**; **Settings** (theme, grid scale small/medium/large, date grouping),
+**Cameras**; **Lenses**; **Settings** (theme System/Light/Dark, grid scale small/medium/large, date grouping; seven rows, never folded behind "Show all", the current ones marked),
 which run in place through the preferences module and leave the palette open. Long groups show
 six rows and a "Show all N …" row that expands them in place. Typing filters every group (case-
 and diacritics-insensitive, every word must match, prefix matches above substring matches);
@@ -201,11 +276,18 @@ count badge (re-clustered on every zoom). A photo marker opens `/photo/<id>/`; a
 its bounds, or, when its photos share coordinates or the map is at maximum zoom, opens a popup of
 up to 12 thumbnails. The map and the markers are keyboard focusable (markers carry an
 `aria-label`). `/map/?photo=<id>` centres on that photo at zoom 17 and outlines its marker (it is
-never folded into a cluster). The photo page's location row has "Show on map" next to the
+never folded into a cluster). Clusters whose centres are less than 16 px apart are merged
+(a grid cell border can split photos that sit right next to each other), so markers never stack:
+at maximum zoom such photos open as the popup list. The photo page's location row has "Show on map" next to the
 OpenStreetMap link. Without coordinates the page says so; without JavaScript it asks for
 JavaScript. Controls and the popup follow the theme tokens; tiles are not filtered in dark mode.
 
-## Later in this stage (2b)
+## End-to-end tests
 
-Zoom (click / `z`, wheel, pinch, drag; loads the 4096 variant), swipe between photos on
-touch, continuous grid scaling with Ctrl + wheel and pinch, end-to-end tests.
+`e2e/` holds Playwright Test specs (Chromium desktop at 1440 x 900 and a 375 x 812 touch project,
+`mobile-chrome`) that run against the production build served by `pnpm preview:local` on port 4400
+(`playwright.config.ts` starts it; `--ignore-lock` keeps it in the foreground). One focused spec per
+flow: timeline loading, grid scale and theme persistence, photo navigation with Back restoring
+scroll, album and story context, search palette and results, zoom, map, swipe, no horizontal
+overflow and no console errors on every page type. The map's OpenStreetMap tiles are stubbed. No
+screenshots or baselines are kept.
