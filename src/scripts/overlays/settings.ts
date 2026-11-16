@@ -65,6 +65,6 @@ document.addEventListener("click", (event) => {
   if (!event.target.closest("[data-settings-shortcuts]")) return;
   closeSettings();
   requestAnimationFrame(() => {
-    void import("./shortcuts").then((shortcuts) => shortcuts.openShortcuts());
+    void import("@/scripts/overlays/shortcuts").then((shortcuts) => shortcuts.openShortcuts());
   });
 });

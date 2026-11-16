@@ -9,10 +9,10 @@ import { modalOpen } from "@/scripts/modal-state";
 const SETTINGS_KEY = shortcutKey("settings");
 const OPEN_ATTRIBUTE = "data-settings-open";
 
-let loading: Promise<typeof import("./settings")> | undefined;
+let loading: Promise<typeof import("./overlays/settings")> | undefined;
 
-function load(): Promise<typeof import("./settings")> {
-  loading ??= import("./settings").catch((error: unknown) => {
+function load(): Promise<typeof import("./overlays/settings")> {
+  loading ??= import("./overlays/settings").catch((error: unknown) => {
     loading = undefined;
     throw error;
   });

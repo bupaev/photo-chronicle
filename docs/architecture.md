@@ -202,14 +202,14 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 - **Command palette** (`src/components/command-palette`, in the base layout, so on every
   page including the photo page): a `ui-dialog` around a `ui-command`. Only a tiny trigger
   (`src/scripts/palette-trigger.ts`: Cmd/Ctrl+K, `/`, `[data-palette-trigger]` links) is in the
-  initial load; the dialog, command and `src/scripts/palette.ts` are imported on first use
+  initial load; the dialog, command and `src/scripts/overlays/palette.ts` are imported on first use
   and the two data files are fetched on first open. What the list contains is decided by
   pure functions in `src/lib/palette/` (facets, ranking, groups, recents); the results page
   (`src/scripts/search.ts`) shows the current search as chips and the palette only ever
   navigates to `/search/?…`.
 - **Settings panel** (`src/components/settings`, in the base layout): one content component in two
   containers, a `ui-dialog` (from 769 px) and a `ui-drawer` (below), loaded on first use by
-  `src/scripts/settings.ts`; `src/scripts/settings-trigger.ts` (the `s` key and the
+  `src/scripts/overlays/settings.ts`; `src/scripts/settings-trigger.ts` (the `s` key and the
   `[data-settings-trigger]` buttons) is all that is in the initial load. Controls are bound by
   `src/scripts/preferences.ts` (`data-pref` segmented controls, `data-pref-range` slider,
   `data-pref-switch` switch); the segmented controls are upgraded only when the panel opens, so

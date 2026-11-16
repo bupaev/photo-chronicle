@@ -191,7 +191,7 @@ function run(commandToRun: PaletteCommand, id: string): void {
       // The panel is a dialog of its own: the palette closes and the panel opens in its place.
       setOpen(false);
       requestAnimationFrame(() => {
-        void import("./settings").then((panel) => panel.openSettings());
+        void import("@/scripts/overlays/settings").then((panel) => panel.openSettings());
       });
       return;
     case "shortcuts":
@@ -199,7 +199,7 @@ function run(commandToRun: PaletteCommand, id: string): void {
       // shortcuts dialog opens in its place.
       setOpen(false);
       requestAnimationFrame(() => {
-        void import("./shortcuts").then((dialog) => dialog.openShortcuts());
+        void import("@/scripts/overlays/shortcuts").then((dialog) => dialog.openShortcuts());
       });
       return;
   }

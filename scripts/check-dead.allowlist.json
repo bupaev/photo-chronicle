@@ -16,17 +16,17 @@
       "reason": "Astro route exports."
     },
     {
-      "file": "src/scripts/palette.ts",
+      "file": "src/scripts/overlays/palette.ts",
       "names": ["openPalette", "togglePalette"],
       "reason": "Loaded with a dynamic import() by palette-trigger.ts, whose members are not tracked."
     },
     {
-      "file": "src/scripts/settings.ts",
+      "file": "src/scripts/overlays/settings.ts",
       "names": ["toggleSettings", "openSettings"],
       "reason": "Loaded with a dynamic import() by settings-trigger.ts."
     },
     {
-      "file": "src/scripts/shortcuts.ts",
+      "file": "src/scripts/overlays/shortcuts.ts",
       "names": ["openShortcuts", "toggleShortcuts"],
       "reason": "Loaded with a dynamic import() by shortcuts-trigger.ts."
     }

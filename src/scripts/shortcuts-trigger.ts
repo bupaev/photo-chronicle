@@ -9,10 +9,10 @@ import { modalOpen } from "@/scripts/modal-state";
 const HELP_KEY = shortcutKey("help");
 const OPEN_ATTRIBUTE = "data-shortcuts-open";
 
-let loading: Promise<typeof import("./shortcuts")> | undefined;
+let loading: Promise<typeof import("./overlays/shortcuts")> | undefined;
 
-function load(): Promise<typeof import("./shortcuts")> {
-  loading ??= import("./shortcuts").catch((error: unknown) => {
+function load(): Promise<typeof import("./overlays/shortcuts")> {
+  loading ??= import("./overlays/shortcuts").catch((error: unknown) => {
     loading = undefined;
     throw error;
   });

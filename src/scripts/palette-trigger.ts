@@ -10,10 +10,10 @@ import { modalOpen } from "@/scripts/modal-state";
 const TOGGLE_KEY = shortcutKey("search", 0, 1);
 const OPEN_KEY = shortcutKey("search", 1, 0);
 
-let loading: Promise<typeof import("./palette")> | undefined;
+let loading: Promise<typeof import("./overlays/palette")> | undefined;
 
-function load(): Promise<typeof import("./palette")> {
-  loading ??= import("./palette").catch((error: unknown) => {
+function load(): Promise<typeof import("./overlays/palette")> {
+  loading ??= import("./overlays/palette").catch((error: unknown) => {
     loading = undefined;
     throw error;
   });
