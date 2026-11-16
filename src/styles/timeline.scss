@@ -185,3 +185,26 @@
 .tl-sentinel {
   height: 1px;
 }
+
+// A deep link (`/?at=<id>`, from a story caption) outlines its photo for two seconds, inside the
+// item so that the month's paint clip never cuts it. The outline fades out for those who accept
+// motion; with reduced motion it just stays until the class is removed.
+.tl-item.is-found {
+  outline: 4px solid var(--color-accent);
+  outline-offset: -4px;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: tl-found 2s ease-out;
+  }
+}
+
+@keyframes tl-found {
+  0%,
+  70% {
+    outline-color: var(--color-accent);
+  }
+
+  100% {
+    outline-color: transparent;
+  }
+}

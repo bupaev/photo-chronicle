@@ -27,10 +27,19 @@ export function listHref(kind: CollectionKind): string {
 
 /** `12:04 / 43.6470° N, 51.1540° E` from a photo; parts the photo does not have are omitted. */
 export function blockCaption(photo: Pick<Photo, "takenAt" | "gps">): string {
-  const time = photo.takenAt.slice(11, 16);
-  return [time, photo.gps ? formatCoordinates(photo.gps) : ""]
-    .filter((part) => part !== "")
-    .join(" / ");
+  const { time, coordinates } = blockCaptionParts(photo);
+  return [time, coordinates].filter((part) => part !== "").join(" / ");
+}
+
+/** The two parts of the caption, each an empty string when the photo has none. */
+export function blockCaptionParts(photo: Pick<Photo, "takenAt" | "gps">): {
+  time: string;
+  coordinates: string;
+} {
+  return {
+    time: photo.takenAt.slice(11, 16),
+    coordinates: photo.gps ? formatCoordinates(photo.gps) : "",
+  };
 }
 
 const ENTITIES: Record<string, string> = {

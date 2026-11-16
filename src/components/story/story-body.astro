@@ -1,6 +1,10 @@
 ---
 import { largeImage } from "@/lib/collection/cover";
-import { blockCaption, storyPhotoSizes } from "@/lib/collection/format";
+import { blockCaptionParts, storyPhotoSizes } from "@/lib/collection/format";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { mapHref } from "@/lib/map/config";
+import { timelineAtHref } from "@/lib/timeline/locate";
 import type { Photo, StoryBlock } from "@/lib/schema";
 import { contextQuery } from "@/lib/photo/context";
 import { photoHref } from "@/lib/timeline/markup";
@@ -15,14 +19,14 @@ type Props = {
 const { storyId, blocks, photoById } = Astro.props;
 const photoContext = contextQuery({ kind: "story", id: storyId });
 
-/** The caption above a block's text comes from the first photo of the block. */
-function captionOf(block: StoryBlock & { kind: "layout" }): string {
+/** The caption above a block's text comes from the first photo of the block; the links lead there. */
+function captionOf(block: StoryBlock & { kind: "layout" }) {
   for (const cell of block.rows.flatMap((row) => row.cells)) {
     if (cell.kind !== "photo") continue;
     const photo = photoById.get(cell.photoId);
-    if (photo) return blockCaption(photo);
+    if (photo) return { id: photo.id, ...blockCaptionParts(photo) };
   }
-  return "";
+  return undefined;
 }
 ---
 
@@ -38,7 +42,31 @@ function captionOf(block: StoryBlock & { kind: "layout" }): string {
               const caption = captionOf(block);
               return (
                 <div class="cell text" style={`--w:${cell.widthPercent}`}>
-                  {caption !== "" && <p class="caption">{caption}</p>}
+                  {caption && (caption.time !== "" || caption.coordinates !== "") && (
+                    <p class="caption">
+                      {caption.time !== "" && (
+                        <a
+                          class="caption-link"
+                          href={timelineAtHref(caption.id)}
+                          aria-label={fill(en.story.showInTimeline, { time: caption.time })}
+                        >
+                          {caption.time}
+                        </a>
+                      )}
+                      {caption.time !== "" && caption.coordinates !== "" && " / "}
+                      {caption.coordinates !== "" && (
+                        <a
+                          class="caption-link"
+                          href={mapHref(caption.id)}
+                          aria-label={fill(en.story.showOnMap, {
+                            coordinates: caption.coordinates,
+                          })}
+                        >
+                          {caption.coordinates}
+                        </a>
+                      )}
+                    </p>
+                  )}
                   <div class="content" set:html={cell.html} />
                 </div>
               );
@@ -140,6 +168,18 @@ function captionOf(block: StoryBlock & { kind: "layout" }): string {
     @include mixins.mobile {
       order: 1;
       padding-inline: 0;
+    }
+  }
+
+  // Quiet links: the caption's muted colour, underlined only on hover and keyboard focus.
+  .caption-link {
+    color: inherit;
+    text-decoration: none;
+    text-underline-offset: 3px;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
     }
   }
 

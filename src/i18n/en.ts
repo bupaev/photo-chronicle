@@ -267,6 +267,12 @@ export const en = {
       scroll: "Mouse wheel",
     },
   },
+  story: {
+    /** Caption links above a block's text; `{time}` is 16:22. */
+    showInTimeline: "Show in timeline: {time}",
+    /** `{coordinates}` is 52.5208° N, 13.4094° E. */
+    showOnMap: "Show on map: {coordinates}",
+  },
   photo: {
     /** `{title}` is the photo title or its formatted date. */
     pageTitle: "{title} — Photo Chronicle",

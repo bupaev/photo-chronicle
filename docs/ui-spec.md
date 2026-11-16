@@ -111,6 +111,17 @@ timeline, album and results grids all follow it.
   per-year JSON files (`/data/timeline/<year>.json`, compact tuples) fetched as the visitor
   approaches the end, and are appended with the same markup function the build uses.
   Month sections use `content-visibility: auto`.
+- **Deep link** (`/?at=<photoId>`). `src/scripts/timeline-loader.ts` loads year files, newest
+  first, until the photo is on the page (everything newer is rendered with it, the grid stays
+  continuous; with grouping off it works the same), scrolls it to the vertical middle of the window
+  instantly once the layout has settled (off-screen months are size estimates until rendered, so
+  it re-centres each frame until the photo stays put), and outlines it for 2 s with an accent
+  outline drawn inside the item (a fade-out; reduced motion: the same outline, static). The year
+  to stop at comes from the date the id starts with (`20260910-dsc00454` is 2026, `yearsToFetch`
+  in `src/lib/timeline/locate.ts`): a dated id from a year the site has no photos from is not
+  looked for, an id without a date searches every year. An unknown id is ignored silently. The
+  `at` parameter is removed with `history.replaceState` in every case, so a reload does not jump
+  again.
 - **Grid scale by gesture** (every page with the justified grid: timeline, album, results).
   Ctrl/Cmd + mouse wheel (a trackpad pinch arrives as ctrl + wheel) and a two-finger pinch on
   touch step between the three stops (small, medium, large). A gesture is one step however long
@@ -245,7 +256,11 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
   text column; cell widths are the percentages from the index, 16 px gap, row centred, text
   vertically centred beside the photos. Above the text a small caption `12:04 / 43.6470° N,
   51.1540° E` (time and coordinates of the block's first photo, missing parts omitted) with a
-  short accent underline.
+  short accent underline. The two parts are links, with the " / " between them plain text: the time
+  leads to that photo's place in the main timeline (`/?at=<photoId>`, see "Deep link" under
+  Timeline; accessible name "Show in timeline: 16:22"), the coordinates to the map centred on it
+  (`/map/?photo=<photoId>`; "Show on map: 52.5208° N, 13.4094° E"). They are quiet links: the
+  caption's muted colour, underlined on hover and keyboard focus only, the accent bar stays.
 - **Mobile**: every row stacks, photos full width, then the text.
 - Photos use the 400-2560 px variants with `sizes` derived from their width share and link to
   `/photo/<id>/?in=story:<id>`. The photo page's "Album"/"Story" row links back by title.

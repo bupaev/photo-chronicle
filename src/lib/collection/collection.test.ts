@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockCaption,
+  blockCaptionParts,
   cardSizes,
   collectionHref,
   formatHeading,
@@ -56,6 +57,16 @@ describe("blockCaption", () => {
       }),
     ).toBe("14:31 / 52.5208° N, 13.4094° E");
     expect(blockCaption({ takenAt: "2026-09-10T08:05:00" })).toBe("08:05");
+  });
+
+  it("gives the time and the coordinates apart", () => {
+    expect(
+      blockCaptionParts({
+        takenAt: "2026-09-10T14:31:53",
+        gps: { lat: 52.5208, lon: 13.4094 },
+      }),
+    ).toEqual({ time: "14:31", coordinates: "52.5208° N, 13.4094° E" });
+    expect(blockCaptionParts({ takenAt: "2026-09-10T08:05:00" }).coordinates).toBe("");
   });
 });
 

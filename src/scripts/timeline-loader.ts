@@ -1,5 +1,6 @@
 import { isGridScale, type GridScale } from "@/lib/preferences-config";
 import { parseGapIndex } from "@/lib/timeline/gap";
+import { AT_PARAMETER, yearsToFetch } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
 import { renderItem, renderMonth } from "@/lib/timeline/markup";
@@ -54,20 +55,27 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     { rootMargin: ROOT_MARGIN },
   );
 
+  /** Fetches the next year file into `pending`; false when the request failed. */
+  async function fetchNextYear(): Promise<boolean> {
+    const year = years[0];
+    if (year === undefined) return false;
+    try {
+      const response = await fetch(`/data/timeline/${year}.json`);
+      if (!response.ok) return false;
+      pending = decodeYear(await response.json()).filter(
+        (item) => !rendered.has(item.id),
+      );
+    } catch {
+      return false;
+    }
+    years.shift();
+    return true;
+  }
+
   /** Fetches years until something new turns up; false when a request failed. */
   async function fill(): Promise<boolean> {
     while (pending.length === 0 && years.length > 0) {
-      const year = years[0];
-      try {
-        const response = await fetch(`/data/timeline/${year}.json`);
-        if (!response.ok) return false;
-        pending = decodeYear(await response.json()).filter(
-          (item) => !rendered.has(item.id),
-        );
-      } catch {
-        return false;
-      }
-      years.shift();
+      if (!(await fetchNextYear())) return false;
     }
     return true;
   }
@@ -99,7 +107,91 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     observer.observe(end);
   }
 
-  watch();
+  /**
+   * Deep link (`/?at=<photoId>`): loads years until the photo is on the page. Everything before
+   * it in time order is rendered too (the grid has to stay continuous); false when the photo is
+   * not found, silently.
+   */
+  async function reveal(id: string): Promise<boolean> {
+    if (rendered.has(id)) return true;
+    const reachable = new Set(yearsToFetch(years, id));
+    if (reachable.size === 0 && !pending.some((item) => item.id === id)) return false;
+    for (;;) {
+      const index = pending.findIndex((item) => item.id === id);
+      if (index !== -1) {
+        const batch = pending.splice(0, index + 1);
+        for (const item of batch) rendered.add(item.id);
+        append(container, batch);
+        return true;
+      }
+      const batch = pending.splice(0);
+      for (const item of batch) rendered.add(item.id);
+      if (batch.length > 0) append(container, batch);
+      const next = years[0];
+      if (next === undefined || !reachable.has(next)) return false;
+      if (!(await fetchNextYear())) return false;
+    }
+  }
+
+  const at = takeAtParameter();
+  if (at === null) {
+    watch();
+    return;
+  }
+  loading = true;
+  void reveal(at)
+    .then((found) => (found ? showPhoto(container, at) : undefined))
+    .finally(() => {
+      loading = false;
+      watch();
+    });
+}
+
+/** Reads `?at=` and removes it from the URL, so that a reload does not jump again. */
+function takeAtParameter(): string | null {
+  const url = new URL(location.href);
+  const id = url.searchParams.get(AT_PARAMETER);
+  if (id === null) return null;
+  url.searchParams.delete(AT_PARAMETER);
+  history.replaceState(history.state, "", url);
+  return id === "" ? null : id;
+}
+
+const HIGHLIGHT_MS = 2000;
+const MAX_CENTRE_FRAMES = 30;
+
+/** Scrolls the photo to the vertical middle of the window, instantly, and outlines it for 2 s. */
+function showPhoto(container: HTMLElement, id: string): void {
+  const item = [...container.querySelectorAll<HTMLElement>(".tl-item")].find(
+    (candidate) => candidate.dataset["id"] === id,
+  );
+  if (!item) return;
+  const month = item.closest<HTMLElement>(".tl-month");
+  // A skipped (off-screen) month has no layout yet: render it for the jump.
+  if (month) month.style.contentVisibility = "visible";
+  // After layout. Off-screen months are estimated until they are rendered, so rendering the ones
+  // that come into view shifts the photo: re-centre every frame until it has stayed put.
+  let settled = 0;
+  let frames = 0;
+  const centre = (): void => {
+    const rect = item.getBoundingClientRect();
+    if (Math.abs(rect.top - (innerHeight - rect.height) / 2) < 1) settled += 1;
+    else {
+      settled = 0;
+      item.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+    frames += 1;
+    if (settled < 3 && frames < MAX_CENTRE_FRAMES) {
+      requestAnimationFrame(centre);
+      return;
+    }
+    if (month) month.style.removeProperty("content-visibility");
+  };
+  requestAnimationFrame(() => {
+    centre();
+    item.classList.add("is-found");
+    setTimeout(() => item.classList.remove("is-found"), HIGHLIGHT_MS);
+  });
 }
 
 if (root && sentinel && manifestElement) {
