@@ -11,6 +11,20 @@ export type TimelineTuple = [
   alt: string,
 ];
 
+/** The fields of a tuple in wire order. The search and map records start with this tuple. */
+export const TUPLE_FIELDS = [
+  "id",
+  "width",
+  "height",
+  "hash8",
+  "color",
+  "takenAt",
+  "alt",
+] as const satisfies readonly (keyof TimelineItem)[];
+
+/** Number of fields in a tuple; records that extend it begin their own fields at this index. */
+export const TUPLE_LENGTH = TUPLE_FIELDS.length;
+
 export function encodeTuple(item: TimelineItem): TimelineTuple {
   return [
     item.id,
@@ -28,7 +42,7 @@ const isPositiveInt = (value: unknown): value is number =>
 
 /** Validates one tuple fetched from the browser; returns null when it is malformed. */
 export function decodeTuple(value: unknown): TimelineItem | null {
-  if (!Array.isArray(value) || value.length !== 7) return null;
+  if (!Array.isArray(value) || value.length !== TUPLE_LENGTH) return null;
   const [id, width, height, hash8, color, takenAt, alt]: unknown[] = value;
   if (typeof id !== "string" || id === "") return null;
   if (!isPositiveInt(width) || !isPositiveInt(height)) return null;

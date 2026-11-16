@@ -2,7 +2,12 @@ import { cameraLabel, fileName } from "@/lib/photo/format";
 import type { Photo } from "@/lib/schema";
 import { photoToItem } from "@/lib/grid/from-photo";
 import type { TimelineItem } from "@/lib/grid/item";
-import { decodeTuple, encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
+import {
+  decodeTuple,
+  encodeTuple,
+  TUPLE_LENGTH,
+  type TimelineTuple,
+} from "@/lib/grid/tuples";
 import { normalizeText, tagKey } from "./normalize";
 
 /**
@@ -20,6 +25,20 @@ type SearchRecord = [
   camera: string,
   lens: string,
 ];
+
+/** The fields after the grid tuple, in wire order. */
+export const SEARCH_FIELDS = [
+  "text",
+  "tags",
+  "title",
+  "country",
+  "city",
+  "camera",
+  "lens",
+] as const satisfies readonly (keyof SearchEntry)[];
+
+/** Length of a search record: the grid tuple, then `SEARCH_FIELDS`. */
+export const SEARCH_RECORD_LENGTH = TUPLE_LENGTH + SEARCH_FIELDS.length;
 
 /**
  * What the browser filters: the item to render, its normalised text, its tag keys, and the
@@ -78,9 +97,9 @@ export function toSearchRecord(
 
 /** Validates one record fetched by the browser; null when it is malformed. */
 export function decodeRecord(value: unknown): SearchEntry | null {
-  if (!Array.isArray(value) || value.length !== 14) return null;
-  const item = decodeTuple(value.slice(0, 7));
-  const [text, tags, title, country, city, camera, lens]: unknown[] = value.slice(7);
+  if (!Array.isArray(value) || value.length !== SEARCH_RECORD_LENGTH) return null;
+  const item = decodeTuple(value.slice(0, TUPLE_LENGTH));
+  const [text, tags, title, country, city, camera, lens]: unknown[] = value.slice(TUPLE_LENGTH);
   if (!item || typeof text !== "string") return null;
   if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === "string")) return null;
   if (typeof title !== "string" || typeof country !== "string") return null;

@@ -10,7 +10,7 @@ import {
   stepScale,
 } from "./scale-gesture";
 import { sizesFor } from "./sizes";
-import { decodeTuple, decodeYear, encodeTuple } from "./tuples";
+import { decodeTuple, decodeYear, encodeTuple, TUPLE_FIELDS, TUPLE_LENGTH } from "./tuples";
 
 const landscape: TimelineItem = {
   id: "20260910-dsc00454",
@@ -83,6 +83,29 @@ describe("alt text", () => {
 });
 
 describe("tuples", () => {
+  it("keeps the wire order: new fields are only ever appended", () => {
+    expect([...TUPLE_FIELDS]).toEqual([
+      "id",
+      "width",
+      "height",
+      "hash8",
+      "color",
+      "takenAt",
+      "alt",
+    ]);
+    expect(TUPLE_LENGTH).toBe(7);
+    expect(encodeTuple(landscape)).toEqual([
+      "20260910-dsc00454",
+      4096,
+      2731,
+      "3f9a1c72",
+      "a1b2c3",
+      "2026-09-10T16:24",
+      "Friends laugh",
+    ]);
+    expect(decodeTuple([...encodeTuple(landscape), "extra"])).toBeNull();
+  });
+
   it("round-trips", () => {
     expect(decodeTuple(encodeTuple(landscape))).toEqual(landscape);
     expect(decodeTuple(JSON.parse(JSON.stringify(encodeTuple(portrait))))).toEqual(

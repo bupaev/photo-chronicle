@@ -1,10 +1,21 @@
 import type { Photo } from "@/lib/schema";
 import { photoToItem } from "@/lib/grid/from-photo";
 import type { TimelineItem } from "@/lib/grid/item";
-import { decodeTuple, encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
+import {
+  decodeTuple,
+  encodeTuple,
+  TUPLE_LENGTH,
+  type TimelineTuple,
+} from "@/lib/grid/tuples";
 
 /** One photo with coordinates as shipped in `/data/map.json`: the timeline tuple, then lat, lon. */
 export type MapRecord = [...TimelineTuple, lat: number, lon: number];
+
+/** Position of the coordinates, right after the grid tuple. */
+const LAT_INDEX = TUPLE_LENGTH;
+const LON_INDEX = TUPLE_LENGTH + 1;
+/** Length of a map record: the grid tuple, then latitude and longitude. */
+export const MAP_RECORD_LENGTH = TUPLE_LENGTH + 2;
 
 /** A decoded record; shaped to be clustered as is. */
 export type MapPoint = {
@@ -25,10 +36,10 @@ export function toMapRecord(photo: Photo): MapRecord | null {
 }
 
 export function decodeMapRecord(value: unknown): MapPoint | null {
-  if (!Array.isArray(value) || value.length !== 9) return null;
-  const item = decodeTuple(value.slice(0, 7));
-  const lat: unknown = value[7];
-  const lon: unknown = value[8];
+  if (!Array.isArray(value) || value.length !== MAP_RECORD_LENGTH) return null;
+  const item = decodeTuple(value.slice(0, TUPLE_LENGTH));
+  const lat: unknown = value[LAT_INDEX];
+  const lon: unknown = value[LON_INDEX];
   if (!item || typeof lat !== "number" || typeof lon !== "number") return null;
   if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return null;
   return { id: item.id, lat, lon, takenAt: item.takenAt, item };

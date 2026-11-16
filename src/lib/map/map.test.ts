@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Photo } from "@/lib/schema";
 import { clusterPoints, mergeNearby, project, type ClusterPoint } from "./cluster";
-import { decodeMapRecord, decodeMapRecords, toMapRecord } from "./records";
+import { decodeMapRecord, decodeMapRecords, MAP_RECORD_LENGTH, toMapRecord } from "./records";
 
 const point = (
   id: string,
@@ -127,6 +127,14 @@ describe("map records", () => {
 
   it("skips photos without coordinates", () => {
     expect(toMapRecord({ ...photo, gps: undefined })).toBeNull();
+  });
+
+  it("keeps the wire order: the grid tuple, then latitude and longitude", () => {
+    expect(MAP_RECORD_LENGTH).toBe(9);
+    const record = toMapRecord(photo);
+    expect(record).toHaveLength(9);
+    expect(record?.slice(0, 2)).toEqual(["p1", 4096]);
+    expect(record?.slice(7)).toEqual([52.520824, 13.409406]);
   });
 
   it("round-trips with rounded coordinates", () => {

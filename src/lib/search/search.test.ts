@@ -12,7 +12,14 @@ import {
   tagSearchHref,
   type SearchQuery,
 } from "./query";
-import { decodeRecord, decodeRecords, searchText, toSearchRecord } from "./records";
+import {
+  decodeRecord,
+  decodeRecords,
+  SEARCH_FIELDS,
+  SEARCH_RECORD_LENGTH,
+  searchText,
+  toSearchRecord,
+} from "./records";
 import { cameraLabel } from "@/lib/photo/format";
 
 const q = (partial: Partial<SearchQuery>): SearchQuery => ({
@@ -178,6 +185,38 @@ describe("search records", () => {
     expect(searchText(photo, "Rain in Lisbon")).toBe(
       "evening at the cafe friends laugh bar evening rain in lisbon berlin germany 20260910-dsc00454.jpg",
     );
+  });
+
+  it("keeps the wire order: the grid tuple, then the search fields", () => {
+    expect([...SEARCH_FIELDS]).toEqual([
+      "text",
+      "tags",
+      "title",
+      "country",
+      "city",
+      "camera",
+      "lens",
+    ]);
+    expect(SEARCH_RECORD_LENGTH).toBe(14);
+    const record = toSearchRecord(photo, "Rain in Lisbon");
+    expect(record.slice(0, 7)).toEqual([
+      "20260910-dsc00454",
+      4096,
+      2731,
+      "3f9a1c72",
+      expect.stringMatching(/^[0-9a-f]{6}$/),
+      "2026-09-10T16:24",
+      "Evening at the Café",
+    ]);
+    expect(record.slice(7)).toEqual([
+      searchText(photo, "Rain in Lisbon"),
+      ["Bar", "evening"],
+      "Evening at the Café",
+      "Germany",
+      "Berlin",
+      "ILCE-7CM2",
+      "FE 35mm F1.8",
+    ]);
   });
 
   it("round-trips through the compact record", () => {
