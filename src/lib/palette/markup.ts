@@ -44,9 +44,13 @@ function body(row: PaletteItem): string {
     row.count === null
       ? ""
       : `<span class="pal-count" aria-hidden="true">× ${row.count}</span>`;
+  const hint =
+    row.hint === ""
+      ? ""
+      : `<kbd class="pal-hint" aria-hidden="true">${escapeHtml(row.hint)}</kbd>`;
   return (
     `${lead(row)}<span class="pal-text"><span class="pal-label">${escapeHtml(row.label)}</span>` +
-    `${detail}</span>${count}`
+    `${detail}</span>${count}${hint}`
   );
 }
 

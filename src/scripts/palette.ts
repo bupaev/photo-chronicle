@@ -191,6 +191,14 @@ function run(commandToRun: PaletteCommand, id: string): void {
     case "date-grouping":
       setPreference("dateGrouping", commandToRun.value);
       break;
+    case "shortcuts":
+      // Not a setting: the palette closes (focus goes back to where it came from) and the
+      // shortcuts dialog opens in its place.
+      setOpen(false);
+      requestAnimationFrame(() => {
+        void import("./shortcuts").then((dialog) => dialog.openShortcuts());
+      });
+      return;
   }
   // The current-setting marker moves; the palette stays open so the change is visible.
   render(id);

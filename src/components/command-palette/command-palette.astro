@@ -371,6 +371,18 @@ import { en } from "@/i18n/en";
     color: color-mix(in srgb, var(--color-text) 55%, transparent);
   }
 
+  // The key that does the same as the row, as on the shortcuts dialog's key caps.
+  .palette :global(.pal-hint) {
+    flex: none;
+    padding: 1px 8px;
+    font-family: var(--font-accent);
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-semibold);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    border: 1px solid var(--shell-border);
+    border-radius: 4px;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .palette-content {
       transition:

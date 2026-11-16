@@ -17,6 +17,7 @@ import type { PaletteCollection, PaletteCollections } from "./collections";
 import { buildFacets, type FacetCount } from "./facets";
 import { rankItems } from "./rank";
 import type { Recent } from "./recents";
+import { shortcutKey } from "@/lib/shortcuts/registry";
 
 /** Rows a group shows before "Show all"; photos have their own limit. */
 export const GROUP_LIMIT = 6;
@@ -41,7 +42,8 @@ export type PaletteCommand =
   | { type: "clear-recents" }
   | { type: "theme"; theme: ThemeSetting }
   | { type: "grid-scale"; scale: GridScale }
-  | { type: "date-grouping"; value: "on" | "off" };
+  | { type: "date-grouping"; value: "on" | "off" }
+  | { type: "shortcuts" };
 
 export type PaletteItem = {
   /** Unique within the palette; the value of the command row. */
@@ -61,6 +63,8 @@ export type PaletteItem = {
   recent: Recent | null;
   /** The setting row that reflects the current state. */
   current: boolean;
+  /** The key that does the same, shown at the right as a key cap. */
+  hint: string;
 };
 
 export type PaletteGroup = {
@@ -103,6 +107,7 @@ function item(
     command: null,
     recent: null,
     current: false,
+    hint: "",
     ...partial,
   };
 }
@@ -238,6 +243,16 @@ function settingRows(settings: PaletteSettings): Row[] {
         command: { type: "date-grouping", value: groupingOn ? "off" : "on" },
       }),
       keywords: en.palette.settings.groupingKeywords,
+    },
+    {
+      item: item({
+        id: "setting:shortcuts",
+        label: en.palette.settings.shortcuts,
+        icon: "keyboard",
+        hint: shortcutKey("help"),
+        command: { type: "shortcuts" },
+      }),
+      keywords: en.palette.settings.shortcutsKeywords,
     },
   ];
 }
@@ -444,7 +459,7 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
       { id: "settings", label: names.settings, icon: "settings" },
       settingRows(input.settings),
       words,
-      // Seven short rows that belong together: never folded behind "Show all".
+      // Eight short rows that belong together: never folded behind "Show all".
       new Set([...expanded, "settings" as const]),
     ),
   ];

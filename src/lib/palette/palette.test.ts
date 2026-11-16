@@ -238,6 +238,16 @@ describe("palette items, typing", () => {
     expect(labels("settings", { query: "dark" })).toEqual(["Theme: Dark"]);
   });
 
+  it("offers the keyboard shortcuts as a command with the key as a hint", () => {
+    const rows = buildPalette(input()).find((group) => group.id === "settings")?.items;
+    expect(rows?.find((row) => row.id === "setting:shortcuts")).toMatchObject({
+      label: "Keyboard shortcuts",
+      hint: "?",
+      command: { type: "shortcuts" },
+    });
+    expect(labels("settings", { query: "hotkeys" })).toEqual(["Keyboard shortcuts"]);
+  });
+
   it("describes nothing found", () => {
     expect(buildPalette(input({ query: "qqqq" }))).toEqual([]);
     expect(paletteSummary([])).toBe("Nothing found");

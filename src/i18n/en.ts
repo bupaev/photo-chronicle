@@ -170,6 +170,8 @@ export const en = {
       themeKeywords: "theme appearance mode night day",
       gridKeywords: "grid size scale thumbnails",
       groupingKeywords: "group month headings",
+      shortcuts: "Keyboard shortcuts",
+      shortcutsKeywords: "keys help hotkeys keybindings",
     },
     /** Words that make a page row match. */
     pageKeywords: {
