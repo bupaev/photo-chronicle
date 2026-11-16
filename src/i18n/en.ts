@@ -7,10 +7,12 @@ export const en = {
     skipToContent: "Skip to content",
     rail: "Main",
     bottomBar: "Main",
+    railSearch: "Search",
     brand: "Photo Chronicle",
     timeline: "Timeline",
     albums: "Albums",
     stories: "Stories",
+    search: "Search",
     settings: "Settings",
   },
   controls: {
@@ -52,6 +54,26 @@ export const en = {
     empty: "There are no stories yet.",
     pageTitle: "{title} — Photo Chronicle",
     descriptionFallback: "A photo story from {date}",
+  },
+  search: {
+    title: "Search",
+    description: "Find photos by words and tags.",
+    inputLabel: "Search photos",
+    inputPlaceholder: "Title, place, album, file name",
+    tags: "Tags",
+    /** `{tag}` is the tag, `{count}` the number of photos that have it. */
+    tagLabel: "{tag}, {count} photos",
+    loading: "Loading photos",
+    failed: "Could not load the photos. Reload the page to try again.",
+    noScript: "Search needs JavaScript. Browse the timeline instead.",
+    empty: "No photos match. Try fewer words or tags.",
+    /** `{count}` is the number of matching photos. */
+    resultsOne: "1 photo found",
+    resultsMany: "{count} photos found",
+    /** `{shown}` photos displayed of `{count}` found. */
+    resultsPartial: "{count} photos found, showing {shown}",
+    showMore: "Show more",
+    results: "Results",
   },
   photo: {
     /** `{title}` is the photo title or its formatted date. */

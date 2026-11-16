@@ -3,7 +3,11 @@ import type { SearchQuery } from "./query";
 import type { SearchEntry } from "./records";
 
 /** Free-text words and tags both combine with AND; an empty query matches everything. */
-export function matches(entry: SearchEntry, words: readonly string[], tags: readonly string[]) {
+export function matches(
+  entry: SearchEntry,
+  words: readonly string[],
+  tags: readonly string[],
+) {
   if (!tags.every((tag) => entry.tags.includes(tag))) return false;
   return words.every((word) => entry.text.includes(word));
 }

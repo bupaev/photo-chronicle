@@ -2,7 +2,7 @@
 import Icon from "@/components/icon/icon.astro";
 import ViewControls from "@/components/view-controls/view-controls.astro";
 import { en } from "@/i18n/en";
-import { NAV_ITEMS, type NavSection } from "@/lib/nav";
+import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
 
 type Props = {
   current?: NavSection;
@@ -14,7 +14,16 @@ const { current, showGridControls = true, showDateGrouping = false } = Astro.pro
 ---
 
 <div class="rail">
-  <div class="rail-top"></div>
+  <nav class="rail-top" aria-label={en.nav.railSearch}>
+    <a
+      class="rail-link"
+      href={SEARCH_ITEM.href}
+      aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
+    >
+      <Icon name={SEARCH_ITEM.icon} />
+      <span class="rail-label">{SEARCH_ITEM.label}</span>
+    </a>
+  </nav>
   <nav class="rail-sections" aria-label={en.nav.rail}>
     <ul>
       {NAV_ITEMS.map((item) => (

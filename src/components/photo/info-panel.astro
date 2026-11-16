@@ -8,11 +8,11 @@ import {
   formatExposure,
   formatLocation,
   formatPixelSize,
-  formatTags,
   osmUrl,
   resolveTitle,
 } from "@/lib/photo/format";
 import type { PhotoCollection } from "@/lib/collection/format";
+import { tagSearchHref } from "@/lib/search/query";
 import type { Photo } from "@/lib/schema";
 
 type Props = {
@@ -60,7 +60,14 @@ const exposure = formatExposure(photo.exposure);
       {photo.tags.length > 0 && (
         <div class="fact">
           <dt>{labels.tags}</dt>
-          <dd>{formatTags(photo.tags)}</dd>
+          <dd class="tags">
+            {photo.tags.map((tag, index) => (
+              <>
+                {index > 0 && ", "}
+                <a href={tagSearchHref(tag)}>{tag}</a>
+              </>
+            ))}
+          </dd>
         </div>
       )}
       {hasLocation && (

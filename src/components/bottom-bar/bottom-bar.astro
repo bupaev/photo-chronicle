@@ -1,7 +1,7 @@
 ---
 import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
-import { NAV_ITEMS, type NavSection } from "@/lib/nav";
+import { BOTTOM_BAR_ITEMS, type NavSection } from "@/lib/nav";
 
 type Props = {
   current?: NavSection;
@@ -11,7 +11,7 @@ const { current } = Astro.props;
 ---
 
 <nav class="bottom-bar" aria-label={en.nav.bottomBar}>
-  {NAV_ITEMS.map((item) => (
+  {BOTTOM_BAR_ITEMS.map((item) => (
     <a
       class="item"
       href={item.href}

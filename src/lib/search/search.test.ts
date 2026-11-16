@@ -22,9 +22,19 @@ const photo: Photo = {
   sourceHash: "a".repeat(64),
   variants: {
     avif: [
-      { width: 400, height: 267, path: "2026/20260910-dsc00454.w400.3f9a1c72.avif", bytes: 1 },
+      {
+        width: 400,
+        height: 267,
+        path: "2026/20260910-dsc00454.w400.3f9a1c72.avif",
+        bytes: 1,
+      },
     ],
-    jpeg: { width: 2048, height: 1365, path: "2026/20260910-dsc00454.w2048.3f9a1c72.jpg", bytes: 1 },
+    jpeg: {
+      width: 2048,
+      height: 1365,
+      path: "2026/20260910-dsc00454.w2048.3f9a1c72.jpg",
+      bytes: 1,
+    },
   },
 };
 

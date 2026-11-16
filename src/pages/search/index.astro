@@ -1,0 +1,170 @@
+---
+import AppLayout from "@/layouts/app-layout.astro";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { getPhotos } from "@/lib/chronicle";
+import { countTags } from "@/lib/search/match";
+import "@/styles/timeline.scss";
+
+const tags = countTags((await getPhotos()).map((photo) => photo.tags));
+---
+
+<AppLayout
+  current="search"
+  title={`${en.search.title} — ${en.siteName}`}
+  description={en.search.description}
+>
+  <div class="tl-page">
+    <h1 class="visually-hidden">{en.search.title}</h1>
+    <noscript>
+      <p class="notice">{en.search.noScript}</p>
+    </noscript>
+    <div class="search" id="search-ui" hidden>
+      <form class="form" role="search" id="search-form">
+        <label class="visually-hidden" for="search-input">
+          {en.search.inputLabel}
+        </label>
+        <input
+          class="input"
+          id="search-input"
+          type="search"
+          name="q"
+          autocomplete="off"
+          placeholder={en.search.inputPlaceholder}
+        />
+      </form>
+      {tags.length > 0 && (
+        <div class="tags" role="group" aria-label={en.search.tags} id="search-tags">
+          {tags.map((tag) => (
+            <button
+              class="chip"
+              type="button"
+              aria-pressed="false"
+              data-tag={tag.key}
+              aria-label={fill(en.search.tagLabel, {
+                tag: tag.label,
+                count: String(tag.count),
+              })}
+            >
+              <span>{tag.label}</span>
+              <span class="count" aria-hidden="true">
+                {tag.count}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p class="status" id="search-status" role="status" aria-live="polite">
+        {en.search.loading}
+      </p>
+      <h2 class="visually-hidden">{en.search.results}</h2>
+      <div class="tl-root" id="search-results"></div>
+      <button class="more" type="button" id="search-more" hidden>
+        {en.search.showMore}
+      </button>
+    </div>
+  </div>
+</AppLayout>
+
+<script>
+  import "@/scripts/search";
+</script>
+
+<style lang="scss">
+  .notice {
+    margin: 0;
+    font-size: var(--text-body-large);
+  }
+
+  .search {
+    display: grid;
+    gap: 16px;
+  }
+
+  .search[hidden] {
+    display: none;
+  }
+
+  .input {
+    width: 100%;
+    max-width: 640px;
+    min-height: 48px;
+    padding: 8px 16px;
+    font: inherit;
+    font-size: var(--text-body-large);
+    color: var(--color-text);
+    appearance: none;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid var(--color-text);
+    border-radius: 0;
+
+    &::placeholder {
+      color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    }
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 14px;
+    font-family: var(--font-accent);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    background: none;
+    border: 1px solid var(--shell-border);
+    transform: skewX(-15deg);
+
+    > span {
+      transform: skewX(15deg);
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--ink-on-accent);
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+    }
+  }
+
+  .count {
+    font-size: 0.8rem;
+    opacity: 0.65;
+  }
+
+  .status {
+    min-height: 1.6em;
+    margin: 0;
+    font-size: var(--text-body-small);
+  }
+
+  .more {
+    justify-self: center;
+    min-height: 48px;
+    padding: 0 32px;
+    font-family: var(--font-accent);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--ink-on-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    background: var(--color-accent);
+    border: 0;
+  }
+
+  .more[hidden] {
+    display: none;
+  }
+</style>
