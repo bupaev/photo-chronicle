@@ -15,7 +15,7 @@ const { current } = Astro.props;
     <a
       class="item"
       href={item.href}
-      data-palette-trigger={item.id === "search" ? "" : undefined}
+      data-overlay-trigger={item.id === "search" ? "palette" : undefined}
       aria-current={current === item.id ? "page" : undefined}
     >
       <span class="item-icon">
@@ -24,7 +24,7 @@ const { current } = Astro.props;
       <span class="item-label">{item.label}</span>
     </a>
   ))}
-  <button class="item" type="button" aria-haspopup="dialog" data-settings-trigger>
+  <button class="item" type="button" data-overlay-trigger="settings">
     <span class="item-icon">
       <Icon name="settings" />
     </span>

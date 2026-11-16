@@ -37,6 +37,8 @@ export type Shortcut = {
   description: ActionKey;
   /** Alternatives; each is a combination of key tokens. */
   keys: readonly (readonly string[])[];
+  /** The overlay (`src/scripts/overlays/registry.ts`) this shortcut opens and closes. */
+  toggles?: string;
 };
 
 export type ShortcutGroup = {
@@ -66,9 +68,14 @@ export const shortcutGroups = [
     id: "global",
     pages: [],
     shortcuts: [
-      { id: "search", description: "openSearch", keys: [["mod", "k"], ["/"]] },
-      { id: "help", description: "showShortcuts", keys: [["?"]] },
-      { id: "settings", description: "showSettings", keys: [["s"]] },
+      {
+        id: "search",
+        description: "openSearch",
+        keys: [["mod", "k"], ["/"]],
+        toggles: "palette",
+      },
+      { id: "help", description: "showShortcuts", keys: [["?"]], toggles: "shortcuts" },
+      { id: "settings", description: "showSettings", keys: [["s"]], toggles: "settings" },
       { id: "rail", description: "toggleRail", keys: [["["]] },
       { id: "close", description: "closeDialog", keys: [["esc"]] },
     ],
@@ -156,4 +163,11 @@ export function shortcutKey(id: ShortcutId, alternative = 0, index = -1): string
     }
   }
   throw new Error(`Unknown shortcut ${id}`);
+}
+
+/** The shortcut that opens and closes an overlay, if it has one. */
+export function shortcutToggling(overlay: string): Shortcut | undefined {
+  return shortcutGroups
+    .flatMap((group): readonly Shortcut[] => group.shortcuts)
+    .find((shortcut) => shortcut.toggles === overlay);
 }

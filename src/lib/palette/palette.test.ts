@@ -261,7 +261,7 @@ describe("palette items, typing", () => {
     expect(rows?.find((row) => row.id === "setting:shortcuts")).toMatchObject({
       label: "Keyboard shortcuts",
       hint: "?",
-      command: { type: "shortcuts" },
+      command: { type: "overlay", id: "shortcuts" },
     });
     expect(labels("settings", { query: "hotkeys" })).toEqual(["Keyboard shortcuts"]);
   });
@@ -272,7 +272,7 @@ describe("palette items, typing", () => {
       id: "setting:open",
       label: "Settings",
       hint: "s",
-      command: { type: "settings" },
+      command: { type: "overlay", id: "settings" },
     });
   });
 

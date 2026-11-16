@@ -7,7 +7,7 @@ import {
   type Point,
   type View,
 } from "@/lib/photo/zoom";
-import { modalOpen } from "@/scripts/modal-state";
+import { activeOverlay } from "@/scripts/overlays/host";
 import type { ZoomController } from "@/scripts/photo/zoom";
 
 /**
@@ -102,7 +102,7 @@ export function setUpGestures(zoom: ZoomController): void {
 
   stage.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (modalOpen()) return;
+    if (activeOverlay() !== null) return;
     if (!(event.target instanceof Node) || !figure.contains(event.target)) return;
     const tracked: Tracked = {
       x: event.clientX,

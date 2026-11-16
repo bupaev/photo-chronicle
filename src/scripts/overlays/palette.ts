@@ -1,6 +1,8 @@
 import "@ui-sdk/web/dialog";
 import "@ui-sdk/web/command";
 import { en } from "@/i18n/en";
+import { bindDialog } from "./bind-dialog";
+import { activeOverlay, closeOverlay, replaceOverlay } from "./host";
 import { decodeCollections, type PaletteCollections } from "@/lib/palette/collections";
 import {
   buildPalette,
@@ -34,8 +36,6 @@ import {
 type Data = { entries: SearchEntry[]; collections: PaletteCollections };
 type LoadState = "loading" | "ready" | "failed";
 
-const OPEN_ATTRIBUTE = "data-palette-open";
-
 const dialog = document.querySelector<HTMLElement>("ui-dialog[data-palette]");
 const command = dialog?.querySelector<HTMLElement>("ui-command") ?? null;
 const input = dialog?.querySelector<HTMLInputElement>("ui-command-input input") ?? null;
@@ -44,6 +44,7 @@ const message = dialog?.querySelector<HTMLElement>("[data-palette-message]") ?? 
 const status = dialog?.querySelector<HTMLElement>("[data-palette-status]") ?? null;
 const body = dialog?.querySelector<HTMLElement>(".palette-body") ?? null;
 const content = dialog?.querySelector<HTMLElement>("ui-dialog-content") ?? null;
+const binding = dialog ? bindDialog(dialog, "palette") : null;
 
 let data: Data | undefined;
 let loadState: LoadState = "loading";
@@ -54,13 +55,7 @@ let expanded = new Set<PaletteGroupId>();
 let rows = new Map<string, PaletteItem>();
 
 function isOpen(): boolean {
-  return document.documentElement.hasAttribute(OPEN_ATTRIBUTE);
-}
-
-function setOpen(value: boolean): void {
-  if (!dialog) return;
-  if (!value) document.documentElement.removeAttribute(OPEN_ATTRIBUTE);
-  Reflect.set(dialog, "open", value);
+  return activeOverlay() === "palette";
 }
 
 function currentSettings(): PaletteSettings {
@@ -187,20 +182,10 @@ function run(commandToRun: PaletteCommand, id: string): void {
     case "rail":
       setPreference("rail", commandToRun.value);
       break;
-    case "settings":
-      // The panel is a dialog of its own: the palette closes and the panel opens in its place.
-      setOpen(false);
-      requestAnimationFrame(() => {
-        void import("@/scripts/overlays/settings").then((panel) => panel.openSettings());
-      });
-      return;
-    case "shortcuts":
-      // Not a setting: the palette closes (focus goes back to where it came from) and the
-      // shortcuts dialog opens in its place.
-      setOpen(false);
-      requestAnimationFrame(() => {
-        void import("@/scripts/overlays/shortcuts").then((dialog) => dialog.openShortcuts());
-      });
+    case "overlay":
+      // The settings panel and the shortcuts dialog are overlays of their own: the palette
+      // closes (focus goes back to where it came from) and the other opens in its place.
+      replaceOverlay(commandToRun.id);
       return;
   }
   // The current-setting marker moves; the palette stays open so the change is visible.
@@ -226,7 +211,7 @@ function onClick(event: MouseEvent): void {
   const id = anchor.closest("ui-command-item")?.getAttribute("value");
   remember((id !== undefined && id !== null ? rows.get(id)?.recent : null) ?? null);
   const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0;
-  if (!modified) setOpen(false);
+  if (!modified) closeOverlay();
 }
 
 /** Calls a method of the command's controller (`element.api`). */
@@ -289,7 +274,6 @@ function followViewport(): void {
 
 /** Starts every opening from a clean state: no query, nothing expanded, the page's own search. */
 function prepare(): void {
-  document.documentElement.setAttribute(OPEN_ATTRIBUTE, "");
   query = "";
   callApi("setQuery", "");
   if (input) input.value = "";
@@ -302,15 +286,7 @@ function prepare(): void {
   if (!data) void loadData();
 }
 
-/** Escape, the backdrop and choosing a row close the dialog; the page is live again. */
-function onOpenChange(event: Event): void {
-  if (!(event instanceof CustomEvent)) return;
-  if (event.detail?.value === false)
-    document.documentElement.removeAttribute(OPEN_ATTRIBUTE);
-}
-
 if (dialog && command && input && list) {
-  dialog.addEventListener("openchange", onOpenChange);
   command.addEventListener("action", onAction);
   list.addEventListener("click", onClick);
   message?.addEventListener("click", onClick);
@@ -326,15 +302,15 @@ if (dialog && command && input && list) {
   window.visualViewport?.addEventListener("scroll", followViewport);
 }
 
-export async function openPalette(): Promise<void> {
-  if (!dialog) return;
+export async function open(): Promise<boolean> {
+  if (!binding) return false;
   await customElements.whenDefined("ui-dialog");
   await customElements.whenDefined("ui-command");
   prepare();
-  setOpen(true);
+  binding.show();
+  return true;
 }
 
-export async function togglePalette(): Promise<void> {
-  if (isOpen()) setOpen(false);
-  else await openPalette();
+export function close(): void {
+  binding?.hide();
 }

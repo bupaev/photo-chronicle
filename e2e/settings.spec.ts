@@ -13,7 +13,7 @@ test("the rail button opens the settings, Esc closes them and focus returns", as
   page,
 }) => {
   await page.goto("/");
-  const opener = page.locator(".rail [data-settings-trigger]");
+  const opener = page.locator(".rail [data-overlay-trigger=settings]");
   await opener.click();
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByRole("heading", { level: 2 })).toHaveText("Settings");

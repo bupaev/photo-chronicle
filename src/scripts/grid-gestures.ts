@@ -7,7 +7,7 @@ import {
   stepScale,
   type WheelState,
 } from "@/lib/grid/scale-gesture";
-import { modalOpen } from "@/scripts/modal-state";
+import { activeOverlay } from "@/scripts/overlays/host";
 import { getPreference, setPreference } from "@/scripts/preferences";
 
 /**
@@ -77,7 +77,7 @@ function setUpWheel(): void {
       if (!(event.target instanceof Element) || !event.target.closest(GRID)) return;
       // Over the grid, page zoom is replaced by the grid scale.
       event.preventDefault();
-      if (modalOpen()) return;
+      if (activeOverlay() !== null) return;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
       const result = feedWheel(state, event.deltaY * unit, event.timeStamp);
       state = result.state;
@@ -118,7 +118,7 @@ function setUpPinch(): void {
     (event) => {
       if (!start || event.touches.length !== 2) return;
       if (event.cancelable) event.preventDefault();
-      if (spent || modalOpen()) return;
+      if (spent || activeOverlay() !== null) return;
       const now = measure(event);
       if (!now) return;
       const step = pinchStep(start.distance, now.distance);
@@ -138,7 +138,7 @@ function setUpPinch(): void {
 function setUpKeys(): void {
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.shiftKey || isEditable(event.target) || modalOpen()) return;
+    if (event.shiftKey || isEditable(event.target) || activeOverlay() !== null) return;
     const scale = scaleForKey(event.key);
     if (scale === null) return;
     event.preventDefault();

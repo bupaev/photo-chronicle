@@ -30,6 +30,41 @@ export function keyCap(token: string, apple: boolean): KeyCap {
   return { label: LABELS[token] ?? token, name: NAMES[token] ?? null };
 }
 
+/** `KeyboardEvent.key` names for `aria-keyshortcuts`; keys that are not one key have none. */
+const ARIA_KEYS: Partial<Record<NamedKey, string>> = {
+  esc: "Escape",
+  enter: "Enter",
+  left: "ArrowLeft",
+  right: "ArrowRight",
+  up: "ArrowUp",
+  down: "ArrowDown",
+  home: "Home",
+  end: "End",
+};
+
+function ariaToken(token: string, apple: boolean, modified: boolean): string | null {
+  if (!isNamed(token)) {
+    if (token === "+") return "Plus";
+    return modified ? token.toUpperCase() : token;
+  }
+  if (token === "mod") return apple ? "Meta" : "Control";
+  return ARIA_KEYS[token] ?? null;
+}
+
+/**
+ * The `aria-keyshortcuts` value of a shortcut: each alternative that is made of single keys,
+ * separated by spaces (`Meta+K /`). Alternatives like "any arrow" or "scroll" have no name.
+ */
+export function ariaKeyShortcuts(shortcut: Shortcut, apple: boolean): string {
+  return shortcut.keys
+    .flatMap((tokens) => {
+      const modified = tokens.length > 1;
+      const names = tokens.map((token) => ariaToken(token, apple, modified));
+      return names.every((name): name is string => name !== null) ? [names.join("+")] : [];
+    })
+    .join(" ");
+}
+
 function combination(tokens: readonly string[], apple: boolean): string {
   return tokens
     .map((token) => {

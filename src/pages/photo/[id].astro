@@ -94,7 +94,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
         <a
           class="icon-btn search"
           href="/search/"
-          data-palette-trigger
+          data-overlay-trigger="palette"
           aria-label={en.nav.search}
         >
           <Icon name="search" />
@@ -103,7 +103,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
         <button
           class="icon-btn settings"
           type="button"
-          data-settings-trigger
+          data-overlay-trigger="settings"
           title={en.photo.settings}
           aria-label={en.photo.settings}
         >
@@ -139,7 +139,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
         <button
           class="icon-btn shortcuts"
           type="button"
-          data-shortcuts-trigger
+          data-overlay-trigger="shortcuts"
           title={en.photo.shortcuts}
           aria-label={en.photo.shortcuts}
         >

@@ -4,7 +4,7 @@ test("the bottom bar opens the settings sheet with the same controls", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.locator(".bottom-bar [data-settings-trigger]").click();
+  await page.locator(".bottom-bar [data-overlay-trigger=settings]").click();
   const sheet = page.locator("ui-drawer[data-settings-drawer] ui-drawer-content");
   await expect(sheet).toBeVisible();
   // The sheet slides up from the bottom edge; wait until it has arrived.
@@ -37,7 +37,7 @@ test("phones keep the bottom bar: no rail, no sidebar row, [ does nothing", asyn
   await expect(page.locator(".rail")).toBeHidden();
   await page.keyboard.press("[");
   await expect(page.locator("html")).toHaveAttribute("data-rail", "full");
-  await page.locator(".bottom-bar [data-settings-trigger]").click();
+  await page.locator(".bottom-bar [data-overlay-trigger=settings]").click();
   const sheet = page.locator("ui-drawer[data-settings-drawer] ui-drawer-content");
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText("Sidebar")).toHaveCount(0);

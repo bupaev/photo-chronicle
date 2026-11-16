@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
-import { keyCap, renderShortcuts } from "./markup";
+import { ariaKeyShortcuts, keyCap, renderShortcuts } from "./markup";
 import {
   NAMED_KEYS,
   orderGroups,
   shortcutGroups,
   shortcutKey,
+  shortcutToggling,
   type PageKind,
   type Shortcut,
 } from "./registry";
@@ -112,5 +113,26 @@ describe("shortcut markup", () => {
     expect(html.indexOf(en.shortcuts.groups.photo)).toBeLessThan(
       html.indexOf(en.shortcuts.groups.global),
     );
+  });
+});
+
+describe("overlay shortcuts", () => {
+  it("finds the shortcut that toggles an overlay", () => {
+    expect(shortcutToggling("palette")?.id).toBe("search");
+    expect(shortcutToggling("settings")?.id).toBe("settings");
+    expect(shortcutToggling("shortcuts")?.id).toBe("help");
+    expect(shortcutToggling("none")).toBeUndefined();
+  });
+
+  it("names the keys for aria-keyshortcuts, by platform, skipping alternatives without a name", () => {
+    const search = shortcutToggling("palette");
+    const settings = shortcutToggling("settings");
+    expect(search && ariaKeyShortcuts(search, true)).toBe("Meta+K /");
+    expect(search && ariaKeyShortcuts(search, false)).toBe("Control+K /");
+    expect(settings && ariaKeyShortcuts(settings, true)).toBe("s");
+    const wheel = shortcutGroups
+      .flatMap((group) => [...group.shortcuts])
+      .find((shortcut) => shortcut.id === "grid-step");
+    expect(wheel && ariaKeyShortcuts(wheel, true)).toBe("");
   });
 });

@@ -17,7 +17,7 @@ const { current } = Astro.props;
       <a
         class="rail-link"
         href={SEARCH_ITEM.href}
-        data-palette-trigger
+        data-overlay-trigger="palette"
         aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
       >
         <Icon name={SEARCH_ITEM.icon} />
@@ -45,13 +45,13 @@ const { current } = Astro.props;
   </nav>
   <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
     <RailTip label={en.nav.settings}>
-      <button class="rail-link" type="button" data-settings-trigger>
+      <button class="rail-link" type="button" data-overlay-trigger="settings">
         <Icon name="settings" />
         <span class="rail-label">{en.nav.settings}</span>
       </button>
     </RailTip>
     <RailTip label={en.controls.shortcuts}>
-      <button class="rail-link rail-link--shortcuts" type="button" data-shortcuts-trigger>
+      <button class="rail-link rail-link--shortcuts" type="button" data-overlay-trigger="shortcuts">
         <Icon name="keyboard" />
         <span class="rail-label">{en.controls.shortcuts}</span>
       </button>

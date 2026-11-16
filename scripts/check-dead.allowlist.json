@@ -2,33 +2,34 @@
   "exports": [
     {
       "file": "*.config.*",
-      "names": ["default"],
+      "names": [
+        "default"
+      ],
       "reason": "Tool configuration files are loaded by their tools, not imported."
     },
     {
       "file": "src/content.config.ts",
-      "names": ["collections"],
+      "names": [
+        "collections"
+      ],
       "reason": "Astro reads the content collections from this file by convention."
     },
     {
       "file": "src/pages/**",
-      "names": ["GET", "getStaticPaths", "prerender"],
+      "names": [
+        "GET",
+        "getStaticPaths",
+        "prerender"
+      ],
       "reason": "Astro route exports."
     },
     {
-      "file": "src/scripts/overlays/palette.ts",
-      "names": ["openPalette", "togglePalette"],
-      "reason": "Loaded with a dynamic import() by palette-trigger.ts, whose members are not tracked."
-    },
-    {
-      "file": "src/scripts/overlays/settings.ts",
-      "names": ["toggleSettings", "openSettings"],
-      "reason": "Loaded with a dynamic import() by settings-trigger.ts."
-    },
-    {
-      "file": "src/scripts/overlays/shortcuts.ts",
-      "names": ["openShortcuts", "toggleShortcuts"],
-      "reason": "Loaded with a dynamic import() by shortcuts-trigger.ts."
+      "file": "src/scripts/overlays/*.ts",
+      "names": [
+        "open",
+        "close"
+      ],
+      "reason": "Overlay modules are loaded with a dynamic import() by the overlay host, whose members are not tracked."
     }
   ],
   "dictionary": []

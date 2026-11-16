@@ -1,6 +1,6 @@
 import { en } from "@/i18n/en";
 import { shortcutKey } from "@/lib/shortcuts/registry";
-import { modalOpen } from "@/scripts/modal-state";
+import { activeOverlay } from "@/scripts/overlays/host";
 import { getPreference, PREFERENCE_EVENT, setPreference } from "@/scripts/preferences";
 
 /**
@@ -67,7 +67,7 @@ if (rail) {
   document.addEventListener("keydown", (event) => {
     if (event.key !== RAIL_KEY || event.defaultPrevented || event.isComposing) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isTextEntry(event.target) || modalOpen()) return;
+    if (isTextEntry(event.target) || activeOverlay() !== null) return;
     // Phones have the bottom bar: the preference would change nothing there.
     if (getComputedStyle(rail).display === "none") return;
     event.preventDefault();

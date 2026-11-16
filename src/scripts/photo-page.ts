@@ -9,7 +9,7 @@ import {
   type ZoomController,
 } from "@/scripts/photo/zoom";
 import { setUpWarming } from "@/scripts/photo/warm";
-import { modalOpen } from "@/scripts/modal-state";
+import { activeOverlay } from "@/scripts/overlays/host";
 import { getPreference, setPreference } from "@/scripts/preferences";
 
 /**
@@ -119,7 +119,7 @@ function setUpKeyboard(zoom: ZoomController | null): void {
     if (event.shiftKey && event.key !== "+") return;
     if (isEditable(event.target)) return;
     // The modal dialogs (search palette, shortcuts, settings) have their own keys.
-    if (modalOpen()) return;
+    if (activeOverlay() !== null) return;
     // Until the context is known the neighbours are the timeline's, which may be wrong.
     const pending = document.documentElement.hasAttribute("data-context-pending");
     const zoomed = zoom?.zoomed() ?? false;

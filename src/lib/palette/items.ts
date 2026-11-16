@@ -44,8 +44,7 @@ export type PaletteCommand =
   | { type: "theme"; theme: ThemeSetting }
   | { type: "grid-scale"; scale: GridScale }
   | { type: "date-grouping"; value: "on" | "off" }
-  | { type: "shortcuts" }
-  | { type: "settings" }
+  | { type: "overlay"; id: "settings" | "shortcuts" }
   | { type: "rail"; value: "full" | "compact" };
 
 export type PaletteItem = {
@@ -218,7 +217,7 @@ function settingRows(settings: PaletteSettings): Row[] {
         label: en.palette.settings.open,
         icon: "settings",
         hint: shortcutKey("settings"),
-        command: { type: "settings" },
+        command: { type: "overlay", id: "settings" },
       }),
       keywords: en.palette.settings.openKeywords,
     },
@@ -271,7 +270,7 @@ function settingRows(settings: PaletteSettings): Row[] {
         label: en.palette.settings.shortcuts,
         icon: "keyboard",
         hint: shortcutKey("help"),
-        command: { type: "shortcuts" },
+        command: { type: "overlay", id: "shortcuts" },
       }),
       keywords: en.palette.settings.shortcutsKeywords,
     },
