@@ -353,8 +353,8 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
   // fitted box must not change), only its clipping edge moves down by the filmstrip's height.
   :global(html[data-zoomed]) .stage {
     overflow: visible;
-    clip-path: inset(0 0 calc(-1 * var(--strip-h)) 0);
     cursor: grab;
+    clip-path: inset(0 0 calc(-1 * var(--strip-h)) 0);
   }
 
   :global(.stage.is-dragging) {
