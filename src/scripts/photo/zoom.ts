@@ -83,8 +83,17 @@ export function createZoom(): ZoomController | null {
     return max() >= MIN_ZOOMABLE;
   }
 
-  function area() {
-    return stage?.getBoundingClientRect() ?? new DOMRect();
+  /**
+   * Where the zoomed photo may be seen: the stage plus the filmstrip row below it, which is
+   * hidden while zoomed (the stage itself keeps its size, so the fitted box does not change).
+   */
+  function area(): DOMRect {
+    if (!stage) return new DOMRect();
+    const rect = stage.getBoundingClientRect();
+    const strip = document.querySelector<HTMLElement>("[data-filmstrip]")?.getBoundingClientRect();
+    if (!strip || strip.height === 0) return rect;
+    const bottom = Math.max(rect.bottom, strip.bottom);
+    return new DOMRect(rect.left, rect.top, rect.width, bottom - rect.top);
   }
 
   function clamped(next: View): View {
