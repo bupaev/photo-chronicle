@@ -3,7 +3,11 @@ import tseslint from "typescript-eslint";
 import astro from "eslint-plugin-astro";
 
 export default defineConfig([
-  globalIgnores(["dist/**", ".astro/**", ".chronicle/**", "node_modules/**"]),
+  globalIgnores(["dist/**", ".astro/**", ".chronicle/**", "node_modules/**",
+    "playwright-report/**",
+    "test-results/**",
+    "blob-report/**",
+  ]),
   ...tseslint.configs.recommended,
   ...astro.configs.recommended,
   {

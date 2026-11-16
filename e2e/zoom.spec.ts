@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+
+test("zoom toggles and loads the 4096 variant", async ({ page }) => {
+  await page.goto("/");
+  const href = await page.locator(".tl-item").first().getAttribute("href");
+  await page.goto(href ?? "");
+  const html = page.locator("html");
+  const figure = page.locator("figure.photo");
+  await expect(figure.locator("img[data-photo-image]")).toHaveJSProperty(
+    "complete",
+    true,
+  );
+  await expect(html).not.toHaveAttribute("data-zoomed", "");
+  expect(await page.locator(".hires").count()).toBe(0);
+
+  // A click on the photo zooms to 100% of the large variant and loads it.
+  await figure.click({ position: { x: 100, y: 80 } });
+  await expect(html).toHaveAttribute("data-zoomed", "");
+  await expect(page.locator(".hires img")).toHaveCount(1);
+  await expect
+    .poll(() =>
+      page.locator(".hires img").evaluate((img: HTMLImageElement) => img.currentSrc),
+    )
+    .toMatch(/\.w4096\.[0-9a-f]{8}\.avif$/);
+  const transform = await figure.evaluate((node) => node.style.transform);
+  expect(transform).toMatch(/scale\((?:[2-9]|\d{2,})\./);
+  // The scale is the 4096 variant's pixels over the fitted width (device pixels).
+  const { scale, expected } = await figure.evaluate((node: HTMLElement) => {
+    const match = /scale\(([\d.]+)\)/.exec(node.style.transform);
+    const image = node.querySelector<HTMLImageElement>(".hires img");
+    return {
+      scale: Number(match?.[1]),
+      expected: (image?.naturalWidth ?? 0) / window.devicePixelRatio / node.offsetWidth,
+    };
+  });
+  expect(scale).toBeCloseTo(expected, 2);
+
+  // The arrows and the filmstrip stay out of the way while zoomed.
+  await expect(page.locator(".filmstrip")).toBeHidden();
+  await expect(page.locator("[data-zoom-toggle]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Drag pans, but never out of view.
+  const stage = page.locator(".stage");
+  const box = (await stage.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  await page.mouse.move(box.x + 300, box.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 5000, box.y + 5000, { steps: 10 });
+  await page.mouse.up();
+  const rect = await figure.evaluate((node) => node.getBoundingClientRect().toJSON());
+  expect(rect.left).toBeLessThanOrEqual(box.x + 1);
+  expect(rect.top).toBeLessThanOrEqual(box.y + 1);
+
+  // Keys: z toggles, + zooms, 0 resets; the first Esc leaves the zoom, the second goes back.
+  await page.keyboard.press("z");
+  await expect(html).not.toHaveAttribute("data-zoomed", "");
+  await page.keyboard.press("+");
+  await expect(html).toHaveAttribute("data-zoomed", "");
+  await page.keyboard.press("0");
+  await expect(html).not.toHaveAttribute("data-zoomed", "");
+  await page.locator("[data-zoom-toggle]").click();
+  await expect(html).toHaveAttribute("data-zoomed", "");
+  await page.keyboard.press("Escape");
+  await expect(html).not.toHaveAttribute("data-zoomed", "");
+  await expect(page).toHaveURL(/\/photo\//);
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("the wheel zooms around the pointer", async ({ page }) => {
+  await page.goto("/");
+  await page.goto((await page.locator(".tl-item").first().getAttribute("href")) ?? "");
+  const figure = page.locator("figure.photo");
+  await expect(figure.locator("img[data-photo-image]")).toHaveJSProperty(
+    "complete",
+    true,
+  );
+  const box = (await figure.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const point = { x: box.x + box.width * 0.75, y: box.y + box.height * 0.25 };
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.wheel(0, -400);
+  await expect(page.locator("html")).toHaveAttribute("data-zoomed", "");
+  // The image point under the pointer did not move (within a pixel or two).
+  const after = await figure.evaluate((node) => node.getBoundingClientRect().toJSON());
+  const shareX = (point.x - after.left) / after.width;
+  const shareY = (point.y - after.top) / after.height;
+  expect(shareX).toBeCloseTo(0.75, 1);
+  expect(shareY).toBeCloseTo(0.25, 1);
+});

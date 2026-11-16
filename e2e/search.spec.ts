@@ -1,0 +1,74 @@
+import { expect, test } from "@playwright/test";
+import { arrivedAt, paletteShortcut } from "./helpers";
+
+test("the palette opens with the shortcut and filters; the results page has removable chips", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const dialog = page.locator("ui-dialog-content");
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press(await paletteShortcut(page));
+  await expect(dialog).toBeVisible();
+
+  const input = dialog.locator("input");
+  await expect(input).toBeFocused();
+  const rows = dialog.locator("ui-command-item");
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
+
+  await input.fill("berlin");
+  await expect(dialog.locator('ui-command-item[value="see-all"]')).toBeVisible();
+  expect(await rows.count()).not.toBe(before);
+
+  // The dialog is centred in the window.
+  const box = await dialog.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(box).not.toBeNull();
+  expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - width / 2)).toBeLessThanOrEqual(
+    2,
+  );
+  expect(box?.width ?? 0).toBeLessThanOrEqual(640);
+
+  await dialog.locator('ui-command-item[value="see-all"] a').click();
+  await expect(page).toHaveURL(/\/search\/\?q=berlin$/);
+  await expect(dialog).toBeHidden();
+
+  const chip = page.locator("#search-chips .chip");
+  await expect(chip).toHaveCount(1);
+  await expect(chip).toContainText("berlin");
+  await expect(page.locator("#search-status")).toContainText("photos found");
+  const found = await page.locator("#search-results .tl-item").count();
+  expect(found).toBeGreaterThan(0);
+  // Results open their photos in the context of the search.
+  await expect(page.locator("#search-results .tl-item").first()).toHaveAttribute(
+    "href",
+    /\?in=search:q%3Dberlin$/,
+  );
+
+  await chip.click();
+  await expect(page).toHaveURL(/\/search\/$/);
+  await expect(page.locator("#search-chips .chip")).toHaveCount(0);
+  expect(await page.locator("#search-results .tl-item").count()).toBeGreaterThan(found);
+});
+
+test("a photo opened from results steps through the results and Back restores the query", async ({
+  page,
+}) => {
+  await page.goto("/search/?q=berlin");
+  await expect(page.locator("#search-results .tl-item").first()).toBeVisible();
+  const hrefs = await page
+    .locator("#search-results .tl-item")
+    .evaluateAll((items) => items.map((item) => item.getAttribute("href") ?? ""));
+  expect(hrefs.length).toBeGreaterThan(2);
+  await page.locator("#search-results .tl-item").first().click();
+  await expect(page.locator("[data-context-label]")).toHaveText(
+    new RegExp(`^Search results · 1 / ${hrefs.length}$`),
+  );
+  await arrivedAt(page, /\/photo\//);
+  await page.keyboard.press("ArrowRight");
+  const second = hrefs[1]?.split("?")[0] ?? "";
+  await arrivedAt(page, new RegExp(second));
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/search\/\?q=berlin$/);
+  await expect(page.locator("#search-chips .chip")).toHaveCount(1);
+});
