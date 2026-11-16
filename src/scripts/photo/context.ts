@@ -20,6 +20,7 @@ import { filterEntries } from "@/lib/search/match";
 import { parseQuery } from "@/lib/search/query";
 import { decodeRecords } from "@/lib/search/records";
 import type { TimelineItem } from "@/lib/grid/item";
+import { fetchJson } from "@/scripts/fetch-json";
 import { setWarmTargets } from "@/scripts/photo/warm";
 import { photoHref } from "@/lib/photo/href";
 
@@ -30,20 +31,14 @@ import { photoHref } from "@/lib/photo/href";
  * images. If the photo is not in the context or anything fails, the timeline stays.
  */
 
-async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json();
-}
-
 async function loadSequence(context: PhotoContext): Promise<ContextSequence | null> {
   if (context.kind === "search") {
-    const entries = decodeRecords(await fetchJson("/data/search.json"));
+    const entries = await fetchJson("/data/search.json", decodeRecords);
     const matched = filterEntries(entries, parseQuery(context.query));
     return { title: "", items: matched.map((entry) => entry.item) };
   }
   const url = contextDataUrl(context);
-  return url === null ? null : decodeContextFile(await fetchJson(url));
+  return url === null ? null : await fetchJson(url, decodeContextFile);
 }
 
 function setLink(link: HTMLAnchorElement | null, item: TimelineItem | undefined, query: string) {

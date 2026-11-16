@@ -14,6 +14,7 @@ import {
 } from "@/lib/map/config";
 import { decodeMapRecords, type MapPoint } from "@/lib/map/records";
 import { resolveAlt } from "@/lib/grid/item";
+import { fetchJson } from "@/scripts/fetch-json";
 import "@/styles/map.scss";
 import { escapeHtml } from "@/lib/html";
 import { photoHref } from "@/lib/photo/href";
@@ -164,13 +165,8 @@ function fail(): void {
 }
 
 if (container) {
-  fetch("/data/map.json")
-    .then((response) => {
-      if (!response.ok) throw new Error(String(response.status));
-      return response.json();
-    })
-    .then((data: unknown) => {
-      const points = decodeMapRecords(data);
+  fetchJson("/data/map.json", decodeMapRecords)
+    .then((points) => {
       if (points.length === 0) throw new Error("no points");
       start(container, points);
     })

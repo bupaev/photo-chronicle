@@ -6,6 +6,7 @@ import { parseManifest } from "@/lib/timeline/manifest";
 import { renderItem } from "@/lib/grid/markup";
 import type { TimelineItem } from "@/lib/grid/item";
 import { decodeYear } from "@/lib/grid/tuples";
+import { fetchJson } from "@/scripts/fetch-json";
 import { getPreference } from "@/scripts/preferences";
 import { renderMonth } from "@/lib/timeline/markup";
 
@@ -62,11 +63,8 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     const year = years[0];
     if (year === undefined) return false;
     try {
-      const response = await fetch(`/data/timeline/${year}.json`);
-      if (!response.ok) return false;
-      pending = decodeYear(await response.json()).filter(
-        (item) => !rendered.has(item.id),
-      );
+      const items = await fetchJson(`/data/timeline/${year}.json`, decodeYear);
+      pending = items.filter((item) => !rendered.has(item.id));
     } catch {
       return false;
     }

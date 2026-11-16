@@ -1,6 +1,6 @@
 import { parseGapIndex } from "@/lib/grid/gap";
 import { isGridScale, type GridScale } from "@/lib/preferences-config";
-import { iconPaths } from "@/lib/icons";
+import { svgIcon } from "@/lib/icons";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { contextQuery, searchContext } from "@/lib/photo/context";
@@ -16,6 +16,7 @@ import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { PAGE_SIZE, resultsSummary } from "@/lib/search/results";
 import { isApplePlatform } from "@/lib/shortcuts/platform";
 import { renderItem } from "@/lib/grid/markup";
+import { fetchJson } from "@/scripts/fetch-json";
 import { getPreference } from "@/scripts/preferences";
 import { escapeHtml } from "@/lib/html";
 
@@ -38,10 +39,7 @@ function currentScale(): GridScale {
   return isGridScale(scale) ? scale : "medium";
 }
 
-const CLOSE_ICON =
-  `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" ` +
-  `stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ` +
-  `aria-hidden="true" focusable="false">${iconPaths.close}</svg>`;
+const CLOSE_ICON = svgIcon("close", 16, { class: "icon" });
 
 function shortcutText(): string {
   if (matchMedia("(hover: none)").matches) return en.search.promptTouch;
@@ -142,13 +140,9 @@ function start(
   renderBar();
   ui.hidden = false;
 
-  fetch("/data/search.json")
-    .then((response) => {
-      if (!response.ok) throw new Error(String(response.status));
-      return response.json();
-    })
-    .then((data: unknown) => {
-      entries = decodeRecords(data);
+  fetchJson("/data/search.json", decodeRecords)
+    .then((decoded) => {
+      entries = decoded;
       run();
     })
     .catch(() => {

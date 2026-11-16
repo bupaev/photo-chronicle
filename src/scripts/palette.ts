@@ -17,6 +17,7 @@ import { addRecent, loadRecents, saveRecents, type Recent } from "@/lib/palette/
 import { isGridScale } from "@/lib/preferences-config";
 import { EMPTY_QUERY, parseQuery, type SearchQuery } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
+import { fetchJson } from "@/scripts/fetch-json";
 import {
   getPreference,
   getThemeSetting,
@@ -133,25 +134,16 @@ function render(keep?: string): void {
   if (body) body.scrollTop = 0;
 }
 
-async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json();
-}
-
 function loadData(): Promise<void> {
   if (loadRequest) return loadRequest;
   loadState = "loading";
   render();
   loadRequest = Promise.all([
-    fetchJson("/data/search.json"),
-    fetchJson("/data/palette.json"),
+    fetchJson("/data/search.json", decodeRecords),
+    fetchJson("/data/palette.json", decodeCollections),
   ])
-    .then(([search, collections]) => {
-      data = {
-        entries: decodeRecords(search),
-        collections: decodeCollections(collections),
-      };
+    .then(([entries, collections]) => {
+      data = { entries, collections };
       loadState = "ready";
     })
     .catch(() => {
