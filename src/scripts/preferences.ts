@@ -11,7 +11,6 @@ import {
 import {
   resolveTheme,
   themeFromCookie,
-  type Theme,
   type ThemeSetting,
 } from "@/lib/theme";
 import { photoSizes } from "@/lib/photo/sizes";
@@ -51,11 +50,6 @@ export function getPreference(name: PreferenceName): string {
   const definition = preferenceDefinitions[name];
   const current = root.getAttribute(definition.attribute);
   return definition.values.find((value) => value === current) ?? definition.fallback;
-}
-
-/** The look: `light` or `dark`. */
-export function getTheme(): Theme {
-  return root.getAttribute(THEME_ATTRIBUTE) === "dark" ? "dark" : "light";
 }
 
 /** The setting: `system`, `light` or `dark`. */

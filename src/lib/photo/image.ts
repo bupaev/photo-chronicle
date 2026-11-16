@@ -3,8 +3,6 @@ import type { Photo, Variant } from "@/lib/schema";
 
 /** Longest edge of an AVIF variant that the photo page may reference in `srcset`. */
 const MAX_SRCSET_EDGE = 2560;
-/** Longest edge of the filmstrip thumbnail. */
-const THUMBNAIL_EDGE = 400;
 
 const longEdge = (variant: Variant): number => Math.max(variant.width, variant.height);
 
@@ -33,18 +31,6 @@ export function photoJpeg(
   base: string = mediaBase(),
 ): Variant & { url: string } {
   return { ...photo.variants.jpeg, url: mediaUrl(photo.variants.jpeg.path, base) };
-}
-
-/** Filmstrip thumbnail: the 400 px variant, or the smallest one the photo has. */
-export function thumbnail(
-  photo: Pick<Photo, "variants">,
-  base: string = mediaBase(),
-): Variant & { url: string } {
-  const variants = photo.variants.avif;
-  const chosen =
-    variants.find((variant) => longEdge(variant) === THUMBNAIL_EDGE) ?? variants[0];
-  if (!chosen) throw new Error("A photo without AVIF variants cannot be shown");
-  return { ...chosen, url: mediaUrl(chosen.path, base) };
 }
 
 /** The largest AVIF variant (4096 px when the source has it), loaded only when the visitor zooms. */

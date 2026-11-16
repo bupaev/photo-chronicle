@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  blockCaption,
   blockCaptionParts,
   cardSizes,
   collectionHref,
@@ -48,17 +47,7 @@ describe("collectionHref", () => {
   });
 });
 
-describe("blockCaption", () => {
-  it("shows time and coordinates, omitting what is missing", () => {
-    expect(
-      blockCaption({
-        takenAt: "2026-09-10T14:31:53",
-        gps: { lat: 52.5208, lon: 13.4094 },
-      }),
-    ).toBe("14:31 / 52.5208° N, 13.4094° E");
-    expect(blockCaption({ takenAt: "2026-09-10T08:05:00" })).toBe("08:05");
-  });
-
+describe("blockCaptionParts", () => {
   it("gives the time and the coordinates apart", () => {
     expect(
       blockCaptionParts({

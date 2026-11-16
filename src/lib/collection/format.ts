@@ -21,17 +21,7 @@ export function collectionHref(kind: CollectionKind, id: string): string {
   return `/${kind}/${encodeURIComponent(id)}/`;
 }
 
-export function listHref(kind: CollectionKind): string {
-  return kind === "album" ? "/albums/" : "/stories/";
-}
-
-/** `12:04 / 43.6470° N, 51.1540° E` from a photo; parts the photo does not have are omitted. */
-export function blockCaption(photo: Pick<Photo, "takenAt" | "gps">): string {
-  const { time, coordinates } = blockCaptionParts(photo);
-  return [time, coordinates].filter((part) => part !== "").join(" / ");
-}
-
-/** The two parts of the caption, each an empty string when the photo has none. */
+/** The caption of a story photo: time and coordinates, each an empty string when the photo has none. */
 export function blockCaptionParts(photo: Pick<Photo, "takenAt" | "gps">): {
   time: string;
   coordinates: string;

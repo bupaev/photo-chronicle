@@ -43,7 +43,6 @@ export type ZoomController = {
   set(view: View): void;
   /** Screen position of the unmoved box centre, and the bounds of the stage. */
   geometry(): { center: Point; max: number };
-  clampView(view: View): View;
 };
 
 function prefersReducedMotion(): boolean {
@@ -225,7 +224,6 @@ export function createZoom(): ZoomController | null {
       apply(next, false);
     },
     geometry: () => ({ center, max: max() }),
-    clampView: clamped,
   };
   measureCenter();
   return controller;

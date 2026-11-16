@@ -9,12 +9,11 @@ import {
   formatLocation,
   formatPixelSize,
   formatShutter,
-  formatTags,
   locationParts,
   osmUrl,
   resolveTitle,
 } from "./format";
-import { photoJpeg, photoSrcset, photoVariants, thumbnail } from "./image";
+import { photoJpeg, photoSrcset, photoVariants } from "./image";
 import { neighboursAt } from "./neighbours";
 import { placeholderDataUrl } from "./placeholder";
 import { photoSizes } from "./sizes";
@@ -80,8 +79,7 @@ describe("size, camera, tags, file", () => {
     expect(formatCamera(undefined)).toBe("");
   });
 
-  it("joins tags and strips folders from the file name", () => {
-    expect(formatTags(["bar", "friends"])).toBe("bar, friends");
+  it("strips folders from the file name", () => {
     expect(fileName("20260910 - Rain in Lisbon/20260910-DSC00454.jpg")).toBe(
       "20260910-DSC00454.jpg",
     );
@@ -180,8 +178,7 @@ describe("image", () => {
     expect(photoVariants(small)).toHaveLength(1);
   });
 
-  it("picks the thumbnail and JPEG urls", () => {
-    expect(thumbnail(photo, "/media").url).toBe("/media/2026/p.w400.3f9a1c72.avif");
+  it("picks the JPEG url", () => {
     expect(photoJpeg(photo, "https://m.example").url).toBe(
       "https://m.example/2026/p.w2048.3f9a1c72.jpg",
     );

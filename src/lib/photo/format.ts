@@ -117,11 +117,6 @@ export function formatCamera(camera: Photo["camera"]): string {
   return [make, model].filter((part) => part !== undefined).join(" ");
 }
 
-/** Comma-separated plain text. */
-export function formatTags(tags: readonly string[]): string {
-  return tags.join(", ");
-}
-
 /** File name only, without the folders of the content root. */
 export function fileName(file: string): string {
   return file.split("/").at(-1) ?? file;
