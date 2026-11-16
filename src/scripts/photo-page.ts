@@ -9,6 +9,7 @@ import {
   type ZoomController,
 } from "@/scripts/photo/zoom";
 import { setUpWarming } from "@/scripts/photo/warm";
+import { modalOpen } from "@/scripts/modal-state";
 import { getPreference, setPreference } from "@/scripts/preferences";
 
 /**
@@ -117,8 +118,8 @@ function setUpKeyboard(zoom: ZoomController | null): void {
     // Shift only belongs to "+"; other shifted keys are not ours.
     if (event.shiftKey && event.key !== "+") return;
     if (isEditable(event.target)) return;
-    // The search palette is modal and has its own keys.
-    if (document.documentElement.hasAttribute("data-palette-open")) return;
+    // The search palette and the shortcuts dialog are modal and have their own keys.
+    if (modalOpen()) return;
     // Until the context is known the neighbours are the timeline's, which may be wrong.
     const pending = document.documentElement.hasAttribute("data-context-pending");
     const zoomed = zoom?.zoomed() ?? false;

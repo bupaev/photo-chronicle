@@ -1,6 +1,7 @@
 ---
 import "@/styles/main.scss";
 import CommandPalette from "@/components/command-palette/command-palette.astro";
+import ShortcutsDialog from "@/components/shortcuts-dialog/shortcuts-dialog.astro";
 import { en } from "@/i18n/en";
 import { bootScript } from "@/lib/boot-script";
 import { viewTransitionScript } from "@/lib/view-transition-script";
@@ -75,5 +76,6 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
   <body>
     <slot />
     <CommandPalette />
+    <ShortcutsDialog />
   </body>
 </html>

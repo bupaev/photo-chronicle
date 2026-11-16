@@ -13,6 +13,7 @@ import {
 } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { PAGE_SIZE, resultsSummary } from "@/lib/search/results";
+import { isApplePlatform } from "@/lib/shortcuts/platform";
 import { escapeHtml, renderItem } from "@/lib/timeline/markup";
 import { getPreference } from "@/scripts/preferences";
 
@@ -42,9 +43,8 @@ const CLOSE_ICON =
 
 function shortcutText(): string {
   if (matchMedia("(hover: none)").matches) return en.search.promptTouch;
-  const apple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
   return fill(en.search.prompt, {
-    shortcut: apple ? en.search.shortcutApple : en.search.shortcutOther,
+    shortcut: isApplePlatform() ? en.search.shortcutApple : en.search.shortcutOther,
   });
 }
 

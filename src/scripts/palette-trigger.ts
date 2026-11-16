@@ -3,6 +3,13 @@
  * palette, whose dialog, command list and data are loaded on the first use.
  */
 
+import { isApplePlatform } from "@/lib/shortcuts/platform";
+import { shortcutKey } from "@/lib/shortcuts/registry";
+import { modalOpen } from "@/scripts/modal-state";
+
+const TOGGLE_KEY = shortcutKey("search", 0, 1);
+const OPEN_KEY = shortcutKey("search", 1, 0);
+
 let loading: Promise<typeof import("./palette")> | undefined;
 
 function load(): Promise<typeof import("./palette")> {
@@ -20,7 +27,7 @@ function open(toggle: boolean): void {
   );
 }
 
-const apple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+const apple = isApplePlatform();
 
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -30,18 +37,15 @@ function isEditable(target: EventTarget | null): boolean {
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.altKey || event.isComposing) return;
   const modifier = apple ? event.metaKey : event.ctrlKey;
-  if (modifier && !event.shiftKey && event.key.toLowerCase() === "k") {
+  if (modifier && !event.shiftKey && event.key.toLowerCase() === TOGGLE_KEY) {
     event.preventDefault();
+    // The browser shortcut is still ours, but another modal dialog is not interrupted.
+    if (document.documentElement.hasAttribute("data-shortcuts-open")) return;
     open(true);
     return;
   }
-  if (event.key !== "/" || event.metaKey || event.ctrlKey) return;
-  if (
-    isEditable(event.target) ||
-    document.documentElement.hasAttribute("data-palette-open")
-  ) {
-    return;
-  }
+  if (event.key !== OPEN_KEY || event.metaKey || event.ctrlKey) return;
+  if (isEditable(event.target) || modalOpen()) return;
   event.preventDefault();
   open(false);
 });

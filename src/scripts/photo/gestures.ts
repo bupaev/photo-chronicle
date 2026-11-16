@@ -7,6 +7,7 @@ import {
   type Point,
   type View,
 } from "@/lib/photo/zoom";
+import { modalOpen } from "@/scripts/modal-state";
 import type { ZoomController } from "@/scripts/photo/zoom";
 
 /**
@@ -101,7 +102,7 @@ export function setUpGestures(zoom: ZoomController): void {
 
   stage.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (document.documentElement.hasAttribute("data-palette-open")) return;
+    if (modalOpen()) return;
     if (!(event.target instanceof Node) || !figure.contains(event.target)) return;
     const tracked: Tracked = {
       x: event.clientX,

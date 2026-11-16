@@ -7,6 +7,7 @@ import {
   stepScale,
   type WheelState,
 } from "@/lib/timeline/scale-gesture";
+import { modalOpen } from "@/scripts/modal-state";
 import { getPreference, setPreference } from "@/scripts/preferences";
 
 /**
@@ -26,10 +27,6 @@ function currentScale(): GridScale {
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || target.closest("input, textarea, select") !== null;
-}
-
-function paletteOpen(): boolean {
-  return document.documentElement.hasAttribute("data-palette-open");
 }
 
 /** The photo at a point, or the nearest one in the same row when the point is in a gap. */
@@ -80,7 +77,7 @@ function setUpWheel(): void {
       if (!(event.target instanceof Element) || !event.target.closest(GRID)) return;
       // Over the grid, page zoom is replaced by the grid scale.
       event.preventDefault();
-      if (paletteOpen()) return;
+      if (modalOpen()) return;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
       const result = feedWheel(state, event.deltaY * unit, event.timeStamp);
       state = result.state;
@@ -121,7 +118,7 @@ function setUpPinch(): void {
     (event) => {
       if (!start || event.touches.length !== 2) return;
       if (event.cancelable) event.preventDefault();
-      if (spent || paletteOpen()) return;
+      if (spent || modalOpen()) return;
       const now = measure(event);
       if (!now) return;
       const step = pinchStep(start.distance, now.distance);
@@ -141,7 +138,7 @@ function setUpPinch(): void {
 function setUpKeys(): void {
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.shiftKey || isEditable(event.target) || paletteOpen()) return;
+    if (event.shiftKey || isEditable(event.target) || modalOpen()) return;
     const scale = scaleForKey(event.key);
     if (scale === null) return;
     event.preventDefault();

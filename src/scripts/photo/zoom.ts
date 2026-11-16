@@ -12,6 +12,7 @@ import {
   type Point,
   type View,
 } from "@/lib/photo/zoom";
+import { modalOpen } from "@/scripts/modal-state";
 
 /**
  * Zoom state and image handling of the photo page: a CSS transform on the photo box, the 4096
@@ -180,7 +181,7 @@ export function createZoom(): ZoomController | null {
   stage.addEventListener(
     "wheel",
     (event) => {
-      if (root.hasAttribute("data-palette-open")) return;
+      if (modalOpen()) return;
       if (!available()) return;
       event.preventDefault();
       const target = wheelScale(view.scale, event.deltaY, event.deltaMode, event.ctrlKey);
