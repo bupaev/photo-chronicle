@@ -1,0 +1,132 @@
+@use "mixins";
+
+// Timeline markup comes from src/lib/timeline/markup.ts via `set:html` and the client loader,
+// so these styles are global (classes are prefixed `tl-`) rather than scoped.
+
+.tl-page {
+  max-width: var(--content-max-width);
+  padding: 24px var(--content-padding) 48px;
+  margin-inline: auto;
+
+  @include mixins.mobile {
+    padding-top: 8px;
+  }
+}
+
+// Row height and gap per scale: [regular, mobile] from docs/ui-spec.md.
+.tl-root {
+  --row-h: 260px;
+  --gap: 16px;
+
+  @include mixins.mobile {
+    --row-h: 160px;
+    --gap: 4px;
+  }
+}
+
+[data-grid-scale="small"] .tl-root {
+  --row-h: 150px;
+  --gap: 8px;
+
+  @include mixins.mobile {
+    --row-h: 96px;
+    --gap: 4px;
+  }
+}
+
+[data-grid-scale="large"] .tl-root {
+  --gap: 24px;
+}
+
+.tl-month {
+  contain-intrinsic-size: auto 900px;
+
+  // Off-screen months skip rendering; the padding keeps focus rings inside the paint clip.
+  padding: 4px;
+  margin: -4px;
+  content-visibility: auto;
+}
+
+.tl-month + .tl-month {
+  margin-top: 40px;
+}
+
+.tl-heading {
+  margin: 0 0 16px;
+  font-family: var(--font-accent);
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-heading);
+  color: var(--color-text);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+
+  @include mixins.mobile {
+    margin-bottom: 8px;
+  }
+}
+
+// Justified rows: every item grows in proportion to its aspect ratio from a basis of
+// `ar * row height`, so all photos of a row share one height and nothing is cropped.
+.tl-grid,
+[data-date-grouping="off"] .tl-root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  align-items: flex-start;
+
+  // Absorbs the free space of the last row so that it does not stretch.
+  &::after {
+    flex: 1000000 1 0;
+    height: 0;
+    content: "";
+  }
+}
+
+// Grouping off: one continuous grid; headings go away and the month wrappers dissolve.
+[data-date-grouping="off"] {
+  .tl-month,
+  .tl-grid {
+    display: contents;
+  }
+
+  .tl-heading,
+  .tl-grid::after {
+    display: none;
+  }
+}
+
+.tl-item {
+  display: block;
+  flex: var(--ar) 1 calc(var(--ar) * var(--row-h));
+  min-width: 0;
+  aspect-ratio: var(--ar);
+  background-color: var(--bg);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+// Large: one photo per row, centred, as wide as the viewport height allows.
+[data-grid-scale="large"] {
+  .tl-grid,
+  &[data-date-grouping="off"] .tl-root {
+    justify-content: center;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .tl-item {
+    flex: 0 0 auto;
+    width: min(100%, calc(85dvh * var(--ar)));
+  }
+}
+
+.tl-sentinel {
+  height: 1px;
+}

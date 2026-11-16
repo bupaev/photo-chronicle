@@ -1,0 +1,29 @@
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { formatDate } from "./dates";
+
+/** What the timeline needs to know about a photo. Media paths are derived from it. */
+export type TimelineItem = {
+  id: string;
+  /** Pixels after EXIF orientation. */
+  width: number;
+  height: number;
+  /** Content hash shared by every media file of the photo. */
+  hash8: string;
+  /** Average colour from the ThumbHash, six hex digits without `#`. */
+  color: string;
+  /** Local wall-clock time to the minute, `2026-09-10T14:31`. */
+  takenAt: string;
+  /** `alt`, else title, else description; empty when the photo has none of them. */
+  alt: string;
+};
+
+export function aspectRatio(item: Pick<TimelineItem, "width" | "height">): number {
+  return item.width / item.height;
+}
+
+/** Alt text: the stored one, otherwise the dictionary fallback with the date. */
+export function resolveAlt(item: Pick<TimelineItem, "alt" | "takenAt">): string {
+  if (item.alt !== "") return item.alt;
+  return fill(en.timeline.altFallback, { date: formatDate(item.takenAt) });
+}

@@ -64,6 +64,11 @@ const { showGridControls = true } = Astro.props;
     box-shadow: 0 -1px 0 var(--shell-border);
   }
 
+  // `display: flex` above would otherwise override the `hidden` attribute of a closed sheet.
+  .sheet-content[hidden] {
+    display: none;
+  }
+
   .sheet-grip {
     align-self: center;
     width: 40px;

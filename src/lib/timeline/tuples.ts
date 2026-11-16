@@ -1,0 +1,43 @@
+import type { TimelineItem } from "./item";
+
+/** `[id, width, height, hash8, color, takenAt, alt]`: the compact form shipped per year. */
+export type TimelineTuple = [
+  id: string,
+  width: number,
+  height: number,
+  hash8: string,
+  color: string,
+  takenAt: string,
+  alt: string,
+];
+
+export function encodeTuple(item: TimelineItem): TimelineTuple {
+  return [item.id, item.width, item.height, item.hash8, item.color, item.takenAt, item.alt];
+}
+
+const isPositiveInt = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0;
+
+/** Validates one tuple fetched from the browser; returns null when it is malformed. */
+export function decodeTuple(value: unknown): TimelineItem | null {
+  if (!Array.isArray(value) || value.length !== 7) return null;
+  const [id, width, height, hash8, color, takenAt, alt]: unknown[] = value;
+  if (typeof id !== "string" || id === "") return null;
+  if (!isPositiveInt(width) || !isPositiveInt(height)) return null;
+  if (typeof hash8 !== "string" || !/^[0-9a-f]{8}$/.test(hash8)) return null;
+  if (typeof color !== "string" || !/^[0-9a-f]{6}$/.test(color)) return null;
+  if (typeof takenAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(takenAt)) {
+    return null;
+  }
+  if (typeof alt !== "string") return null;
+  return { id, width, height, hash8, color, takenAt, alt };
+}
+
+/** Decodes a year file; malformed entries are dropped. */
+export function decodeYear(value: unknown): TimelineItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const item = decodeTuple(entry);
+    return item ? [item] : [];
+  });
+}

@@ -47,7 +47,7 @@ const { current, showGridControls = true } = Astro.props;
       grid-template-rows: 1fr auto 1fr;
       width: var(--rail-width);
       padding-block: 24px;
-      overflow-y: auto;
+      overflow: hidden auto;
       overscroll-behavior: contain;
       background-color: var(--color-background);
       background-image: repeating-linear-gradient(

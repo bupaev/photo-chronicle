@@ -1,24 +1,33 @@
 ---
 import AppLayout from "@/layouts/app-layout.astro";
 import { en } from "@/i18n/en";
+import { getPhotos } from "@/lib/chronicle";
+import { photoToItem } from "@/lib/timeline/from-photo";
+import { groupByMonth } from "@/lib/timeline/grouping";
+import { renderItem, renderMonth } from "@/lib/timeline/markup";
+import "@/styles/timeline.scss";
+
+/** Photos rendered into the HTML. */
+const INITIAL_COUNT = 60;
+/** Items at the top of the page that load eagerly with high priority (about the first row). */
+const EAGER_COUNT = 6;
+
+const items = (await getPhotos()).map(photoToItem);
+
+let position = 0;
+const html = groupByMonth(items.slice(0, INITIAL_COUNT))
+  .map((group) =>
+    renderMonth(
+      group.key,
+      group.items.map((item) => renderItem(item, { eager: position++ < EAGER_COUNT })).join(""),
+    ),
+  )
+  .join("");
 ---
 
 <AppLayout current="timeline">
-  <main class="home">
-    <h1 class="title">{en.siteName}</h1>
-    <div class="content">
-      <p>{en.home.intro}</p>
-      <p>
-        <a href="https://paulbu.com">{en.home.linkLabel}</a>
-      </p>
-    </div>
-  </main>
+  <div class="tl-page">
+    <h1 class="visually-hidden">{en.timeline.title}</h1>
+    <div class="tl-root" id="tl-root" set:html={html} />
+  </div>
 </AppLayout>
-
-<style>
-  .home {
-    max-width: 40rem;
-    padding: 4rem 1rem;
-    margin-inline: auto;
-  }
-</style>

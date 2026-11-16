@@ -96,9 +96,9 @@ const { variant, showGridControls = true } = Astro.props;
     grid-area: 1 / 1;
   }
 
-  :global([data-color-scheme="dark"]) .theme-icon-light,
+  :global([data-color-scheme="dark"] .theme-icon-light),
   :global([data-color-scheme="dark"]) .theme-word-light,
-  :global([data-color-scheme="light"]) .theme-icon-dark,
+  :global([data-color-scheme="light"] .theme-icon-dark),
   :global([data-color-scheme="light"]) .theme-word-dark {
     display: none;
   }
