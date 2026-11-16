@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bootScript } from "./boot-script";
-import { nextTheme, resolveTheme, themeFromCookie } from "./theme";
+import { resolveTheme, themeFromCookie } from "./theme";
 
 describe("theme settings", () => {
-  it("cycles System, Light, Dark", () => {
-    expect(nextTheme("system")).toBe("light");
-    expect(nextTheme("light")).toBe("dark");
-    expect(nextTheme("dark")).toBe("system");
-  });
-
   it("treats a missing or unknown cookie as System", () => {
     expect(themeFromCookie(undefined)).toBe("system");
     expect(themeFromCookie(null)).toBe("system");

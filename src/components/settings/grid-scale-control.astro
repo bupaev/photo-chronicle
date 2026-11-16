@@ -4,10 +4,11 @@ import type { IconName } from "@/components/icon/icon-paths";
 import { en } from "@/i18n/en";
 
 type Props = {
-  variant: "rail" | "sheet";
+  /** Id of the element that names the control (the row label). */
+  labelledby: string;
 };
 
-const { variant } = Astro.props;
+const { labelledby } = Astro.props;
 
 const scales: { value: string; label: string; icon: IconName }[] = [
   { value: "small", label: en.controls.scaleSmall, icon: "scaleSmall" },
@@ -16,72 +17,28 @@ const scales: { value: string; label: string; icon: IconName }[] = [
 ];
 ---
 
-<div class:list={["scale-group", `scale-group--${variant}`]}>
-  <span class="caption" aria-hidden="true">
-    {en.controls.gridScale}
-  </span>
-  <ui-segmented-control
-    class="scale"
-    data-pref="gridScale"
-    aria-label={en.controls.gridScale}
-    default-value="medium"
-  >
-    {scales.map((scale) => (
-      <ui-segmented-control-item
-        class="scale-item"
-        value={scale.value}
-        aria-label={scale.label}
-        title={scale.label}
-      >
-        <Icon name={scale.icon} />
-      </ui-segmented-control-item>
-    ))}
-  </ui-segmented-control>
-</div>
-
-<script>
-  import "@ui-sdk/web/segmented-control";
-</script>
+<ui-segmented-control
+  class="scale"
+  data-pref="gridScale"
+  aria-labelledby={labelledby}
+  default-value="medium"
+>
+  {scales.map((scale) => (
+    <ui-segmented-control-item
+      class="scale-item"
+      value={scale.value}
+      aria-label={scale.label}
+      title={scale.label}
+    >
+      <Icon name={scale.icon} />
+    </ui-segmented-control-item>
+  ))}
+</ui-segmented-control>
 
 <style lang="scss">
-  @use "../../styles/mixins";
-
-  .scale-group {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    align-items: flex-start;
-    padding: 6px 20px;
-
-    @include mixins.rail-compact {
-      align-items: center;
-      padding-inline: 4px;
-    }
-  }
-
-  .caption {
-    font-family: var(--font-accent);
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    opacity: 0.65;
-
-    @include mixins.rail-compact {
-      font-size: 0.625rem;
-      text-align: center;
-    }
-  }
-
   .scale {
     display: flex;
     gap: 2px;
-
-    .scale-group--rail & {
-      @include mixins.rail-compact {
-        flex-direction: column;
-      }
-    }
   }
 
   .scale-item {

@@ -10,7 +10,6 @@ const hasPhotos = (await getPhotos()).some((photo) => photo.gps !== undefined);
   current="map"
   title={`${en.map.title} — ${en.siteName}`}
   description={en.map.description}
-  showGridControls={false}
 >
   <h1 class="visually-hidden">{en.map.title}</h1>
   {hasPhotos ? (

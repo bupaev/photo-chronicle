@@ -1,0 +1,72 @@
+---
+import { en } from "@/i18n/en";
+
+type Props = {
+  /** Id of the element that names the control (the row label). */
+  labelledby: string;
+};
+
+const { labelledby } = Astro.props;
+
+const themes = [
+  { value: "system", label: en.controls.themeSystem },
+  { value: "light", label: en.controls.themeLight },
+  { value: "dark", label: en.controls.themeDark },
+];
+---
+
+<ui-segmented-control
+  class="theme"
+  data-theme-control
+  aria-labelledby={labelledby}
+  default-value="system"
+>
+  {themes.map((theme) => (
+    <ui-segmented-control-item class="theme-item" value={theme.value}>
+      {theme.label}
+    </ui-segmented-control-item>
+  ))}
+</ui-segmented-control>
+
+<style lang="scss">
+  // Three text segments in one outlined group; the chosen one is filled with the accent. The
+  // setting is read from <html> (boot script), so the right one is marked before the component
+  // upgrades.
+  .theme {
+    display: flex;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+    border-radius: 10px;
+  }
+
+  .theme-item {
+    display: grid;
+    place-items: center;
+    min-width: 64px;
+    height: 42px;
+    padding-inline: 12px;
+    font-family: var(--font-accent);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-text) 8%, transparent);
+    }
+
+    & + & {
+      border-left: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+    }
+  }
+
+  :global([data-theme-setting="system"]) .theme-item[value="system"],
+  :global([data-theme-setting="light"]) .theme-item[value="light"],
+  :global([data-theme-setting="dark"]) .theme-item[value="dark"] {
+    color: var(--ink-on-accent);
+    background: var(--color-accent);
+  }
+</style>

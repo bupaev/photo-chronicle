@@ -248,6 +248,16 @@ describe("palette items, typing", () => {
     expect(labels("settings", { query: "hotkeys" })).toEqual(["Keyboard shortcuts"]);
   });
 
+  it("offers the settings panel as a command with the key as a hint", () => {
+    const rows = buildPalette(input()).find((group) => group.id === "settings")?.items;
+    expect(rows?.[0]).toMatchObject({
+      id: "setting:open",
+      label: "Settings",
+      hint: "s",
+      command: { type: "settings" },
+    });
+  });
+
   it("describes nothing found", () => {
     expect(buildPalette(input({ query: "qqqq" }))).toEqual([]);
     expect(paletteSummary([])).toBe("Nothing found");

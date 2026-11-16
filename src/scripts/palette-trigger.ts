@@ -40,7 +40,10 @@ document.addEventListener("keydown", (event) => {
   if (modifier && !event.shiftKey && event.key.toLowerCase() === TOGGLE_KEY) {
     event.preventDefault();
     // The browser shortcut is still ours, but another modal dialog is not interrupted.
-    if (document.documentElement.hasAttribute("data-shortcuts-open")) return;
+    const root = document.documentElement;
+    if (root.hasAttribute("data-shortcuts-open") || root.hasAttribute("data-settings-open")) {
+      return;
+    }
     open(true);
     return;
   }

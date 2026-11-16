@@ -100,6 +100,15 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
           <Icon name="search" />
         </a>
         <span class="context" data-context-label></span>
+        <button
+          class="icon-btn settings"
+          type="button"
+          data-settings-trigger
+          title={en.photo.settings}
+          aria-label={en.photo.settings}
+        >
+          <Icon name="settings" />
+        </button>
       </header>
 
       <main class="stage" id="main">
@@ -281,7 +290,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     }
 
     @include mixins.tablet {
-      max-width: calc(100% - 2 * #{$edge} - 4 * 48px - 140px);
+      max-width: calc(100% - 2 * #{$edge} - 5 * 48px - 140px);
     }
   }
 
@@ -512,7 +521,26 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     display: contents;
   }
 
-  // Leftmost of the top-right group, for keyboard users only: not on touch, not on mobile.
+  // Settings: leftmost of the top-right group on tablet and desktop; at the right end of the
+  // toolbar on mobile, where the bottom bar has no room for it.
+  .settings {
+    @include mixins.tablet {
+      position: absolute;
+      top: 10px;
+      right: calc(#{$edge} + 192px);
+
+      // The shortcuts button is not there on touch.
+      @media (hover: none) {
+        right: calc(#{$edge} + 144px);
+      }
+    }
+
+    @include mixins.mobile {
+      margin-inline-start: auto;
+    }
+  }
+
+  // Left of the zoom button, for keyboard users only: not on touch, not on mobile.
   .shortcuts {
     @include mixins.tablet {
       position: absolute;
@@ -568,12 +596,12 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     @include mixins.tablet {
       position: absolute;
       top: 10px;
-      right: calc(#{$edge} + 192px);
+      right: calc(#{$edge} + 240px);
       line-height: 44px;
 
       // The shortcuts button is not there on touch.
       @media (hover: none) {
-        right: calc(#{$edge} + 144px);
+        right: calc(#{$edge} + 192px);
       }
     }
 
@@ -596,6 +624,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
 
   // Without JavaScript the toggles do nothing, so they are not offered.
   :global(html:not([data-info-panel])) {
+    .settings,
     .info,
     .zoom,
     .shortcuts,

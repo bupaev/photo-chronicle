@@ -191,6 +191,13 @@ function run(commandToRun: PaletteCommand, id: string): void {
     case "date-grouping":
       setPreference("dateGrouping", commandToRun.value);
       break;
+    case "settings":
+      // The panel is a dialog of its own: the palette closes and the panel opens in its place.
+      setOpen(false);
+      requestAnimationFrame(() => {
+        void import("./settings").then((panel) => panel.openSettings());
+      });
+      return;
     case "shortcuts":
       // Not a setting: the palette closes (focus goes back to where it came from) and the
       // shortcuts dialog opens in its place.

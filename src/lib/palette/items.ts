@@ -43,7 +43,8 @@ export type PaletteCommand =
   | { type: "theme"; theme: ThemeSetting }
   | { type: "grid-scale"; scale: GridScale }
   | { type: "date-grouping"; value: "on" | "off" }
-  | { type: "shortcuts" };
+  | { type: "shortcuts" }
+  | { type: "settings" };
 
 export type PaletteItem = {
   /** Unique within the palette; the value of the command row. */
@@ -211,6 +212,16 @@ function settingRows(settings: PaletteSettings): Row[] {
   ];
   const groupingOn = settings.dateGrouping === "on";
   return [
+    {
+      item: item({
+        id: "setting:open",
+        label: en.palette.settings.open,
+        icon: "settings",
+        hint: shortcutKey("settings"),
+        command: { type: "settings" },
+      }),
+      keywords: en.palette.settings.openKeywords,
+    },
     ...themes.map(({ theme, name, icon }) => ({
       item: item({
         id: `setting:theme:${theme}`,

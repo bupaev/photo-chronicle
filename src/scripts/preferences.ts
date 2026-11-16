@@ -9,14 +9,13 @@ import {
   type PreferenceName,
 } from "@/lib/preferences-config";
 import {
-  nextTheme,
   resolveTheme,
   themeFromCookie,
   type Theme,
   type ThemeSetting,
 } from "@/lib/theme";
-import { en } from "@/i18n/en";
 import { photoSizes } from "@/lib/photo/sizes";
+import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { gapBase, parseGapIndex } from "@/lib/timeline/gap";
 import { sizesFor } from "@/lib/timeline/sizes";
@@ -134,8 +133,20 @@ function updateImageSizes(): void {
   for (const image of document.querySelectorAll<HTMLImageElement>(".tl-item img")) {
     const ratio =
       Number(image.getAttribute("width")) / Number(image.getAttribute("height"));
-    if (Number.isFinite(ratio) && ratio > 0) image.sizes = sizesFor(scale, ratio, parseGapIndex(getPreference("gridGap")));
+    if (Number.isFinite(ratio) && ratio > 0)
+      image.sizes = sizesFor(scale, ratio, parseGapIndex(getPreference("gridGap")));
   }
+}
+
+/**
+ * The segmented controls upgrade only when the settings panel is first opened, so the chosen
+ * segment is also their initial value (`default-value`), not only the current one (`value`).
+ */
+function setSegment(control: Element, value: string): void {
+  if (control.getAttribute("default-value") !== value) {
+    control.setAttribute("default-value", value);
+  }
+  if (control.getAttribute("value") !== value) control.setAttribute("value", value);
 }
 
 function syncControls(): void {
@@ -146,17 +157,18 @@ function syncControls(): void {
     if (!isToggleName(name)) continue;
     button.setAttribute("aria-pressed", String(getPreference(name) === TOGGLES[name].on));
   }
-  for (const button of document.querySelectorAll<HTMLButtonElement>(
-    "[data-theme-toggle]",
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    "input[data-pref-switch]",
   )) {
-    // Not a pressed button: the visible word is the current setting and the name starts with it
-    // and says what a press does.
-    const names = {
-      system: en.controls.themeIsSystem,
-      light: en.controls.themeIsLight,
-      dark: en.controls.themeIsDark,
-    };
-    button.setAttribute("aria-label", names[getThemeSetting()]);
+    const name = input.dataset["prefSwitch"];
+    if (!isToggleName(name)) continue;
+    input.checked = getPreference(name) === TOGGLES[name].on;
+  }
+  const theme = getThemeSetting();
+  for (const control of document.querySelectorAll(
+    "ui-segmented-control[data-theme-control]",
+  )) {
+    setSegment(control, theme);
   }
   const gap = getPreference("gridGap");
   for (const input of document.querySelectorAll<HTMLInputElement>(
@@ -170,7 +182,7 @@ function syncControls(): void {
   }
   const scale = getPreference("gridScale");
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
-    if (control.getAttribute("value") !== scale) control.setAttribute("value", scale);
+    setSegment(control, scale);
   }
 }
 
@@ -185,10 +197,24 @@ function bindControls(): void {
       setPreference(name, getPreference(name) === on ? off : on);
     });
   }
-  for (const button of document.querySelectorAll<HTMLButtonElement>(
-    "[data-theme-toggle]",
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    "input[data-pref-switch]",
   )) {
-    button.addEventListener("click", () => setTheme(nextTheme(getThemeSetting())));
+    const name = input.dataset["prefSwitch"];
+    if (!isToggleName(name)) continue;
+    input.addEventListener("change", () => {
+      const { on, off } = TOGGLES[name];
+      setPreference(name, input.checked ? on : off);
+    });
+  }
+  for (const control of document.querySelectorAll(
+    "ui-segmented-control[data-theme-control]",
+  )) {
+    control.addEventListener("valuechange", (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const value: unknown = event.detail?.value;
+      if (typeof value === "string") setTheme(themeFromCookie(value));
+    });
   }
   for (const input of document.querySelectorAll<HTMLInputElement>(
     "input[data-pref-range]",

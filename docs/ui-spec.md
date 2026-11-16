@@ -12,14 +12,15 @@ comes from `src/i18n/en.ts`.
   in the navigation only.
 - State that changes layout is stored on `<html>` as data attributes and applied by CSS:
   `data-color-scheme`, `data-grid-scale` (`small` | `medium` | `large`),
-  `data-date-grouping` (`on` | `off`), `data-info-panel` (`open` | `closed`).
+  `data-grid-gap` (`0`-`4`, see "Grid spacing"), `data-date-grouping` (`on` | `off`),
+  `data-info-panel` (`open` | `closed`).
   An inline head script restores them before first paint (no flash); controls only flip the
   attribute and persist it. Theme has three
   settings (see "Theme" below); `data-color-scheme` holds the resulting look and
   `data-theme-setting` the setting. Light and Dark are persisted in the `color-scheme` cookie
   (shared with paulbu.com), System is the absence of that cookie; the rest is in `localStorage`
-  (`pc:grid-scale`, `pc:date-grouping`, `pc:info-panel`). Defaults: System theme, `medium`,
-  grouping `on`, info panel `closed`.
+  (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`). Defaults: System theme,
+  `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`.
 - Works without JavaScript for reading: pages are static HTML with real links.
 - Accessibility: WCAG A at least — landmarks, visible focus (2 px accent outline),
   keyboard access to every control, `alt` on every image, hit targets ≥ 44 px on touch.
@@ -34,7 +35,7 @@ position alone.
 - Desktop: 168 px wide, icon with the label to its right. Tablet: 80 px wide, label under
   the icon.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
-  bottom (view controls). Only destinations that exist are rendered: today the middle group
+  bottom (Settings and Shortcuts). Only destinations that exist are rendered: today the middle group
   is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
 - Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 400, 1.25 rem,
   sentence case. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
@@ -42,20 +43,44 @@ position alone.
   movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
-hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens a sheet with the view controls.
+hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens the settings sheet.
 
-**View controls** (rail bottom group; settings sheet on mobile):
+**Settings panel.** The view preferences live in one panel, not inline in the rail. One content
+component (`src/components/settings/settings-content.astro`), two containers in the base layout
+(so every page has them, the photo page included): a centred `ui-dialog` from 769 px (max 520 px,
+the shortcuts dialog's panel: radius, backdrop, shadow, header with a close button), and the
+`ui-drawer` bottom sheet below. Both are loaded on first use (`src/scripts/settings.ts`; only
+`settings-trigger.ts` is in the initial load); changes apply immediately, there is no Save button.
+Rows are label at the left, control at the right, in this order, under small uppercase muted
+headings:
 
-- **Grid scale** — three-option radio group using the Figma "Mode Selectors" icons (rounded
-  square: empty = Large, split in two = Medium, mosaic = Small); the selected one is filled
-  gold. Shown only on pages that have a grid.
-- **Date grouping** — toggle button; shown on the timeline only (no other grid has month headings).
-- **Theme** — one button that cycles **System → Light → Dark → System**. It shows an icon
-  (monitor, sun, moon) and the word of the current setting. The accessible name starts with that
-  word and says what a press does ("System theme. Switch to light"), so the visible text is part
-  of the name. **System** removes the cookie and follows `prefers-color-scheme` live, also while
-  the page is open; Light and Dark store the cookie (6 hours, as on paulbu.com). The palette's
-  Settings group has a row for each of the three, the current one marked.
+- **Appearance**: *Theme*, a three-option segmented control, System / Light / Dark. **System**
+  removes the cookie and follows `prefers-color-scheme` live, also while the page is open; Light
+  and Dark store the cookie (6 hours, as on paulbu.com). The palette's Settings group has a row
+  for each of the three, the current one marked.
+- **Grid**: *Grid size* (the three icons from the Figma "Mode Selectors": rounded square, empty =
+  Large, split in two = Medium, mosaic = Small; the selected one is filled gold), *Spacing*
+  (see below) and *Group by month* (a switch, with the note "Applies to the timeline."). These are
+  global preferences, so they are shown on every page, also where there is no grid.
+- **Navigation**: *Keyboard shortcuts*, a link-style row that closes the panel and opens the
+  shortcuts dialog (the `?` key is shown at its right).
+
+Opens from the **Settings** item in the rail's bottom group (sliders icon; the group holds only
+Settings and Shortcuts), the bottom bar's Settings item, the `s` key (focus not in a text field,
+no other dialog open; `s` again or Esc closes), a "Settings" row in the palette (hint `s`) and a
+settings icon button in the photo page's top-right group (the photo page has no rail; on mobile it
+sits at the right end of the toolbar). Focus returns to the opener.
+
+**Grid spacing.** `data-grid-gap` on `<html>` is the slider position, 0-4, meaning a base gap of 0,
+2, 4, 8 or 12 px (default position 3 = 8 px). Each grid scale multiplies the base: small x1,
+medium x2, large x3, so the default gives today's 8 / 16 / 24 px. On mobile small and medium use
+the base capped at 8 px (x1), large uses x2. CSS derives `--gap` from `--gap-base`
+(`src/styles/timeline.scss`); the row-height formula uses `--gap`, and the `sizes` attribute is
+computed from the same mapping (`src/lib/timeline/gap.ts`, unit-tested). Month headings and
+section spacing do not change. The control is a native `<input type="range" min="0" max="4"
+step="1">` styled to the site: thin track, accent thumb, five CSS tick marks and no value labels,
+44 px high, a visible "Spacing" label, `aria-valuetext` "8 px", live while dragging. The
+timeline, album and results grids all follow it.
 
 ## Timeline (`/`)
 
@@ -71,9 +96,11 @@ hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (sm
     target number **N of 3:2 landscape photos** always fits in a row:
     `--row-h: calc((100cqw - (N - 1) * gap) / (N * 1.5) * 0.98)`. A fixed pixel height
     does not work: when only one photo fits, it stretches to the full width.
-  - Small: N = 6 desktop, 4 tablet, 3 mobile; gap 8 px (mobile 4 px).
-  - Medium: N = 3 desktop, 2 tablet, 2 mobile; gap 16 px (mobile 4 px).
-  - Large: one photo per row, centred, width `min(100%, 85dvh * ar)`, gap 24 px.
+  - Small: N = 6 desktop, 4 tablet, 3 mobile; gap 8 px by default (mobile 8 px).
+  - Medium: N = 3 desktop, 2 tablet, 2 mobile; gap 16 px by default (mobile 8 px).
+  - Large: one photo per row, centred, width `min(100%, 85dvh * ar)`, gap 24 px by default
+    (mobile 16 px).
+  - The gaps follow the spacing setting (see "Grid spacing" under Shell).
   - Rows still differ in height (portrait photos, uneven fill); that is inherent to a
     CSS-only justified layout and accepted.
 - Item: `<a href="/photo/<id>/">` containing one `<img>` with real `width`/`height`,
@@ -249,8 +276,8 @@ then "See all N photos for “…”"); **Pages** (Timeline, Albums, Stories, Ma
 **Recents** (the last 5 choices that led to the results page, kept in `localStorage` under
 `pc:search-recents`, with a Clear row); **Dates** (years, plus month rows when a typed word
 starts a month name); **Albums**; **Stories**; **Places** (countries, then cities); **Tags**;
-**Cameras**; **Lenses**; **Settings** (theme System/Light/Dark, grid scale small/medium/large, date grouping, and "Keyboard shortcuts" with a `?` hint; eight rows, never folded behind "Show all", the current ones marked),
-the settings run in place through the preferences module and leave the palette open, while "Keyboard shortcuts" closes it and opens the dialog. Long groups show
+**Cameras**; **Lenses**; **Settings** ("Settings" with an `s` hint, theme System/Light/Dark, grid scale small/medium/large, date grouping, and "Keyboard shortcuts" with a `?` hint; nine rows, never folded behind "Show all", the current ones marked),
+the settings run in place through the preferences module and leave the palette open, while "Settings" and "Keyboard shortcuts" close it and open their dialog. Long groups show
 six rows and a "Show all N …" row that expands them in place. Typing filters every group (case-
 and diacritics-insensitive, every word must match, prefix matches above substring matches);
 nothing found shows "Nothing found". Choosing a facet row opens `/search/` with that filter;
@@ -307,24 +334,27 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
   groups, key tokens and dictionary keys of every shortcut; the dialog is built from it and the
   trigger scripts read their keys from it. Add an entry with every new shortcut, remove it with
   the handler. `registry.test.ts` fails on duplicate ids or missing dictionary strings.
+- **Settings** has its own key, `s` (Global group), described under "Settings panel".
 - **Opens** with `?` (matched as the character, so it works on every layout) when focus is not in
   an editable field and no other dialog is open; `?` again or Esc closes it, as do the backdrop
   and the close button. Also from the Shortcuts button at the end of the rail's bottom group
-  (keyboard icon; label to the right on desktop, under the icon on the compact rail), from an
-  icon button first in the photo page's top-right group (tooltip and name "Keyboard shortcuts
+  (keyboard icon; label to the right on desktop, under the icon on the compact rail), from the
+  Settings panel, from an icon button in the photo page's top-right group (tooltip and name "Keyboard shortcuts
   (?)") and from the palette's Settings group. The buttons are hidden without JavaScript, on
   `(hover: none)` and on mobile widths; the bottom bar and the settings sheet do not have one.
 - **Dialog behaviour.** A `ui-dialog` loaded on first use, styled like the palette (radius,
   backdrop, shadow, Dosis headings, Nunito text). Focus is trapped and returns to the opener, the
   page is inert, and while it is open the photo page's keys, grid gestures and the palette
-  shortcuts do nothing (`data-shortcuts-open` on `<html>`, see `src/scripts/modal-state.ts`).
+  shortcuts do nothing (`data-shortcuts-open` on `<html>`, see `src/scripts/modal-state.ts`; the
+  settings panel marks itself `data-settings-open` the same way).
 
 ## End-to-end tests
 
 `e2e/` holds Playwright Test specs (Chromium desktop at 1440 x 900 and a 375 x 812 touch project,
 `mobile-chrome`) that run against the production build served by `pnpm preview:local` on port 4400
 (`playwright.config.ts` starts it; `--ignore-lock` keeps it in the foreground). One focused spec per
-flow: timeline loading, keyboard shortcuts dialog, grid scale and theme persistence, photo navigation with Back restoring
+flow: timeline loading, keyboard shortcuts dialog, the settings panel (every control, spacing per
+scale, persistence), photo navigation with Back restoring
 scroll, album and story context, search palette and results, zoom, map, swipe, no horizontal
 overflow and no console errors on every page type. The map's OpenStreetMap tiles are stubbed. No
 screenshots or baselines are kept.

@@ -8,6 +8,7 @@ export const en = {
     rail: "Main",
     bottomBar: "Main",
     railSearch: "Search",
+    railTools: "Settings and help",
     brand: "Photo Chronicle",
     timeline: "Timeline",
     albums: "Albums",
@@ -17,8 +18,7 @@ export const en = {
     settings: "Settings",
   },
   controls: {
-    group: "View options",
-    gridScale: "Grid scale",
+    gridScale: "Grid size",
     scaleSmall: "Small",
     scaleMedium: "Medium",
     scaleLarge: "Large",
@@ -26,10 +26,6 @@ export const en = {
     /** `{value}` is the gap in pixels. */
     spacingValue: "{value} px",
     dateGrouping: "Group by month",
-    dateGroupingShort: "By month",
-    themeIsSystem: "System theme. Switch to light",
-    themeIsLight: "Light theme. Switch to dark",
-    themeIsDark: "Dark theme. Switch to system",
     themeSystem: "System",
     themeLight: "Light",
     themeDark: "Dark",
@@ -40,6 +36,19 @@ export const en = {
     title: "Settings",
     description: "Choose how the photos are shown.",
     close: "Close",
+    groups: {
+      appearance: "Appearance",
+      grid: "Grid",
+      navigation: "Navigation",
+    },
+    rows: {
+      theme: "Theme",
+      gridScale: "Grid size",
+      spacing: "Spacing",
+      dateGrouping: "Group by month",
+      dateGroupingNote: "Applies to the timeline.",
+      shortcuts: "Keyboard shortcuts",
+    },
   },
   timeline: {
     title: "Timeline",
@@ -169,6 +178,8 @@ export const en = {
       groupingOn: "Turn date grouping on",
       groupingOff: "Turn date grouping off",
       current: "Current",
+      open: "Settings",
+      openKeywords: "preferences options panel",
       /** Extra words the filter matches. */
       themeKeywords: "theme appearance mode night day",
       gridKeywords: "grid size scale thumbnails",
@@ -202,6 +213,7 @@ export const en = {
     actions: {
       openSearch: "Open search",
       showShortcuts: "Show keyboard shortcuts",
+      showSettings: "Open or close the settings",
       closeDialog: "Close the open dialog",
       gridSmall: "Small grid",
       gridMedium: "Medium grid",
@@ -277,6 +289,7 @@ export const en = {
     zoomExit: "Leave the zoom",
     zoom: "Zoom",
     shortcuts: "Keyboard shortcuts (?)",
+    settings: "Settings (S)",
     previous: "Previous photo",
     next: "Next photo",
     nearby: "Nearby photos",

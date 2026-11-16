@@ -1,16 +1,13 @@
 ---
 import Icon from "@/components/icon/icon.astro";
-import ViewControls from "@/components/view-controls/view-controls.astro";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
 
 type Props = {
   current?: NavSection;
-  showGridControls?: boolean;
-  showDateGrouping?: boolean;
 };
 
-const { current, showGridControls = true, showDateGrouping = false } = Astro.props;
+const { current } = Astro.props;
 ---
 
 <div class="rail">
@@ -41,12 +38,15 @@ const { current, showGridControls = true, showDateGrouping = false } = Astro.pro
       ))}
     </ul>
   </nav>
-  <div class="rail-controls">
-    <ViewControls
-      variant="rail"
-      showGridControls={showGridControls}
-      showDateGrouping={showDateGrouping}
-    />
+  <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
+    <button class="rail-link" type="button" data-settings-trigger>
+      <Icon name="settings" />
+      <span class="rail-label">{en.nav.settings}</span>
+    </button>
+    <button class="rail-link rail-link--shortcuts" type="button" data-shortcuts-trigger>
+      <Icon name="keyboard" />
+      <span class="rail-label">{en.controls.shortcuts}</span>
+    </button>
   </div>
 </div>
 
@@ -74,7 +74,20 @@ const { current, showGridControls = true, showDateGrouping = false } = Astro.pro
   }
 
   .rail-controls {
+    display: flex;
+    flex-direction: column;
     align-self: end;
+  }
+
+  // Opens a dialog for keyboard users: nothing without JavaScript or without a fine pointer.
+  :global(html:not([data-theme-setting])) .rail-link--shortcuts {
+    display: none;
+  }
+
+  @media (hover: none) {
+    .rail-link--shortcuts {
+      display: none;
+    }
   }
 
   .rail-link {

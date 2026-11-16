@@ -1,0 +1,226 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import { en } from "@/i18n/en";
+import SettingsContent from "./settings-content.astro";
+---
+
+<!-- One content, two containers: a centred dialog from 769 px, a bottom sheet below. -->
+<ui-dialog class="dialog" data-settings-dialog>
+  <ui-dialog-backdrop class="dialog-backdrop" hidden></ui-dialog-backdrop>
+  <ui-dialog-content class="dialog-content" initial-focus="content" hidden>
+    <header class="dialog-head">
+      <ui-dialog-title class="dialog-title">{en.settings.title}</ui-dialog-title>
+      <ui-dialog-close class="dialog-close">
+        <button type="button" aria-label={en.settings.close}>
+          <Icon name="close" />
+        </button>
+      </ui-dialog-close>
+    </header>
+    <div class="dialog-body">
+      <SettingsContent idSuffix="dialog" />
+    </div>
+  </ui-dialog-content>
+</ui-dialog>
+
+<ui-drawer class="sheet" data-settings-drawer>
+  <ui-drawer-backdrop class="sheet-backdrop" hidden></ui-drawer-backdrop>
+  <ui-drawer-content class="sheet-content" hidden>
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <ui-drawer-title class="sheet-title">{en.settings.title}</ui-drawer-title>
+    <ui-drawer-description class="sheet-description">
+      {en.settings.description}
+    </ui-drawer-description>
+    <SettingsContent idSuffix="sheet" />
+    <ui-drawer-close class="sheet-close">
+      <button type="button">{en.settings.close}</button>
+    </ui-drawer-close>
+  </ui-drawer-content>
+</ui-drawer>
+
+<script>
+  import "@/scripts/preferences";
+  import "@/scripts/settings-trigger";
+</script>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  // The dialog is the shortcuts dialog's panel at a narrower width; the sheet takes over on phones.
+  .dialog {
+    @include mixins.mobile {
+      display: none;
+    }
+  }
+
+  .sheet {
+    @include mixins.from(769px) {
+      display: none;
+    }
+  }
+
+  .dialog-backdrop,
+  .sheet-backdrop {
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    padding: 0;
+    margin: 0;
+    background: rgb(0 0 0 / 45%);
+    border: 0;
+  }
+
+  .dialog-backdrop {
+    backdrop-filter: blur(3px);
+  }
+
+  .dialog-content {
+    position: fixed;
+    inset: 0;
+    width: min(520px, calc(100vw - 32px));
+    height: fit-content;
+    max-height: calc(100dvh - 48px);
+    padding: 0;
+    margin: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--color-text);
+    background: var(--color-background);
+    border: 1px solid var(--shell-border);
+    border-radius: 8px;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
+    translate: calc(var(--scrollbar-width, 0px) / 2) 0;
+
+    &:focus {
+      outline: 0;
+    }
+  }
+
+  :global([data-color-scheme="dark"]) .dialog-content {
+    background: color-mix(in srgb, var(--color-background) 92%, var(--color-text));
+  }
+
+  .dialog-content[hidden] {
+    display: none;
+  }
+
+  .dialog-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 4px 24px;
+    background: inherit;
+    border-bottom: 1px solid var(--shell-border);
+  }
+
+  .dialog-title,
+  .sheet-title {
+    display: block;
+    font-family: var(--font-accent);
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .dialog-close {
+    display: block;
+    flex: none;
+
+    button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      color: var(--color-text);
+      cursor: pointer;
+      background: none;
+      border: 0;
+      border-radius: 50%;
+
+      &:hover {
+        background: color-mix(in srgb, var(--color-text) 9%, transparent);
+      }
+    }
+  }
+
+  .dialog-body {
+    padding: 16px 24px 12px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .dialog-content {
+      transition:
+        opacity 120ms ease,
+        translate 120ms ease;
+    }
+
+    .dialog-content[data-starting-style],
+    .dialog-content[data-ending-style] {
+      opacity: 0;
+      translate: calc(var(--scrollbar-width, 0px) / 2) -8px;
+    }
+
+    .dialog-backdrop {
+      transition: opacity 120ms ease;
+    }
+
+    .dialog-backdrop[data-starting-style],
+    .dialog-backdrop[data-ending-style] {
+      opacity: 0;
+    }
+  }
+
+  .sheet-content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-height: calc(100dvh - 48px);
+    padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    color: var(--color-text);
+    background: var(--color-background);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -1px 0 var(--shell-border);
+  }
+
+  // `display: flex` above would otherwise override the `hidden` attribute of a closed sheet.
+  .sheet-content[hidden] {
+    display: none;
+  }
+
+  .sheet-grip {
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    margin-bottom: 8px;
+    background: var(--shell-border);
+    border-radius: 2px;
+  }
+
+  .sheet-description {
+    margin-bottom: 8px;
+    font-size: var(--text-body-small);
+    opacity: 0.75;
+  }
+
+  .sheet-close button {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 8px;
+    font-family: var(--font-accent);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--ink-on-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    background: var(--color-accent);
+    border: 0;
+  }
+</style>

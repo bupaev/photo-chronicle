@@ -207,6 +207,13 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   pure functions in `src/lib/palette/` (facets, ranking, groups, recents); the results page
   (`src/scripts/search.ts`) shows the current search as chips and the palette only ever
   navigates to `/search/?…`.
+- **Settings panel** (`src/components/settings`, in the base layout): one content component in two
+  containers, a `ui-dialog` (from 769 px) and a `ui-drawer` (below), loaded on first use by
+  `src/scripts/settings.ts`; `src/scripts/settings-trigger.ts` (the `s` key and the
+  `[data-settings-trigger]` buttons) is all that is in the initial load. Controls are bound by
+  `src/scripts/preferences.ts` (`data-pref` segmented controls, `data-pref-range` slider,
+  `data-pref-switch` switch); the segmented controls are upgraded only when the panel opens, so
+  the chosen value is also written to their `default-value`.
 - **Photo page behaviour** is split into small modules under `src/scripts/photo/` (context,
   zoom controller, gestures: pan, pinch, tap, swipe, image warming) on top of
   `src/scripts/photo-page.ts` (Back with its trail, copy link, keys); the maths and rules are pure

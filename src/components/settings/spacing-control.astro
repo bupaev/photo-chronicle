@@ -12,41 +12,22 @@ const { id } = Astro.props;
 const max = GAP_BASES.length - 1;
 ---
 
-<div class="spacing">
-  <label class="spacing-label" for={id}>{en.controls.spacing}</label>
-  <div class="range">
-    <input
-      id={id}
-      type="range"
-      min="0"
-      max={max}
-      step="1"
-      value={DEFAULT_GAP_INDEX}
-      data-pref-range="gridGap"
-      aria-valuetext={fill(en.controls.spacingValue, {
-        value: String(GAP_BASES[DEFAULT_GAP_INDEX]),
-      })}
-    />
-  </div>
+<div class="range">
+  <input
+    id={id}
+    type="range"
+    min="0"
+    max={max}
+    step="1"
+    value={DEFAULT_GAP_INDEX}
+    data-pref-range="gridGap"
+    aria-valuetext={fill(en.controls.spacingValue, {
+      value: String(GAP_BASES[DEFAULT_GAP_INDEX]),
+    })}
+  />
 </div>
 
 <style lang="scss">
-  .spacing {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .spacing-label {
-    font-family: var(--font-accent);
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    opacity: 0.65;
-  }
-
   // Five tick marks under the thumb's travel: the thumb centre moves from half a thumb in from the
   // left edge to half a thumb in from the right edge, so the ticks sit in that inner box.
   .range {
@@ -57,7 +38,7 @@ const max = GAP_BASES.length - 1;
     display: flex;
     align-items: center;
     width: 100%;
-    min-width: 120px;
+    min-width: 0;
     height: 44px;
 
     &::before {
