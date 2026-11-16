@@ -29,6 +29,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <meta name="color-scheme" content="light dark" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="preload" href={nunitoLatin400} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={nunitoLatin700} as="font" type="font/woff2" crossorigin />
