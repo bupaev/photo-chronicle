@@ -8,13 +8,26 @@ import {
   type PreferenceName,
 } from "@/lib/preferences-config";
 import { en } from "@/i18n/en";
+import { photoSizes } from "@/lib/photo/sizes";
 import { sizesFor } from "@/lib/timeline/sizes";
 
 /**
  * Owns the view preferences on `<html>` (the boot script in the layout restores them before
  * first paint): reads, validates, writes and persists them, keeps every control in step
- * (`aria-pressed`, selected segment) and updates the `sizes` of timeline images.
+ * (`aria-pressed`, selected segment) and updates the `sizes` of timeline and photo images.
  */
+
+/** Two-state toggles: the preference and the value that means "pressed". */
+const TOGGLES = {
+  dateGrouping: { on: "on", off: "off" },
+  infoPanel: { on: "open", off: "closed" },
+} as const;
+
+type ToggleName = keyof typeof TOGGLES;
+
+function isToggleName(value: unknown): value is ToggleName {
+  return typeof value === "string" && value in TOGGLES;
+}
 
 export type Theme = "light" | "dark";
 
@@ -59,6 +72,25 @@ export function setPreference(name: PreferenceName, value: string): void {
   }
   syncControls();
   if (name === "gridScale") updateImageSizes();
+  if (name === "infoPanel") updatePhotoSizes();
+}
+
+/**
+ * Photo page: `sizes` of the main image for the current info state. The static markup assumes
+ * the panel is closed (the larger size), so a size only ever shrinks while the image is still
+ * loading; once it is loaded, opening the panel keeps it rather than fetching a smaller file.
+ */
+export function updatePhotoSizes(): void {
+  const open = getPreference("infoPanel") === "open";
+  for (const source of document.querySelectorAll<HTMLSourceElement>(
+    "source[data-photo-sizes]",
+  )) {
+    const ratio = Number(source.dataset["photoSizes"]);
+    if (!Number.isFinite(ratio) || ratio <= 0) continue;
+    const image = document.querySelector<HTMLImageElement>("img[data-photo-image]");
+    if (open && image?.complete) continue;
+    source.sizes = photoSizes(ratio, open);
+  }
 }
 
 /** Timeline images only: `sizes` depends on the grid scale. */
@@ -66,19 +98,23 @@ function updateImageSizes(): void {
   const scale = getPreference("gridScale");
   if (!isGridScale(scale)) return;
   for (const image of document.querySelectorAll<HTMLImageElement>(".tl-item img")) {
-    const ratio = Number(image.getAttribute("width")) / Number(image.getAttribute("height"));
+    const ratio =
+      Number(image.getAttribute("width")) / Number(image.getAttribute("height"));
     if (Number.isFinite(ratio) && ratio > 0) image.sizes = sizesFor(scale, ratio);
   }
 }
 
 function syncControls(): void {
-  const grouping = getPreference("dateGrouping") === "on";
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-pref-toggle]")) {
-    if (button.dataset["prefToggle"] === "dateGrouping") {
-      button.setAttribute("aria-pressed", String(grouping));
-    }
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-pref-toggle]",
+  )) {
+    const name = button.dataset["prefToggle"];
+    if (!isToggleName(name)) continue;
+    button.setAttribute("aria-pressed", String(getPreference(name) === TOGGLES[name].on));
   }
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-theme-toggle]",
+  )) {
     // Not a pressed button: the visible word is the current theme and the name says what a press does.
     button.setAttribute(
       "aria-label",
@@ -92,15 +128,22 @@ function syncControls(): void {
 }
 
 function bindControls(): void {
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-pref-toggle]")) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-pref-toggle]",
+  )) {
     const name = button.dataset["prefToggle"];
-    if (name !== "dateGrouping") continue;
+    if (!isToggleName(name)) continue;
     button.addEventListener("click", () => {
-      setPreference(name, getPreference(name) === "on" ? "off" : "on");
+      const { on, off } = TOGGLES[name];
+      setPreference(name, getPreference(name) === on ? off : on);
     });
   }
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")) {
-    button.addEventListener("click", () => setTheme(getTheme() === "dark" ? "light" : "dark"));
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-theme-toggle]",
+  )) {
+    button.addEventListener("click", () =>
+      setTheme(getTheme() === "dark" ? "light" : "dark"),
+    );
   }
   for (const control of document.querySelectorAll("ui-segmented-control[data-pref]")) {
     const name = control.getAttribute("data-pref");
@@ -125,6 +168,7 @@ function followOtherTabs(event: StorageEvent): void {
 bindControls();
 syncControls();
 updateImageSizes();
+updatePhotoSizes();
 window.addEventListener("storage", followOtherTabs);
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) syncControls();

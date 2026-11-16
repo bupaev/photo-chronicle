@@ -18,7 +18,9 @@ const { current, showGridControls = true, ...head } = Astro.props;
 ---
 
 <BaseLayout {...head}>
-  <a class="skip-link" href="#main">{en.nav.skipToContent}</a>
+  <a class="skip-link" href="#main">
+    {en.nav.skipToContent}
+  </a>
   <NavigationRail current={current} showGridControls={showGridControls} />
   <main id="main" class="app-main">
     <slot />

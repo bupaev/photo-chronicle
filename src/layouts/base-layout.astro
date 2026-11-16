@@ -12,9 +12,22 @@ type Props = {
   description?: string;
   /** Absolute URL or site-relative path of the social image. */
   image?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageAlt?: string;
+  /** `og:type`; pages default to `website`. */
+  ogType?: string;
 };
 
-const { title = en.siteName, description = en.siteDescription, image } = Astro.props;
+const {
+  title = en.siteName,
+  description = en.siteDescription,
+  image,
+  imageWidth,
+  imageHeight,
+  imageAlt,
+  ogType = "website",
+} = Astro.props;
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
 const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
@@ -35,13 +48,20 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <link rel="preload" href={nunitoLatin700} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={dosisLatin400} as="font" type="font/woff2" crossorigin />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={en.siteName} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:locale" content={en.locale} />
     {imageUrl && <meta property="og:image" content={imageUrl} />}
+    {imageUrl && imageWidth && (
+      <meta property="og:image:width" content={String(imageWidth)} />
+    )}
+    {imageUrl && imageHeight && (
+      <meta property="og:image:height" content={String(imageHeight)} />
+    )}
+    {imageUrl && imageAlt && <meta property="og:image:alt" content={imageAlt} />}
     <meta name="twitter:card" content={imageUrl ? "summary_large_image" : "summary"} />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />

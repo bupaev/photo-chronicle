@@ -37,7 +37,9 @@ function append(container: HTMLElement, items: TimelineItem[]): void {
 function start(container: HTMLElement, end: HTMLElement, manifest: unknown): void {
   const years = parseManifest(manifest).map((entry) => entry.year);
   const rendered = new Set<string>(
-    [...container.querySelectorAll<HTMLElement>(".tl-item")].map((item) => item.dataset["id"] ?? ""),
+    [...container.querySelectorAll<HTMLElement>(".tl-item")].map(
+      (item) => item.dataset["id"] ?? "",
+    ),
   );
   /** Decoded items of fetched years that are not on the page yet. */
   let pending: TimelineItem[] = [];
@@ -57,7 +59,9 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
       try {
         const response = await fetch(`/data/timeline/${year}.json`);
         if (!response.ok) return false;
-        pending = decodeYear(await response.json()).filter((item) => !rendered.has(item.id));
+        pending = decodeYear(await response.json()).filter(
+          (item) => !rendered.has(item.id),
+        );
       } catch {
         return false;
       }

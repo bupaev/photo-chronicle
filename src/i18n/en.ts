@@ -34,6 +34,37 @@ export const en = {
     /** `{date}` is replaced with the formatted date. */
     altFallback: "Photo taken on {date}",
   },
+  photo: {
+    /** `{title}` is the photo title or its formatted date. */
+    pageTitle: "{title} — Photo Chronicle",
+    /** `{date}` is the formatted date, `{place}` the location line. */
+    descriptionFallback: "Photo taken on {date}",
+    descriptionFallbackWithPlace: "Photo taken on {date} in {place}",
+    back: "Back",
+    backLabel: "Back to the timeline",
+    copyLink: "Copy link",
+    linkCopied: "Link copied",
+    copyFailed: "Could not copy",
+    info: "Photo info",
+    previous: "Previous photo",
+    next: "Next photo",
+    nearby: "Nearby photos",
+    details: "Photo details",
+    currentPhoto: "Current photo",
+    labels: {
+      taken: "Taken",
+      file: "File",
+      album: "Album",
+      tags: "Tags",
+      location: "Location",
+      size: "Size",
+      camera: "Camera",
+      lens: "Lens",
+      exposure: "Exposure",
+    },
+    openInMap: "Open in OpenStreetMap",
+    opensInNewTab: "(opens in a new tab)",
+  },
 } as const;
 
 export type Dictionary = typeof en;
