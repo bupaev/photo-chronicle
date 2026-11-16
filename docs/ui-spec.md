@@ -39,7 +39,7 @@ position alone.
 - Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 400, 1.25 rem,
   sentence case. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
   edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
-  movement. The mobile bottom bar keeps the solid gold parallelogram for its active item.
+  movement. The mobile bottom bar uses the same plate with the solid edge on top.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
 hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens a sheet with the view controls.
