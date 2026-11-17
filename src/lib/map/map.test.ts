@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Photo } from "@/lib/schema";
-import { clusterPoints, mergeNearby, project, type ClusterPoint } from "./cluster";
+import {
+  clusterPoints,
+  clustersWithin,
+  mergeNearby,
+  project,
+  type Cluster,
+  type ClusterPoint,
+} from "./cluster";
 import { decodeMapRecord, decodeMapRecords, MAP_RECORD_LENGTH } from "./records";
 import { toMapRecord } from "@/lib/build/map-record";
 
@@ -192,5 +199,118 @@ describe("overlapping markers", () => {
     );
     const clusters = mergeNearby(clusterPoints(row, 19, 1), 19, 16);
     expect(clusters.map((cluster) => cluster.points.length).sort()).toEqual([1, 3]);
+  });
+});
+
+/** A deterministic generator (mulberry32), so the samples are the same on every run. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Photos around five hubs, the way a travelling photographer's library looks. */
+function samplePoints(count: number): ClusterPoint[] {
+  const random = seeded(7);
+  const hubs: [number, number][] = [
+    [52.52, 13.4],
+    [38.72, -9.14],
+    [48.85, 2.35],
+    [40.7, -74],
+    [35.68, 139.7],
+  ];
+  return Array.from({ length: count }, (_, index) => {
+    const [lat, lon] = hubs[index % hubs.length] ?? [0, 0];
+    return {
+      id: `p${index}`,
+      lat: lat + (random() - 0.5) * 0.4,
+      lon: lon + (random() - 0.5) * 0.6,
+      takenAt: `2026-01-${String(1 + (index % 28)).padStart(2, "0")}T10:00`,
+    };
+  });
+}
+
+/** The merging step as it was written first: every pair of clusters is compared. */
+function mergeNearbyQuadratic<T extends ClusterPoint>(
+  clusters: readonly Cluster<T>[],
+  zoom: number,
+  distance: number,
+): T[][] {
+  const parent = clusters.map((_, index) => index);
+  const find = (index: number): number => {
+    let root = index;
+    while (parent[root] !== root) root = parent[root] ?? root;
+    parent[index] = root;
+    return root;
+  };
+  const centres = clusters.map((cluster) => project(cluster.lat, cluster.lon, zoom));
+  for (let a = 0; a < clusters.length; a++) {
+    for (let b = a + 1; b < clusters.length; b++) {
+      const from = centres[a];
+      const to = centres[b];
+      if (!from || !to || Math.hypot(from.x - to.x, from.y - to.y) >= distance) continue;
+      parent[find(b)] = find(a);
+    }
+  }
+  const groups = new Map<number, T[]>();
+  clusters.forEach((cluster, index) => {
+    const root = find(index);
+    groups.set(root, [...(groups.get(root) ?? []), ...cluster.points]);
+  });
+  return [...groups.values()];
+}
+
+describe("merging neighbours at scale", () => {
+  it("merges exactly the clusters the all-pairs comparison merged", () => {
+    const points = samplePoints(1500);
+    for (const zoom of [6, 10, 13, 15, 17, 19]) {
+      const cells = clusterPoints(points, zoom, 64);
+      const expected = mergeNearbyQuadratic(cells, zoom, 16).map((members) =>
+        members.map((member) => member.id),
+      );
+      const actual = mergeNearby(cells, zoom, 16).map((cluster) =>
+        cluster.points.map((member) => member.id),
+      );
+      expect(actual, `zoom ${zoom}`).toEqual(expected);
+    }
+  });
+
+  it("merges a chain of clusters that touch one another, wherever the grid cuts it", () => {
+    const chain = Array.from({ length: 12 }, (_, index) => point(`c${index}`, 52.5, 13.4 + index * 0.0000025));
+    for (const zoom of [18, 19]) {
+      const cells = clusterPoints(chain, zoom, 4);
+      expect(cells.length).toBeGreaterThan(1);
+      expect(mergeNearby(cells, zoom, 16)).toHaveLength(1);
+    }
+  });
+
+  it("clusters 10,000 photos at every zoom within a generous time bound", () => {
+    const points = samplePoints(10_000);
+    for (const zoom of [4, 12, 16, 19]) {
+      const started = performance.now();
+      const clusters = clusterPoints(points, zoom, 64, 16);
+      const elapsed = performance.now() - started;
+      expect(clusters.flatMap((cluster) => cluster.points)).toHaveLength(10_000);
+      // About 15 ms when linear; the all-pairs version took over 500 ms at the highest zooms.
+      expect(elapsed, `zoom ${zoom}`).toBeLessThan(200);
+    }
+  });
+});
+
+describe("clusters in view", () => {
+  it("keeps the clusters whose centre is inside the bounds", () => {
+    const clusters = clusterPoints(
+      [point("in", 52.5, 13.4), point("north", 60, 13.4), point("west", 52.5, -40)],
+      12,
+      64,
+    );
+    const view = { south: 50, west: 10, north: 55, east: 16 };
+    expect(clustersWithin(clusters, view).map((cluster) => cluster.newest.id)).toEqual(["in"]);
+    expect(clustersWithin(clusters, { south: -90, west: -180, north: 90, east: 180 })).toHaveLength(3);
   });
 });

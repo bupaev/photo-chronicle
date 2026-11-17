@@ -73,6 +73,9 @@ export function clusterPoints<T extends ClusterPoint>(
  * split photos that sit right next to each other across a cell border; at maximum zoom nothing
  * can pull those apart, and their markers would be stacked on top of one another. Merged
  * clusters keep the order of their first member.
+ *
+ * Centres are put into square buckets of side `distance`, so a cluster can only be close to
+ * clusters in its own bucket and the eight around it: near-linear instead of comparing every pair.
  */
 export function mergeNearby<T extends ClusterPoint>(
   clusters: readonly Cluster<T>[],
@@ -83,24 +86,62 @@ export function mergeNearby<T extends ClusterPoint>(
   const find = (index: number): number => {
     let root = index;
     while (parent[root] !== root) root = parent[root] ?? root;
-    parent[index] = root;
+    // Path compression, so repeated lookups stay cheap.
+    let walk = index;
+    while (parent[walk] !== root) {
+      const next = parent[walk] ?? root;
+      parent[walk] = root;
+      walk = next;
+    }
     return root;
   };
   const centres = clusters.map((cluster) => project(cluster.lat, cluster.lon, zoom));
-  for (let a = 0; a < clusters.length; a++) {
-    for (let b = a + 1; b < clusters.length; b++) {
-      const from = centres[a];
-      const to = centres[b];
-      if (!from || !to || Math.hypot(from.x - to.x, from.y - to.y) >= distance) continue;
-      parent[find(b)] = find(a);
+  const buckets = new Map<string, number[]>();
+  centres.forEach((centre, index) => {
+    const key = `${Math.floor(centre.x / distance)}:${Math.floor(centre.y / distance)}`;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(index);
+    else buckets.set(key, [index]);
+  });
+  centres.forEach((from, a) => {
+    const column = Math.floor(from.x / distance);
+    const row = Math.floor(from.y / distance);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const b of buckets.get(`${column + dx}:${row + dy}`) ?? []) {
+          if (b <= a) continue;
+          const to = centres[b];
+          if (!to || Math.hypot(from.x - to.x, from.y - to.y) >= distance) continue;
+          parent[find(b)] = find(a);
+        }
+      }
     }
-  }
+  });
   const groups = new Map<number, T[]>();
   clusters.forEach((cluster, index) => {
     const root = find(index);
-    groups.set(root, [...(groups.get(root) ?? []), ...cluster.points]);
+    const members = groups.get(root);
+    if (members) members.push(...cluster.points);
+    else groups.set(root, [...cluster.points]);
   });
   return [...groups.values()].map((members) => buildCluster(members));
+}
+
+/** A geographic window, `south`/`north` in latitude and `west`/`east` in longitude. */
+export type ViewBounds = { south: number; west: number; north: number; east: number };
+
+/** The clusters whose centre lies inside `bounds` (the visible part, padded by the caller). */
+export function clustersWithin<T extends ClusterPoint>(
+  clusters: readonly Cluster<T>[],
+  bounds: ViewBounds,
+): Cluster<T>[] {
+  return clusters.filter(
+    (cluster) =>
+      cluster.lat >= bounds.south &&
+      cluster.lat <= bounds.north &&
+      cluster.lon >= bounds.west &&
+      cluster.lon <= bounds.east,
+  );
 }
 
 function buildCluster<T extends ClusterPoint>(members: T[]): Cluster<T> {

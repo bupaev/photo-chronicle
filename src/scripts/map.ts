@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { thumbnailUrl } from "@/lib/media";
-import { clusterPoints, type Cluster } from "@/lib/map/cluster";
+import { clusterPoints, clustersWithin, type Cluster, type ViewBounds } from "@/lib/map/cluster";
 import {
   CLUSTER_CELL,
   MARKER_SIZE,
@@ -21,8 +21,13 @@ import { photoHref } from "@/lib/photo/href";
 
 /**
  * The map page: fetches `/data/map.json`, shows photos as thumbnail markers and re-clusters them
- * (grid clustering, see lib/map/cluster.ts) whenever the zoom changes.
+ * (grid clustering, see lib/map/cluster.ts) whenever the zoom changes. Only the markers inside the
+ * viewport, padded by half its size, exist as DOM; panning adds and removes the ones that come
+ * into or leave that window.
  */
+
+/** How much of the viewport's size is added on each side, so panning shows markers at once. */
+const VIEW_PADDING = 0.5;
 
 const container = document.getElementById("map");
 const errorElement = document.getElementById("map-error");
@@ -118,16 +123,27 @@ function start(element: HTMLElement, points: MapPoint[]): void {
     maxZoom: TILE_LAYER.maxZoom,
   }).addTo(map);
   const layer = L.layerGroup().addTo(map);
+  /** The highlighted photo's marker: independent of zoom and viewport, so it is added once. */
+  const highlightLayer = L.layerGroup().addTo(map);
+  /** The clusters of `clusterZoom` and the markers that exist for the visible ones. */
+  let clusters: Cluster<MapPoint>[] = [];
+  let clusterZoom = Number.NaN;
+  const shown = new Map<Cluster<MapPoint>, L.Marker>();
 
-  function addMarker(cluster: Cluster<MapPoint>, isHighlighted: boolean): void {
+  function addMarker(
+    cluster: Cluster<MapPoint>,
+    isHighlighted: boolean,
+    into: L.LayerGroup,
+  ): L.Marker {
     const marker = L.marker([cluster.lat, cluster.lon], {
       icon: markerIcon(cluster, isHighlighted),
       keyboard: true,
       zIndexOffset: isHighlighted ? 1000 : 0,
     });
     marker.on("click", () => onMarkerClick(cluster));
-    marker.addTo(layer);
+    marker.addTo(into);
     marker.getElement()?.setAttribute("aria-label", markerLabel(cluster));
+    return marker;
   }
 
   function onMarkerClick(cluster: Cluster<MapPoint>): void {
@@ -149,20 +165,39 @@ function start(element: HTMLElement, points: MapPoint[]): void {
     });
   }
 
+  function paddedView(): ViewBounds {
+    const bounds = map.getBounds().pad(VIEW_PADDING);
+    return {
+      south: bounds.getSouth(),
+      west: bounds.getWest(),
+      north: bounds.getNorth(),
+      east: bounds.getEast(),
+    };
+  }
+
+  /** Clusters again when the zoom changed, then markers for what is in view and no others. */
   function render(): void {
-    layer.clearLayers();
-    for (const cluster of clusterPoints(
-      clustered,
-      map.getZoom(),
-      CLUSTER_CELL,
-      MERGE_DISTANCE,
-    )) {
-      addMarker(cluster, false);
+    const zoom = map.getZoom();
+    if (zoom !== clusterZoom) {
+      clusters = clusterPoints(clustered, zoom, CLUSTER_CELL, MERGE_DISTANCE);
+      clusterZoom = zoom;
+      layer.clearLayers();
+      shown.clear();
     }
-    if (highlighted) {
-      const [single] = clusterPoints([highlighted], map.getZoom(), CLUSTER_CELL);
-      if (single) addMarker(single, true);
+    const visible = new Set(clustersWithin(clusters, paddedView()));
+    for (const [cluster, marker] of shown) {
+      if (visible.has(cluster)) continue;
+      layer.removeLayer(marker);
+      shown.delete(cluster);
     }
+    for (const cluster of visible) {
+      if (!shown.has(cluster)) shown.set(cluster, addMarker(cluster, false, layer));
+    }
+  }
+
+  if (highlighted) {
+    const [single] = clusterPoints([highlighted], PHOTO_ZOOM, CLUSTER_CELL);
+    if (single) addMarker(single, true, highlightLayer);
   }
 
   if (highlighted) {
@@ -174,7 +209,8 @@ function start(element: HTMLElement, points: MapPoint[]): void {
     map.fitBounds(bounds, { padding: [MARKER_SIZE, MARKER_SIZE], maxZoom: PHOTO_ZOOM });
   }
   render();
-  map.on("zoomend", render);
+  // Also fires after every zoom, so one listener covers panning and zooming.
+  map.on("moveend", render);
 }
 
 function fail(): void {

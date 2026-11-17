@@ -61,3 +61,33 @@ test("a cluster that cannot be split lists every photo, a page at a time", async
   expect([...hrefs].sort()).toEqual(photos.map((photo) => `/photo/${photo.id}/`).sort());
   await expect(links.nth(12)).toBeFocused();
 });
+
+test("only the markers near the viewport exist as elements", async ({ page }) => {
+  await stubTiles(page);
+  const parisCluster = bigClusterPhotos().length;
+  const berlin = geoPhotos().find((photo) => photo.city === "Berlin" && photo.folder === "berlin");
+  expect(berlin).toBeDefined();
+
+  // The whole world of photos is in view at first: the far cluster has a marker.
+  await page.goto("/map/");
+  await expect(page.locator(".map-marker", { hasText: String(parisCluster) })).toBeVisible();
+
+  // Zoomed in on one photo, markers of places far outside the window are not in the page.
+  await page.goto(`/map/?photo=${berlin?.id ?? ""}`);
+  await expect(page.locator(".map-marker.is-highlighted")).toBeVisible();
+  await expect(page.locator(".map-marker", { hasText: String(parisCluster) })).toHaveCount(0);
+  const lisbon = geoPhotos().filter((photo) => photo.city === "Lisbon");
+  expect(lisbon.length).toBeGreaterThan(0);
+  for (const photo of lisbon) {
+    await expect(page.locator(`.map-marker img[src*="/${photo.id}."]`)).toHaveCount(0);
+  }
+
+  // Zooming out brings them back without a reload.
+  await page.mouse.move(700, 450);
+  await expect(async () => {
+    await page.mouse.wheel(0, 800);
+    await expect(page.locator(".map-marker", { hasText: String(parisCluster) })).toBeVisible({
+      timeout: 500,
+    });
+  }).toPass({ timeout: 15_000 });
+});

@@ -351,7 +351,7 @@ Fills the content area (full height next to the rail, above the bottom bar on mo
 with OpenStreetMap tiles and the attribution in the corner. Markers are 48 px square
 cover-cropped thumbnails with a 2 px border in the page colour; photos whose projected positions
 fall in the same 64 px cell at the current zoom form a cluster that shows the newest photo and a
-count badge (re-clustered on every zoom). A photo marker opens `/photo/<id>/`; a cluster zooms to
+count badge (re-clustered on every zoom; only the markers inside the viewport plus half its size on each side exist as elements, and panning adds and removes them). A photo marker opens `/photo/<id>/`; a cluster zooms to
 its bounds, or, when its photos share coordinates or the map is at maximum zoom, opens a popup of
 12 thumbnails and a "Show N more" button that adds the next 12 until every photo of the spot is
 listed. The map and the markers are keyboard focusable (markers carry an
