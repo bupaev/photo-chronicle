@@ -35,22 +35,24 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
   mobile: previous, info, copy, next.
 -->
 <header class="toolbar">
-  <a class="back" href="/" data-back aria-label={en.photo.backLabel}>
+  <a class="back" href="/" data-back data-lights-ui aria-label={en.photo.backLabel}>
     <Icon name="arrowLeft" />
     <span>{en.photo.back}</span>
   </a>
   <a
     class="icon-btn search"
+    data-lights-ui
     href="/search/"
     data-overlay-trigger="palette"
     aria-label={en.nav.search}
   >
     <Icon name="search" />
   </a>
-  <span class="context" data-context-label></span>
+  <span class="context" data-context-label data-lights-ui></span>
   <button
     class="icon-btn tool settings"
     type="button"
+    data-lights-ui
     data-overlay-trigger="settings"
     title={settingsLabel}
     aria-label={settingsLabel}
@@ -61,6 +63,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     <button
       class="icon-btn tool shortcuts"
       type="button"
+      data-lights-ui
       data-overlay-trigger="shortcuts"
       title={shortcutsLabel}
       aria-label={shortcutsLabel}
@@ -69,6 +72,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     </button>
     <a
       class="zone prev"
+      data-lights-ui
       href={previous ? photoHref(previous.id) : undefined}
       rel="prev"
       aria-label={stepLabel("previous", wrapsPrevious)}
@@ -80,6 +84,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     <button
       class="icon-btn tool info"
       type="button"
+      data-lights-ui
       data-preference="infoPanel"
       aria-pressed="false"
       aria-controls="info-panel"
@@ -90,6 +95,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     <button
       class="icon-btn tool zoom"
       type="button"
+      data-lights-ui
       data-zoom-toggle
       aria-pressed="false"
       aria-keyshortcuts={ariaKeyShortcuts(shortcutById("zoom-toggle"), false)}
@@ -98,10 +104,17 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       <Icon name="zoomIn" />
     </button>
     <div class="copy">
-      <span class="status" role="status" aria-live="polite" data-copy-status></span>
+      <span
+        class="status"
+        role="status"
+        aria-live="polite"
+        data-copy-status
+        data-lights-ui
+      ></span>
       <button
         class="icon-btn tool copy-btn"
         type="button"
+        data-lights-ui
         data-copy-link={canonical}
         aria-label={en.photo.copyLink}
       >
@@ -110,6 +123,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     </div>
     <a
       class="zone next"
+      data-lights-ui
       href={next ? photoHref(next.id) : undefined}
       rel="next"
       aria-label={stepLabel("next", wrapsNext)}
@@ -407,6 +421,12 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       border-radius: 16px;
       translate: -50% 0;
     }
+  }
+
+  // Lights-out: the bottom bar's own line goes with the rest of the interface.
+  :global(html[data-lights="dim"]) .bar,
+  :global(html[data-lights="off"]) .bar {
+    border-top-color: transparent;
   }
 
   // Opened from an album, story or search: the timeline neighbours must not show before the

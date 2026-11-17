@@ -178,6 +178,13 @@ export const shortcutGroups = [
         appliesTo: ["photo"],
       },
       {
+        id: "lights",
+        description: "cycleLights",
+        keys: [["l"]],
+        handled: "dispatcher",
+        appliesTo: ["photo"],
+      },
+      {
         id: "leave",
         description: "leavePhoto",
         keys: [["esc"]],

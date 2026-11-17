@@ -294,4 +294,90 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
   :global(html[data-context-pending] .filmstrip) {
     visibility: hidden;
   }
+
+  // Lights-out (`data-lights` on <html>, cycled with L; only this page reads it). `dim` darkens
+  // the page to about 80% black and the interface to 20% (back to full on hover or keyboard
+  // focus); `off` is pure black with the interface invisible, still reachable by keyboard.
+  // The interface is every element marked `data-lights-ui`. Inside `.page` the tokens are those
+  // of a dark surface whatever the theme, so the interface stays legible when it comes back.
+  :global(html[data-page="photo"][data-lights="dim"]) {
+    --lights-bg: #333;
+  }
+
+  :global(html[data-page="photo"][data-lights="dim"][data-color-scheme="dark"]) {
+    --lights-bg: #040609;
+  }
+
+  :global(html[data-page="photo"][data-lights="off"]) {
+    --lights-bg: #000;
+  }
+
+  :global(html[data-page="photo"]:is([data-lights="dim"], [data-lights="off"]) body) {
+    background-color: var(--lights-bg);
+    transition: background-color 200ms;
+  }
+
+  // The zoom backdrop is the page colour too.
+  :global(
+    html[data-page="photo"]:is([data-lights="dim"], [data-lights="off"])[data-zoomed] body
+  )::before {
+    background: var(--lights-bg);
+  }
+
+  :global(html[data-page="photo"]:is([data-lights="dim"], [data-lights="off"])) {
+    .page {
+      --color-text: #fafafa;
+      --color-background: var(--lights-bg);
+      --color-contrasty: #fff;
+      --color-contrasty-transparent: rgb(255 255 255 / 3%);
+      --tint-faint: color-mix(in srgb, var(--color-text) 5%, transparent);
+      --tint-hover: color-mix(in srgb, var(--color-text) 9%, transparent);
+      --tint-line: color-mix(in srgb, var(--color-text) 25%, transparent);
+      --tint-muted: color-mix(in srgb, var(--color-text) 60%, transparent);
+      --tint-soft: color-mix(in srgb, var(--color-text) 70%, transparent);
+      --shell-border: transparent;
+
+      color: var(--color-text);
+      color-scheme: dark;
+    }
+  }
+
+  :global(html[data-page="photo"] [data-lights-ui]) {
+    transition: opacity 200ms;
+  }
+
+  :global(html[data-page="photo"][data-lights="dim"] [data-lights-ui]) {
+    opacity: 0.2;
+  }
+
+  :global(
+    html[data-page="photo"][data-lights="dim"]
+      [data-lights-ui]:is(:hover, :focus-visible, :has(:focus-visible))
+  ) {
+    opacity: 1;
+  }
+
+  // Off: invisible, out of reach of the pointer (moving the mouse brings nothing back), but a
+  // control with the keyboard focus shows itself. The copy message shows while it has text.
+  :global(html[data-page="photo"][data-lights="off"] [data-lights-ui]) {
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  :global(
+    html[data-page="photo"][data-lights="off"]
+      [data-lights-ui]:is(:focus-visible, :has(:focus-visible))
+  ),
+  :global(
+    html[data-page="photo"][data-lights] [data-lights-ui][data-copy-status]:not(:empty)
+  ) {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-page="photo"] [data-lights-ui]),
+    :global(html[data-page="photo"][data-lights] body) {
+      transition: none;
+    }
+  }
 </style>

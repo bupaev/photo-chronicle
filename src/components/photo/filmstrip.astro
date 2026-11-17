@@ -15,6 +15,7 @@ const { strip } = Astro.props;
   aria-label={en.photo.nearby}
   style={stripStyle(strip)}
   data-filmstrip
+  data-lights-ui
 >
   <ul set:html={renderStripItems(strip, "")} />
 </nav>

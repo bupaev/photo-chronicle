@@ -1,10 +1,12 @@
+import { nextLights } from "@/lib/photo/lights";
 import { onShortcut } from "@/scripts/hotkeys";
 import { getPreference, setPreference } from "@/scripts/preferences";
 import { KEY_STEP, PAN_STEP, type ZoomController } from "@/scripts/photo/zoom";
 
 /**
  * The photo page's keys, registered with the hotkey dispatcher (which keys they are is in the
- * shortcut registry): previous and next photo, Esc (leave the zoom, then go back), the info panel,
+ * shortcut registry): previous and next photo, Esc (leave the zoom, then the lights-out, then go
+ * back), the info panel, `L` for the lights,
  * and, where the page can zoom, the zoom keys and panning with the arrows while zoomed.
  */
 
@@ -31,9 +33,13 @@ export function setUpKeys(zoom: ZoomController | null): void {
 
   onShortcut("previous", () => go("prev"), { when: stepping });
   onShortcut("next", () => go("next"), { when: stepping });
+  onShortcut("lights", () =>
+    setPreference("lights", nextLights(getPreference("lights"))),
+  );
   onShortcut("leave", () => {
-    // The first Esc leaves the zoom, the next one goes back.
+    // The first Esc leaves the zoom, the next one the lights-out, the next one goes back.
     if (zoom && zoomed()) zoom.reset();
+    else if (getPreference("lights") !== "normal") setPreference("lights", "normal");
     else document.querySelector<HTMLAnchorElement>("[data-back]")?.click();
   });
   onShortcut("info", () =>
