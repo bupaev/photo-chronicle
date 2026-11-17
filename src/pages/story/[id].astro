@@ -1,5 +1,6 @@
 ---
 import type { GetStaticPaths } from "astro";
+import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
 import StoryBody from "@/components/story/story-body.astro";
 import { en } from "@/i18n/en";
@@ -41,7 +42,7 @@ const description =
 ---
 
 <AppLayout
-  page="other"
+  page="story"
   current="stories"
   title={fill(en.stories.pageTitle, { title: story.title })}
   description={description}
@@ -65,6 +66,13 @@ const description =
       />
       <div class="band">
         <div class="band-inner">
+          <div class="back">
+            <BackLink
+              href="/stories/"
+              label={en.stories.title}
+              ariaLabel={en.stories.backLabel}
+            />
+          </div>
           <div class="title">
             <h1 class="heading">{heading}</h1>
             <div class="copy-link">
@@ -82,8 +90,10 @@ const description =
 </AppLayout>
 
 <script>
+  import { setUpCollectionBack } from "@/scripts/collection-back";
   import { setUpCopyLinks } from "@/scripts/copy-link";
 
+  setUpCollectionBack();
   setUpCopyLinks();
 </script>
 
@@ -196,9 +206,11 @@ const description =
     align-items: center;
   }
 
-  // The band lets pointer events through to the photo and the page behind it; the button must
-  // not. It fades out with the band and, at the end of that fade, stops being reachable.
-  .copy-link {
+  // The band lets pointer events through to the photo and the page behind it; the button and
+  // the back link must not. They fade out with the band and, at the end of that fade, stop being
+  // reachable.
+  .copy-link,
+  .back {
     pointer-events: auto;
 
     @supports (animation-timeline: scroll()) {
@@ -214,6 +226,10 @@ const description =
     to {
       visibility: hidden;
     }
+  }
+
+  .back {
+    width: fit-content;
   }
 
   .heading {

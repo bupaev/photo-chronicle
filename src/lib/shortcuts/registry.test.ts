@@ -3,6 +3,8 @@ import { en } from "@/i18n/en";
 import { ariaKeyShortcuts, keyCap, renderShortcuts, shortcutText } from "./markup";
 import {
   NAMED_KEYS,
+  PAGE_KINDS,
+  isGridPage,
   orderGroups,
   physicalKey,
   shortcutGroups,
@@ -98,7 +100,7 @@ describe("page order", () => {
   const first = (page: PageKind) => orderGroups(page).map((group) => group.id);
 
   it("lists every group exactly once", () => {
-    for (const page of ["photo", "grid", "map", "other"] as const) {
+    for (const page of PAGE_KINDS) {
       expect(first(page).sort()).toEqual(shortcutGroups.map((group) => group.id).sort());
     }
   });
@@ -106,8 +108,36 @@ describe("page order", () => {
   it("puts the groups of the page first", () => {
     expect(first("photo").slice(0, 2)).toEqual(["photo", "zoom"]);
     expect(first("grid")[0]).toBe("grids");
+    expect(first("album")[0]).toBe("grids");
+    expect(first("album")[1]).toBe("collection");
+    expect(first("story")[0]).toBe("collection");
     expect(first("map")[0]).toBe("map");
     expect(first("other")[0]).toBe("global");
+  });
+});
+
+describe("page kinds", () => {
+  it("treats the timeline, results and albums as grid pages, and only those", () => {
+    expect(PAGE_KINDS.filter((kind) => isGridPage(kind))).toEqual(["grid", "album"]);
+  });
+
+  it("gives the grid shortcuts to every grid page", () => {
+    const grids = shortcutGroups.find((group) => group.id === "grids");
+    for (const shortcut of grids?.shortcuts ?? []) {
+      const applies: readonly PageKind[] = shortcut.appliesTo ?? [];
+      expect(
+        PAGE_KINDS.filter((kind) => applies.includes(kind)),
+        shortcut.id,
+      ).toEqual(["grid", "album"]);
+    }
+  });
+
+  it("offers Esc as the way back to the list on albums and stories only", () => {
+    const list = shortcutById("list");
+    expect(list.keys).toEqual([["esc"]]);
+    expect(list.handled).toBe("dispatcher");
+    expect(list.appliesTo).toEqual(["album", "story"]);
+    expect(list.scope).toBeUndefined();
   });
 });
 

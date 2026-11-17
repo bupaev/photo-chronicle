@@ -206,6 +206,21 @@ describe("mayFire", () => {
     expect(fire(key("i"), { page: "other" })).toBe(false);
   });
 
+  it("fires the Esc of each page kind only there, and not over an overlay or a text field", () => {
+    const firing = (patch: Partial<FireContext>): string[] =>
+      matchShortcut(key("Escape"), "other")
+        .filter((match) => mayFire(match, context(patch)))
+        .map((match) => match.shortcut.id);
+    expect(firing({ page: "album" })).toEqual(["list"]);
+    expect(firing({ page: "story" })).toEqual(["list"]);
+    expect(firing({ page: "photo" })).toEqual(["leave"]);
+    expect(firing({ page: "grid" })).toEqual([]);
+    expect(firing({ page: "other" })).toEqual([]);
+    expect(firing({ page: "album", overlay: "palette" })).toEqual([]);
+    expect(firing({ page: "story", overlay: "shortcuts" })).toEqual([]);
+    expect(firing({ page: "album", textEntry: true })).toEqual([]);
+  });
+
   it("claims modified keys from the browser", () => {
     const [search] = matchShortcut(key("k", { ctrlKey: true }), "other");
     const [settings] = matchShortcut(key("s"), "other");

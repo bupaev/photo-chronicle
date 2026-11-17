@@ -324,6 +324,12 @@ whole card links to the page. Without entries the page shows one sentence. No gr
 
 ## Album (`/album/<id>/`)
 
+A back link sits above the heading, left-aligned with it: an arrow and the list's name ("Albums",
+accessible name "Back to albums"), Dosis uppercase 0.875 rem in the secondary text colour, full
+colour on hover and focus, a 44 px hit area that takes no extra height from the page (negative
+margins). It is a real link to `/albums/`; when the visitor came from `/albums/` it goes back
+through history (the list keeps its scroll position), otherwise it follows the link
+(`src/scripts/collection-back.ts`). Esc does the same.
 Heading `Title / Place / date` (Dosis, bold, 1.5 rem), the subtitle, the description (max
 900 px, body type), then the photos oldest first in the timeline's justified grid (same markup,
 styles and scale controls, no month headings). A copy-link icon button (the photo toolbar's icon
@@ -337,6 +343,9 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
   pinstriped veil in the page colour that fades out downwards (no box). Where scroll-driven
   animations are supported, the heading and veil stay pinned to the top of the window and fade
   to transparent over the first 50 dvh of scrolling; elsewhere they scroll with the cover.
+  The same back link as on the album ("Stories", to `/stories/`) sits above the title, left-aligned
+  with it; like the copy-link button it stays clickable while the band is visible and fades with it.
+  Esc goes back as on the album.
   The copy-link button (copies `/story/<id>/`) sits right of the title: the band lets pointer
   events through, the button does not, it fades with the band and becomes unreachable
   (`visibility: hidden`) at the end of the fade.
@@ -428,11 +437,11 @@ JavaScript. Controls and the popup follow the theme tokens; tiles are not filter
 ## Keyboard shortcuts
 
 A modal sheet titled "Keyboard shortcuts" lists every shortcut the site has, in groups: Global,
-Timeline and grids, Photo, Zoom, Search palette, Map. Each row has the description at the left
+Timeline and grids, Album and story, Photo, Zoom, Search palette, Map. Each row has the description at the left
 and the keys at the right as `<kbd>` chips: keys pressed together sit side by side (⌘ K),
 alternatives are separated by "or"; Cmd is shown as ⌘ on Apple platforms and as Ctrl elsewhere
 (the same detection as the palette). The groups of the current page come first (photo page: Photo,
-Zoom; grids: Timeline and grids; map: Map), the rest follow in registry order. Two columns of
+Zoom; grids and albums: Timeline and grids; albums and stories: Album and story; map: Map), the rest follow in registry order. Two columns of
 groups from 769 px, one below; the panel scrolls inside when it is taller than the window.
 
 - **The registry is the single source of truth.** `src/lib/shortcuts/registry.ts` holds the
@@ -470,6 +479,10 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
   input closes it. `aria-keyshortcuts` of the Search triggers lists both ways ("Meta+K /"), and the
   "Keyboard shortcuts" row inside the settings dialog says it opens a dialog (`aria-haspopup`,
   `aria-keyshortcuts="?"`).
+- **Esc on an album or a story** (group "Album and story", page kinds `album` and `story`) goes back
+  to the list like the page's back link; on the lists and the timeline it does nothing, and over an
+  open dialog it only closes the dialog. The album is a grid page too: the grid keys and gestures
+  apply to the kinds in `GRID_KINDS` (`grid`, `album`).
 - **Settings** has its own key, `s` (Global group), described under "Settings panel".
 - **Opens** with `?` (matched as the character, so it works on every layout) when focus is not in
   an editable field and no other dialog is open; `?` again or Esc closes it, as do the backdrop

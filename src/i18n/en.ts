@@ -68,6 +68,8 @@ export const en = {
     /** `{count}` photos taken on `{date}`; used when an album has no subtitle or text. */
     descriptionFallback: "{count} photos from {date}",
     photos: "Photos",
+    /** The accessible name of the link above the heading that leads back to the list. */
+    backLabel: "Back to albums",
   },
   stories: {
     title: "Stories",
@@ -75,6 +77,8 @@ export const en = {
     empty: "There are no stories yet.",
     pageTitle: "{title} — Photo Chronicle",
     descriptionFallback: "A photo story from {date}",
+    /** The accessible name of the link above the heading that leads back to the list. */
+    backLabel: "Back to stories",
   },
   map: {
     title: "Map",
@@ -218,6 +222,7 @@ export const en = {
     groups: {
       global: "Global",
       grids: "Timeline and grids",
+      collection: "Album and story",
       photo: "Photo",
       zoom: "Zoom",
       palette: "Search palette",
@@ -234,6 +239,7 @@ export const en = {
       gridMedium: "Medium grid",
       gridLarge: "Large grid",
       gridStep: "Change the grid size",
+      backToList: "Back to the list of albums or stories",
       previousPhoto: "Previous photo",
       nextPhoto: "Next photo",
       toggleInfo: "Show or hide the photo info",

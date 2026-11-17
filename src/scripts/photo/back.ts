@@ -1,3 +1,4 @@
+import { bindHistoryBack } from "@/scripts/history-back";
 import { extendTrail, parseTrail, stepsBack, type Trail } from "@/lib/photo/trail";
 
 /**
@@ -53,12 +54,5 @@ export function setUpBack(): void {
   const back = document.querySelector<HTMLAnchorElement>("[data-back]");
   if (!back) return;
   const trail = currentTrail();
-  back.addEventListener("click", (event) => {
-    if (event.defaultPrevented || event.button !== 0) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const steps = stepsBack(trail, back.href, location.origin);
-    if (steps === 0) return;
-    event.preventDefault();
-    history.go(-steps);
-  });
+  bindHistoryBack(back, () => stepsBack(trail, back.href, location.origin));
 }

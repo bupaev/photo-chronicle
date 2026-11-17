@@ -32,8 +32,18 @@ export type NamedKey =
  * `data-page` on `<html>`); `src/scripts/page-kind.ts` reads it back. `tests/page-kinds.test.ts`
  * checks that every kind is declared by some page.
  */
-export const PAGE_KINDS = ["photo", "grid", "map", "other"] as const;
+export const PAGE_KINDS = ["photo", "grid", "album", "story", "map", "other"] as const;
 export type PageKind = (typeof PAGE_KINDS)[number];
+
+/**
+ * The kinds that show the photo grid and take its keys and gestures: the timeline and the
+ * results (`grid`) and the album, which is a grid page that also leads back to a list (`album`).
+ */
+const GRID_KINDS = ["grid", "album"] as const satisfies readonly PageKind[];
+
+export function isGridPage(kind: PageKind): boolean {
+  return GRID_KINDS.some((candidate) => candidate === kind);
+}
 
 export function isPageKind(value: unknown): value is PageKind {
   return PAGE_KINDS.some((kind) => kind === value);
@@ -120,35 +130,48 @@ export const shortcutGroups = [
   },
   {
     id: "grids",
-    pages: ["grid"],
+    pages: GRID_KINDS,
     shortcuts: [
       {
         id: "grid-small",
         description: "gridSmall",
         keys: [["1"]],
         handled: "dispatcher",
-        appliesTo: ["grid"],
+        appliesTo: GRID_KINDS,
       },
       {
         id: "grid-medium",
         description: "gridMedium",
         keys: [["2"]],
         handled: "dispatcher",
-        appliesTo: ["grid"],
+        appliesTo: GRID_KINDS,
       },
       {
         id: "grid-large",
         description: "gridLarge",
         keys: [["3"]],
         handled: "dispatcher",
-        appliesTo: ["grid"],
+        appliesTo: GRID_KINDS,
       },
       {
         id: "grid-step",
         description: "gridStep",
         keys: [["mod", "scroll"]],
         handled: "gesture",
-        appliesTo: ["grid"],
+        appliesTo: GRID_KINDS,
+      },
+    ],
+  },
+  {
+    id: "collection",
+    pages: ["album", "story"],
+    shortcuts: [
+      {
+        id: "list",
+        description: "backToList",
+        keys: [["esc"]],
+        handled: "dispatcher",
+        appliesTo: ["album", "story"],
       },
     ],
   },
