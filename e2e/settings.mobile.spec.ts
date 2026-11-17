@@ -7,10 +7,12 @@ test("the bottom bar opens the settings sheet with the same controls", async ({
   await page.locator(".bottom-bar [data-overlay-trigger=settings]").click();
   const sheet = page.locator("ui-drawer[data-settings-drawer] ui-drawer-content");
   await expect(sheet).toBeVisible();
-  // The sheet slides up from the bottom edge; wait until it has arrived.
+  // The sheet slides up from the bottom edge: wait until it sits on it. Acting while it is still
+  // moving can make Playwright scroll its content into view, which the sheet reads as a drag and
+  // closes (the one 30 s timeout this test used to show under load).
   await expect
-    .poll(() => sheet.evaluate((element) => element.getBoundingClientRect().top))
-    .toBeLessThan(400);
+    .poll(() => sheet.evaluate((element) => element.getBoundingClientRect().bottom - innerHeight))
+    .toBeLessThanOrEqual(0.5);
   await expect(sheet.getByRole("heading", { level: 3 })).toHaveText([
     "Appearance",
     "Grid",
