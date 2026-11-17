@@ -106,7 +106,7 @@ const description =
 
     position: absolute;
     inset: 0 0 auto;
-    z-index: 1;
+    z-index: var(--z-raised);
     padding-block: 40px 24px;
     padding-left: var(--rail-width);
 
@@ -114,7 +114,7 @@ const description =
     // the window and fade out as the page scrolls (as on paulbu.com, without blur or scale).
     @supports (animation-timeline: scroll()) {
       position: fixed;
-      z-index: 5;
+      z-index: var(--z-sticky);
       pointer-events: none;
       animation: band-fade linear both;
       animation-timeline: scroll(root block);

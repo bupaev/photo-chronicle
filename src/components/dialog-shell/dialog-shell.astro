@@ -76,7 +76,7 @@ const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
       outline: 0;
     }
 
-    @include mixins.until(769px) {
+    @include mixins.mobile {
       width: calc(100vw - 24px);
       max-height: calc(100dvh - 24px);
     }
@@ -85,7 +85,7 @@ const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
   .shell-head {
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: var(--z-panel-head);
     display: flex;
     gap: 12px;
     align-items: center;
@@ -111,7 +111,7 @@ const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
     button {
       @include icon-button.icon-button;
 
-      --hover-bg: color-mix(in srgb, var(--color-text) 9%, transparent);
+      --hover-bg: var(--tint-hover);
     }
   }
 </style>

@@ -1,0 +1,18 @@
+// A key cap: the shortcuts dialog's keys, the key hint in the settings panel and in the palette's
+// rows. A thicker bottom edge makes it read as a key.
+@mixin kbd {
+  min-width: 28px;
+  padding: 2px 8px;
+  font-family: var(--font-accent);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+  color: var(--color-text);
+  text-align: center;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background: var(--tint-faint);
+  border: 1px solid var(--tint-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}

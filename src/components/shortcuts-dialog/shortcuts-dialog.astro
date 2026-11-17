@@ -13,6 +13,7 @@ import { en } from "@/i18n/en";
 </DialogShell>
 
 <style lang="scss">
+  @use "../../styles/kbd";
   @use "../../styles/mixins";
 
   // The groups are written by the script, so they are styled globally within the dialog.
@@ -20,7 +21,7 @@ import { en } from "@/i18n/en";
     padding: 8px 24px 20px;
 
     // Two columns of groups on wide screens, one on narrow ones; a group is never split.
-    @include mixins.from(769px) {
+    @include mixins.tablet {
       columns: 2;
       column-gap: 40px;
     }
@@ -37,7 +38,7 @@ import { en } from "@/i18n/en";
     font-family: var(--font-accent);
     font-size: 0.8125rem;
     font-weight: var(--font-weight-semibold);
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    color: var(--tint-muted);
     text-transform: uppercase;
     letter-spacing: 0.1em;
   }
@@ -80,24 +81,10 @@ import { en } from "@/i18n/en";
 
   .shortcuts-body :global(.sc-or) {
     font-size: 0.8125rem;
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    color: var(--tint-muted);
   }
 
-  // Key caps: the palette's ESC chip, with a thicker bottom edge.
   .shortcuts-body :global(kbd) {
-    min-width: 28px;
-    padding: 2px 8px;
-    font-family: var(--font-accent);
-    font-size: 0.875rem;
-    font-weight: var(--font-weight-semibold);
-    line-height: 1.4;
-    color: var(--color-text);
-    text-align: center;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-    background: color-mix(in srgb, var(--color-text) 5%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
-    border-bottom-width: 2px;
-    border-radius: 4px;
+    @include kbd.kbd;
   }
 </style>

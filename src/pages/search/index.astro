@@ -46,6 +46,7 @@ import "@/styles/timeline.scss";
 
 <style lang="scss">
   @use "../../styles/mixins";
+  @use "../../styles/text-button";
 
   .notice {
     margin: 0;
@@ -66,7 +67,7 @@ import "@/styles/timeline.scss";
   .bar {
     position: sticky;
     top: 0;
-    z-index: 5;
+    z-index: var(--z-sticky);
     display: flex;
     gap: 8px 12px;
     align-items: center;
@@ -75,7 +76,7 @@ import "@/styles/timeline.scss";
     border-bottom: 1px solid var(--shell-border);
 
     // Narrow screens: Refine and Clear all on the first row, the chips below.
-    @include mixins.until(769px) {
+    @include mixins.mobile {
       flex-wrap: wrap;
       padding-inline: var(--content-padding);
       margin-inline: calc(var(--content-padding) * -1);
@@ -104,7 +105,7 @@ import "@/styles/timeline.scss";
     font-size: var(--text-body-small);
     color: var(--color-text);
     cursor: pointer;
-    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+    background: var(--tint-hover);
     border: 1px solid var(--shell-border);
     border-radius: 6px;
   }
@@ -134,19 +135,14 @@ import "@/styles/timeline.scss";
     align-items: center;
     min-height: 44px;
     padding: 0 14px;
-    font-family: var(--font-accent);
-    font-size: 1rem;
-    font-weight: var(--font-weight-semibold);
     color: var(--color-text);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     text-decoration: none;
-    cursor: pointer;
     background: none;
-    border: 0;
+
+    @include text-button.text-button;
   }
 
-  @include mixins.until(769px) {
+  @include mixins.mobile {
     .refine {
       order: 0;
     }
@@ -172,8 +168,7 @@ import "@/styles/timeline.scss";
   }
 
   .refine {
-    color: var(--ink-on-accent);
-    background: var(--color-accent);
+    @include text-button.accent;
 
     :global(.icon) {
       width: 20px;
@@ -200,15 +195,9 @@ import "@/styles/timeline.scss";
     justify-self: center;
     min-height: 48px;
     padding: 0 32px;
-    font-family: var(--font-accent);
-    font-size: 1rem;
-    font-weight: var(--font-weight-semibold);
-    color: var(--ink-on-accent);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    background: var(--color-accent);
-    border: 0;
+
+    @include text-button.text-button;
+    @include text-button.accent;
   }
 
   .more[hidden] {

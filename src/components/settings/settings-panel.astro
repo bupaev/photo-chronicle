@@ -35,10 +35,11 @@ import SettingsContent from "./settings-content.astro";
 <style lang="scss">
   @use "../../styles/mixins";
   @use "../../styles/overlay";
+  @use "../../styles/text-button";
 
   // The dialog is the shell's panel at a narrower width; the sheet takes over on phones.
   .sheet {
-    @include mixins.from(769px) {
+    @include mixins.tablet {
       display: none;
     }
   }
@@ -89,14 +90,8 @@ import SettingsContent from "./settings-content.astro";
     width: 100%;
     min-height: 48px;
     margin-top: 8px;
-    font-family: var(--font-accent);
-    font-size: 1rem;
-    font-weight: var(--font-weight-semibold);
-    color: var(--ink-on-accent);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    background: var(--color-accent);
-    border: 0;
+
+    @include text-button.text-button;
+    @include text-button.accent;
   }
 </style>

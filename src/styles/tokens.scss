@@ -35,6 +35,29 @@
   --shell-border: color-mix(in srgb, var(--color-text) 12%, transparent);
   --ink-on-accent: #141414;
 
+  // Stacking order, lowest to highest. Dialogs, the sheet and tooltips are top-layer popovers
+  // (ui-sdk), above every z-index here. Negative values (plates behind an item) stay local.
+  --z-raised: 1; // inside a component: an input over its track, a story band over its photo
+  --z-panel-head: 2; // a dialog's title bar over its scrolling body
+  --z-sticky: 5; // content that sticks while the page scrolls under it (search bar, story header)
+  --z-chrome: 10; // navigation rail, bottom bars
+  --z-toast: 11; // the copy message above the bottom bar
+  --z-zoom-backdrop: 20; // the opaque cover behind a zoomed photo
+  --z-zoom-stage: 30; // the zoomed photo
+  --z-zoom-controls: 40; // the way out of the zoom
+  --z-skip-link: 100; // the skip link, over everything while it has the focus
+
+  // Tints of the text colour for surfaces, lines and secondary text (they follow the theme).
+  --tint-faint: color-mix(in srgb, var(--color-text) 5%, transparent); // a key cap's face
+  --tint-hover: color-mix(in srgb, var(--color-text) 9%, transparent); // a hovered control
+  --tint-line: color-mix(in srgb, var(--color-text) 25%, transparent); // a control's outline
+  --tint-muted: color-mix(in srgb, var(--color-text) 60%, transparent); // group titles, counts
+  --tint-soft: color-mix(in srgb, var(--color-text) 70%, transparent); // secondary text, icons
+
+  // Overlays: the dimmed page behind a dialog and the raised panel's shadow.
+  --scrim: rgb(0 0 0 / 45%);
+  --shadow-overlay: 0 24px 64px rgb(0 0 0 / 35%);
+
   color-scheme: light;
 
   @include mixins.rail-compact {
@@ -52,7 +75,7 @@
 
 // Compact rail (docs/ui-spec.md): icons only at every width where the rail exists. The attribute
 // is restored before first paint by the boot script (preferences-config.ts).
-@include mixins.from(769px) {
+@include mixins.tablet {
   [data-rail="compact"] {
     --rail-width: 56px;
   }
