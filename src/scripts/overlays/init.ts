@@ -38,6 +38,11 @@ function onClick(event: MouseEvent): void {
   const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
   if (trigger instanceof HTMLAnchorElement && modified) return;
   event.preventDefault();
+  // Safari does not focus a button that was clicked, so the dialog would have nothing to give the
+  // focus back to when it closes (it returns it to the element focused at opening).
+  if (trigger instanceof HTMLElement && !trigger.closest("ui-dialog, ui-drawer")) {
+    trigger.focus({ preventScroll: true });
+  }
   if (activeOverlay() !== null && trigger.closest("ui-dialog, ui-drawer")) replaceOverlay(id);
   else void openOverlay(id);
 }

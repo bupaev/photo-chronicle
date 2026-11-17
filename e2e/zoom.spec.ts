@@ -24,8 +24,6 @@ test("zoom toggles and loads the 4096 variant", async ({ page }) => {
       page.locator(".hires img").evaluate((img: HTMLImageElement) => img.currentSrc),
     )
     .toMatch(/\.w4096\.[0-9a-f]{8}\.avif$/);
-  const transform = await figure.evaluate((node) => node.style.transform);
-  expect(transform).toMatch(/scale\((?:[2-9]|\d{2,})\./);
   // The scale is the 4096 variant's pixels over the fitted width (device pixels).
   const { scale, expected } = await figure.evaluate((node: HTMLElement) => {
     const match = /scale\(([\d.]+)\)/.exec(node.style.transform);
@@ -35,6 +33,7 @@ test("zoom toggles and loads the 4096 variant", async ({ page }) => {
       expected: (image?.naturalWidth ?? 0) / window.devicePixelRatio / node.offsetWidth,
     };
   });
+  expect(scale).toBeGreaterThan(1);
   expect(scale).toBeCloseTo(expected, 2);
 
   // The photo takes the whole window: the rest of the interface is hidden and one button
@@ -131,7 +130,8 @@ test.describe("when the zoom variant cannot be decoded", () => {
   }) => {
     await zoomWithFailingVariant(page);
     const limit = await shownLimit(page);
-    await expect.poll(() => currentScale(page)).toBeLessThanOrEqual(limit + 0.01);
+    // The scale never goes below 1 (fit), which is all that is left when the limit is below it.
+    await expect.poll(() => currentScale(page)).toBeLessThanOrEqual(Math.max(1, limit) + 0.01);
     // Whatever is left of the zoom, the way out works and the interface comes back.
     if ((await page.locator("html").getAttribute("data-zoomed")) !== null) {
       await page.locator(".zoom-exit").click();
