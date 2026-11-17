@@ -23,6 +23,12 @@ describe("menu illustrations", () => {
     expect(svg.length).toBeLessThan(2048);
   });
 
+  it.each(NAMES)("%s draws every element with the one shared line", (name) => {
+    const svg = menuIconSvg(name, 30);
+    expect(svg.match(/stroke-width=/g)).toHaveLength(1);
+    expect(svg).not.toMatch(/stroke-dasharray|transform=|fill="currentColor"/);
+  });
+
   it("covers every navigation entry", () => {
     for (const item of BOTTOM_BAR_ITEMS) expect(NAMES).toContain(item.menuIcon);
     for (const item of NAV_ITEMS) expect(NAMES).toContain(item.menuIcon);
