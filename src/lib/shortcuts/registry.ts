@@ -26,8 +26,18 @@ export type NamedKey =
   | "end"
   | "scroll";
 
-/** What the page offers, to put the groups that matter there first. */
-export type PageKind = "photo" | "grid" | "map" | "other";
+/**
+ * What the page offers, to put the groups that matter there first and to load what the kind
+ * needs. Every page declares its kind once, through the `page` prop of its layout (which writes
+ * `data-page` on `<html>`); `src/scripts/page-kind.ts` reads it back. `tests/page-kinds.test.ts`
+ * checks that every kind is declared by some page.
+ */
+export const PAGE_KINDS = ["photo", "grid", "map", "other"] as const;
+export type PageKind = (typeof PAGE_KINDS)[number];
+
+export function isPageKind(value: unknown): value is PageKind {
+  return PAGE_KINDS.some((kind) => kind === value);
+}
 
 /**
  * Who acts on a shortcut: the dispatcher (page code registers it with `onShortcut(id, …)`, or the

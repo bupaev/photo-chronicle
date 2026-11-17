@@ -3,9 +3,12 @@ import BottomBar from "@/components/bottom-bar/bottom-bar.astro";
 import NavigationRail from "@/components/navigation-rail/navigation-rail.astro";
 import { en } from "@/i18n/en";
 import type { NavSection } from "@/lib/nav";
+import type { PageKind } from "@/lib/shortcuts/registry";
 import BaseLayout from "./base-layout.astro";
 
 type Props = {
+  /** See base-layout.astro. */
+  page: PageKind;
   title?: string;
   description?: string;
   /** Social image and its details, see base-layout.astro. */

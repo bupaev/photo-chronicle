@@ -5,6 +5,7 @@ import SettingsPanel from "@/components/settings/settings-panel.astro";
 import ShortcutsDialog from "@/components/shortcuts-dialog/shortcuts-dialog.astro";
 import { en } from "@/i18n/en";
 import { bootScript } from "@/lib/boot-script";
+import type { PageKind } from "@/lib/shortcuts/registry";
 import { viewTransitionScript } from "@/lib/view-transition-script";
 
 import nunitoLatin400 from "@/assets/fonts/Nunito-400-latin11.woff2?url";
@@ -12,6 +13,8 @@ import nunitoLatin700 from "@/assets/fonts/Nunito-700-latin16.woff2?url";
 import dosisLatin400 from "@/assets/fonts/Dosis-400-latin3.woff2?url";
 
 type Props = {
+  /** What the page is: decides which shortcuts and gestures apply (`data-page` on `<html>`). */
+  page: PageKind;
   title?: string;
   description?: string;
   /** Absolute URL or site-relative path of the social image. */
@@ -24,6 +27,7 @@ type Props = {
 };
 
 const {
+  page,
   title = en.siteName,
   description = en.siteDescription,
   image,
@@ -38,7 +42,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
 ---
 
 <!doctype html>
-<html lang={en.lang}>
+<html lang={en.lang} data-page={page}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

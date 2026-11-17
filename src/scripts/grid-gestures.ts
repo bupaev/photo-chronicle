@@ -11,10 +11,11 @@ import { activeOverlay } from "@/scripts/overlays/host";
 import { getPreference, setPreference } from "@/scripts/preferences";
 
 /**
- * Grid scale by gesture on pages with the justified grid: Ctrl/Cmd + wheel (which is also how a
+ * Grid scale by gesture on pages of the `grid` kind: Ctrl/Cmd + wheel (which is also how a
  * trackpad pinch arrives), a two-finger pinch on touch, and the keys 1, 2 and 3. Every change
  * goes through the preferences module, so the controls and the stored choice follow. The photo
- * under the pointer stays about where it was.
+ * under the pointer stays about where it was. Started by `initGridGestures()`, which the shell
+ * entry (`app.ts`) calls on every page that declares itself a grid page.
  */
 
 const GRID = ".tl-root";
@@ -138,7 +139,7 @@ function setUpKeys(): void {
   onShortcut("grid-large", choose("large"));
 }
 
-if (document.querySelector(GRID)) {
+export function initGridGestures(): void {
   setUpWheel();
   setUpPinch();
   setUpKeys();

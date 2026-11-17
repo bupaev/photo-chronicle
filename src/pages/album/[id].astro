@@ -59,6 +59,7 @@ const description =
 ---
 
 <AppLayout
+  page="grid"
   current="albums"
   title={fill(en.albums.pageTitle, { title: album.title })}
   description={description}
@@ -79,10 +80,6 @@ const description =
     <div class="tl-root" set:html={gridHtml} />
   </div>
 </AppLayout>
-
-<script>
-  import "@/scripts/grid-gestures";
-</script>
 
 <script>
   import { setUpGridSizes } from "@/scripts/grid-sizes";
