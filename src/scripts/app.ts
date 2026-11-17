@@ -1,6 +1,7 @@
 import { initGridGestures } from "@/scripts/grid-gestures";
 import { initHotkeys } from "@/scripts/hotkeys";
 import { initOverlays } from "@/scripts/overlays/init";
+import { isGridPage } from "@/lib/shortcuts/registry";
 import { pageKind } from "@/scripts/page-kind";
 import { initPreferences } from "@/scripts/preferences";
 import { initRail } from "@/scripts/rail";
@@ -14,4 +15,4 @@ initPreferences();
 initHotkeys();
 initOverlays();
 initRail();
-if (pageKind() === "grid") initGridGestures();
+if (isGridPage(pageKind())) initGridGestures();

@@ -2,6 +2,7 @@
 import type { GetStaticPaths } from "astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
+import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
 import AppLayout from "@/layouts/app-layout.astro";
 import { getAlbums, getPhotos } from "@/lib/build/chronicle";
@@ -62,7 +63,7 @@ const description =
 ---
 
 <AppLayout
-  page="grid"
+  page="album"
   current="albums"
   title={fill(en.albums.pageTitle, { title: album.title })}
   description={description}
@@ -73,6 +74,7 @@ const description =
 >
   <div class="tl-page">
     <header class="head">
+      <BackLink href="/albums/" label={en.albums.title} ariaLabel={en.albums.backLabel} />
       <div class="title">
         <h1 class="heading">{formatHeading(album)}</h1>
         <CopyLink url={canonical} />
@@ -88,10 +90,12 @@ const description =
 </AppLayout>
 
 <script>
+  import { setUpCollectionBack } from "@/scripts/collection-back";
   import { setUpCopyLinks } from "@/scripts/copy-link";
   import { setUpGridSizes } from "@/scripts/grid-sizes";
 
   setUpGridSizes();
+  setUpCollectionBack();
   setUpCopyLinks();
 </script>
 

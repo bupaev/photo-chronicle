@@ -1,0 +1,65 @@
+---
+import Icon from "@/components/icon/icon.astro";
+
+type Props = {
+  /** The list the link leads to. */
+  href: string;
+  /** The list's name, shown beside the arrow. */
+  label: string;
+  /** The accessible name ("Back to albums"). */
+  ariaLabel: string;
+};
+
+const { href, label, ariaLabel } = Astro.props;
+---
+
+<!--
+  The way back from an album or a story to their list: a quiet breadcrumb above the heading,
+  named after the list. A real link; `src/scripts/collection-back.ts` makes it (and Esc) go
+  through history when the visitor came from that list.
+-->
+<a class="back-link" href={href} data-back-link aria-label={ariaLabel}>
+  <Icon name="arrowLeft" />
+  <span>{label}</span>
+</a>
+
+<style lang="scss">
+  .back-link {
+    // The hit area is 44 px high; the negative margins give the extra height back to the page,
+    // so the heading sits where it would without the link.
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    width: fit-content;
+    min-height: 44px;
+    padding-inline: 0 12px;
+    margin-block: -12px -8px;
+    font-family: var(--font-accent);
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--tint-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition: color 150ms;
+
+    // The arrow's own side bearing would push it right of the heading's edge.
+    :global(.icon) {
+      width: 20px;
+      height: 20px;
+      margin-inline-start: -4px;
+    }
+
+    &:hover,
+    &:focus-visible {
+      color: var(--color-text);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .back-link {
+      transition: none;
+    }
+  }
+</style>

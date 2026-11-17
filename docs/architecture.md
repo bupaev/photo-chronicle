@@ -284,7 +284,8 @@ End, Enter) and `+`/`-`.
 
 Each page declares its kind once, as the `page` prop of its layout; the layout writes
 `data-page`; `src/scripts/page-kind.ts` reads it. Shortcuts use it (`appliesTo`, group order), and
-`src/scripts/app.ts` starts what a kind needs (grid gestures on `grid` pages). `PAGE_KINDS` is in the
+`src/scripts/app.ts` starts what a kind needs (grid gestures on the grid pages: `grid` and `album`,
+`isGridPage`). `album` and `story` exist for the Esc that goes back to their list. `PAGE_KINDS` is in the
 registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declared by no page.
 
 ### 5.6 Wire formats
