@@ -7,7 +7,11 @@ Media is produced outside the Astro build and synced to the server separately.
 
 ## Prerequisites
 
-- Node.js that runs `.ts` files directly (22.18 or newer; developed on 26) and pnpm 10.
+- Node.js 22.23.4 or newer on the 22 line, 24, or 26 and later (`engines` in `package.json`; `.nvmrc`
+  names the oldest). The floor is the locked Astro (`>=22.23.4`); Vitest excludes 23 and 25, and
+  the pipeline and the tooling run `.ts` files directly, which needs 22.18+. Developed on 26.
+- pnpm 10 (`packageManager` pins 10.12.1 for Corepack). `.npmrc` sets `engine-strict`, so
+  `pnpm install` refuses an unsupported Node.
 - ExifTool is vendored (`exiftool-vendored`); it needs Perl, which macOS and most Linux systems have.
 - A content root: a folder outside this repository with album folders of exported JPEGs and markdown (see
   [docs/photo-export.md](docs/photo-export.md)).
