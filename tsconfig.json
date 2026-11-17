@@ -3,7 +3,10 @@
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": [
     "dist",
+    ".dist-e2e",
     ".chronicle",
+    ".chronicle-e2e",
+    "e2e/.content",
     "node_modules",
     "playwright-report",
     "test-results",

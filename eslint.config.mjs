@@ -92,7 +92,7 @@ const boundaries = [
 ];
 
 export default defineConfig([
-  globalIgnores(["dist/**", ".astro/**", ".chronicle/**", "node_modules/**",
+  globalIgnores(["dist/**", ".dist-e2e/**", ".astro/**", ".chronicle/**", ".chronicle-e2e/**", "e2e/.content/**", "node_modules/**",
     "playwright-report/**",
     "test-results/**",
     "blob-report/**",

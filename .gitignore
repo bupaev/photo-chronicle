@@ -12,3 +12,6 @@ playwright-report/
 *.tsbuildinfo
 blob-report/
 playwright/.cache/
+e2e/.content/
+.chronicle-e2e/
+.dist-e2e/
