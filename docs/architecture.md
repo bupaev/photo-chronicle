@@ -1,69 +1,368 @@
 # Architecture
 
-Decisions agreed on 2026-11-16. Where this file and [requirements.md](requirements.md)
-disagree, this file wins (requirements.md predates the move to static generation).
+The system document: what Photo Chronicle is, the constraints it lives under, how the code is
+organised, how the runtime and the pipeline work, and why. Task-oriented instructions are in
+[development.md](development.md); the UI contract is [ui-spec.md](ui-spec.md); how photos are
+exported and named is [photo-export.md](photo-export.md); [requirements.md](requirements.md) is the
+original product brief (this file wins where they disagree).
 
-## Overview
+## 1. Purpose and constraints
+
+A personal photo gallery for photo.paulbu.com: a timeline of every photo, albums, stories (long
+reads with photos laid out in the text), a map and search. Roughly 10,000 photos, a handful of
+visitors a day, one author.
+
+- **Static, no server, no database.** The site is HTML, CSS and JS on shared hosting. The source of
+  truth is the EXIF/XMP written by Lightroom and Obsidian-style markdown files.
+- **Must work from Russia without a VPN** → no Cloudflare, no third-party CDN; everything is served
+  from one Hostinger account (server in NL). The only third-party request is the OpenStreetMap
+  tiles on the map page (the page works without them).
+- **Hostinger limits:** 50 GB disk, **200,000 inodes** (the binding limit), 100 GB bandwidth per
+  month, FTP. So the file count per photo stays low (6 media files + 1 HTML page) and there are no
+  per-photo directories under `media/`.
+- **Media never passes through the Astro build.** The pipeline produces it once, outside the build;
+  the site only links to it. A rebuild stays fast at 10,000 photos and the media is synced to the
+  server separately and incrementally.
+- **Reading works without JavaScript** (real links, static HTML); scripts add behaviour.
+
+## 2. Data flow
 
 ```
-Lightroom export (JPEG 4096 q90)            content root, outside the repo
+Lightroom export (JPEG 4096, q90)            content root, outside the repo
+  album folders + markdown                   (CHRONICLE_CONTENT_DIR)
         │
         ▼
-pipeline/  (Node CLI, local)                scan → EXIF → variants → index
+pipeline/  (Node CLI, local)                 scan → markdown → EXIF → variants → cache → index → prune
         │
         ▼
-.chronicle/                                 gitignored build data
-  ├── index.json                            photos, albums, stories; validated by Zod
-  ├── cache.json                            per-photo source hash → skip unchanged
-  └── media/<year>/<id>.w<width>.<hash8>.<ext>
+.chronicle/  (CHRONICLE_OUT_DIR, gitignored)
+  ├── index.json                             photos, albums, stories; validated by Zod
+  ├── cache.json                             per photo: hashes, size, mtime, finished Photo record
+  └── media/<year>/<id>.w<edge>.<hash8>.<ext>
         │
         ▼
-Astro (static)  ──►  dist/ (HTML, CSS, JS only)
+Astro build (src/content.config.ts)  ──►  dist/   HTML, CSS, JS, JSON endpoints (no media)
         │
         ▼
-Hostinger shared hosting, photo.paulbu.com  dist/ and media/ are synced separately
+Hostinger, photo.paulbu.com                  dist/ and media/ are synced separately
 ```
 
-- **No server-side code, no database.** Source of truth: EXIF/XMP in the photos and
-  Obsidian-compatible markdown files.
-- **Static generation** with Astro. Interactive parts (timeline controls, photo viewer,
-  search, map) are small script modules (see below), not React islands.
-- **Media never passes through the Astro build.** It is produced once by the pipeline and
-  synced to the server incrementally, so a site rebuild stays fast at 10,000 photos.
-- **Must work from Russia without a VPN** → no Cloudflare; everything is served from the
-  Hostinger account (server in NL, no CDN).
+`src/lib/schema.ts` (the Zod schema of `index.json`) and `src/lib/media-spec.ts` (variant sizes
+and file naming) are the only two files the pipeline and the site share; that is what keeps them
+from drifting.
 
-## Hosting limits (Hostinger plan)
+## 3. Layer model and import boundaries
 
-50 GB disk, **200,000 inodes**, 100 GB bandwidth/month, FTP. The inode limit is the binding
-one: keep the file count per photo low (currently 6 media files + 1 HTML page) and avoid
-per-photo directories under `media/`.
+| Layer | Directories | May import |
+|---|---|---|
+| Pure logic | `src/lib/**` except `build/` | other pure logic, `src/i18n`, `zod`; no DOM objects, no Astro modules, no Node built-ins, nothing from `scripts`, `components`, `pages`, `layouts` |
+| Build-only | `src/lib/build/` | Node, `astro:content`, pure logic; not components, pages, layouts, scripts |
+| Browser | `src/scripts/**` | pure logic, `src/i18n`, ui-sdk, Leaflet; not `lib/build`, Node, components, pages, the pipeline |
+| Astro | `src/pages`, `src/layouts`, `src/components` | everything under `src/lib` (incl. `build`), `src/i18n`, `src/styles` |
+| Pipeline | `pipeline/**` | Node, sharp, ExifTool; from the site only `src/lib/schema.ts` and `src/lib/media-spec.ts` |
+| Tooling | `integrations/`, `src/scripts/`, `e2e/`, `tests/` | anything (they run in Node) |
 
-## Content model
+These are enforced by `no-restricted-imports` blocks in `eslint.config.mjs`; `pnpm lint` fails on a
+violation. `src/lib` modules are written so the same code renders markup on the server at build
+time and in the browser at run time (the grid items, the palette list, the shortcuts list), which
+is why they must not touch the DOM.
 
-- **Content root** — a folder outside the repo (`CHRONICLE_CONTENT_DIR`).
-- **Folder** — a sub-folder named `YYYYMMDD - Title` (or `YYYY-MM-DD Title`). Its photos
-  always appear in the timeline. A folder is *public* only if it contains a markdown file
-  (any name ending in `.md`; with several, the alphabetically first is used and a warning is
-  reported). Without markdown the folder is just a place to keep photos: no page, and the
-  photo page shows no album row.
-- **Album / story** — the markdown file of a folder. `type: event | place` (default `event`)
-  makes an album (`/album/<id>/`, listed on `/albums/`); `type: story` makes a story
-  (`/story/<id>/`, listed on `/stories/`, not among the albums). Id:
-  `<slugified-title>-<yyyy-mm-dd>` from the *front matter* title and date (the folder date if
-  the file has none), e.g. `rain-in-lisbon-2026-09-10`. Non-Latin titles are transliterated.
-  Albums and stories share one id space; a duplicate is a hard error, as is a markdown file
-  without usable front matter.
-- **Photo** — a `.jpg` in a folder (or directly in the root).
-  Photo id: lowercased file name without extension, e.g. `20260910-dsc00012`.
-  Ids must be globally unique; duplicates are a hard error. `albumId` / `storyId` point to
-  the public album or story of the photo's folder (never both); both are empty for loose
-  photos and folders without markdown.
+## 4. Module map
+
+### `src/lib` (pure logic)
+
+| Path | Responsibility |
+|---|---|
+| `schema.ts` | Zod schema of `index.json` and the `Photo`, `Album`, `Story` types. Shared with the pipeline |
+| `media-spec.ts` | Variant sizes, their roles, `variantPath`, scaling. Shared with the pipeline |
+| `media.ts` | Turns variant paths into URLs (`PUBLIC_MEDIA_BASE`), thumbnail URLs and sizes |
+| `preferences-config.ts` | **Single source of truth** for the view preferences (attribute, storage key, values, fallback) |
+| `boot-script.ts` | Source of the inline head script that restores preferences and theme before first paint (generated from the config) |
+| `view-transition-script.ts` | Source of the inline script that names the one element that morphs between thumbnail and photo |
+| `layout.ts` | Layout constants TypeScript needs; mirrored in SCSS and guarded by `tests/layout-constants.test.ts` |
+| `theme.ts` | Pure theme logic: setting, look, cookie string |
+| `nav.ts`, `icons.ts`, `html.ts`, `text.ts`, `dates.ts` | Navigation sections, the icon set, HTML escaping, text helpers, date formatting |
+| `grid/` | The photo grid: `GridItem`, the compact tuple wire format, item and grid markup, `sizes`, gap rules, the scale gesture state machine |
+| `timeline/` | Month grouping, the per-year manifest, month markup, locating a photo across lazily loaded years |
+| `collection/` | Album and story cards, headings, hrefs, membership, story photo order, card `sizes` |
+| `photo/` | Photo page logic: context (`?in=`), neighbours, filmstrip, `srcset`, `sizes`, zoom maths, swipe rules, the Back trail, info formatting |
+| `search/` | Query in the URL, normalisation, matching, records (`/data/search.json`), chips, result paging |
+| `palette/` | What the command palette lists: groups, facets, ranking, recents, markup |
+| `shortcuts/` | The shortcut **registry**, key matching and the one firing policy, markup of the shortcuts dialog |
+| `map/` | Marker clustering, map records, tile configuration |
+
+### `src/lib/build` (Node, build time)
+
+| Path | Responsibility |
+|---|---|
+| `chronicle-paths.ts` | Where `index.json` and `media/` are (`CHRONICLE_OUT_DIR`, `.env`) |
+| `index-loader.ts` | Astro content loader that reads `index.json` as one entry; a bad file fails the build; reloads in dev |
+| `chronicle.ts` | `getPhotos`, `getAlbums`, `getStories` over the content collection, sorted |
+| `placeholder.ts`, `thumbhash-color.ts` | ThumbHash to a data URL and to an average colour |
+
+### `src/scripts` (browser)
+
+| Path | Responsibility |
+|---|---|
+| `app.ts` | The shell entry, loaded on every page: preferences, hotkeys, overlays, rail, and what the page kind needs |
+| `page-kind.ts` | Reads the page kind the layout declared (`data-page` on `<html>`) |
+| `hotkeys.ts` | The one `keydown` listener; `onShortcut(id, handler)` |
+| `overlays/` | The overlay host (`host.ts`, `registry.ts`, `init.ts`, `bind-dialog.ts`) and the three overlays (`palette`, `settings`, `shortcuts`) |
+| `preferences/` | The typed preference store, theme, control binding, browser wiring |
+| `rail.ts` | Navigation rail collapse, `[` key, tooltips |
+| `grid-gestures.ts` | Grid scale by Ctrl+wheel, pinch and keys 1/2/3 (started by `app.ts` on grid pages) |
+| `grid-settings.ts`, `grid-sizes.ts` | Grid `sizes` follow the preferences |
+| `timeline-loader.ts` | Progressive loading by year, the `?at=` deep link |
+| `search.ts` | The results page |
+| `map.ts` | The map page (Leaflet) |
+| `photo/` | The photo page: `index.ts` wires `zoom`, `gestures`, `keys`, `context`, `back`, `sizes`, `warm`, `copy-link` |
+| `fetch-json.ts` | Fetch and decode a JSON file |
+
+### `src/components`, `src/layouts`, `src/pages`, `src/styles`, `src/i18n`
+
+| Path | Responsibility |
+|---|---|
+| `layouts/base-layout.astro` | `<html>`, head, boot scripts, the three overlay containers, the shell script. Takes the `page` kind |
+| `layouts/app-layout.astro` | Base layout plus the navigation rail, bottom bar and `<main>` |
+| `components/navigation-rail`, `bottom-bar` | Desktop/tablet rail and phone bottom bar |
+| `components/command-palette`, `settings`, `shortcuts-dialog`, `dialog-shell` | Overlay markup (shell shared by dialogs) |
+| `components/photo` | Photo page parts: image, toolbar, filmstrip, info panel |
+| `components/collection`, `story` | Album/story cards, story body |
+| `components/icon` | Renders an icon from `lib/icons.ts` |
+| `pages/` | Routes (see section 5.7); `pages/data/*.json.ts` are the JSON endpoints |
+| `styles/` | Global SCSS: tokens, mixins, typography, the grid (`timeline.scss`), overlay chrome, map |
+| `i18n/en.ts`, `format.ts` | The one UI dictionary (every UI string) and placeholder filling |
+
+### `pipeline` (Node, local)
+
+| Path | Responsibility |
+|---|---|
+| `cli.ts`, `config.ts`, `summary.ts` | Entry point, `.env`/flags, the end-of-run summary |
+| `pipeline.ts` | `runPipeline`: orchestration only (section 6) |
+| `photo-step.ts` | `processPhoto`: reuse, refresh or encode one photo; `assemblePhoto` |
+| `cache.ts` | Cache schema, the reuse decision, the hash fast path |
+| `scan.ts`, `folder-name.ts`, `ids.ts` | Content root scan, folder name parsing, ids and slugs |
+| `markdown/`, `collections.ts` | Front matter, story layout syntax, rendering; albums, stories and the index |
+| `photo-metadata.ts`, `exif-reader.ts` | EXIF/XMP to index fields; the ExifTool wrapper |
+| `photo-encode.ts`, `photo-variants.ts` | sharp encoding, ThumbHash; encoding settings and variant planning |
+| `hash.ts`, `fs-utils.ts`, `pool.ts` | Source hashing, atomic writes and pruning, bounded concurrency |
+| `fixtures/` | The owner's local test content (not used by any test, see development.md) |
+
+### Tooling and tests
+
+| Path | Responsibility |
+|---|---|
+| `integrations/chronicle-media.ts` | Astro integration: serves `.chronicle/media` at `/media` in dev; links it into `dist/` for `preview:local` |
+| `scripts/check-dead.ts` | `pnpm check:dead`: unused exports and dictionary keys |
+| `tests/` | Source-scan and drift tests (section 8) |
+| `e2e/` | Playwright specs, the synthetic content generator (`e2e/fixtures/`) and its preparation (`e2e/prepare.ts`) |
+
+## 5. Runtime mechanisms
+
+### 5.1 Boot script and state on `<html>`
+
+State that changes layout lives in data attributes on `<html>`; CSS reads them. An inline head
+script (`lib/boot-script.ts`, generated from `preferences-config.ts`) restores them from
+`localStorage` and the theme cookie before first paint, so nothing flashes and nothing waits for
+JavaScript.
+
+| Attribute | Written by | Meaning |
+|---|---|---|
+| `data-grid-scale`, `data-grid-gap`, `data-date-grouping`, `data-info-panel`, `data-rail` | boot script, preference store | The view preferences |
+| `data-color-scheme`, `data-theme-setting` | boot script, theme | The resulting look (`light`/`dark`) and the setting (`system`/`light`/`dark`) |
+| `data-page` | layout (from its `page` prop) | The page kind: `photo`, `grid`, `map`, `other` |
+| `data-overlay` | overlay host | The open overlay, absent when none |
+| `data-zoomed` | `src/scripts/photo/zoom.ts` | The photo is zoomed (the only writer) |
+| `data-context-pending` | inline script on the photo page | Context (`?in=`) not yet fetched |
+
+### 5.2 Preference store
+
+`src/scripts/preferences/store.ts` is a typed store over the attributes: `getPreference(name)`,
+`setPreference(name, value)`, `subscribePreference`, validation against `preferenceDefinitions`,
+persistence to `localStorage` (which may be blocked), and following changes from other tabs. The
+page and the storage are injected, so it is unit-tested without a browser. `theme.ts` resolves
+System / Light / Dark (cookie `color-scheme`, shared with paulbu.com; System is the absence of the
+cookie and follows the device live). Controls bind through one attribute,
+`data-preference="<name>"` (`preferences/controls.ts`); the palette builds its settings rows from
+the same definitions. A preference is therefore one config entry, one dictionary label and one
+control in the markup.
+
+### 5.3 Overlay host
+
+The palette, the settings panel and the shortcuts dialog share one host (`src/scripts/overlays/`).
+`registry.ts` lists them as `{ id, load() }`; each module exports `open(options?)` and `close()` and
+is imported on first use (a failed import is retried). `host.ts` owns which overlay is open
+(`data-overlay` on `<html>`) with `openOverlay`, `closeOverlay`, `toggleOverlay`, `activeOverlay`,
+`replaceOverlay`. One overlay at a time; opening while another is open is ignored except as an
+explicit replacement. Anything that asks "is a modal open?" calls `activeOverlay()`. Triggers are
+markup (`data-overlay-trigger="<id>"`); `init.ts` adds `aria-haspopup` and `aria-keyshortcuts`
+(from the shortcut registry) and registers the toggle key of every overlay that declares one.
+`ui-dialog` / `ui-drawer` from `@ui-sdk/web` provide focus trap, Escape, backdrop and inert page.
+
+### 5.4 Hotkey dispatcher and registry
+
+`src/lib/shortcuts/registry.ts` lists every shortcut: id, description key, key combinations, who acts
+on it (`handled`: the dispatcher, a widget such as the palette list or Leaflet, or a pointer
+gesture), the page kinds it applies to (`appliesTo`), the overlay it belongs to (`scope`) or
+toggles (`toggles`). The shortcuts dialog, `aria-keyshortcuts` and key hints are all derived from
+it. `src/scripts/hotkeys.ts` is the one `keydown` listener; page code registers behaviour with
+`onShortcut(id, handler, { when })`, never with key literals. `lib/shortcuts/match.ts` holds the
+pure matching and the single firing policy: not while composing text, not when already handled, not
+in a text field (unless the combination has a modifier), exact modifiers, only what belongs to the
+open overlay. `tests/hotkeys-drift.test.ts` fails when the registry and the registrations disagree.
+
+### 5.5 Page kinds
+
+Each page declares its kind once, as the `page` prop of its layout; the layout writes
+`data-page`; `src/scripts/page-kind.ts` reads it. Shortcuts use it (`appliesTo`, group order), and
+`src/scripts/app.ts` starts what a kind needs (grid gestures on `grid` pages). `PAGE_KINDS` is in the
+registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declared by no page.
+
+### 5.6 Wire formats
+
+- **Grid tuple** (`lib/grid/tuples.ts`): `[id, width, height, hash8, color, takenAt, alt]`; the
+  compact form of a `GridItem` shipped in per-year files and as the head of other records.
+  `decodeTuple` validates what the browser receives.
+- **Search record** (`lib/search/records.ts`): the tuple, then `text` (normalised searchable text),
+  `tags`, `title`, `country`, `city`, `camera`, `lens`.
+- **Map record** (`lib/map/records.ts`): the tuple, then `lat`, `lon`.
+- **Palette** (`/data/palette.json`): albums and stories as `[id, title, photoCount]`.
+- **Context** (`/data/context/album/<id>.json`, `.../story/<id>.json`): `{ title, photos }`, the
+  photos as tuples in the order the photo page steps through them.
+
+Static JSON endpoints (`src/pages/data/`): `timeline/<year>.json`, `search.json`, `palette.json`,
+`map.json`, `context/album/<id>.json`, `context/story/<id>.json`. Search filtering happens in the
+browser (fine to about 10,000 photos); the file is shared by the results page and the palette.
+
+### 5.7 URLs and context navigation
+
+`/` timeline (`?at=<photoId>` deep link), `/photo/<id>/`, `/albums/`, `/stories/`, `/album/<id>/`,
+`/story/<id>/`, `/search/` (state in the query: `q`, `tags`, `year`, `month`, `country`, `city`,
+`camera`, `lens`), `/map/` (`?photo=<id>` centres on a photo).
+
+The photo page also takes `?in=album:<id>`, `?in=story:<id>` or `?in=search:<query string>`: where
+it was opened from. The canonical URL never has the parameter; it only changes what previous, next,
+the filmstrip and Back mean. The page is static and renders the timeline neighbours; with `?in=` an
+inline script sets `data-context-pending`, and `src/scripts/photo/context.ts` fetches the context and
+rewrites the links (`lib/photo/context.ts` is the pure part). If the photo is not in the context, or
+anything fails, the timeline neighbours stay. Back goes through history when the visitor came from
+the list, so the list's scroll position is restored (`lib/photo/trail.ts`).
+
+### 5.8 View transitions and zoom
+
+Navigation is ordinary full page loads. Native cross-document view transitions
+(`@view-transition { navigation: auto }`) are a progressive enhancement; Astro's `<ClientRouter />`
+is not used. One inline script (`lib/view-transition-script.ts`) names exactly one element
+`photo-hero` at navigation time (the opened thumbnail, or the main image) so it morphs.
+
+Zoom (`src/scripts/photo/zoom.ts` + `lib/photo/zoom.ts`): a CSS transform on the photo box. The 4096
+variant is loaded when zooming starts; the scale at 100% is variant pixels / device pixel ratio /
+fitted width. The view is clamped to the window. `zoom.ts` is the only writer of the zoom markers.
+
+### 5.9 Other pieces
+
+- **Navigation rail** (`data-rail`): full or compact column through `--rail-width`; tooltips from
+  `ui-tooltip` loaded when idle.
+- **Settings panel:** one content component, two containers (`ui-dialog` from 769 px, `ui-drawer`
+  below), loaded on first use.
+- **Command palette:** `ui-dialog` around `ui-command`; its data files are fetched on first open;
+  what it lists is decided by `lib/palette/`; it only ever navigates to `/search/?…`.
+- **Map:** Leaflet 1.9.4 (bundled locally, imported only by the map page); standard OpenStreetMap
+  raster tiles (URL and attribution in `lib/map/config.ts`); own grid clustering
+  (`lib/map/cluster.ts`).
+- **`@ui-sdk/web`:** headless Web Components (light DOM, styled through `data-*` state). It is a beta;
+  the version is pinned exactly (`0.1.0-beta.5`), components are imported per entry
+  (`@ui-sdk/web/<name>`) and heavy ones load on first use. If it proves unstable the fallback is
+  native `<dialog>` / `popover`.
+- **Localization:** not implemented. All UI strings are in `src/i18n/en.ts`; the default locale will
+  have no URL prefix, others `/<lang>/…`.
+
+## 6. Pipeline
+
+Run locally (`pnpm pipeline`). Steps of `runPipeline` (`pipeline/pipeline.ts`):
+
+1. **Scan** the content root (`scan.ts`): photos (`.jpg`/`.jpeg`), album folders (`YYYYMMDD - Title`).
+2. **Collections:** read and parse each folder's markdown. Invalid markdown or duplicate ids stop
+   the run before anything is written.
+3. **Photos**, through a bounded pool (`pool.ts`): `processPhoto` per photo (below).
+4. **Cache:** `cache.json` is written (see failure semantics).
+5. **Index:** build albums and stories, validate with the schema, write `index.json` atomically.
+6. **Prune:** delete media files the index no longer references, then empty directories.
+7. **Summary** (`cli.ts` prints it).
+
+### Per photo (`photo-step.ts`)
+
+`processPhoto` looks at the cache entry and decides between three outcomes: **reuse** (nothing
+changed; only the folder placement is re-applied), **refresh metadata** (the EXIF mapping version
+changed; media untouched) and **process** (read EXIF, encode every variant and the ThumbHash). All
+three assemble the `Photo` record through one `assemblePhoto`.
+
+### Cache and incrementality
+
+An entry holds the source hash, the settings hash, the metadata mapping version, the finished
+`Photo`, the warnings, and the source's size and mtime. Reuse requires: same source hash, same
+encoding settings, all media files present, same mapping version.
+
+**Hash fast path.** If the source's size and mtime equal the stored ones, the stored hash is trusted
+and the file is not read (a re-run over 10,000 photos reads no photo). Otherwise the file is hashed;
+a touched file with the same content is reused (and its fingerprint updated), changed content is
+re-encoded. `--force` ignores the fast path and the cache. A cache written before the fast path
+(no size/mtime) is upgraded transparently: the first run hashes, nothing is re-encoded. Encoding
+needs the file read even on the fast path, because media names embed a hash of the bytes and the
+settings (`hash8`).
+
+Folder membership and markdown never touch the media: editing markdown re-renders collections
+without re-encoding any image.
+
+### Failure semantics
+
+- Broken markdown or duplicate ids: hard error, nothing is written.
+- A photo that fails (unreadable file, no capture time): the others continue; **`cache.json` is still
+  written** so the work of the photos that succeeded is kept; the failed photo gets **no cache entry**
+  (a stale entry could be trusted by the fast path and mask the failure next run); `index.json` is
+  **not** rewritten and nothing is pruned, so the previous index stays valid. The run exits with an
+  error listing the failures.
+
+### Media spec shared with the site
+
+`src/lib/media-spec.ts` fixes the AVIF long edges (400, 800, 1600, 2560, 4096), the JPEG edge (2048),
+the roles (thumbnail 400, grid fallback 800, grid maximum 1600, cover source 1600, photo page maximum
+2560, zoom 4096), the never-upscale rule (`avifLongEdges`) and the file name
+`<year>/<photoId>.w<longEdge>.<hash8>.<ext>`. Encoding quality is not part of it (`photo-variants.ts`).
+Changing any encoding setting changes `hash8` and so renames every media file; the upload step must
+delete files that are no longer referenced (the pipeline prunes its own output).
+
+| Purpose | Format | Long edge | Loaded |
+|---|---|---|---|
+| Grid thumbnail, filmstrip, palette, map | AVIF | 400 (and 800, 1600 in grid `srcset`) | In the feed |
+| Photo page | AVIF | 400 to 2560 in `srcset` | On the photo page |
+| Zoom | AVIF | 4096 | Only when the visitor zooms |
+| Fallback / social image | JPEG | 2048 | `<img>` fallback, `og:image` |
+| Placeholder | ThumbHash (about 25 bytes, in the index) | | Inline, before the image loads |
+
+A source smaller than a size skips it; the top AVIF and the JPEG are emitted at source size when the
+source is smaller than their nominal size. Measured on the 108-photo test set (AVIF q50 for
+thumbnails, q55 for the rest, JPEG q80): average 13 / 36 / 106 / 230 / 550 KB for AVIF
+400 / 800 / 1600 / 2560 / 4096 and 302 KB for the JPEG, about 1.2 MB and 6 files per photo.
+
+## 7. Content model
+
+- **Content root:** a folder outside the repo (`CHRONICLE_CONTENT_DIR`).
+- **Folder:** a sub-folder named `YYYYMMDD - Title` (or `YYYY-MM-DD Title`). Its photos always appear
+  in the timeline. A folder is *public* only if it contains a markdown file (any name ending in
+  `.md`; with several the alphabetically first is used and a warning is reported). Without markdown
+  it is just a place to keep photos.
+- **Album / story:** the markdown file of a folder. `type: event | place` (default `event`) makes an
+  album (`/album/<id>/`); `type: story` makes a story (`/story/<id>/`). Id:
+  `<slugified-title>-<yyyy-mm-dd>` from the front matter title and date (the folder date if absent),
+  e.g. `rain-in-lisbon-2026-09-10`; non-Latin titles are transliterated. Albums and stories share one
+  id space; a duplicate is a hard error.
+- **Photo:** a `.jpg` in a folder or the root. Id: lowercased file name without extension, globally
+  unique. `albumId` / `storyId` point to the public album or story of its folder (never both).
 
 ### Markdown format
 
-YAML front matter (validated with Zod; unknown keys are ignored with a warning) followed by
-a body:
+YAML front matter (validated with Zod; unknown keys are ignored with a warning), then a body.
 
 | Key | Meaning |
 |---|---|
@@ -71,28 +370,27 @@ a body:
 | `subtitle` | optional |
 | `date` | ISO date; defaults to the folder date |
 | `place` | optional text |
-| `main-photos` | file name (with or without extension) or a list; the first one that exists is the cover, default the first photo |
+| `main-photos` | file name (with or without extension) or a list; the first that exists is the cover, default the first photo |
 | `type` | `event` (default), `place`, `story` |
 | `coordinates` | `lat,lon`; invalid values are ignored with a warning |
 
-- **Albums:** the body is the description, rendered to HTML by the pipeline (paragraphs with
-  bold, italic, strikethrough, links, inline code).
-- **Stories:** the body is ordinary markdown (headings are shifted one level down because the
-  page owns the `h1`; lists, quotes, links) mixed with Obsidian layouts:
-  - A *layout line* contains only `![[photo.jpg]]`, `![[photo.jpg | 30%]]` and at most one
-    `[[]]` text slot, separated by spaces. Consecutive layout lines are the rows of one layout.
-  - Cells without a width share what the explicit widths leave, equally (`30%` + slot gives the
-    slot 70%); rows that overflow are scaled to 100%; explicit widths below 100% stay (the row
-    is centred). The index stores the resolved percentage of every cell.
-  - The text of a layout is the blockquote (`>`) right after it; if the layout has a `[[]]`
-    slot, blank lines may come in between. A slot on its own line puts the text below the
-    photos. A blockquote after a layout without a slot is placed below the photos.
-  - A photo name is matched against the files of the story's own folder (any case, with or
-    without extension). Unknown names are dropped with a warning; so are a slot without a
-    blockquote and a second slot.
-- Rendering uses `markdown-it` with `html: false` (raw HTML is escaped, never passed
-  through), unsafe link schemes refused and remote images disabled; the site inserts the
-  pipeline's HTML as is.
+- **Albums:** the body is the description, rendered to HTML (paragraphs with bold, italic,
+  strikethrough, links, inline code).
+- **Stories:** ordinary markdown (headings shifted one level down, lists, quotes, links) mixed with
+  Obsidian layouts (`pipeline/markdown/story-layout.ts`):
+  - A *layout line* contains only `![[photo.jpg]]`, `![[photo.jpg | 30%]]` and at most one `[[]]` text
+    slot, separated by spaces. Consecutive layout lines are the rows of one layout.
+  - Cells without a width share what the explicit widths leave, equally; rows that overflow are scaled
+    to 100%; explicit widths below 100% stay (the row is centred). The index stores the resolved
+    percentage of every cell.
+  - The text of a layout is the blockquote (`>`) right after it; with a `[[]]` slot, blank lines may
+    come between. A slot on its own line puts the text below the photos. A blockquote after a layout
+    without a slot goes below the photos.
+  - A photo name is matched against the files of the story's own folder (any case, with or without
+    extension). Unknown names are dropped with a warning, as are a slot without a blockquote and a
+    second slot.
+- Rendering uses `markdown-it` with `html: false`, unsafe link schemes refused and remote images
+  disabled; the site inserts the pipeline's HTML as is.
 
 ### EXIF/XMP mapping
 
@@ -106,195 +404,108 @@ a body:
 | `camera`, `lens` | Make, Model, LensModel |
 | `exposure` | FocalLength, FocalLengthIn35mmFormat, FNumber, ExposureTime, ISO |
 | `gps` | GPSLatitude, GPSLongitude (signed decimals) |
-| `location` | Sublocation (XMP-iptcCore:Location), City, State, Country, with the IPTC equivalents as fallbacks |
+| `location` | Sublocation (XMP-iptcCore:Location), City, State, Country, with IPTC fallbacks |
 
-`takenAt` is stored as local wall-clock time (`2026-09-10T14:31:53`) and the timeline sorts
-by it, newest first; `utcOffset` is kept separately.
+`takenAt` is local wall-clock time (`2026-09-10T14:31:53`); the timeline sorts by it, newest first;
+`utcOffset` is kept separately. Bump `METADATA_MAPPING_VERSION` (`photo-metadata.ts`) when the mapping
+changes: cached photos are re-mapped without re-encoding.
 
-## Media variants
+### The index
 
-Generated per photo from the source JPEG. Sizes are the long edge; variants larger than the
-source are skipped (never upscale).
+`index.json` (version 2) holds every field of every photo (about 2 KB per photo) plus the collections;
+the site never ships it to the browser whole (the timeline gets a compact per-year projection).
 
-| Purpose | Format | Long edge | Loaded |
-|---|---|---|---|
-| Timeline thumbnail | AVIF | 400, 800 | In the feed, via `srcset` |
-| Single photo view | AVIF | 1600, 2560 | On the photo page, via `srcset` |
-| Zoom | AVIF | 4096 | Only when the visitor zooms in |
-| Fallback / social image | JPEG | 2048 | `<img>` fallback, `og:image` |
-| Placeholder | ThumbHash (≈25 bytes, in the index) | — | Inline, before the image loads |
+- `albums[]`: `id`, `dirName`, `title`, `subtitle?`, `date`, `place?`, `coordinates?`, `photoIds`
+  (ascending by time), `coverId`, `type` (`event` | `place`), `descriptionHtml?`.
+- `stories[]`: the same header fields (no `type`, no description) plus `blocks[]`: `{kind:"prose", html}`
+  or `{kind:"layout", rows:[{cells:[...]}]}` where a cell is `{kind:"photo", photoId, widthPercent}`
+  or `{kind:"text", html, widthPercent}`.
 
-File name: `media/<year>/<photoId>.w<longEdge>.<hash8>.<ext>` (`w` is the long edge, so a
-portrait `w400` file is 267×400), where `hash8` is derived from the source file content and
-the pipeline's encoding settings. Files are therefore immutable and served with a one-year
-cache lifetime. Changing any encoding setting renames every media file, so the upload step
-must also delete files that are no longer referenced.
+## 8. Testing strategy
 
-Measured on the 108-photo test set (2026-11-16, AVIF quality 50 for thumbnails and 55 for the
-rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVIF
-400 / 800 / 1600 / 2560 / 4096 and 302 KB for the JPEG — about 1.2 MB and 6 files per photo.
+- **Unit tests** (Vitest, next to the code as `*.test.ts`): pure logic in `src/lib`, the pipeline
+  (including an integration test over real generated JPEGs in a temp directory), the preference store.
+  `pnpm test`.
+- **Source-scan and drift tests** (`tests/`): read the source to check what a type system cannot.
+  `hotkeys-drift` (registry vs `onShortcut` registrations), `layout-constants` (TypeScript constants vs
+  the same numbers in SCSS), `page-kinds` (page kinds used vs declared), `e2e-fixtures` (the fixture
+  description vs the pipeline's naming), `docs` (commands and paths named in the docs exist). We prefer
+  drift tests to code generation.
+- **Hermetic end-to-end tests** (Playwright, `e2e/`): run against a production build of a **synthetic
+  content set** that a script generates (about 90 small JPEGs with EXIF/XMP, seeded and cached), so
+  they need no private photos and do not change when the owner adds photos. `e2e/prepare.ts` generates
+  the content, runs the pipeline into `.chronicle-e2e/`, builds into `.dist-e2e/` with its own Astro
+  cache; the owner's `.env`, `.chronicle/` and `dist/` are untouched. Expected values come from one
+  fixture-description module (`e2e/fixtures/content.ts`). A desktop Chromium project and a 375 px touch
+  project. OpenStreetMap tiles are stubbed. No screenshots or baselines are kept.
+- **Checks:** `pnpm lint` (ESLint with the import boundaries, Stylelint), `pnpm check` (`astro check`,
+  `tsc`, `check:dead`).
 
-## Pipeline
+## 9. Decisions and why
 
-- Lives in `pipeline/`, TypeScript, run locally with Node.
-- Incremental: a photo is reprocessed only if its source hash or the encoding settings
-  changed. Variants no longer referenced by the index are deleted.
-- Metadata is read with ExifTool (`exiftool-vendored`); images are encoded with `sharp`.
-- Output is validated against the Zod schema that the site also imports
-  (`src/lib/schema.ts`), so the pipeline and the site cannot drift apart.
-- If any photo fails, `index.json` is not rewritten and nothing is deleted; the previous
-  index stays valid.
-- `index.json` (version 2) holds every field of every photo (about 2 KB per photo) plus the
-  collections. The site must not ship it to the browser whole: the timeline gets a compact
-  per-year projection instead.
-  - `albums[]`: `id`, `dirName`, `title`, `subtitle?`, `date`, `place?`, `coordinates?`,
-    `photoIds` (ascending by time), `coverId`, `type` (`event` | `place`), `descriptionHtml?`.
-  - `stories[]`: the same header fields (no `type`, no description) plus `blocks[]`, a
-    discriminated union: `{kind:"prose", html}` or `{kind:"layout", rows:[{cells:[...]}]}`
-    where a cell is `{kind:"photo", photoId, widthPercent}` or `{kind:"text", html, widthPercent}`.
-  - Folder membership and markdown never touch the media: the cache only remembers photos, so
-    editing markdown re-renders collections without re-encoding any image.
-- Test metadata for the development photo set is recorded in
-  `pipeline/fixtures/test-metadata.json` and applied with `pnpm pipeline:test-metadata`.
-  Its album and story markdown is in `pipeline/fixtures/test-content/` (copied by hand into
-  the content root).
+- **Static generation with Astro, no UI framework.** Pages are HTML; behaviour is small processed
+  `<script>` modules. React is not installed. Reading never waits for JavaScript and first paint
+  needs no hydration.
+- **State in data attributes on `<html>`, restored by an inline script.** No flash of the wrong theme
+  or grid, and CSS needs no JavaScript to apply state.
+- **Preferences, shortcuts, media sizes and layout numbers each have one source of truth**
+  (`preferences-config.ts`, `shortcuts/registry.ts`, `media-spec.ts`, `layout.ts`); everything else is
+  derived or checked by a test. Drift tests instead of code generation: a test failing is cheaper than
+  a generator to maintain.
+- **Media outside the build.** A rebuild must stay fast at 10,000 photos and the media is immutable
+  and cache-friendly (`hash8` in the name, one-year cache).
+- **Compact tuples and per-year JSON** instead of shipping the index: the timeline renders the newest
+  60 photos in HTML and fetches the rest by year as the visitor scrolls.
+- **Search in the browser.** One static file, filtered client-side; no server, fine to about 10,000
+  photos.
+- **Full page loads with native view transitions**, not a client router: simpler, works without
+  JavaScript, back/forward cache friendly.
+- **Own marker clustering, OpenStreetMap tiles.** Leaflet 1.9.4 (2.0 is still alpha). Tiles are the
+  only third-party request; acceptable because it happens only on `/map/`, carries no cookies or
+  scripts, and openstreetmap.org is reachable from Russia. Swap `lib/map/config.ts` if the usage
+  policy becomes a problem.
+- **ui-sdk.dev (`@ui-sdk/web`) for widgets with real behaviour** (dialog, drawer, command, segmented
+  control, tooltip); simple toggles are native buttons with `aria-pressed`. Pinned exactly, loaded per
+  component. Base UI is React-only and would force islands.
+- **The pipeline shares only the schema and the media spec with the site** (lint-enforced), so the two
+  cannot grow tangled.
 
-## Site
+### Deliberate non-goals and rejected abstractions
 
-- Astro, static output, `site: https://photo.paulbu.com`.
-- Styling: SCSS Modules and design tokens shared with paulbu.com
-  (`src/styles/`, fonts Dosis + Nunito self-hosted). Note: the Dosis subset has no Cyrillic,
-  so Cyrillic headings fall back to Nunito.
-- **No UI framework.** Pages are static HTML; behaviour comes from small processed
-  `<script>` modules. Layout state lives in data attributes on `<html>` (see
-  [ui-spec.md](ui-spec.md)), so first paint never waits for JavaScript.
-- **Interactive widgets with real behaviour** (segmented control, bottom sheet, later the
-  command palette, menus, tooltips) use `@ui-sdk/web` — Web Components from ui-sdk.dev,
-  light DOM, headless, styled through `data-*` state attributes. It is a days-old beta:
-  the version is pinned exactly (`0.1.0-beta.5`), components are imported per entry
-  (`@ui-sdk/web/<name>`), and heavy ones (drawer, dialog, command) are loaded on first use.
-  Simple toggles are native buttons with `aria-pressed`. React is not installed.
-- The site reads `.chronicle/index.json` through Astro content collections (`file()` loader,
-  which also reloads in dev when the pipeline rewrites the file).
-- In development the media folder is served at `/media` by a local integration
-  (`astro:server:setup`). `astro preview` cannot be extended, so `pnpm preview:local` builds
-  and symlinks `dist/media` to the media folder for local production checks.
-- Navigation between pages is ordinary full page loads with native cross-document view
-  transitions (`@view-transition { navigation: auto }`) as progressive enhancement; Astro's
-  `<ClientRouter />` is not used.
-- URL scheme: `/` timeline, `/photo/<id>/`, `/albums/`, `/stories/`, `/album/<id>/`,
-  `/story/<id>/`, `/search/` (state in the query: `?q=<text>&tags=a,b&year=2026&month=9&country=…&city=…&camera=…&lens=…`), `/map/`
-  (`?photo=<id>` centres on a photo). The photo page also takes `?in=album:<id>`, `?in=story:<id>`
-  or `?in=search:<encoded search query string>`: where it was opened from. The canonical URL is
-  parameter-free; the parameter only changes what previous, next, the filmstrip and Back mean,
-  applied in the browser (`src/lib/photo/context.ts`, `src/scripts/photo/context.ts`).
-- Data endpoints (static JSON, compact tuples, fetched by the page scripts):
-  `/data/timeline/<year>.json`, `/data/search.json` (every photo: the timeline tuple plus
-  normalised searchable text, tags, title, country, city, camera and lens; filtering happens
-  in the browser, fine up to about 10,000 photos; shared by the results page and the palette),
-  `/data/palette.json` (albums and stories as `[id, title, photoCount]`),
-  `/data/map.json` (photos with GPS: the timeline tuple plus lat, lon),
-  `/data/context/album/<id>.json` and `/data/context/story/<id>.json` (`{title, photos}`: the
-  photos in the order the photo page steps through them, as timeline tuples, which is enough for
-  filmstrip thumbnails and image warming; album order is oldest first as on the album page,
-  story order is the order of appearance in the story, each photo once; a search context reuses
-  `/data/search.json` and the same matching function as the results page).
-- **Command palette** (`src/components/command-palette`, in the base layout, so on every
-  page including the photo page): a `ui-dialog` around a `ui-command`. Only a tiny trigger
-  (the overlay host, below) is in the initial load; the dialog, command and `src/scripts/overlays/palette.ts` are imported on first use
-  and the two data files are fetched on first open. What the list contains is decided by
-  pure functions in `src/lib/palette/` (facets, ranking, groups, recents); the results page
-  (`src/scripts/search.ts`) shows the current search as chips and the palette only ever
-  navigates to `/search/?…`.
-- **Settings panel** (`src/components/settings`, in the base layout): one content component in two
-  containers, a `ui-dialog` (from 769 px) and a `ui-drawer` (below), loaded on first use by
-  `src/scripts/overlays/settings.ts`; only the overlay host is in the initial load. Controls are bound by
-  `src/scripts/preferences/controls.ts` through one attribute, `data-preference="<name>"`; the segmented controls are upgraded only when the panel opens, so
-  the chosen value is also written to their `default-value`.
-- **Overlays** (`src/scripts/overlays/`): the command palette, the settings panel and the
-  shortcuts dialog share one host. `registry.ts` lists them as `{ id, load() }`; each overlay
-  module exports `open(options?)` and `close()` and is imported on first use (a failed import is
-  retried). `host.ts` owns which overlay is open, as `data-overlay="palette" | "settings" |
-  "shortcuts"` on `<html>`, with `openOverlay`, `closeOverlay`, `toggleOverlay`, `activeOverlay`
-  and `replaceOverlay`. The policy is the same for all: one at a time; opening while another is
-  open is ignored, except as a replacement (settings to shortcuts, a palette row to settings or
-  shortcuts). Anything that asks "is a modal open?" (photo keys, zoom, grid gestures, the rail)
-  calls `activeOverlay()`. Triggers are markup: `data-overlay-trigger="<id>"` (the host adds
-  `aria-haspopup` and `aria-keyshortcuts`, derived from the shortcut registry; a trigger inside an
-  open overlay replaces it). `bindDialog` shares the `openchange` bookkeeping of the `ui-dialog` /
-  `ui-drawer` containers, `components/dialog-shell` is the markup of the shortcuts and settings
-  dialogs and `styles/overlay.scss` the chrome (backdrop, panel, dark tint, motion) that the
-  palette uses too. A new overlay is one registry entry, one module with `open` and `close`,
-  markup built on the shell and, if it has a key, `toggles` in the shortcut registry.
-- **Hotkeys** (`src/scripts/hotkeys.ts`): one `keydown` listener on `document`. Page code
-  registers what a shortcut does with `onShortcut(id, handler, { when })`, where `id` is an entry
-  of `src/lib/shortcuts/registry.ts`; no key literals live in handlers. The registry also says
-  who acts on a shortcut (`handled`: the dispatcher, a widget such as the palette's list or
-  Leaflet, or a pointer gesture), which page kinds it applies to (`appliesTo`), which overlay it
-  belongs to (`scope`) or toggles (`toggles`: the overlay host registers those itself). Matching
-  and the policy (not while composing, not when already handled, not in a text field, exact
-  modifiers, only what belongs to the open overlay) are pure functions in
-  `src/lib/shortcuts/match.ts` with unit tests; `tests/hotkeys-drift.test.ts` fails when the
-  registry and the registrations drift apart.
-- **Preferences** (`src/scripts/preferences/`): `store.ts` is the typed store (`getPreference(name)`,
-  `setPreference(name, value)`, `subscribe`, cross-tab follow); value types, validation and
-  defaults come from `preferenceDefinitions` in `src/lib/preferences-config.ts` (the boot script is
-  generated from it), and the page and storage are injected so it is unit-tested with a fake
-  storage. `theme.ts` resolves System / Light / Dark (cookie, live system changes), `controls.ts`
-  binds every control that carries `data-preference="<name>"` (a segmented control, range, checkbox
-  or button, by what it is), `index.ts` is the browser wiring with `initPreferences()` called from
-  the shell entry (`src/scripts/app.ts`). Consumers subscribe: `grid-sizes.ts` recomputes image
-  `sizes` on grid pages, `photo/sizes.ts` on the photo page, the rail reacts to its own value.
-  The palette builds its setting rows from the definitions and the dictionary
-  (`palette.settings.preferences`) with one command, `{ type: "preference", name, value }`. A new
-  preference is one entry in the config, one dictionary label and one control in the markup.
-- **Navigation rail** (`src/components/navigation-rail`): `data-rail` (`pc:rail`) switches it between
-  the full and the compact 56 px column through `--rail-width`; `src/scripts/rail.ts` (initial
-  load) owns the chevron, the `[` key and the tooltips, importing `@ui-sdk/web/tooltip` when idle.
-- **Photo page behaviour** is split into small modules under `src/scripts/photo/` (`back`,
-  `copy-link`, `keys`, `context`, `sizes`, zoom controller, gestures: pan, pinch, tap, swipe, image
-  warming) wired by the small entry `src/scripts/photo/index.ts`; `zoom.ts` is the only writer of
-  `data-zoomed`, `is-easing`, `is-dragging` and `data-zoomable`; the maths and rules are pure
-  functions in `src/lib/photo/` (`context`, `zoom`, `swipe`, `trail`, `strip`) with unit tests.
-  The thumbnail morph is one inline script (`src/lib/view-transition-script.ts`); the grid scale
-  gestures are `src/scripts/grid-gestures.ts` with `src/lib/grid/scale-gesture.ts`.
-- **Theme** has three settings (`src/lib/theme.ts`): System (no cookie, follows
-  `prefers-color-scheme` live), Light and Dark (the `color-scheme` cookie shared with paulbu.com).
-  The boot script sets `data-color-scheme` (the look) and `data-theme-setting` before first paint.
-- **End-to-end tests:** Playwright Test in `e2e/`, `pnpm test:e2e`. The config starts
-  `pnpm preview:local` on port 4400 as its web server and runs a desktop Chromium project and a
-  375 px touch project; unit tests stay in Vitest.
-- **Map: Leaflet 1.9.4** (npm, bundled locally, imported only by the map page's script;
-  the 2.0 line is still alpha/beta). Tiles are the standard OpenStreetMap raster tiles
-  (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, URL and attribution in
-  `src/lib/map/config.ts`). They are requested by the visitor's browser from openstreetmap.org,
-  which makes them the **only third-party request on the site**. That is acceptable because
-  it happens only on `/map/`, carries no cookies or scripts, the site works without it
-  (photos, albums and search never depend on it), and openstreetmap.org is reachable from
-  Russia. If OSM's tile usage policy becomes a problem, swap the URL for a paid or
-  self-hosted tile source. Clustering is our own grid clustering with a merge of clusters closer than 16 px (`src/lib/map/cluster.ts`).
-- **Localization (planned, not implemented):** the default locale has no URL prefix; other
-  locales live under `/<lang>/…`. Album/story front matter will carry per-locale variants of
-  text fields. Do not hard-code UI strings in components — keep them in one dictionary file.
+- **No UI framework or islands.** The interactivity is modest; a framework would cost more than the
+  handful of modules it replaces.
+- **No event bus.** Modules call each other through small typed APIs (the preference store, the overlay
+  host, `onShortcut`); a bus would hide who listens to what.
+- **No DI container.** The pipeline takes its config, logger, encoding settings and the few
+  collaborators tests replace as plain arguments (`PipelineDeps`); nothing else is injected.
+- **No CSS codegen.** Layout numbers needed in TypeScript are mirrored by hand and guarded by
+  `tests/layout-constants.test.ts`.
+- **No schema field for a media `kind` yet.** Video is not built; adding a placeholder would be a
+  speculative schema change. See [development.md](development.md#add-a-new-media-kind) for what it
+  would touch.
+- **No server, no database, no client-side router, no CDN.**
 
-## Design direction
+## 10. Status and roadmap
 
-- Visual style: Figma "Design" page (pinstripes, gold accent, Nunito) — echoes paulbu.com.
-- Structure: wireframes + "Main ideas" notes — left navigation rail on desktop (consonant
-  with paulbu.com/cv/), bottom bar on mobile, no top menu bar, limited grid width.
-- Minimalism modelled on Samsung Gallery and photos.sambecker.com: almost no chrome, the info
-  panel is typography rather than cards, search is a command palette.
-- The paulbu.com brand lives in the navigation rail and story headings; photo surfaces stay
-  neutral.
+Done: pipeline (scan, EXIF, variants, cache, index), timeline with progressive loading, photo page
+(info, zoom, swipe, context navigation), albums, stories, search (palette and results), map,
+settings, shortcuts, navigation rail, theme, hermetic end-to-end tests.
 
-## Delivery stages
+Not done:
 
-1. **Pipeline** — scan, EXIF, variants, index. *(current)*
-2. Timeline and single photo page with info panel.
-3. Albums (markdown). *(basic version done)*
-4. Stories (Obsidian layout syntax). *(basic version done)*
-5. Map and search *(basic versions done)*. Later: video, panoramas, PWA, localization.
+- **Video** (and its pipeline variants).
+- **Panoramas** wider than 4096 px (the pipeline handles them as ordinary photos; no special viewer).
+- **PWA** (manifest, offline).
+- **Localization** (strings are centralised; no routing or content variants).
+- **Location-album map mode** (an album of type `place` has no map presentation of its own).
+- **Deployment** (building and syncing `dist/` and `media/` to Hostinger is manual).
 
-ui-sdk.dev is used as an experiment. If the beta proves unstable, the fallback is native
-`<dialog>` / `popover` and hand-written behaviour; Base UI is React-only and would force
-React islands.
+## 11. Design direction
+
+- Visual style: the Figma "Design" page (pinstripes, gold accent, Nunito), echoing paulbu.com. The
+  Dosis subset has no Cyrillic, so Cyrillic headings fall back to Nunito.
+- Structure: wireframes in `docs/wireframes/` and the "Main ideas" notes: left navigation rail on
+  desktop, bottom bar on mobile, no top menu bar, limited grid width.
+- Minimalism modelled on Samsung Gallery and photos.sambecker.com: almost no chrome, the info panel is
+  typography rather than cards, search is a command palette. The paulbu.com brand lives in the
+  navigation rail and story headings; photo surfaces stay neutral.
