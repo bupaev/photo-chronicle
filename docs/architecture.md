@@ -342,6 +342,12 @@ delete files that are no longer referenced (the pipeline prunes its own output).
 | Fallback / social image | JPEG | 2048 | `<img>` fallback, `og:image` |
 | Placeholder | ThumbHash (about 25 bytes, in the index) | | Inline, before the image loads |
 
+**One rule for where media lives:** a photo's files are in the folder of the year of its capture
+time. The site builds grid, filmstrip, palette and map URLs from `takenAt` (`media.ts`); the photo
+page uses the stored paths; the two agree because the pipeline keeps the rule true (a metadata-only
+refresh that moves the capture across a year renames the files, no re-encoding) and the index
+schema rejects a path outside its capture year's folder.
+
 A source smaller than a size skips it; the top AVIF and the JPEG are emitted at source size when the
 source is smaller than their nominal size. Measured on the 108-photo test set (AVIF q50 for
 thumbnails, q55 for the rest, JPEG q80): average 13 / 36 / 106 / 230 / 550 KB for AVIF

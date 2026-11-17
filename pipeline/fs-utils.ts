@@ -18,6 +18,12 @@ export async function writeFileAtomic(
   }
 }
 
+/** Moves a file within a root (a rename; the target folder is created). */
+export async function moveFile(root: string, from: string, to: string): Promise<void> {
+  await mkdir(dirname(join(root, to)), { recursive: true });
+  await rename(join(root, from), join(root, to));
+}
+
 /** Recursively lists files below `root` as forward-slash paths relative to it. */
 export async function listFiles(root: string, prefix = ""): Promise<string[]> {
   const entries = await readdir(join(root, prefix), { withFileTypes: true }).catch(

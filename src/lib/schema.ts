@@ -168,6 +168,15 @@ export const chronicleIndexSchema = z
           message: `Photo ${photo.id} references unknown story ${photo.storyId}`,
         });
       }
+      // The site builds grid URLs from the capture year (`media.ts`): the files must be there.
+      const year = photo.takenAt.slice(0, 4);
+      for (const { path } of [...photo.variants.avif, photo.variants.jpeg]) {
+        if (path.startsWith(`${year}/`)) continue;
+        ctx.addIssue({
+          code: "custom",
+          message: `Photo ${photo.id}: ${path} is not in the folder of its capture year ${year}`,
+        });
+      }
       if (photo.albumId !== null && photo.storyId !== undefined) {
         ctx.addIssue({
           code: "custom",

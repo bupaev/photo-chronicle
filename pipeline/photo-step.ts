@@ -6,7 +6,7 @@ import { variantPath } from "../src/lib/media-spec.ts";
 import { decideCache, trustedSourceHash, variantPaths } from "./cache.ts";
 import type { Cache, CacheEntry, SourceFingerprint } from "./cache.ts";
 import type { ExifReader } from "./exif-reader.ts";
-import { writeFileAtomic } from "./fs-utils.ts";
+import { moveFile, writeFileAtomic } from "./fs-utils.ts";
 import type { SourceHashes } from "./hash.ts";
 import { METADATA_MAPPING_VERSION, mapMetadata } from "./photo-metadata.ts";
 import type { MappingResult } from "./photo-metadata.ts";
@@ -142,6 +142,30 @@ async function encodeAndWrite(
   return { width: plan.width, height: plan.height, path, bytes: data.length };
 }
 
+/**
+ * The one rule about where media lives: a photo's files are in the folder of the year of its
+ * capture time, because the site builds grid URLs from `takenAt` (`media.ts`). A refresh keeps the
+ * encoded files but may change the capture time; when that changes the year the files are renamed
+ * into the new folder (no re-encoding). If this is interrupted the cached paths no longer all
+ * exist and the next run encodes the photo again.
+ */
+async function relocateVariants(
+  variants: Photo["variants"],
+  year: string,
+  mediaDir: string,
+): Promise<Photo["variants"]> {
+  const move = async <T extends Variant>(variant: T): Promise<T> => {
+    if (variant.path.startsWith(`${year}/`)) return variant;
+    const path = `${year}/${variant.path.slice(variant.path.indexOf("/") + 1)}`;
+    await moveFile(mediaDir, variant.path, path);
+    return { ...variant, path };
+  };
+  return {
+    avif: await Promise.all(variants.avif.map(move)),
+    jpeg: await move(variants.jpeg),
+  };
+}
+
 /** Encodes every variant and the placeholder of a photo and assembles its record. */
 async function encodePhoto(
   source: SourcePhoto,
@@ -225,11 +249,17 @@ export async function processPhoto(
 
     const mapped = await readMetadata(source, context.exif);
     if (decision.action === "refresh-metadata" && entry) {
+      const kept = cachedParts(entry.photo);
       const photo = assemblePhoto({
         source,
         placement,
         sourceHash,
-        ...cachedParts(entry.photo),
+        ...kept,
+        variants: await relocateVariants(
+          kept.variants,
+          mapped.metadata.takenAt.slice(0, 4),
+          context.mediaDir,
+        ),
         metadata: mapped.metadata,
       });
       return {
