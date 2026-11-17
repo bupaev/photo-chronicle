@@ -183,7 +183,7 @@ coordinates: 43.650011,51.150011
 
 > Updated 2026-11-16. The Lightroom export is now the *source* for the pipeline, not a file
 > served to visitors, so it is exported at higher quality. Full export settings:
-> [photo-export.md](photo-export.md). Generated variants: [architecture.md](architecture.md#media-variants).
+> [photo-export.md](photo-export.md). Generated variants: [architecture.md](architecture.md#media-spec-shared-with-the-site).
 
 1. Source image exported from Lightroom (stays on the local machine, is not uploaded)
    * 4096px on the long side

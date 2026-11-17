@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 /**
  * The documentation must not name what does not exist: every `pnpm <script>` is a script in
  * package.json (or a pnpm command), every repo path in backticks exists, and every relative
- * Markdown link resolves.
+ * Markdown link resolves, including the heading it points to (`file.md#anchor`), with the
+ * anchors GitHub makes from headings.
  */
 
 const ROOT = join(import.meta.dirname, "..");
@@ -34,6 +35,34 @@ const PATH_PREFIX = /^(?:src|pipeline|e2e|docs|tests|scripts|integrations)\//;
 
 function read(file: string): string {
   return readFileSync(join(ROOT, file), "utf8");
+}
+
+/** The anchor GitHub gives a heading: formatting dropped, lower case, punctuation removed. */
+function headingAnchor(heading: string): string {
+  return heading
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s/g, "-");
+}
+
+/** All anchors of a Markdown file; repeated headings get `-1`, `-2` as on GitHub. */
+function anchorsOf(path: string): Set<string> {
+  const anchors = new Set<string>();
+  const seen = new Map<string, number>();
+  let fenced = false;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (line.startsWith("```")) fenced = !fenced;
+    const heading = fenced ? null : /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)?.[1];
+    if (heading === undefined || heading === null) continue;
+    const base = headingAnchor(heading);
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    anchors.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return anchors;
 }
 
 describe("documentation", () => {
@@ -76,5 +105,27 @@ describe("documentation", () => {
         expect(existsSync(path), `${file}: ${match[1]}`).toBe(true);
       }
     }
+  });
+
+  it("links only to headings that exist", () => {
+    let checked = 0;
+    for (const file of DOCS) {
+      for (const match of read(file).matchAll(/\]\(([^)\s]*)#([^)\s]+)\)/g)) {
+        const [, target = "", anchor = ""] = match;
+        if (/^[a-z]+:/.test(target)) continue;
+        const path = target === "" ? join(ROOT, file) : resolve(ROOT, dirname(file), target);
+        if (!path.endsWith(".md")) continue;
+        checked += 1;
+        expect(anchorsOf(path).has(anchor), `${file}: ${target}#${anchor}`).toBe(true);
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
+
+  it("makes anchors the way GitHub does", () => {
+    expect(headingAnchor("4. Module map")).toBe("4-module-map");
+    expect(headingAnchor("Add a field to a wire format")).toBe("add-a-field-to-a-wire-format");
+    expect(headingAnchor("`src/lib` (pure logic)")).toBe("srclib-pure-logic");
+    expect(headingAnchor("Commits and pre-commit checks")).toBe("commits-and-pre-commit-checks");
   });
 });
