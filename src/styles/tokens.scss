@@ -2,7 +2,8 @@
 
 // Design tokens as CSS custom properties. Shared with paulbu.com.
 :root {
-  --font-accent: "Dosis", "Avenir Next", "Century Gothic", sans-serif;
+  // Dosis has no Cyrillic: Cyrillic headings fall back to Nunito, the body font, before the system fonts.
+  --font-accent: "Dosis", "Nunito", "Avenir Next", "Century Gothic", sans-serif;
   --font-main: "Nunito", "Trebuchet MS", "Arial", sans-serif;
 
   // Type scale
