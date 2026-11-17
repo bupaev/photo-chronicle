@@ -186,17 +186,14 @@
   height: 1px;
 }
 
-// Filled by the loader when a part of the timeline could not be fetched; empty and flat otherwise.
+// Added by the loader when a part of the timeline could not be fetched.
 .tl-status {
   display: flex;
   gap: 12px;
   align-items: baseline;
   justify-content: center;
+  padding: 24px 0;
   color: var(--color-text);
-
-  &:not(:empty) {
-    padding: 24px 0;
-  }
 
   button {
     font: inherit;

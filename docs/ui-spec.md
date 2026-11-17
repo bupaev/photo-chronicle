@@ -133,7 +133,7 @@ timeline, album and results grids all follow it.
   Month sections use `content-visibility: auto`.
 - **Loading failure.** When a year file cannot be fetched (network, a bad status) or decodes to
   nothing, a status line "Could not load more photos." with a "Retry" button appears at the end of
-  the list (a live region, `role="status"`); nothing is retried behind the visitor's back, and the
+  the list (added only on failure, `role="alert"`: an always-present live region inside `<main>` would stop the modal dialogs from making it inert); nothing is retried behind the visitor's back, and the
   button loads on from where it stopped. The JSON decoders treat a file that is not a list, or of
   which no record can be decoded, as an error rather than an empty success (`src/lib/wire.ts`).
 - **Deep link** (`/?at=<photoId>`). `src/scripts/timeline-loader.ts` loads year files, newest

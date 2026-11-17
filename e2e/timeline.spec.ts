@@ -46,7 +46,7 @@ test.describe("when a year file cannot be loaded", () => {
     const initial = await items.count();
 
     await scrollToEnd(page);
-    const status = page.getByRole("status").filter({ hasText: "Could not load more photos" });
+    const status = page.getByRole("alert").filter({ hasText: "Could not load more photos" });
     await expect(status).toBeVisible();
     const retry = status.getByRole("button", { name: "Retry" });
     await expect(retry).toBeVisible();
@@ -55,7 +55,7 @@ test.describe("when a year file cannot be loaded", () => {
     // The connection is back: Retry fetches the years and the status goes away.
     await page.unroute(YEAR_FILES);
     await retry.click();
-    await expect(status).toBeHidden();
+    await expect(status).toHaveCount(0);
     await expect.poll(() => items.count(), { timeout: 30_000 }).toBeGreaterThan(initial);
     await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });

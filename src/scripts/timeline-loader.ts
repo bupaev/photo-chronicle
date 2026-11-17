@@ -23,7 +23,6 @@ const ROOT_MARGIN = "1500px 0px";
 const root = document.getElementById("tl-root");
 const sentinel = document.getElementById("tl-sentinel");
 const manifestElement = document.getElementById("tl-manifest");
-const statusElement = document.getElementById("tl-status");
 
 function append(container: HTMLElement, items: GridItem[]): void {
   const settings = gridSettings();
@@ -76,17 +75,24 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     return true;
   }
 
-  /** The status at the end of the list: a live region, filled when a request failed. */
+  /**
+   * The failure notice at the end of the list, with its Retry button. It is added only when
+   * needed, as an alert (announced when it appears), and removed again by Retry: a live region
+   * that is always present inside `<main>` would stop the modal dialogs from making it inert.
+   */
   function showFailure(): void {
-    if (!statusElement) return;
+    const notice = document.createElement("div");
+    notice.className = "tl-status";
+    notice.setAttribute("role", "alert");
     const retry = document.createElement("button");
     retry.type = "button";
     retry.textContent = en.timeline.retry;
     retry.addEventListener("click", () => {
-      statusElement.replaceChildren();
+      notice.remove();
       void loadMore();
     });
-    statusElement.replaceChildren(document.createTextNode(en.timeline.loadFailed), retry);
+    notice.append(document.createTextNode(en.timeline.loadFailed), retry);
+    end.after(notice);
   }
 
   async function loadMore(): Promise<void> {
