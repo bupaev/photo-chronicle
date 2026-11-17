@@ -1,0 +1,253 @@
+# Development guide
+
+Task-oriented how-tos. Each names the exact files. For why things are shaped this way see
+[architecture.md](architecture.md); for the UI contract see [ui-spec.md](ui-spec.md).
+
+Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
+[Commits](#commits-and-pre-commit-checks)).
+
+- [Add a page](#add-a-page)
+- [Add a preference](#add-a-preference)
+- [Add a keyboard shortcut](#add-a-keyboard-shortcut)
+- [Add an overlay](#add-an-overlay)
+- [Add an icon](#add-an-icon)
+- [Add a media variant size](#add-a-media-variant-size)
+- [Add a field to a wire format](#add-a-field-to-a-wire-format)
+- [Add a new media kind](#add-a-new-media-kind)
+- [Add an album or a story](#add-an-album-or-a-story)
+- [Run and debug the pipeline](#run-and-debug-the-pipeline)
+- [Run the tests](#run-the-tests)
+- [The owner's local fixtures](#the-owners-local-fixtures)
+- [Commits and pre-commit checks](#commits-and-pre-commit-checks)
+
+## Add a page
+
+1. Create `src/pages/<route>/index.astro` (or `[id].astro` with `getStaticPaths`). Wrap it in
+   `AppLayout` (`src/layouts/app-layout.astro`; `BaseLayout` only for a page without the rail, like the
+   photo page).
+2. Pass the required `page` prop: `grid` (shows the justified photo grid: loads grid gestures and the
+   `1`/`2`/`3` keys), `photo`, `map` or `other`. Pass `current` for the highlighted navigation section.
+3. Page behaviour goes in a `src/scripts/<name>.ts` module imported from a `<script>` in the page.
+   Page-specific styles are scoped in the `.astro` file; shared ones in `src/styles/`.
+4. Every string goes in `src/i18n/en.ts` (the dictionary). A dictionary key nothing uses fails
+   `pnpm check:dead`.
+5. If it is a new navigation section: add it to `NavSection` and `NAV_ITEMS` in `src/lib/nav.ts`, an icon
+   (see [Add an icon](#add-an-icon)) and the label in `en.nav`; the rail and the bottom bar render from
+   that list. The palette's "Pages" group has its own keywords in `en.palette.pageKeywords`.
+6. If it needs a new page kind: add it to `PAGE_KINDS` in `src/lib/shortcuts/registry.ts`, a page that
+   declares it (`tests/page-kinds.test.ts` fails otherwise) and, if its shortcuts need a group, a group
+   in the registry.
+7. Add a page of the new type to `pageTypes()` in `e2e/helpers.ts` (the no-console-errors and
+   no-horizontal-scroll specs run over it) and a spec for its behaviour.
+8. Data a page script fetches: a static endpoint under `src/pages/data/` (see
+   [Add a field to a wire format](#add-a-field-to-a-wire-format)).
+
+## Add a preference
+
+1. Add an entry to `preferenceDefinitions` in `src/lib/preferences-config.ts`: `attribute`
+   (`data-…` on `<html>`), `storageKey` (`pc:…`), `values`, `fallback`, and `on` for a two-state
+   preference. The boot script and the store's types follow automatically.
+2. Make CSS react to the attribute (`html[data-your-attribute="value"]` in the relevant SCSS).
+3. Add the control to `src/components/settings/settings-content.astro` with
+   `data-preference="<name>"` (a segmented control sets the value of its segment, a range input the
+   position, a checkbox the "on" state, a button toggles). Dictionary labels go in `en.settings` /
+   `en.controls`.
+4. Palette row (optional): add `<name>` to `en.palette.settings.preferences` in `src/i18n/en.ts` with
+   `values` (and `label` with `{value}` when it has more than two values) and `keywords`;
+   `src/lib/palette/items.ts` builds the rows from the definitions. A key hint comes from
+   `shortcutKey` there if the preference has a shortcut.
+5. Code that reacts to changes: `subscribePreference("<name>", …)` from `src/scripts/preferences`.
+6. Tests: `src/scripts/preferences/store.test.ts` shows the fake-storage setup; the e2e settings specs
+   (`e2e/settings.spec.ts`) cover controls and persistence.
+
+## Add a keyboard shortcut
+
+1. Add an entry to a group in `src/lib/shortcuts/registry.ts`: `id`, `description` (a key of
+   `en.shortcuts.actions`), `keys` (alternatives, each a combination of tokens), `handled`
+   (`dispatcher`, `widget` or `gesture`), `appliesTo` page kinds if not global, `scope` or `toggles`
+   for overlay keys.
+2. Add the description to `en.shortcuts.actions` in `src/i18n/en.ts` (`registry.test.ts` fails on a
+   missing or unused string).
+3. For `handled: "dispatcher"` register the behaviour in `src/scripts/`:
+   `onShortcut("<id>", handler, { when })` from `src/scripts/hotkeys.ts`. No key literals in handlers.
+   `tests/hotkeys-drift.test.ts` fails if a dispatched shortcut has no handler or a handler names an
+   unknown id. Overlay toggles (`toggles`) are registered by `src/scripts/overlays/init.ts`; do not
+   register them yourself.
+4. A label that names the key ("Settings (S)") comes from `shortcutKey` / `shortcutText`, never a
+   literal.
+5. Add a row to `docs/ui-spec.md` (Keyboard shortcuts) if it is user-visible, and an e2e check in
+   `e2e/shortcuts.spec.ts`.
+
+## Add an overlay
+
+1. Create `src/scripts/overlays/<name>.ts` exporting `open(options?)` and `close()`; bind its
+   `ui-dialog` / `ui-drawer` with `bindDialog` (`bind-dialog.ts`).
+2. Add `{ id: "<name>", load: () => import("./<name>") }` to `overlays` in
+   `src/scripts/overlays/registry.ts`.
+3. Markup: a component under `src/components/` using `dialog-shell` (`dialog-shell.astro`), rendered in
+   `src/layouts/base-layout.astro` next to the others. Triggers are plain elements with
+   `data-overlay-trigger="<name>"`.
+4. A key: add a shortcut with `toggles: "<name>"` (see above). `src/scripts/overlays/init.ts`
+   registers it.
+5. Code that must stand back while a modal is open asks `activeOverlay()` from
+   `src/scripts/overlays/host.ts`. Add the module's `open`/`close` to the check-dead allowlist
+   pattern if the tool flags them (`scripts/check-dead.allowlist.json` already covers
+   `src/scripts/overlays/*.ts`).
+
+## Add an icon
+
+1. Add the SVG paths (24 px grid, 2 px stroke, round joins) to `iconPaths` in `src/lib/icons.ts`.
+2. Use it with `<Icon name="…" />` (`src/components/icon/icon.astro`) or `svgIcon` in a pure module.
+3. Icons for palette rows are chosen in `src/lib/palette/items.ts`.
+
+## Add a media variant size
+
+A size change renames every media file (the file name carries `hash8`, derived from the settings), so
+the next pipeline run re-encodes everything and prunes the old files.
+
+1. Add the edge to `AVIF_LONG_EDGES` in `src/lib/media-spec.ts`. The role constants there
+   (`THUMBNAIL_EDGE`, `GRID_FALLBACK_EDGE`, `GRID_MAX_EDGE`, `COVER_SRC_EDGE`, `PHOTO_MAX_EDGE`,
+   `ZOOM_EDGE`) are explicit values that must be members of the list
+   (`src/lib/media-spec.test.ts`); change a role only on purpose.
+2. Quality for the size: `avifQualityBySize` in `pipeline/photo-variants.ts` (sizes up to
+   `SMALL_VARIANT_MAX_EDGE` are sharpened and use the lower quality).
+3. Where the size is used: `gridEdges` / `photoPageEdges` in `media-spec.ts` decide the `srcset`s; the
+   `sizes` attributes are in `src/lib/grid/sizes.ts`, `src/lib/photo/sizes.ts`,
+   `src/lib/collection/sizes.ts`.
+4. Update `pipeline/photo-variants.test.ts`, `src/lib/media-spec.test.ts`, `src/lib/media.test.ts`, the
+   variant table in `docs/architecture.md` and the srcset lists in `docs/ui-spec.md`.
+5. Run `pnpm pipeline --force` against the real content to see the new size and total (the summary
+   prints per-variant counts and bytes), then sync the media folder.
+
+## Add a field to a wire format
+
+The grid tuple is shared by the timeline files, the search and the map records, so a field added to it
+reaches all of them.
+
+1. Add the field to `GridItem` (`src/lib/grid/item.ts`), fill it in `src/lib/grid/from-photo.ts`.
+2. `src/lib/grid/tuples.ts`: the `TimelineTuple` type, `TUPLE_FIELDS`, `encodeTuple`, `decodeTuple`
+   (validation of what the browser receives). `TUPLE_LENGTH` follows `TUPLE_FIELDS`.
+3. Records that extend the tuple (`src/lib/search/records.ts` with `SEARCH_FIELDS`,
+   `src/lib/map/records.ts`) start their own fields at `TUPLE_LENGTH`; a field only for one record goes
+   there instead.
+4. If the field comes from the index, add it to `src/lib/schema.ts` and to the pipeline
+   (`pipeline/photo-metadata.ts`; bump `METADATA_MAPPING_VERSION` when the mapping of existing photos
+   changes so cached photos are re-mapped without re-encoding).
+5. Endpoints: `src/pages/data/*.json.ts` encode through these functions.
+6. Tests: `src/lib/grid/grid.test.ts`, `src/lib/search/search.test.ts`, `src/lib/map/map.test.ts`.
+
+## Add a new media kind
+
+What video (or any non-photo kind) would touch. The photo-specific steps are named as such
+(`photo-*.ts`) so a new kind has an obvious place beside them; no `kind` discriminator exists in the
+schema today (see the non-goals in architecture.md).
+
+Pipeline:
+
+1. `pipeline/scan.ts`: `classifyFile` maps an extension to a kind (`photo`, `ignored`, `unsupported`);
+   `SourcePhoto` and `addPhoto` become generic or get a sibling.
+2. A step next to `pipeline/photo-step.ts` (`processPhoto` is the model: decide reuse / refresh /
+   process, assemble the record), with its own encode and settings modules next to
+   `photo-encode.ts` and `photo-variants.ts`, and metadata mapping next to `photo-metadata.ts`.
+3. `pipeline/pipeline.ts`: `processPhotos` dispatches on the kind; `buildIndex` / `buildCollections`
+   in `pipeline/collections.ts` place the records.
+4. `pipeline/cache.ts`: the cache entry holds a `photoSchema`; it needs a union. `variantPaths` and
+   the prune set in `pipeline.ts` must list the new files; `pipeline/summary.ts` counts variants.
+5. `src/lib/media-spec.ts` (file naming and extensions) and the `mediaPath` pattern in
+   `src/lib/schema.ts` (it only allows `.avif`/`.jpg`).
+
+Schema and site:
+
+6. `src/lib/schema.ts`: the record (a discriminated union in `photos`) and the cross-reference checks in
+   `chronicleIndexSchema`.
+7. `src/lib/grid/item.ts`, `from-photo.ts`, `tuples.ts` (the wire format needs the kind), item markup in
+   `src/lib/grid/markup.ts`.
+8. Photo page: `src/pages/photo/[id].astro`, `src/components/photo/photo-image.astro`,
+   `info-panel.astro`, zoom (`src/lib/photo/zoom.ts`, `src/scripts/photo/zoom.ts`) and the keys.
+9. Search and map records, palette items, story cells, if the kind appears there.
+10. `integrations/chronicle-media.ts`: add the content type for the new extension.
+11. Hosting: video files are large; check the 50 GB disk budget (inodes are not the issue).
+12. E2E: the generator `e2e/fixtures/build-content.ts` and the description `e2e/fixtures/content.ts`.
+
+## Add an album or a story
+
+For the content author; export rules, naming and metadata are in [photo-export.md](photo-export.md).
+
+1. Put the exported JPEGs in a folder named `YYYYMMDD - Title` in the content root.
+2. Add a markdown file to the folder (any `.md` name) with front matter (`title` required; `type:
+   event | place | story`, `subtitle`, `date`, `place`, `main-photos`, `coordinates`); the format is
+   in [architecture.md](architecture.md#markdown-format).
+3. Album: the body is the description. Story: the body is markdown plus layout lines such as
+   `![[photo.jpg | 30%]] [[]]` followed by a `>` quote.
+4. Run `pnpm pipeline`; read the warnings (unknown photo names, unsupported files, invalid
+   coordinates). A folder without markdown stays unpublished: its photos are in the timeline only.
+
+## Run and debug the pipeline
+
+```
+pnpm pipeline                  # incremental, uses CHRONICLE_CONTENT_DIR / CHRONICLE_OUT_DIR from .env
+pnpm pipeline --verbose        # one line per photo: processed / reused / refreshed
+pnpm pipeline --force          # ignore the cache and the hash fast path, re-encode everything
+pnpm pipeline --concurrency 2  # photos in parallel (default: half the CPUs)
+```
+
+- The summary prints counts (processed, reused, refreshed, removed), per-variant sizes, elapsed time and
+  warnings. A second run over unchanged content should report `0 processed` and take well under a second
+  for hundreds of photos (no source is read).
+- A failed photo is listed with its file and reason; `index.json` stays as it was. Fix the photo and
+  re-run: successful photos are not redone.
+- `.chronicle/cache.json` can be deleted at any time; the next run re-hashes everything (it re-encodes
+  nothing if the media files still exist and match). Deleting `.chronicle/media` makes the next run
+  re-encode what is missing.
+- Never write into the content root; the pipeline only reads it.
+- To try the pipeline without private photos: `node e2e/prepare.ts` runs it over the synthetic set
+  into `.chronicle-e2e/`.
+- Tests: `pipeline/pipeline.integration.test.ts` (real JPEGs in a temp dir), `pipeline.incremental.test.ts`
+  (what is read and encoded when things change), unit tests next to each module.
+
+## Run the tests
+
+| Command | What it runs |
+|---|---|
+| `pnpm test` | All Vitest tests: unit tests next to the code, drift and source-scan tests in `tests/` |
+| `pnpm test:e2e` | Playwright against the synthetic content (below) |
+| `pnpm test:e2e:ui` | The same in Playwright's UI mode |
+| `pnpm check` | `astro check`, `tsc --noEmit`, `check:dead` |
+| `pnpm lint` | ESLint (including import boundaries) and Stylelint |
+
+- **Drift tests** (`tests/`) read the source: `hotkeys-drift` (shortcut registry vs handlers),
+  `layout-constants` (TypeScript constants vs SCSS), `page-kinds`, `e2e-fixtures`, `docs` (commands and
+  paths mentioned in the docs exist). When one fails, fix the side that is wrong, not the test.
+- **E2E setup.** Install the browser once: `pnpm exec playwright install chromium`. `pnpm test:e2e`
+  starts `e2e/prepare.ts`, which (1) generates the synthetic content in `e2e/.content/` with
+  `e2e/fixtures/build-content.ts` (about 90 JPEGs with EXIF/XMP, seeded; rebuilt only when the
+  generator, `e2e/fixtures/content.ts` or `e2e/fixtures/markdown/` changed; `node
+  e2e/fixtures/build-content.ts --force` rebuilds), (2) runs the pipeline into `.chronicle-e2e/`
+  (incremental), (3) builds the site into `.dist-e2e/` with its own Astro cache, then serves it with
+  `astro preview` on port 4400. The owner's `.env`, `.chronicle/` and `dist/` are not read or written.
+  All three folders are gitignored.
+- **Writing specs.** Take every id, title, count and query from `e2e/fixtures/content.ts`; shared
+  selectors live in `e2e/helpers.ts`. Prefer roles, labels and `data-` attributes; wait for conditions
+  (`expect(...).toHave…`, `expect.poll`), never fixed timeouts. When the content description
+  changes, `tests/e2e-fixtures.test.ts` checks it stays consistent with the pipeline's naming.
+- The dev server (`pnpm dev`, port 4321) and `pnpm preview:local` use the real content from `.env` and
+  are independent of the e2e setup.
+
+## The owner's local fixtures
+
+`pipeline/fixtures/` is not used by any test. It reproduces the owner's local development content
+(private photos): `test-metadata.json` and `apply-test-metadata.ts` (`pnpm pipeline:test-metadata`)
+write titles, descriptions, keywords and places into those photos' metadata, and `test-content/` holds
+the album and story markdown to copy by hand into the matching folders of the content root. Tests use
+the synthetic set in `e2e/` instead. Keep these files while the owner's content root depends on them.
+
+## Commits and pre-commit checks
+
+- Run `pnpm lint`, `pnpm check` and `pnpm test` before every commit and confirm each exits 0. Run
+  `pnpm build && pnpm test:e2e` after changes to pages, scripts, the pipeline or the e2e setup.
+- Atomic commits, one logical change each, Conventional Commits with a scope:
+  `type(scope): subject` (imperative, lowercase, no period, up to 50 characters), then up to three
+  bullets on what and why. Types in use: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `style`,
+  `chore`, `perf`.
+- Nothing from the owner's content root is ever committed; generated folders (`.chronicle/`,
+  `.chronicle-e2e/`, `.dist-e2e/`, `e2e/.content/`, `dist/`) are gitignored.
