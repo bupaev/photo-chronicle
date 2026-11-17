@@ -14,43 +14,48 @@ original brief (historical).
 
 - `pnpm dev` — Astro dev server (serves `.chronicle/media` at `/media`); the owner runs it on port 4321, never start another
 - `pnpm pipeline` — process the content root into `.chronicle/` (incremental; `--force`, `--verbose`, `--concurrency N`)
-- `pnpm pipeline:test-metadata` — owner's local fixtures only (`pipeline/fixtures/`), not used by tests
+- `pnpm pipeline:test-metadata` — owner's local fixtures only (`pipeline/fixtures/`); the tests use only its argument builder
 - `pnpm build` — static build to `dist/` (no media)
 - `pnpm preview` — preview `dist/`; `pnpm preview:local` — build with `dist/media` linked to the media folder, then preview
-- `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys; allowlist `scripts/check-dead.allowlist.json`)
+- `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys, export-level only; allowlist `scripts/check-dead.allowlist.json`). `astro check` needs a pipeline output: `.chronicle/`, or `node e2e/prepare.ts` and `CHRONICLE_OUT_DIR=.chronicle-e2e`
 - `pnpm lint` — ESLint (incl. import boundaries) and Stylelint
 - `pnpm format` — Prettier
 - `pnpm test` — Vitest (unit tests, drift tests in `tests/`)
-- `pnpm test:e2e` — Playwright against a synthetic content set it generates, builds and serves itself
-  (port 4400; never touches `.env`, `.chronicle/`, `dist/`); `pnpm test:e2e:ui` for UI mode. Install the
-  browser once with `pnpm exec playwright install chromium`.
+- `pnpm test:e2e` — Playwright (Chromium and a 375 px touch project) against a synthetic content set it
+  generates, builds and serves itself (port 4400). It does not touch `.chronicle/`, `dist/` or the content
+  root, reads no repository `.env` (Astro's env folder is an empty one), and fails a test on any request to
+  a non-local origin; shell variables are inherited. `pnpm test:e2e:webkit` is a smoke run in WebKit;
+  `pnpm test:e2e:ui` is UI mode. Install browsers once with `pnpm exec playwright install chromium webkit`.
 
 Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR` (private photos, never modify
 anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`.
 
-## Layers (enforced by `pnpm lint`)
+## Layers (import boundaries and globals enforced by `pnpm lint`)
 
-- `src/lib/**` is pure logic: no DOM, no Astro modules, no Node built-ins, nothing from `scripts`,
-  `components`, `pages`, `layouts`.
+- `src/lib/**` is pure logic: no browser or Node globals (`window`, `document`, `navigator`, `localStorage`,
+  `Buffer`, … three listed exceptions), no Astro modules, no Node built-ins, nothing from `src/lib/build`,
+  `scripts`, `components`, `pages`, `layouts` (dynamic `import("…")` with a literal path included).
 - `src/lib/build/**` is Node/build-only (`astro:content`).
-- `src/scripts/**` runs in the browser: no `lib/build`, Node, components, pages, pipeline.
+- `src/scripts/**` runs in the browser: no `lib/build`, Node, components, pages, pipeline (static or literal dynamic imports).
 - `pipeline/**` may import from the site only `src/lib/schema.ts` and `src/lib/media-spec.ts`.
 
-## Single sources of truth
+## Single sources of truth (generated or derived from these; mirrors are drift-tested, see architecture.md "How strongly each rule is held")
 
 - Keyboard shortcuts: `src/lib/shortcuts/registry.ts`. Handlers register with `onShortcut("<id>", …)`
   from `src/scripts/hotkeys.ts`; no key literals in handlers. Add/remove the entry with the handler
   (`tests/hotkeys-drift.test.ts`).
 - View preferences: `src/lib/preferences-config.ts` (boot script, store and palette rows derive from it).
 - Media variant sizes and file naming: `src/lib/media-spec.ts` (shared with the pipeline).
-- Layout numbers mirrored in SCSS: `src/lib/layout.ts` (`tests/layout-constants.test.ts`).
+- Layout numbers mirrored in SCSS: `src/lib/layout.ts` (two copies; `tests/layout-constants.test.ts` compares the constants, not the layout).
 - Page kind: declared once as the `page` prop of the layout (`data-page` on `<html>`).
-- UI strings: `src/i18n/en.ts`, never inline in components.
+- UI strings: `src/i18n/en.ts`, never inline in components (Leaflet's own zoom control and attribution are third-party text).
 
 ## Conventions
 
 - TypeScript strict. `type` over `interface`, no `any`, no `as` casts unless unavoidable, no enums.
-  Validate external data (EXIF, JSON, front matter) with Zod.
+  Validate data at every boundary (EXIF, JSON, front matter, `localStorage`): Zod in the build and the
+  pipeline; small hand-written guards in the browser (the tuple decoders in `src/lib/wire.ts`,
+  `grid/tuples.ts` and friends), which keeps Zod out of the bundles.
 - Guard clauses and early returns. Named exports (default exports only where a tool requires them).
   kebab-case files and directories. Imports in the pipeline use explicit `.ts` extensions.
 - No UI framework: plain `.astro` components and small `<script>` modules. Widgets with real behaviour
@@ -59,7 +64,8 @@ anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`.
   `src/styles/tokens.scss`, media queries via `src/styles/mixins.scss`. No Tailwind, no UI kits.
 - No placeholders, TODOs or mock data: the pipeline output is the only data source.
 - Tests: Vitest next to the code (`*.test.ts`) and in `tests/` for source-scan tests; Playwright in `e2e/`
-  for user flows, with all expected values from `e2e/fixtures/content.ts`; no fixed waits.
+  for user flows, with all expected values from `e2e/fixtures/content.ts` (plus the literal-id search cases),
+  `test` from `e2e/fixtures/test.ts` (hermetic network), no fixed waits.
 - Keep the dependency list short; justify every new dependency.
 
 ## Where things go

@@ -3,8 +3,8 @@
 The UI contract: shell, timeline, photo page, albums, stories, search and map, and the keyboard
 shortcuts. How it is built is in [architecture.md](architecture.md). Sources: Figma "Design" page
 (visual style), wireframes in [wireframes/](wireframes/) (structure), paulbu.com (brand),
-Samsung Gallery and photos.sambecker.com (minimalism). UI language: English; every string
-comes from `src/i18n/en.ts`.
+Samsung Gallery and photos.sambecker.com (minimalism). UI language: English; every string the
+site writes comes from `src/i18n/en.ts` (Leaflet's zoom control and attribution are Leaflet's own).
 
 ## Principles
 
@@ -23,7 +23,10 @@ comes from `src/i18n/en.ts`.
   (shared with paulbu.com), System is the absence of that cookie; the rest is in `localStorage`
   (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`, `pc:rail`). Defaults:
   System theme, `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`, rail `full`.
-- Works without JavaScript for reading: pages are static HTML with real links.
+- Reading works without JavaScript as far as static HTML goes: the timeline's newest 60 photos, the
+  album and story lists and pages, and photo pages with previous/next links and Back are plain
+  links. Search, the map, the rest of the timeline, the palette, settings, shortcuts, context
+  navigation, zoom and swipe need JavaScript (search and the map say so on their pages).
 - Accessibility: WCAG A at least — landmarks, visible focus (2 px accent outline),
   keyboard access to every control, `alt` on every image, hit targets ≥ 44 px on touch.
 - Breakpoints (from `variables.scss`): mobile < 769 px, tablet 769–1215 px, desktop ≥ 1216 px.

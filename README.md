@@ -43,7 +43,8 @@ media folder so a production build can be checked locally.
 | `pnpm lint` | ESLint (with import boundaries) and Stylelint |
 | `pnpm format` | Prettier |
 | `pnpm test` | Vitest: unit and drift tests |
-| `pnpm test:e2e` | Playwright end-to-end tests against generated synthetic content (first run: `pnpm exec playwright install chromium`) |
+| `pnpm test:e2e` | Playwright end-to-end tests (Chromium, touch) against generated synthetic content (first run: `pnpm exec playwright install chromium`) |
+| `pnpm test:e2e:webkit` | WebKit smoke run of the dialog, focus, preference, bfcache and zoom specs (`pnpm exec playwright install webkit`) |
 | `pnpm test:e2e:ui` | The same in Playwright's UI mode |
 
 ## Documentation
@@ -54,6 +55,7 @@ media folder so a production build can be checked locally.
 | [docs/architecture.md](docs/architecture.md) | The system: constraints, data flow, layers, module map, runtime mechanisms, pipeline, testing, decisions, roadmap |
 | [docs/development.md](docs/development.md) | How-tos: add a page, preference, shortcut, overlay, icon, variant size, media kind; run the pipeline and tests |
 | [docs/ui-spec.md](docs/ui-spec.md) | The UI contract |
+| [docs/publishing.md](docs/publishing.md) | Publishing to the static host: what is immutable, upload order, cache headers, rollback, limits, privacy checklist |
 | [docs/photo-export.md](docs/photo-export.md) | Lightroom export settings, file and folder naming, metadata |
 | [docs/requirements.md](docs/requirements.md) | The original product brief (historical) |
 | [docs/wireframes/](docs/wireframes/) | Wireframes (PNG) |

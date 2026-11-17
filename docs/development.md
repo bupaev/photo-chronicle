@@ -200,9 +200,11 @@ pnpm pipeline --concurrency 2  # photos in parallel (default: half the CPUs)
   for hundreds of photos (no source is read).
 - A failed photo is listed with its file and reason; `index.json` stays as it was. Fix the photo and
   re-run: successful photos are not redone.
-- `.chronicle/cache.json` can be deleted at any time; the next run re-hashes everything (it re-encodes
-  nothing if the media files still exist and match). Deleting `.chronicle/media` makes the next run
-  re-encode what is missing.
+- `.chronicle/cache.json` can be deleted at any time, but the next run then **re-encodes every
+  photo**: without a cache entry a photo counts as new (the media files that exist are not looked
+  at, and the same names are written again). It is the slow path, minutes for 10,000 photos.
+  Deleting `.chronicle/media` makes the next run re-encode what is missing (the cache lists the
+  variant files and checks that each exists).
 - Never write into the content root; the pipeline only reads it.
 - To try the pipeline without private photos: `node e2e/prepare.ts` runs it over the synthetic set
   into `.chronicle-e2e/`.
@@ -219,17 +221,34 @@ pnpm pipeline --concurrency 2  # photos in parallel (default: half the CPUs)
 | `pnpm check` | `astro check`, `tsc --noEmit`, `check:dead` |
 | `pnpm lint` | ESLint (including import boundaries) and Stylelint |
 
-- **Drift tests** (`tests/`) read the source: `hotkeys-drift` (shortcut registry vs handlers),
-  `layout-constants` (TypeScript constants vs SCSS), `page-kinds`, `e2e-fixtures`, `docs` (commands and
-  paths mentioned in the docs exist). When one fails, fix the side that is wrong, not the test.
+- **Drift tests** (`tests/`) read the source: `hotkeys-drift` (shortcut registry vs the `onShortcut`
+  ids found in the source), `layout-constants` (mirrored TypeScript and SCSS constants, not computed
+  layout), `page-kinds`, `e2e-fixtures`, `e2e-isolation`, `fonts`, `docs` (the `pnpm` scripts, repo
+  paths, relative links and heading anchors named in the docs exist; not that what they say is
+  true). They show that two copies agree, no more. When one fails, fix the side that is wrong, not
+  the test.
 - **E2E setup.** Install the browser once: `pnpm exec playwright install chromium`. `pnpm test:e2e`
   starts `e2e/prepare.ts`, which (1) generates the synthetic content in `e2e/.content/` with
   `e2e/fixtures/build-content.ts` (about 90 JPEGs with EXIF/XMP, seeded; rebuilt only when the
   generator, `e2e/fixtures/content.ts` or `e2e/fixtures/markdown/` changed; `node
   e2e/fixtures/build-content.ts --force` rebuilds), (2) runs the pipeline into `.chronicle-e2e/`
   (incremental), (3) builds the site into `.dist-e2e/` with its own Astro cache, then serves it with
-  `astro preview` on port 4400. The owner's `.env`, `.chronicle/` and `dist/` are not read or written.
-  All three folders are gitignored.
+  `astro preview` on port 4400. The owner's `.chronicle/`, `dist/` and content root are not touched,
+  and Astro reads `.env*` files from an empty folder (`CHRONICLE_ENV_DIR` in `e2e/env.ts`, used by
+  `astro.config.mjs` as Vite's `envDir`), so the repository's `.env` is not read at all (checked by
+  tracing file reads). Variables already set in your shell are still inherited. The generated
+  folders are gitignored.
+- **Network.** Specs import `test` from `e2e/fixtures/test.ts` (lint forbids the plain Playwright
+  one): requests to `localhost` pass, OpenStreetMap tiles get a 1x1 PNG, any other request is
+  blocked and fails the test, with the URL in the message. Do not call `stubTiles`-style helpers in
+  specs; the fixture does it for every test.
+- **WebKit.** `pnpm exec playwright install webkit` once, then `pnpm test:e2e:webkit`: a smoke run
+  of the dialog, focus, preference, back/forward cache and zoom specs and the phone sheet. It is
+  not part of `pnpm test:e2e`, which runs the Chromium and touch projects only.
+- **`pnpm check` needs a pipeline output.** `astro check` loads the content collection, which reads
+  `index.json`. With your content in `.chronicle/` it just works; on a machine without it (CI, a
+  fresh clone) run `node e2e/prepare.ts` and then `CHRONICLE_OUT_DIR=.chronicle-e2e pnpm check`.
+  `.github/workflows/ci.yml` does exactly that.
 - **Writing specs.** Take every id, title, count and query from `e2e/fixtures/content.ts`; shared
   selectors live in `e2e/helpers.ts`. Prefer roles, labels and `data-` attributes; wait for conditions
   (`expect(...).toHave…`, `expect.poll`), never fixed timeouts. When the content description
@@ -239,11 +258,13 @@ pnpm pipeline --concurrency 2  # photos in parallel (default: half the CPUs)
 
 ## The owner's local fixtures
 
-`pipeline/fixtures/` is not used by any test. It reproduces the owner's local development content
-(private photos): `test-metadata.json` and `apply-test-metadata.ts` (`pnpm pipeline:test-metadata`)
-write titles, descriptions, keywords and places into those photos' metadata, and `test-content/` holds
-the album and story markdown to copy by hand into the matching folders of the content root. Tests use
-the synthetic set in `e2e/` instead. Keep these files while the owner's content root depends on them.
+`pipeline/fixtures/` reproduces the owner's local development content (private photos):
+`test-metadata.json` and `apply-test-metadata.ts` (`pnpm pipeline:test-metadata`) write titles,
+descriptions, keywords and places into those photos' metadata, and `test-content/` holds the album
+and story markdown to copy by hand into the matching folders of the content root. Only one test touches
+it: `apply-test-metadata.test.ts` checks how the script builds its ExifTool arguments; no test uses the
+photos or the markdown. The end-to-end and integration tests use synthetic content (`e2e/`, temporary
+folders). Keep these files while the owner's content root depends on them.
 
 ## Commits and pre-commit checks
 

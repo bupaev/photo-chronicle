@@ -18,12 +18,19 @@ visitors a day, one author.
   from one Hostinger account (server in NL). The only third-party request is the OpenStreetMap
   tiles on the map page (the page works without them).
 - **Hostinger limits:** 50 GB disk, **200,000 inodes** (the binding limit), 100 GB bandwidth per
-  month, FTP. So the file count per photo stays low (6 media files + 1 HTML page) and there are no
-  per-photo directories under `media/`.
+  month, FTP. So the file count per photo stays low (6 media files, plus the photo page: a directory
+  and its `index.html`, about 8 inodes per photo in all) and there are no per-photo directories
+  under `media/`. [publishing.md](publishing.md) has the arithmetic.
 - **Media never passes through the Astro build.** The pipeline produces it once, outside the build;
   the site only links to it. A rebuild stays fast at 10,000 photos and the media is synced to the
   server separately and incrementally.
-- **Reading works without JavaScript** (real links, static HTML); scripts add behaviour.
+- **Reading works without JavaScript, as far as static HTML goes.** Without scripts the visitor
+  has: the timeline's newest 60 photos (the rest of the timeline is fetched by script), the album
+  and story lists, album and story pages, and photo pages with their previous and next links
+  (the timeline neighbours) and Back. Without scripts they do not have: the rest of the timeline,
+  search and the map (their pages say they need JavaScript), the palette, settings and shortcuts
+  (their buttons are hidden), context navigation (`?in=`), zoom, swipe and copy link. The inline
+  boot script is JavaScript too: without it the page shows the default look.
 
 ## 2. Data flow
 
@@ -60,7 +67,7 @@ from drifting.
 | Browser | `src/scripts/**` | pure logic, `src/i18n`, ui-sdk, Leaflet; not `lib/build`, Node, components, pages, the pipeline |
 | Astro | `src/pages`, `src/layouts`, `src/components` | everything under `src/lib` (incl. `build`), `src/i18n`, `src/styles` |
 | Pipeline | `pipeline/**` | Node, sharp, ExifTool; from the site only `src/lib/schema.ts` and `src/lib/media-spec.ts` |
-| Tooling | `integrations/`, `src/scripts/`, `e2e/`, `tests/` | anything (they run in Node) |
+| Tooling | `integrations/`, `scripts/` (the repository root, not `src/scripts/`), `e2e/`, `tests/` | anything (they run in Node) |
 
 What `pnpm lint` enforces (`eslint.config.mjs`): the import boundaries of the table (static imports
 through `no-restricted-imports`, dynamic `import("...")` with a literal specifier through a small
@@ -79,6 +86,33 @@ environment-independent value (`encodeTuple`) and the decoder the browser runs s
 module; whatever needs a `Photo`, ThumbHash or `Buffer` to produce a record (`photoToItem`,
 `toSearchRecord`, `toMapRecord`) is in `src/lib/build/`. Browser bundles therefore contain no
 build-only code.
+
+### How strongly each rule is held
+
+The documents use "single source of truth" and "enforced"; this is what that means in practice.
+
+- **Enforced by `pnpm lint`:** the import boundaries above, the browser/Node globals rule, no
+  enums, floating promises, and that every e2e spec takes `test` from the hermetic fixture.
+- **Generated from one place:** the boot script is generated from `preferences-config.ts`
+  (`lib/boot-script.ts`); the palette's preference rows, the settings snapshot, the store's types and
+  the shortcuts dialog and `aria-keyshortcuts` derive from their configs; the grid item markup is one
+  function used by the build and by the browser; the variant sizes and file names are one module
+  imported by the pipeline and the site.
+- **Mirrored by hand and checked by a drift test:** the layout numbers in `lib/layout.ts` and in
+  SCSS (`tests/layout-constants.test.ts` compares the declared constants; it does not measure a
+  layout), the shortcut registry and the `onShortcut("<id>")` calls (`tests/hotkeys-drift.test.ts`
+  scans the source for the literal ids, it does not run the handlers), page kinds, the e2e fixture
+  description against the pipeline's naming. A drift test says two copies agree today, nothing more.
+- **Documented interfaces, neither generated nor checked:** the names that markup, CSS, scripts and
+  specs share. The timeline markup (`.tl-root`, `.tl-month`, `.tl-heading`, `.tl-grid`, `.tl-item`),
+  `figure.photo` and `img[data-photo-image]`, `data-photo-id`, `data-photo-sizes` and
+  `data-photo-controls`, `data-preference="<name>"`, the overlay ids and their markup hooks
+  (`data-overlay`, `data-overlay-trigger`, `ui-dialog[data-palette]`, `data-settings-dialog`,
+  `data-shortcuts`), and the endpoint URLs (`/data/search.json` and the others are literals in the
+  page scripts and in `src/pages/data/`, and in the e2e routes). Renaming one means searching the
+  repository; the e2e specs cover the main paths, not every use.
+- **Convention only:** the rest of CLAUDE.md (guard clauses, named exports, kebab-case files,
+  validate at boundaries).
 
 ## 4. Module map
 
@@ -122,7 +156,7 @@ build-only code.
 |---|---|
 | `app.ts` | The shell entry, loaded on every page: preferences, hotkeys, overlays, rail, and what the page kind needs |
 | `page-kind.ts` | Reads the page kind the layout declared (`data-page` on `<html>`) |
-| `hotkeys.ts` | The one `keydown` listener; `onShortcut(id, handler)` |
+| `hotkeys.ts` | The one global `keydown` dispatcher; `onShortcut(id, handler)`. Widget-local handlers exist beside it (the palette input's Home/End and Ctrl/Cmd+Enter, the keys of Leaflet and of the ui-sdk widgets) |
 | `overlays/` | The overlay host (`host.ts`, `registry.ts`, `init.ts`, `bind-dialog.ts`) and the three overlays (`palette`, `settings`, `shortcuts`) |
 | `preferences/` | The typed preference store, theme, control binding, browser wiring |
 | `rail.ts` | Navigation rail collapse, `[` key, tooltips |
@@ -147,7 +181,7 @@ build-only code.
 | `components/icon` | Renders an icon from `lib/icons.ts` |
 | `pages/` | Routes (see section 5.7); `pages/data/*.json.ts` are the JSON endpoints |
 | `styles/` | Global SCSS: tokens, mixins, typography, the grid (`timeline.scss`), overlay chrome, map |
-| `i18n/en.ts`, `format.ts` | The one UI dictionary (every UI string) and placeholder filling |
+| `i18n/en.ts`, `format.ts` | The one UI dictionary (every string the site writes itself; Leaflet's own zoom control and attribution are third-party text) and placeholder filling |
 
 ### `pipeline` (Node, local)
 
@@ -162,14 +196,15 @@ build-only code.
 | `photo-metadata.ts`, `exif-reader.ts` | EXIF/XMP to index fields; the ExifTool wrapper |
 | `photo-encode.ts`, `photo-variants.ts` | sharp encoding, ThumbHash; encoding settings and variant planning |
 | `hash.ts`, `fs-utils.ts`, `pool.ts` | Source hashing, atomic writes and pruning, bounded concurrency |
-| `fixtures/` | The owner's local test content (not used by any test, see development.md) |
+| `fixtures/` | The owner's local test content; only `apply-test-metadata.test.ts` uses its script (see development.md) |
 
 ### Tooling and tests
 
 | Path | Responsibility |
 |---|---|
 | `integrations/chronicle-media.ts` | Astro integration: serves `.chronicle/media` at `/media` in dev; links it into `dist/` for `preview:local` |
-| `scripts/check-dead.ts` | `pnpm check:dead`: unused exports and dictionary keys |
+| `scripts/check-dead.ts` | `pnpm check:dead`: unused exports and dictionary keys (a shallow check; its limits are in its header and in development.md) |
+| `.github/workflows/ci.yml` | The gate on a server: lint, tests, types, end-to-end (Chromium, touch), WebKit smoke. The repository has no remote yet |
 | `tests/` | Source-scan and drift tests (section 8) |
 | `e2e/` | Playwright specs, the synthetic content generator (`e2e/fixtures/`) and its preparation (`e2e/prepare.ts`) |
 
@@ -195,7 +230,8 @@ JavaScript.
 
 `src/scripts/preferences/store.ts` is a typed store over the attributes: `getPreference(name)`,
 `setPreference(name, value)`, `subscribePreference`, validation against `preferenceDefinitions`,
-persistence to `localStorage` (which may be blocked), and following changes from other tabs. The
+persistence to `localStorage` (which may be blocked), following changes from other tabs (`storage`
+events) and re-reading everything when the page comes back from the back/forward cache (`resync`). The
 page and the storage are injected, so it is unit-tested without a browser. `theme.ts` resolves
 System / Light / Dark (cookie `color-scheme`, shared with paulbu.com; System is the absence of the
 cookie and follows the device live). Controls bind through one attribute,
@@ -223,8 +259,11 @@ markup (`data-overlay-trigger="<id>"`); `init.ts` adds `aria-haspopup` and `aria
 on it (`handled`: the dispatcher, a widget such as the palette list or Leaflet, or a pointer
 gesture), the page kinds it applies to (`appliesTo`), the overlay it belongs to (`scope`) or
 toggles (`toggles`). The shortcuts dialog, `aria-keyshortcuts` and key hints are all derived from
-it. `src/scripts/hotkeys.ts` is the one `keydown` listener; page code registers behaviour with
-`onShortcut(id, handler, { when })`, never with key literals. `lib/shortcuts/match.ts` holds the
+it. `src/scripts/hotkeys.ts` is the one global `keydown` dispatcher (a `document` listener); page
+code registers behaviour with `onShortcut(id, handler, { when })`, never with key literals. Keys
+that belong to a widget are handled by the widget (`handled: "widget"` in the registry): the
+palette input has its own listener for Home/End and Ctrl/Cmd+Enter, and Leaflet and the ui-sdk
+components handle theirs. `lib/shortcuts/match.ts` holds the
 pure matching and the single firing policy: not while composing text, not when already handled, not
 in a text field (unless the combination has a modifier), exact modifiers, only what belongs to the
 open overlay. `tests/hotkeys-drift.test.ts` fails when the registry and the registrations disagree.
@@ -284,7 +323,10 @@ fitted width. The view is clamped to the window. `zoom.ts` is the only writer of
 - **Settings panel:** one content component, two containers (`ui-dialog` from 769 px, `ui-drawer`
   below), loaded on first use.
 - **Command palette:** `ui-dialog` around `ui-command`; its data files are fetched on first open;
-  what it lists is decided by `lib/palette/`; it only ever navigates to `/search/?…`.
+  what it lists is decided by `lib/palette/`. A row is a plain link (a page, an album or story, a
+photo opened in the context of the typed query, the search results for the query or a facet, a
+recent search) or a command (theme, a preference, opening the settings or the shortcuts dialog,
+showing a whole group).
 - **Map:** Leaflet 1.9.4 (bundled locally, imported only by the map page); standard OpenStreetMap
   raster tiles (URL and attribution in `lib/map/config.ts`); own grid clustering
   (`lib/map/cluster.ts`: grid cells, then a merge of near neighbours through neighbouring buckets,
@@ -295,6 +337,23 @@ fitted width. The view is clamped to the window. `zoom.ts` is the only writer of
   native `<dialog>` / `popover`.
 - **Localization:** not implemented. All UI strings are in `src/i18n/en.ts`; the default locale will
   have no URL prefix, others `/<lang>/…`.
+
+### 5.10 The back/forward cache
+
+A page left by a link may be kept whole and shown again by Back or Forward: the old document, with
+no script run and no `storage` event for what changed meanwhile. `src/scripts/page-lifecycle.ts`
+gives two hooks, `onPageLeave` (the page goes into the cache) and `onPageRestore` (it comes back).
+
+- **On restore:** the preference store and the theme re-read storage and the cookie and re-apply the
+  attributes on `<html>`, telling subscribers about what changed; a context request cut short by the
+  leave (`data-context-pending`) is asked again.
+- **On leave:** state that only makes sense while the visitor is there is dropped: the swipe offset
+  and its pending navigation (a swipe slides the photo fully out of view before it follows the link),
+  the zoom, an open overlay, the copy-link message, the timeline's found-photo outline.
+
+Chromium in the end-to-end tests has its real cache disabled, so the specs dispatch the events by
+hand (`leaveToCache`, `restoreFromCache` in `e2e/helpers.ts`); real Back/Forward behaviour is
+covered by those hooks only as far as the events are the same.
 
 ## 6. Pipeline
 
@@ -456,13 +515,22 @@ the site never ships it to the browser whole (the timeline gets a compact per-ye
   the same numbers in SCSS), `page-kinds` (page kinds used vs declared), `e2e-fixtures` (the fixture
   description vs the pipeline's naming), `docs` (commands and paths named in the docs exist). We prefer
   drift tests to code generation.
-- **Hermetic end-to-end tests** (Playwright, `e2e/`): run against a production build of a **synthetic
-  content set** that a script generates (about 90 small JPEGs with EXIF/XMP, seeded and cached), so
-  they need no private photos and do not change when the owner adds photos. `e2e/prepare.ts` generates
-  the content, runs the pipeline into `.chronicle-e2e/`, builds into `.dist-e2e/` with its own Astro
-  cache; the owner's `.env`, `.chronicle/` and `dist/` are untouched. Expected values come from one
-  fixture-description module (`e2e/fixtures/content.ts`). A desktop Chromium project and a 375 px touch
-  project. OpenStreetMap tiles are stubbed. No screenshots or baselines are kept.
+- **End-to-end tests** (Playwright, `e2e/`): run against a production build of a **synthetic content
+  set** that a script generates (about 100 small JPEGs with EXIF/XMP, seeded and cached), so they need
+  no private photos and do not change when the owner adds photos. `e2e/prepare.ts` generates the
+  content, runs the pipeline into `.chronicle-e2e/`, builds into `.dist-e2e/` with its own Astro
+  cache. What "hermetic" means here, exactly: the owner's `.chronicle/`, `dist/` and content root are
+  not touched; Astro looks for `.env*` files in an empty folder (`CHRONICLE_ENV_DIR`, observed with a
+  tracing preload: the repository's `.env` is not read at all, which was not the case before);
+  variables already in the shell are inherited; and every browser request is checked by the shared
+  fixture (`e2e/fixtures/test.ts`): the local preview server goes through, OpenStreetMap tiles are
+  answered with a 1x1 PNG, anything else is blocked and fails the test. Expected values come from one
+  fixture-description module (`e2e/fixtures/content.ts`), plus a set of hand-written cases with literal
+  ids (search) so that the description's own matcher is not the only judge. A desktop Chromium
+  project and a 375 px touch project are the gate; a WebKit smoke project (`pnpm test:e2e:webkit`)
+  covers dialogs, focus, preferences, the back/forward cache and zoom. Chromium runs without its real
+  back/forward cache, so those specs dispatch `pageshow`/`pagehide` by hand. No screenshots or
+  baselines are kept.
 - **Checks:** `pnpm lint` (ESLint with the import boundaries, Stylelint), `pnpm check` (`astro check`,
   `tsc`, `check:dead`).
 
@@ -473,18 +541,20 @@ the site never ships it to the browser whole (the timeline gets a compact per-ye
   needs no hydration.
 - **State in data attributes on `<html>`, restored by an inline script.** No flash of the wrong theme
   or grid, and CSS needs no JavaScript to apply state.
-- **Preferences, shortcuts, media sizes and layout numbers each have one source of truth**
-  (`preferences-config.ts`, `shortcuts/registry.ts`, `media-spec.ts`, `layout.ts`); everything else is
-  derived or checked by a test. Drift tests instead of code generation: a test failing is cheaper than
-  a generator to maintain.
+- **Preferences, shortcuts and media sizes have one source of truth** (`preferences-config.ts`,
+  `shortcuts/registry.ts`, `media-spec.ts`) from which the rest is generated or derived; the layout
+  numbers (`layout.ts`) exist twice, in TypeScript and SCSS, and a drift test checks the copies agree.
+  Drift tests instead of code generation: a failing test is cheaper than a generator to maintain
+  (see "How strongly each rule is held" for what each check can and cannot see).
 - **Media outside the build.** A rebuild must stay fast at 10,000 photos and the media is immutable
   and cache-friendly (`hash8` in the name, one-year cache).
 - **Compact tuples and per-year JSON** instead of shipping the index: the timeline renders the newest
   60 photos in HTML and fetches the rest by year as the visitor scrolls.
 - **Search in the browser.** One static file, filtered client-side; no server, fine to about 10,000
   photos.
-- **Full page loads with native view transitions**, not a client router: simpler, works without
-  JavaScript, back/forward cache friendly.
+- **Full page loads with native view transitions**, not a client router: simpler, navigation is plain
+  links, back/forward cache friendly (the pages that change state restore it on `pageshow`, see
+  section 5.10).
 - **Own marker clustering, OpenStreetMap tiles.** Leaflet 1.9.4 (2.0 is still alpha). Tiles are the
   only third-party request; acceptable because it happens only on `/map/`, carries no cookies or
   scripts, and openstreetmap.org is reachable from Russia. Swap `lib/map/config.ts` if the usage
