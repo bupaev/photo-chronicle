@@ -7,6 +7,13 @@
  * and `.astro` files by taking their frontmatter and `<script>` blocks. Blind spots go into
  * `scripts/check-dead.allowlist.json`, each with a reason: dynamic `import()` entry points, Astro
  * route exports, configuration files.
+ *
+ * Limits, so that a clean run is not read as more than it is: it is export-level, not
+ * reachability (an export imported only by another unused export counts as used); tests count as
+ * consumers (an export used only by its test passes); dictionary keys are matched by a regular
+ * expression over `en.<path>` chains in the source, so a key reached through a variable or a
+ * computed name is not seen (such uses need an allowlist entry) and a mention in a comment counts.
+ * It is not extended on purpose.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

@@ -13,6 +13,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 - [Add an icon](#add-an-icon)
 - [Add a media variant size](#add-a-media-variant-size)
 - [Add a field to a wire format](#add-a-field-to-a-wire-format)
+- [Add a photo field shown in the info panel and searchable](#add-a-photo-field-shown-in-the-info-panel-and-searchable)
 - [Add a new media kind](#add-a-new-media-kind)
 - [Add an album or a story](#add-an-album-or-a-story)
 - [Run and debug the pipeline](#run-and-debug-the-pipeline)
@@ -39,7 +40,17 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    in the registry.
 7. Add a page of the new type to `pageTypes()` in `e2e/helpers.ts` (the no-console-errors and
    no-horizontal-scroll specs run over it) and a spec for its behaviour.
-8. Data a page script fetches: a static endpoint under `src/pages/data/` (see
+8. **A page with the photo grid** needs more than `page="grid"`: the markup the grid code and the
+   styles expect (`.tl-root` holding `.tl-month` sections with `.tl-heading` and `.tl-grid`, each
+   photo an `.tl-item`, all produced by `renderMonth` / `renderItem` in `src/lib/timeline/markup.ts`
+   and `src/lib/grid/markup.ts`), `import "@/styles/timeline.scss"`, and a script that calls
+   `setUpGridSizes()` (`src/scripts/grid-sizes.ts`) so the `sizes` attributes follow the grid
+   preferences (see `src/pages/album/[id].astro` and `src/scripts/search.ts`).
+9. **A page whose photos open the photo page** (or the photo page's own kind) also needs its path in
+   the view-transition script: `GRID_PATH` in `src/lib/view-transition-script.ts`, a regular
+   expression of the routes whose thumbnails morph into the photo. It is a list because the new
+   page decides at `pagereveal` from the *previous* URL, where no page kind is available.
+10. Data a page script fetches: a static endpoint under `src/pages/data/` (see
    [Add a field to a wire format](#add-a-field-to-a-wire-format)).
 
 ## Add a preference
@@ -57,8 +68,13 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    `src/lib/palette/items.ts` builds the rows from the definitions. A key hint comes from
    `shortcutKey` there if the preference has a shortcut.
 5. Code that reacts to changes: `subscribePreference("<name>", …)` from `src/scripts/preferences`.
+   Nothing else needs editing for the palette: its settings snapshot is built from
+   `PREFERENCE_NAMES`, and a page restored from the back/forward cache re-reads every preference
+   by itself (`store.resync()`).
 6. Tests: `src/scripts/preferences/store.test.ts` shows the fake-storage setup; the e2e settings specs
    (`e2e/settings.spec.ts`) cover controls and persistence.
+7. Document the default and the control in `docs/ui-spec.md` (the defaults line under Principles and
+   the settings section).
 
 ## Add a keyboard shortcut
 
@@ -140,6 +156,41 @@ reaches all of them.
 5. Endpoints: `src/pages/data/*.json.ts` encode through these functions.
 6. Tests: `src/lib/grid/grid.test.ts`, `src/lib/search/search.test.ts`, `src/lib/map/map.test.ts`.
 
+## Add a photo field shown in the info panel and searchable
+
+Example: a new EXIF/XMP value (say a `film` stock) that the info panel shows and free-text search finds.
+
+1. **Schema.** Add the field to `photoMetadataSchema` in `src/lib/schema.ts`, **as `.optional()`**
+   (see the cache note below). A new type goes through Zod here; the site and the pipeline share it.
+2. **Read it.** Add the raw tag to `RawExif` in `pipeline/photo-metadata.ts` and read it in
+   `toRawExif` in `pipeline/exif-reader.ts` (ExifTool tag name).
+3. **Map it.** Fill the field in `mapMetadata` (`pipeline/photo-metadata.ts`), with a test in
+   `pipeline/photo-metadata.test.ts`, and **bump `METADATA_MAPPING_VERSION`**: cached photos are
+   then refreshed (EXIF re-read, nothing re-encoded) and the field appears for the existing ones.
+4. **Info panel.** A row in `src/components/photo/info-panel.astro` (rows without data are not
+   rendered), its label in `en.photo` in `src/i18n/en.ts`, any formatting in
+   `src/lib/photo/format.ts`.
+5. **Searchable.** Add the value to `searchText` in `src/lib/build/search-record.ts` (the normalised
+   text free-text queries match) and extend its test in `src/lib/search/search.test.ts`.
+6. **Only if needed:** a *separate field of the search record* (so the browser can show or filter
+   on it, like `camera`) goes into `SEARCH_FIELDS` and `decodeRecord` in
+   `src/lib/search/records.ts` and `toSearchRecord`, and changes the wire format: see
+   [Add a field to a wire format](#add-a-field-to-a-wire-format) and the note on publishing a format
+   change in [publishing.md](publishing.md#the-upload-order). A **facet** (a chip and a palette group,
+   like country or lens) additionally needs the query parameter in `src/lib/search/query.ts`, the
+   matching in `src/lib/search/match.ts`, the palette rows in `src/lib/palette/items.ts` and the
+   labels in `en.search` / `en.palette`.
+7. Tests: the mapping, `searchText`, an e2e check of the info panel (`e2e/`), and, if the fixtures
+   should carry it, `e2e/fixtures/content.ts` and `build-content.ts`.
+
+**What the cache does when the schema changes.** `cache.json` stores the finished `Photo` of every
+photo and is validated against `photoSchema` as a whole. A *required* field added to the schema fails
+that validation for the file, the cache is treated as empty and **every photo is encoded again**
+(minutes for 10,000 photos, and it is not announced). An *optional* field leaves the cache valid;
+the mapping-version bump then fills it in without touching the media. Both are pinned by tests in
+`pipeline/cache.test.ts`. If a field has to be required, add it optional first, refresh, and tighten
+it in a later change once the index has it everywhere.
+
 ## Add a new media kind
 
 What video (or any non-photo kind) would touch. The photo-specific steps are named as such
@@ -210,6 +261,18 @@ pnpm pipeline --concurrency 2  # photos in parallel (default: half the CPUs)
   into `.chronicle-e2e/`.
 - Tests: `pipeline/pipeline.integration.test.ts` (real JPEGs in a temp dir), `pipeline.incremental.test.ts`
   (what is read and encoded when things change), unit tests next to each module.
+
+## What `pnpm check:dead` does and does not see
+
+`scripts/check-dead.ts` reports exports that no other file imports and dictionary keys
+(`en.ts`) that no file names. It is **export-level, not reachability**: a function exported and
+imported by something that is itself unused counts as used; **tests count as consumers**, so an
+export used only by its test passes; dictionary keys are found by a regular expression over `en.<path>` chains in the source, so a key
+reached through a variable is not seen as used (it needs an allowlist entry) and a mention in a
+comment counts as use.
+Entries that are used in ways it cannot see (Astro route exports, overlay modules loaded by dynamic
+`import()`, tool configs) are in `scripts/check-dead.allowlist.json` with a reason. Treat a clean
+run as "no obviously dead exports", not as proof.
 
 ## Run the tests
 

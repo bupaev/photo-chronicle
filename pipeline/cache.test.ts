@@ -1,5 +1,8 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { decideCache, trustedSourceHash } from "./cache.ts";
+import { decideCache, loadCache, trustedSourceHash } from "./cache.ts";
 import type { CacheEntry } from "./cache.ts";
 
 const entry = { sourceHash: "a", settingsHash: "s", mappingVersion: 1 } as CacheEntry;
@@ -82,5 +85,59 @@ describe("trustedSourceHash", () => {
     expect(trustedSourceHash(legacy, same, false)).toBeUndefined();
     expect(trustedSourceHash(undefined, same, false)).toBeUndefined();
     expect(trustedSourceHash(stored, same, true)).toBeUndefined();
+  });
+});
+
+describe("loadCache after the schema of a photo changed", () => {
+  const photo = {
+    id: "a",
+    file: "a.jpg",
+    albumId: null,
+    width: 100,
+    height: 50,
+    aspectRatio: 2,
+    takenAt: "2026-01-01T10:00:00",
+    utcOffset: null,
+    tags: [],
+    thumbhash: "AAAA",
+    sourceHash: "0".repeat(64),
+    variants: {
+      avif: [{ width: 100, height: 50, path: "2026/a.w100.abcd1234.avif", bytes: 10 }],
+      jpeg: { width: 100, height: 50, path: "2026/a.w100.abcd1234.jpg", bytes: 10 },
+    },
+  };
+
+  async function load(mutate: (photo: Record<string, unknown>) => void) {
+    const dir = await mkdtemp(join(tmpdir(), "chronicle-cache-"));
+    try {
+      const copy: Record<string, unknown> = structuredClone(photo);
+      mutate(copy);
+      const file = join(dir, "cache.json");
+      await writeFile(
+        file,
+        JSON.stringify({
+          version: 1,
+          entries: {
+            a: { sourceHash: "0".repeat(64), settingsHash: "s", mappingVersion: 1, photo: copy, warnings: [] },
+          },
+        }),
+      );
+      return Object.keys((await loadCache(file)).entries);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("keeps the entries when the stored photo has every required field", async () => {
+    expect(await load(() => undefined)).toEqual(["a"]);
+  });
+
+  it("keeps them when only an optional field is missing (the way to add a field)", async () => {
+    expect(await load((stored) => delete stored["title"])).toEqual(["a"]);
+  });
+
+  it("drops the whole cache when a required field is missing: every photo is encoded again", async () => {
+    // What adding a required field to the photo schema does to an existing cache.json.
+    expect(await load((stored) => delete stored["thumbhash"])).toEqual([]);
   });
 });
