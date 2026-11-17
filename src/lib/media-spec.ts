@@ -1,7 +1,7 @@
 /**
  * The media variant specification, shared by the pipeline (which writes the files) and the site
  * (which builds URLs and `srcset`s for them). Pure: no Node and no DOM, so both can import it.
- * Encoding quality is not part of it; that lives in `pipeline/variants.ts`.
+ * Encoding quality is not part of it; that lives in `pipeline/photo-variants.ts`.
  */
 
 /**

@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { rgbaToThumbHash } from "thumbhash";
-import { ENCODING_SETTINGS, orientedSize } from "./variants.ts";
-import type { EncodingSettings, VariantPlan } from "./variants.ts";
+import { ENCODING_SETTINGS, orientedSize } from "./photo-variants.ts";
+import type { EncodingSettings, VariantPlan } from "./photo-variants.ts";
 
 type SourceInfo = {
   /** Pixels after applying EXIF orientation. */

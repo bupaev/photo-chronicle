@@ -5,13 +5,13 @@ import type { ChronicleIndex, Photo, Variant } from "../src/lib/schema.ts";
 import { buildCollections, buildIndex, parseCollections } from "./collections.ts";
 import { decideCache, loadCache, variantPaths } from "./cache.ts";
 import type { Cache, CacheEntry } from "./cache.ts";
-import { createThumbHash, encodeVariant, readSourceInfo } from "./encode.ts";
+import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.ts";
 import { createExifReader } from "./exif-reader.ts";
 import type { ExifReader } from "./exif-reader.ts";
 import { pruneMedia, writeFileAtomic } from "./fs-utils.ts";
 import { hashSource } from "./hash.ts";
-import { METADATA_MAPPING_VERSION, mapMetadata } from "./metadata.ts";
-import type { MappingResult } from "./metadata.ts";
+import { METADATA_MAPPING_VERSION, mapMetadata } from "./photo-metadata.ts";
+import type { MappingResult } from "./photo-metadata.ts";
 import { mapPool } from "./pool.ts";
 import { variantPath } from "../src/lib/media-spec.ts";
 import { findDuplicateAlbumIds, findDuplicateIds, scanContentRoot } from "./scan.ts";
@@ -22,8 +22,8 @@ import {
   planVariants,
   serializeSettings,
   variantExtension,
-} from "./variants.ts";
-import type { VariantPlan } from "./variants.ts";
+} from "./photo-variants.ts";
+import type { VariantPlan } from "./photo-variants.ts";
 
 export type PipelineConfig = {
   contentDir: string;

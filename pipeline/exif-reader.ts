@@ -1,5 +1,5 @@
 import { ExifDateTime, ExifTool } from "exiftool-vendored";
-import type { RawExif, RawValue } from "./metadata.ts";
+import type { RawExif, RawValue } from "./photo-metadata.ts";
 
 type TagRecord = Record<string, unknown>;
 

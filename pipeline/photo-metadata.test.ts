@@ -7,8 +7,8 @@ import {
   mapMetadata,
   parseExifDateTime,
   resolveCaptureTime,
-} from "./metadata.ts";
-import type { RawExif } from "./metadata.ts";
+} from "./photo-metadata.ts";
+import type { RawExif } from "./photo-metadata.ts";
 
 const FILE = "20260910-DSC00012.jpg";
 

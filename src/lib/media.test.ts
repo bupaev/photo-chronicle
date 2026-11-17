@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planVariants } from "../../pipeline/variants";
+import { planVariants } from "../../pipeline/photo-variants";
 import { mediaBase, mediaUrl, thumbnailSize, thumbnailUrl, timelineVariants } from "./media";
 import { avifLongEdges, scaleToLongEdge, variantPath } from "./media-spec";
 import { thumbhashToHex } from "./build/thumbhash-color";

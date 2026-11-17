@@ -6,7 +6,7 @@ import {
   planVariants,
   serializeSettings,
   variantExtension,
-} from "./variants.ts";
+} from "./photo-variants.ts";
 
 const edges = (plans: ReturnType<typeof planVariants>) =>
   plans.avif.map((p) => p.longEdge);
