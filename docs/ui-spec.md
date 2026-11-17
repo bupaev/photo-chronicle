@@ -136,10 +136,11 @@ timeline, album and results grids all follow it.
   continuous; with grouping off it works the same), scrolls it to the vertical middle of the window
   instantly once the layout has settled (off-screen months are size estimates until rendered, so
   it re-centres each frame until the photo stays put), and outlines it for 2 s with an accent
-  outline drawn inside the item (a fade-out; reduced motion: the same outline, static). The year
-  to stop at comes from the date the id starts with (`20260910-dsc00454` is 2026, `yearsToFetch`
-  in `src/lib/timeline/locate.ts`): a dated id from a year the site has no photos from is not
-  looked for, an id without a date searches every year. An unknown id is ignored silently. The
+  outline drawn inside the item (a fade-out; reduced motion: the same outline, static). The date a
+  photo id starts with (`20260910-dsc00454`) is not used to bound the search: the timeline is
+  ordered by the EXIF capture time, which can disagree with the file name, so every year is tried
+  before giving up, and nothing is rendered ahead of time for an id that is not found. An unknown
+  id is ignored silently. The
   `at` parameter is removed with `history.replaceState` in every case, so a reload does not jump
   again.
 - **Grid scale by gesture** (every page with the justified grid: timeline, album, results).

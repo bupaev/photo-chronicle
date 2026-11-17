@@ -41,7 +41,8 @@ export type FixtureFolder = {
   collection: { kind: "album" | "story"; type: "event" | "place" | "story"; id: string; title: string } | null;
 };
 
-export const PHOTO_COUNT = 90;
+/** Photos generated from their number; `EXTRA_PHOTOS` come on top of them. */
+const GENERATED_COUNT = 90;
 
 export const folders: Record<FolderKey, FixtureFolder> = {
   berlin: {
@@ -215,7 +216,7 @@ function sizeOf(n: number): { width: number; height: number } {
 
 function buildPhotos(): FixturePhoto[] {
   const random = seeded(20250101);
-  return Array.from({ length: PHOTO_COUNT }, (_, index): FixturePhoto => {
+  return Array.from({ length: GENERATED_COUNT }, (_, index): FixturePhoto => {
     const n = index + 1;
     const folder = folderOf(n);
     const [year, month, day] = dateOf(n, folder);
@@ -243,7 +244,32 @@ function buildPhotos(): FixturePhoto[] {
   });
 }
 
-export const photos: readonly FixturePhoto[] = buildPhotos();
+/**
+ * Photos that exist for one specific behaviour each, written out by hand (numbers from 91).
+ * - `YEAR_MISMATCH`: a production-style id whose date is a year the EXIF capture time disagrees
+ *   with, so the timeline deep link cannot rely on the file name.
+ */
+const EXTRA_PHOTOS: readonly FixturePhoto[] = [
+  {
+    n: 91,
+    id: "20250105-dsc00091",
+    file: "20250105-DSC00091.jpg",
+    folder: null,
+    takenAt: "2024-03-03T10:20:30",
+    width: 1280,
+    height: 853,
+    title: "Mismatched year",
+    tags: ["street"],
+    camera: must(CAMERAS[0], "camera"),
+  },
+];
+
+export const photos: readonly FixturePhoto[] = [...buildPhotos(), ...EXTRA_PHOTOS];
+
+export const PHOTO_COUNT = photos.length;
+
+/** The photo whose file name says 2025 and whose capture time says 2024. */
+export const YEAR_MISMATCH: FixturePhoto = must(EXTRA_PHOTOS[0], "year mismatch photo");
 
 const byId = new Map(photos.map((photo) => [photo.id, photo]));
 

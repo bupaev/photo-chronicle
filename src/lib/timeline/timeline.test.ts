@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupByMonth } from "./grouping";
-import { timelineAtHref, yearFromPhotoId, yearsToFetch } from "./locate";
+import { timelineAtHref } from "./locate";
 import { buildManifest, parseManifest } from "./manifest";
 import { renderMonth } from "./markup";
 
@@ -49,29 +49,7 @@ describe("month markup", () => {
   });
 });
 
-describe("locating a photo for a deep link", () => {
-  it("reads the year from the date a file name starts with", () => {
-    expect(yearFromPhotoId("20260910-dsc00454")).toBe("2026");
-    expect(yearFromPhotoId("20231231-img")).toBe("2023");
-    expect(yearFromPhotoId("dsc00454")).toBeNull();
-    expect(yearFromPhotoId("20261317-dsc")).toBeNull();
-    expect(yearFromPhotoId("123456789")).toBeNull();
-    expect(yearFromPhotoId("18500101-old")).toBeNull();
-  });
-
-  it("fetches the years from the newest up to the photo's", () => {
-    const years = ["2026", "2025", "2024", "2023"];
-    expect(yearsToFetch(years, "20260910-a")).toEqual(["2026"]);
-    expect(yearsToFetch(years, "20240101-a")).toEqual(["2026", "2025", "2024"]);
-  });
-
-  it("looks everywhere for an id without a date and nowhere for a year the site lacks", () => {
-    const years = ["2026", "2025"];
-    expect(yearsToFetch(years, "dsc0001")).toEqual(["2026", "2025"]);
-    expect(yearsToFetch(years, "20100101-a")).toEqual([]);
-    expect(yearsToFetch([], "20260101-a")).toEqual([]);
-  });
-
+describe("deep link to the timeline", () => {
   it("links to the timeline with the id escaped", () => {
     expect(timelineAtHref("20260910-dsc00454")).toBe("/?at=20260910-dsc00454");
     expect(timelineAtHref("a b&c")).toBe("/?at=a%20b%26c");

@@ -1,5 +1,11 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { PHOTO_COUNT, TIMELINE_INITIAL, story, timelineOrder } from "./fixtures/content.ts";
+import {
+  PHOTO_COUNT,
+  TIMELINE_INITIAL,
+  YEAR_MISMATCH,
+  story,
+  timelineOrder,
+} from "./fixtures/content.ts";
 import { grid, stubTiles, storyPath } from "./helpers";
 
 /** Distance in px between the middle of the item and the middle of the window. */
@@ -33,6 +39,29 @@ test("a deep link loads the photo's months, centres it, outlines it and cleans t
   await page.reload();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".is-found")).toHaveCount(0);
+});
+
+test("a photo whose capture year differs from the date in its file name is still found", async ({
+  page,
+}) => {
+  // The id says 2025, the EXIF date says 2024: the file name is a hint, not a fact.
+  expect(YEAR_MISMATCH.id.slice(0, 4)).not.toBe(YEAR_MISMATCH.takenAt.slice(0, 4));
+  expect(timelineOrder().findIndex((photo) => photo.id === YEAR_MISMATCH.id)).toBeGreaterThan(
+    TIMELINE_INITIAL,
+  );
+  await page.goto(`/?at=${YEAR_MISMATCH.id}`);
+  const item = page.locator(`.tl-item[data-id="${YEAR_MISMATCH.id}"]`);
+  await expect(item).toHaveClass(/is-found/);
+  await expect.poll(() => centreOffset(item)).toBeLessThan(12);
+});
+
+test("an id that exists in no year is ignored after every year was tried", async ({ page }) => {
+  await page.goto("/?at=20250105-nothing-here");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(grid.items(page).first()).toBeVisible();
+  // Nothing was rendered ahead of time for a photo that is not there.
+  await expect(grid.items(page)).toHaveCount(TIMELINE_INITIAL);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("with grouping off the deep link works too, and reduced motion keeps the outline still", async ({

@@ -1,4 +1,4 @@
-import { AT_PARAMETER, yearsToFetch } from "@/lib/timeline/locate";
+import { AT_PARAMETER } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
 import { renderItem } from "@/lib/grid/markup";
@@ -57,7 +57,8 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     if (year === undefined) return false;
     try {
       const items = await fetchJson(`/data/timeline/${year}.json`, decodeYear);
-      pending = items.filter((item) => !rendered.has(item.id));
+      // Appended: a deep link may have fetched several years before anything is rendered.
+      pending = [...pending, ...items.filter((item) => !rendered.has(item.id))];
     } catch {
       return false;
     }
@@ -101,29 +102,22 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
   }
 
   /**
-   * Deep link (`/?at=<photoId>`): loads years until the photo is on the page. Everything before
-   * it in time order is rendered too (the grid has to stay continuous); false when the photo is
-   * not found, silently.
+   * Deep link (`/?at=<photoId>`): fetches years, newest first, until the photo is among the ones
+   * not rendered yet, then renders everything before it in time order too (the grid has to stay
+   * continuous). Every year is tried, as the id's date is not a reliable hint (see
+   * `lib/timeline/locate.ts`); nothing is rendered ahead of time for a photo that is not found
+   * (the fetched years wait in `pending` for the ordinary scrolling). False when it is not found,
+   * silently.
    */
   async function reveal(id: string): Promise<boolean> {
     if (rendered.has(id)) return true;
-    const reachable = new Set(yearsToFetch(years, id));
-    if (reachable.size === 0 && !pending.some((item) => item.id === id)) return false;
-    for (;;) {
-      const index = pending.findIndex((item) => item.id === id);
-      if (index !== -1) {
-        const batch = pending.splice(0, index + 1);
-        for (const item of batch) rendered.add(item.id);
-        append(container, batch);
-        return true;
-      }
-      const batch = pending.splice(0);
-      for (const item of batch) rendered.add(item.id);
-      if (batch.length > 0) append(container, batch);
-      const next = years[0];
-      if (next === undefined || !reachable.has(next)) return false;
-      if (!(await fetchNextYear())) return false;
+    while (!pending.some((item) => item.id === id)) {
+      if (years.length === 0 || !(await fetchNextYear())) return false;
     }
+    const batch = pending.splice(0, pending.findIndex((item) => item.id === id) + 1);
+    for (const item of batch) rendered.add(item.id);
+    append(container, batch);
+    return true;
   }
 
   const at = takeAtParameter();
