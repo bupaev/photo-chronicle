@@ -5,6 +5,7 @@ import { renderItem } from "@/lib/grid/markup";
 import type { GridItem } from "@/lib/grid/item";
 import { decodeYear } from "@/lib/grid/tuples";
 import { fetchJson } from "@/scripts/fetch-json";
+import { onPageLeave } from "@/scripts/page-lifecycle";
 import { gridSettings } from "@/scripts/grid-settings";
 import { setUpGridSizes } from "@/scripts/grid-sizes";
 import { renderMonth } from "@/lib/timeline/markup";
@@ -182,7 +183,10 @@ function showPhoto(container: HTMLElement, id: string): void {
   requestAnimationFrame(() => {
     centre();
     item.classList.add("is-found");
-    setTimeout(() => item.classList.remove("is-found"), HIGHLIGHT_MS);
+    const clear = (): void => item.classList.remove("is-found");
+    setTimeout(clear, HIGHLIGHT_MS);
+    // Not an outline to come back to from the back/forward cache.
+    onPageLeave(clear);
   });
 }
 

@@ -6,6 +6,7 @@ import { setUpKeys } from "@/scripts/photo/keys";
 import { setUpPhotoSizes } from "@/scripts/photo/sizes";
 import { setUpWarming } from "@/scripts/photo/warm";
 import { createZoom } from "@/scripts/photo/zoom";
+import { onPageRestore } from "@/scripts/page-lifecycle";
 import { bindPreferenceControls } from "@/scripts/preferences/bind";
 
 /**
@@ -22,3 +23,7 @@ setUpWarming();
 setUpPhotoSizes();
 bindPreferenceControls();
 void applyContext();
+// A context request cut short by leaving the page would leave the neighbours hidden: ask again.
+onPageRestore(() => {
+  if (document.documentElement.hasAttribute("data-context-pending")) void applyContext();
+});

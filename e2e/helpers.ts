@@ -110,3 +110,21 @@ export async function pressAndArrive(page: Page, key: string): Promise<void> {
   await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("html")).not.toHaveAttribute("data-context-pending", "");
 }
+
+/**
+ * Plays what the browser does when a page comes back from the back/forward cache: `pageshow`
+ * with `persisted` set. Playwright's Chromium runs with the real cache disabled, so the event
+ * is dispatched by hand; the page is otherwise exactly as it was left.
+ */
+export async function restoreFromCache(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+}
+
+/** Plays the `pagehide` of a page that goes into the back/forward cache. */
+export async function leaveToCache(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+  });
+}

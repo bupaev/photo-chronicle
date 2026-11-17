@@ -20,6 +20,8 @@ export type PreferenceView = {
 type PreferenceStorage = {
   /** May throw (blocked storage). */
   write(key: string, value: string): void;
+  /** May throw (blocked storage). */
+  read(key: string): string | null;
 };
 
 export type PreferenceValues = { [N in PreferenceName]: PreferenceValue<N> };
@@ -36,6 +38,12 @@ export type PreferenceStore = {
   subscribe<N extends PreferenceName>(name: N, listener: Listener<N>): () => void;
   /** Another tab wrote `key` to storage: follow it (a `storage` event). */
   followStorage(key: string | null, value: string | null): void;
+  /**
+   * Re-reads every preference from storage and re-applies it, announcing the ones that changed.
+   * For a page restored from the back/forward cache: a change made on a later page raised no
+   * `storage` event in this document. Blocked storage keeps what the page has.
+   */
+  resync(): void;
 };
 
 /**
@@ -118,6 +126,19 @@ export function createPreferenceStore(deps: {
       return () => {
         entries.delete(call);
       };
+    },
+    resync: () => {
+      for (const name of PREFERENCE_NAMES) {
+        let stored: string | null;
+        try {
+          stored = deps.storage.read(preferenceDefinitions[name].storageKey);
+        } catch {
+          continue;
+        }
+        // As the boot script does: what is stored if valid, else the default.
+        const next = valueOf(name, stored) ?? fallbackOf(name);
+        if (next !== get(name)) apply(name, next, false);
+      }
     },
     followStorage: (key, value) => {
       for (const name of PREFERENCE_NAMES) {

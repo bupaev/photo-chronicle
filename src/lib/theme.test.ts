@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { bootScript } from "./boot-script";
-import { resolveTheme, themeCookie, themeFromCookie } from "./theme";
+import { resolveTheme, themeCookie, themeFromCookie, themeFromCookieHeader } from "./theme";
+
+describe("theme from the cookie header", () => {
+  it("reads the setting out of document.cookie", () => {
+    expect(themeFromCookieHeader("a=1; color-scheme=dark; b=2")).toBe("dark");
+    expect(themeFromCookieHeader("color-scheme=light")).toBe("light");
+    expect(themeFromCookieHeader("a=1; xcolor-scheme=dark")).toBe("system");
+    expect(themeFromCookieHeader("")).toBe("system");
+    expect(themeFromCookieHeader("color-scheme=blue")).toBe("system");
+  });
+});
 
 describe("theme settings", () => {
   it("treats a missing or unknown cookie as System", () => {

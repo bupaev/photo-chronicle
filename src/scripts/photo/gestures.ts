@@ -8,6 +8,7 @@ import {
   type View,
 } from "@/lib/photo/zoom";
 import { activeOverlay } from "@/scripts/overlays/host";
+import { onPageLeave, onPageRestore } from "@/scripts/page-lifecycle";
 import type { ZoomController } from "@/scripts/photo/zoom";
 
 /**
@@ -48,6 +49,8 @@ export function setUpGestures(zoom: ZoomController): void {
   let pinchStart: { view: View; mid: Point; distance: number } | undefined;
   let samples: { x: number; t: number }[] = [];
   let swipeDx = 0;
+  /** The navigation that follows a swipe out, once the photo has left the stage. */
+  let navigation: number | undefined;
 
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const point = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
@@ -85,7 +88,7 @@ export function setUpGestures(zoom: ZoomController): void {
       return;
     }
     setSwipe(outcome === "next" ? -stage.offsetWidth : stage.offsetWidth, SWIPE_OUT_MS);
-    window.setTimeout(() => target.click(), SWIPE_OUT_MS);
+    navigation = window.setTimeout(() => target.click(), SWIPE_OUT_MS);
   }
 
   function beginPan(tracked: Tracked): void {
@@ -217,4 +220,24 @@ export function setUpGestures(zoom: ZoomController): void {
   stage.addEventListener("dragstart", (event) => event.preventDefault());
   stage.addEventListener("pointerup", (event) => end(event, false));
   stage.addEventListener("pointercancel", (event) => end(event, true));
+
+  /**
+   * Everything transient goes back to rest. A swipe slides the photo fully out of view before it
+   * follows the link; a page restored from the back/forward cache would show an empty stage.
+   */
+  function rest(): void {
+    window.clearTimeout(navigation);
+    pointers.clear();
+    mode = "idle";
+    tap = false;
+    swipeDx = 0;
+    samples = [];
+    pinchStart = undefined;
+    figure.style.transition = "";
+    figure.style.translate = "";
+    zoom.setDragging(false);
+    zoom.reset(false);
+  }
+  onPageLeave(rest);
+  onPageRestore(rest);
 }

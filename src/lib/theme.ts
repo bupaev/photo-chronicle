@@ -14,6 +14,12 @@ export function themeFromCookie(value: string | null | undefined): ThemeSetting 
   return value === "light" || value === "dark" ? value : "system";
 }
 
+/** The setting stored in a `document.cookie` string. */
+export function themeFromCookieHeader(header: string): ThemeSetting {
+  const match = new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`).exec(header);
+  return themeFromCookie(match?.[1]);
+}
+
 /** The look for a setting. */
 export function resolveTheme(setting: ThemeSetting, prefersDark: boolean): Theme {
   if (setting === "system") return prefersDark ? "dark" : "light";

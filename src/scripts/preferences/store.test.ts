@@ -15,6 +15,10 @@ function setup(initial: Record<string, string> = {}, blocked = false) {
         if (blocked) throw new Error("blocked");
         stored.set(key, value);
       },
+      read: (key) => {
+        if (blocked) throw new Error("blocked");
+        return stored.get(key) ?? null;
+      },
     },
   });
   return { store, attributes, stored };
@@ -92,5 +96,39 @@ describe("preference store", () => {
     store.setOn("gridScale", true);
     expect(store.get("gridScale")).toBe("medium");
     expect(store.isOn("gridScale")).toBe(false);
+  });
+
+  it("re-reads storage when the page comes back from the back/forward cache", () => {
+    const { store, attributes, stored } = setup({
+      "data-grid-scale": "small",
+      "data-rail": "full",
+      "data-info-panel": "closed",
+    });
+    const seen: string[] = [];
+    store.subscribe("gridScale", (value) => seen.push(value));
+    store.subscribe("rail", (value) => seen.push(`rail:${value}`));
+    // Changed on a later page: this document saw no storage event.
+    stored.set("pc:grid-scale", "large");
+    stored.set("pc:rail", "full");
+    store.resync();
+    expect(attributes.get("data-grid-scale")).toBe("large");
+    expect(store.get("gridScale")).toBe("large");
+    // Unchanged preferences are not announced.
+    expect(seen).toEqual(["large"]);
+    // A preference that is no longer stored goes back to its default, as the boot script does.
+    expect(attributes.get("data-info-panel")).toBe("closed");
+    stored.set("pc:info-panel", "open");
+    store.resync();
+    expect(attributes.get("data-info-panel")).toBe("open");
+    stored.delete("pc:info-panel");
+    store.resync();
+    expect(attributes.get("data-info-panel")).toBe("closed");
+  });
+
+  it("keeps the page's own choices on resync when storage is blocked", () => {
+    const { store } = setup({}, true);
+    store.set("rail", "compact");
+    store.resync();
+    expect(store.get("rail")).toBe("compact");
   });
 });

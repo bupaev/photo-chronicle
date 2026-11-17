@@ -1,5 +1,5 @@
 import { THEME_ATTRIBUTE, THEME_SETTING_ATTRIBUTE } from "@/lib/preferences-config";
-import { resolveTheme, themeCookie, themeFromCookie, type ThemeSetting } from "@/lib/theme";
+import { resolveTheme, themeCookie, themeFromCookie, themeFromCookieHeader, type ThemeSetting } from "@/lib/theme";
 import type { PreferenceView } from "./store";
 
 /**
@@ -13,12 +13,16 @@ export type Theme = {
   set(setting: ThemeSetting): void;
   /** The device's colour scheme changed: with System selected the look follows. */
   systemChanged(): void;
+  /** Re-reads the cookie and the device (the page came back from the back/forward cache). */
+  resync(): void;
   subscribe(listener: () => void): () => void;
 };
 
 export function createTheme(deps: {
   view: PreferenceView;
   writeCookie(cookie: string): void;
+  /** The `document.cookie` string. */
+  readCookie(): string;
   hostname: string;
   prefersDark(): boolean;
 }): Theme {
@@ -39,6 +43,14 @@ export function createTheme(deps: {
       apply(setting);
       deps.writeCookie(themeCookie(setting, deps.hostname));
       notify();
+    },
+    resync() {
+      const setting = themeFromCookieHeader(deps.readCookie());
+      const look = resolveTheme(setting, deps.prefersDark());
+      const changed =
+        setting !== get() || look !== deps.view.read(THEME_ATTRIBUTE);
+      apply(setting);
+      if (changed) notify();
     },
     systemChanged() {
       if (get() !== "system") return;

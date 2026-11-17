@@ -2,7 +2,15 @@ import { ariaKeyShortcuts } from "@/lib/shortcuts/markup";
 import { isApplePlatform } from "@/lib/shortcuts/platform";
 import { allShortcuts, isDispatchedId, shortcutToggling } from "@/lib/shortcuts/registry";
 import { onShortcut } from "@/scripts/hotkeys";
-import { activeOverlay, isOverlayId, openOverlay, replaceOverlay, toggleOverlay } from "./host";
+import { onPageLeave } from "@/scripts/page-lifecycle";
+import {
+  activeOverlay,
+  closeOverlay,
+  isOverlayId,
+  openOverlay,
+  replaceOverlay,
+  toggleOverlay,
+} from "./host";
 
 /**
  * Wires the overlays to the page: triggers declared in markup with `data-overlay-trigger="<id>"`
@@ -45,6 +53,8 @@ export function initOverlays(): void {
     if (keys !== "") trigger.setAttribute("aria-keyshortcuts", keys);
   }
   document.addEventListener("click", onClick);
+  // A modal must not be waiting in a page that comes back from the back/forward cache.
+  onPageLeave(closeOverlay);
 
   for (const shortcut of allShortcuts()) {
     const overlay = shortcut.toggles;

@@ -6,6 +6,7 @@ import {
   type PreferenceValues,
   type PreferenceView,
 } from "./store";
+import { onPageRestore } from "@/scripts/page-lifecycle";
 import { createTheme, type Theme } from "./theme";
 
 /**
@@ -27,13 +28,17 @@ export function preferenceInstances(): Instances {
   instances ??= {
     store: createPreferenceStore({
       view,
-      storage: { write: (key, value) => localStorage.setItem(key, value) },
+      storage: {
+        write: (key, value) => localStorage.setItem(key, value),
+        read: (key) => localStorage.getItem(key),
+      },
     }),
     theme: createTheme({
       view,
       writeCookie: (cookie) => {
         document.cookie = cookie;
       },
+      readCookie: () => document.cookie,
       hostname: location.hostname,
       prefersDark: () => matchMedia("(prefers-color-scheme: dark)").matches,
     }),
@@ -80,5 +85,10 @@ export function initPreferences(): void {
     theme.systemChanged();
   });
   window.addEventListener("storage", (event) => store.followStorage(event.key, event.newValue));
+  // A page restored from the back/forward cache missed every change made on pages after it.
+  onPageRestore(() => {
+    store.resync();
+    theme.resync();
+  });
 }
 

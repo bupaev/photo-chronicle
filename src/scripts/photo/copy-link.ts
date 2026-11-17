@@ -1,4 +1,5 @@
 import { en } from "@/i18n/en";
+import { onPageLeave } from "@/scripts/page-lifecycle";
 
 /** The copy-link button of the photo page and its status message. */
 
@@ -19,6 +20,11 @@ export function setUpCopy(): void {
       status.textContent = "";
     }, STATUS_MS);
   }
+
+  onPageLeave(() => {
+    window.clearTimeout(timer);
+    status.textContent = "";
+  });
 
   button.addEventListener("click", () => {
     navigator.clipboard.writeText(url).then(
