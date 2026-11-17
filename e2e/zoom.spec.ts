@@ -43,13 +43,16 @@ test("zoom toggles and loads the 4096 variant", async ({ page }) => {
   await expect(page.locator(".zoom-exit")).toBeVisible();
   await expect(page.locator(".zoom-exit")).toHaveAttribute("aria-pressed", "true");
 
-  // Drag pans, but never out of the window.
+  // Drag pans, but never out of the window. The zoom animation has to be over first, or the
+  // box is measured mid-flight.
+  await expect(figure).not.toHaveClass(/is-easing/);
   const stage = page.locator(".stage");
   const box = (await stage.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   await page.mouse.move(box.x + 300, box.y + 300);
   await page.mouse.down();
   await page.mouse.move(box.x + 5000, box.y + 5000, { steps: 10 });
   await page.mouse.up();
+  await expect(figure).not.toHaveClass(/is-easing/);
   const rect = await figure.evaluate((node) => node.getBoundingClientRect().toJSON());
   expect(rect.left).toBeLessThanOrEqual(1);
   expect(rect.top).toBeLessThanOrEqual(1);

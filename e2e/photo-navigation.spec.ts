@@ -30,11 +30,11 @@ test("a photo opened from the timeline: arrows move on, Back restores the scroll
   // Esc is Back: through all the photo pages to the timeline, at the same scroll position.
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/$/);
+  // The browser restores the position once the page is laid out, and the layout settles after the
+  // first paint: wait for the position, not for a moment.
   await expect
-    .poll(() => page.evaluate(() => Math.round(window.scrollY)))
-    .toBeGreaterThan(1400);
-  const y = await page.evaluate(() => window.scrollY);
-  expect(Math.abs(y - 1500)).toBeLessThan(10);
+    .poll(() => page.evaluate(() => Math.abs(window.scrollY - 1500)), { timeout: 10_000 })
+    .toBeLessThan(10);
 });
 
 test("the photo page has a canonical link without the context", async ({ page }) => {

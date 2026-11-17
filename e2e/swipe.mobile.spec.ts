@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures/test.ts";
 import { eventAlbum, photosIn } from "./fixtures/content.ts";
-import { albumPath, grid, ids } from "./helpers";
+import { albumPath, arrivedAt, grid, ids } from "./helpers";
 
 const albumPhotos = ids(photosIn(eventAlbum.folder));
 
@@ -44,7 +44,9 @@ test("swiping the photo moves through the album; a short swipe springs back", as
 
   // A long swipe to the left shows the next photo, to the right the previous one.
   await swipe(320, 120);
-  await expect(page).toHaveURL(new RegExp(`/photo/${ids[2]}/`));
+  await arrivedAt(page, new RegExp(`/photo/${ids[2]}/`));
+  // The new page's scripts (and its context) are in place: a swipe before that would be lost.
+  await expect(page.locator("[data-context-label]")).not.toBeEmpty();
   await swipe(60, 300);
   await expect(page).toHaveURL(new RegExp(`/photo/${ids[1]}/`));
 });

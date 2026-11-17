@@ -53,7 +53,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - name: Run the Chromium and mobile projects
-        run: pnpm exec playwright test --project=chromium --project=mobile-chrome
+        run: pnpm test:e2e
         env:
           CI: "true"
       - name: Upload the Playwright report
@@ -82,7 +82,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps webkit
       - name: Run the WebKit projects
-        run: pnpm exec playwright test --project=webkit --project=webkit-mobile
+        run: pnpm test:e2e:webkit
         env:
           CI: "true"
       - name: Upload the Playwright report
