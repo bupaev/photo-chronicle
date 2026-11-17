@@ -1,4 +1,5 @@
 import type { Album, Story } from "@/lib/schema";
+import { decodeList } from "@/lib/wire";
 
 /** An album or a story as the palette lists it. */
 export type PaletteCollection = { id: string; title: string; count: number };
@@ -19,22 +20,19 @@ export function toCollectionTuples(
   return entries.map((entry) => [entry.id, entry.title, entry.photoIds.length]);
 }
 
-function decodeTuples(value: unknown): PaletteCollection[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((tuple: unknown) => {
-    if (!Array.isArray(tuple) || tuple.length !== 3) return [];
-    const [id, title, count]: unknown[] = tuple;
-    if (typeof id !== "string" || id === "" || typeof title !== "string") return [];
-    if (typeof count !== "number" || !Number.isInteger(count) || count < 0) return [];
-    return [{ id, title, count }];
-  });
+function decodeTuple(tuple: unknown): PaletteCollection | null {
+  if (!Array.isArray(tuple) || tuple.length !== 3) return null;
+  const [id, title, count]: unknown[] = tuple;
+  if (typeof id !== "string" || id === "" || typeof title !== "string") return null;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) return null;
+  return { id, title, count };
 }
 
-/** Validates the file fetched by the browser; malformed entries are dropped. */
+/** Validates the file fetched by the browser (see `decodeList`: a bad entry is dropped, a bad file throws). */
 export function decodeCollections(value: unknown): PaletteCollections {
-  const record = typeof value === "object" && value !== null ? value : {};
+  if (typeof value !== "object" || value === null) throw new Error("palette file: expected an object");
   return {
-    albums: decodeTuples("albums" in record ? record.albums : undefined),
-    stories: decodeTuples("stories" in record ? record.stories : undefined),
+    albums: decodeList("albums" in value ? value.albums : undefined, decodeTuple, "palette albums"),
+    stories: decodeList("stories" in value ? value.stories : undefined, decodeTuple, "palette stories"),
   };
 }

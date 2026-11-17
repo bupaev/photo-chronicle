@@ -190,7 +190,7 @@ describe("context file", () => {
     expect(decodeContextFile(null)).toBeNull();
     expect(decodeContextFile({ title: 1, photos: [] })).toBeNull();
     expect(decodeContextFile({ title: "x", photos: "no" })).toBeNull();
-    expect(decodeContextFile({ title: "x", photos: [["bad"]] })?.items).toEqual([]);
+    expect(() => decodeContextFile({ title: "x", photos: [["bad"]] })).toThrow();
   });
 });
 

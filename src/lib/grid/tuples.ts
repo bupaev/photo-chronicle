@@ -1,3 +1,4 @@
+import { decodeList } from "@/lib/wire";
 import type { GridItem } from "./item";
 
 /** `[id, width, height, hash8, color, takenAt, alt]`: the compact form shipped per year. */
@@ -55,11 +56,7 @@ export function decodeTuple(value: unknown): GridItem | null {
   return { id, width, height, hash8, color, takenAt, alt };
 }
 
-/** Decodes a year file; malformed entries are dropped. */
+/** Decodes a year file (see `decodeList`: a bad record is dropped, a bad file throws). */
 export function decodeYear(value: unknown): GridItem[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    const item = decodeTuple(entry);
-    return item ? [item] : [];
-  });
+  return decodeList(value, decodeTuple, "timeline file");
 }

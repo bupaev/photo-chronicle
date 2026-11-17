@@ -407,10 +407,15 @@ describe("collections file", () => {
     expect(
       decodeCollections({
         albums: [["a", "Album", 3], ["b"], [1, "x", 1], ["c", "C", -1]],
-        stories: "nope",
+        stories: [],
       }),
     ).toEqual({ albums: [{ id: "a", title: "Album", count: 3 }], stories: [] });
-    expect(decodeCollections(null)).toEqual({ albums: [], stories: [] });
+  });
+
+  it("treats a file that is not the expected shape, or decodes to nothing, as an error", () => {
+    expect(() => decodeCollections(null)).toThrow();
+    expect(() => decodeCollections({ albums: [], stories: "nope" })).toThrow();
+    expect(() => decodeCollections({ albums: [["b"]], stories: [] })).toThrow();
   });
 });
 

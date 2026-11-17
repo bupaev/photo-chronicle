@@ -8,6 +8,7 @@ import {
   TUPLE_LENGTH,
   type TimelineTuple,
 } from "@/lib/grid/tuples";
+import { decodeList } from "@/lib/wire";
 import { normalizeText, tagKey } from "./normalize";
 
 /**
@@ -108,11 +109,7 @@ export function decodeRecord(value: unknown): SearchEntry | null {
   return { item, text, tags: tags.map(tagKey), title, country, city, camera, lens };
 }
 
-/** Decodes the whole file; malformed records are dropped. */
+/** Decodes the whole file (see `decodeList`: a bad record is dropped, a bad file throws). */
 export function decodeRecords(value: unknown): SearchEntry[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((record) => {
-    const entry = decodeRecord(record);
-    return entry ? [entry] : [];
-  });
+  return decodeList(value, decodeRecord, "search file");
 }

@@ -1,3 +1,4 @@
+import { en } from "@/i18n/en";
 import { AT_PARAMETER } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
@@ -22,6 +23,7 @@ const ROOT_MARGIN = "1500px 0px";
 const root = document.getElementById("tl-root");
 const sentinel = document.getElementById("tl-sentinel");
 const manifestElement = document.getElementById("tl-manifest");
+const statusElement = document.getElementById("tl-status");
 
 function append(container: HTMLElement, items: GridItem[]): void {
   const settings = gridSettings();
@@ -74,6 +76,19 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     return true;
   }
 
+  /** The status at the end of the list: a live region, filled when a request failed. */
+  function showFailure(): void {
+    if (!statusElement) return;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = en.timeline.retry;
+    retry.addEventListener("click", () => {
+      statusElement.replaceChildren();
+      void loadMore();
+    });
+    statusElement.replaceChildren(document.createTextNode(en.timeline.loadFailed), retry);
+  }
+
   async function loadMore(): Promise<void> {
     if (loading) return;
     loading = true;
@@ -84,8 +99,8 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     loading = false;
 
     if (!ok) {
-      // Quiet failure: try again when the visitor scrolls on.
-      window.addEventListener("scroll", () => watch(), { once: true, passive: true });
+      // Not retried behind the visitor's back: say so, and offer the button.
+      showFailure();
       return;
     }
     if (pending.length === 0 && years.length === 0) {

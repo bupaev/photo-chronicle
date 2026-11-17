@@ -30,3 +30,45 @@ test("the timeline renders and loads every photo while scrolling", async ({ page
   );
   expect(new Set(ids).size).toBe(total);
 });
+
+test.describe("when a year file cannot be loaded", () => {
+  const YEAR_FILES = "**/data/timeline/*.json";
+
+  async function scrollToEnd(page: import("@playwright/test").Page): Promise<void> {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  }
+
+  test("a status with a Retry button appears, and Retry loads the rest", async ({ page }) => {
+    await page.route(YEAR_FILES, (route) => route.abort());
+    await page.goto("/");
+    const items = grid.items(page);
+    await expect(items.first()).toBeVisible();
+    const initial = await items.count();
+
+    await scrollToEnd(page);
+    const status = page.getByRole("status").filter({ hasText: "Could not load more photos" });
+    await expect(status).toBeVisible();
+    const retry = status.getByRole("button", { name: "Retry" });
+    await expect(retry).toBeVisible();
+    expect(await items.count()).toBe(initial);
+
+    // The connection is back: Retry fetches the years and the status goes away.
+    await page.unroute(YEAR_FILES);
+    await retry.click();
+    await expect(status).toBeHidden();
+    await expect.poll(() => items.count(), { timeout: 30_000 }).toBeGreaterThan(initial);
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  });
+
+  test("a file that decodes to nothing is an error, not an end of the timeline", async ({
+    page,
+  }) => {
+    await page.route(YEAR_FILES, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: '[["not","a","photo"]]' }),
+    );
+    await page.goto("/");
+    await expect(grid.items(page).first()).toBeVisible();
+    await scrollToEnd(page);
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+});

@@ -186,6 +186,28 @@
   height: 1px;
 }
 
+// Filled by the loader when a part of the timeline could not be fetched; empty and flat otherwise.
+.tl-status {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: center;
+  color: var(--color-text);
+
+  &:not(:empty) {
+    padding: 24px 0;
+  }
+
+  button {
+    font: inherit;
+    color: var(--color-text);
+    text-decoration: underline;
+    cursor: pointer;
+    background: none;
+    border: 0;
+  }
+}
+
 // A deep link (`/?at=<id>`, from a story caption) outlines its photo for two seconds, inside the
 // item so that the month's paint clip never cuts it. The outline fades out for those who accept
 // motion; with reduced motion it just stays until the class is removed.

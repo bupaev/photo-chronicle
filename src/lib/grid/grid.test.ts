@@ -116,7 +116,12 @@ describe("tuples", () => {
     expect(decodeTuple(["a"])).toBeNull();
     expect(decodeTuple(["a", 1, 1, "zz", "a1b2c3", "2026-09-10T16:24", ""])).toBeNull();
     expect(decodeYear([encodeTuple(landscape), 5])).toEqual([landscape]);
-    expect(decodeYear("nope")).toEqual([]);
+  });
+
+  it("treats a file that is not a list, or decodes to nothing, as an error", () => {
+    expect(() => decodeYear("nope")).toThrow();
+    expect(() => decodeYear([["a"], 5])).toThrow();
+    expect(decodeYear([])).toEqual([]);
   });
 });
 

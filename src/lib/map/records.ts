@@ -1,4 +1,5 @@
 import type { Photo } from "@/lib/schema";
+import { decodeList } from "@/lib/wire";
 import { photoToItem } from "@/lib/grid/from-photo";
 import type { GridItem } from "@/lib/grid/item";
 import {
@@ -45,11 +46,7 @@ export function decodeMapRecord(value: unknown): MapPoint | null {
   return { id: item.id, lat, lon, takenAt: item.takenAt, item };
 }
 
-/** Decodes the whole file; malformed records are dropped. */
+/** Decodes the whole file (see `decodeList`: a bad record is dropped, a bad file throws). */
 export function decodeMapRecords(value: unknown): MapPoint[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((record) => {
-    const point = decodeMapRecord(record);
-    return point ? [point] : [];
-  });
+  return decodeList(value, decodeMapRecord, "map file");
 }

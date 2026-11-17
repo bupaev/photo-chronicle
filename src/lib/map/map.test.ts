@@ -152,7 +152,12 @@ describe("map records", () => {
     expect(
       decodeMapRecords([record, [...(record ?? []).slice(0, 7), 95, 0]]),
     ).toHaveLength(1);
-    expect(decodeMapRecords({})).toEqual([]);
+  });
+
+  it("treats a file that is not a list, or decodes to nothing, as an error", () => {
+    expect(() => decodeMapRecords({})).toThrow();
+    expect(() => decodeMapRecords([[1, 2]])).toThrow();
+    expect(decodeMapRecords([])).toEqual([]);
   });
 });
 

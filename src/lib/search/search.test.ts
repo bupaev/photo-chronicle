@@ -260,11 +260,16 @@ describe("search records", () => {
 
   it("drops malformed records", () => {
     expect(decodeRecord(["x"])).toBeNull();
-    expect(decodeRecords("nope")).toEqual([]);
     const good = toSearchRecord(photo, undefined);
     expect(
       decodeRecords([good, [...good.slice(0, 8), "no tags"], [...good.slice(0, 13)]]),
     ).toHaveLength(1);
+  });
+
+  it("treats a file that is not a list, or decodes to nothing, as an error", () => {
+    expect(() => decodeRecords("nope")).toThrow();
+    expect(() => decodeRecords([["x"], 5])).toThrow();
+    expect(decodeRecords([])).toEqual([]);
   });
 });
 

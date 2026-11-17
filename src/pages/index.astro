@@ -38,6 +38,7 @@ const manifestJson = JSON.stringify(manifest).replaceAll("<", "\\u003c");
     <h1 class="visually-hidden">{en.timeline.title}</h1>
     <div class="tl-root" id="tl-root" set:html={html} />
     <div class="tl-sentinel" id="tl-sentinel" aria-hidden="true"></div>
+    <div class="tl-status" id="tl-status" role="status"></div>
     <script id="tl-manifest" type="application/json" set:html={manifestJson} />
   </div>
 </AppLayout>
