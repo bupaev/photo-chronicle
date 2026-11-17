@@ -2,6 +2,7 @@ import { setUpBack } from "@/scripts/photo/back";
 import { applyContext } from "@/scripts/photo/context";
 import { setUpCopy } from "@/scripts/photo/copy-link";
 import { setUpGestures } from "@/scripts/photo/gestures";
+import { setUpInfoClose } from "@/scripts/photo/info";
 import { setUpKeys } from "@/scripts/photo/keys";
 import { setUpPhotoSizes } from "@/scripts/photo/sizes";
 import { setUpWarming } from "@/scripts/photo/warm";
@@ -21,6 +22,7 @@ if (zoom) setUpGestures(zoom);
 setUpKeys(zoom);
 setUpWarming();
 setUpPhotoSizes();
+setUpInfoClose();
 bindPreferenceControls();
 void applyContext();
 // A context request cut short by leaving the page would leave the neighbours hidden: ask again.

@@ -307,6 +307,7 @@ export const en = {
     linkCopied: "Link copied",
     copyFailed: "Could not copy",
     info: "Photo info",
+    infoHide: "Hide photo info",
     zoomExit: "Leave the zoom",
     zoom: "Zoom",
     /** `{key}` is the shortcut, from the registry. */

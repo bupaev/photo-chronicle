@@ -1,4 +1,5 @@
 ---
+import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
 import {
   cameraLabel,
@@ -37,6 +38,9 @@ const exposure = formatExposure(photo.exposure);
 
 <aside class="panel" id="info-panel" aria-label={en.photo.details}>
   <div class="panel-inner">
+    <button class="close" type="button" data-info-close aria-label={en.photo.infoHide}>
+      <Icon name="close" />
+    </button>
     <!-- The page heading is the visually hidden h1 next to the photo, so this stays out of the way of screen readers. -->
     <p class="title" aria-hidden="true">
       {resolveTitle(photo)}
@@ -142,9 +146,11 @@ const exposure = formatExposure(photo.exposure);
 </aside>
 
 <style lang="scss">
+  @use "../../styles/icon-button";
   @use "../../styles/mixins";
 
   .panel {
+    position: relative;
     font-variant-numeric: tabular-nums;
     background: var(--color-contrasty-transparent);
   }
@@ -157,7 +163,29 @@ const exposure = formatExposure(photo.exposure);
     }
   }
 
+  // Top right, centred on the first line of the title (22 px padding + half a 1.5 rem line).
+  .close {
+    @include icon-button.icon-button;
+
+    --hover-bg: var(--tint-hover);
+
+    position: absolute;
+    top: 13px;
+    right: 12px;
+
+    @include mixins.mobile {
+      top: 11px;
+      right: 8px;
+    }
+  }
+
+  // Without JavaScript the panel cannot be closed, so the button is not offered.
+  :global(html:not([data-info-panel])) .close {
+    display: none;
+  }
+
   .title {
+    padding-right: 44px;
     margin: 0 0 12px;
     font-family: var(--font-accent);
     font-size: 1.5rem;

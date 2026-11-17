@@ -245,7 +245,10 @@ Desktop / tablet:
   body type, tabular numerals. Order: title (falls back to the formatted date), description,
   date and time, file name, album, tags, location (place names, coordinates, link to
   OpenStreetMap), technical (pixel size, camera, lens, `70 mm · ƒ/4 · 1/160 s · ISO 5000`).
-  Rows without data are not rendered.
+  Rows without data are not rendered. A round "×" button (the toolbar's icon-button style,
+  accessible name "Hide photo info") sits in the top right corner, level with the first line of
+  the title, on desktop and mobile; it closes the panel through the same preference as the info
+  toggle and moves the focus to the toggle. Hidden without JavaScript.
 - Mobile: bottom bar with previous, info, copy link, next. With info closed the photo is
   vertically centred; with info open the photo sits at the top and the info flows below it
   as a normal scrolling page.
