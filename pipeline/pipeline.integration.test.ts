@@ -245,3 +245,34 @@ describe("pipeline (integration)", () => {
     expect(await readFile(join(outDir(), "index.json"), "utf8")).toBe(before);
   }, 60_000);
 });
+
+describe("pipeline (photos outside album folders)", () => {
+  it("includes a photo from a folder with an invalid album name, without an album", async () => {
+    const root = await mkdtemp(join(tmpdir(), "chronicle-misc-"));
+    try {
+      const content = join(root, "content");
+      await mkdir(join(content, "misc"), { recursive: true });
+      await createJpeg(join(content, "misc", "20260301-a.jpg"), 320, 240);
+      const result = await runPipeline(
+        {
+          contentDir: content,
+          outDir: join(root, "out"),
+          force: false,
+          concurrency: 1,
+          verbose: false,
+        },
+        silent,
+      );
+      expect(result.processed).toBe(1);
+      expect(result.warnings.some((warning) => warning.includes("without an album"))).toBe(true);
+      const index = chronicleIndexSchema.parse(
+        JSON.parse(await readFile(join(root, "out", "index.json"), "utf8")),
+      );
+      expect(index.photos.map((photo) => [photo.id, photo.albumId])).toEqual([
+        ["20260301-a", null],
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

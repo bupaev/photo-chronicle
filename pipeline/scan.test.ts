@@ -1,5 +1,13 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyFile, findDuplicateAlbumIds, findDuplicateIds } from "./scan.ts";
+import {
+  classifyFile,
+  findDuplicateAlbumIds,
+  findDuplicateIds,
+  scanContentRoot,
+} from "./scan.ts";
 import type { SourcePhoto } from "./scan.ts";
 
 const photo = (id: string, file: string): SourcePhoto => ({
@@ -50,5 +58,40 @@ describe("duplicates", () => {
     expect(
       findDuplicateAlbumIds([entry("20260910 - Berlin"), entry("2026-09-10 Berlin")]),
     ).toHaveLength(1);
+  });
+});
+
+describe("scanContentRoot", () => {
+  async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
+    const root = await mkdtemp(join(tmpdir(), "chronicle-scan-"));
+    try {
+      await run(root);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  it("finds a photo in a folder that is not a valid album name where it really is", async () => {
+    await withRoot(async (root) => {
+      await mkdir(join(root, "misc"));
+      await mkdir(join(root, "20260910 - Berlin"));
+      await writeFile(join(root, "misc", "a.jpg"), "x");
+      await writeFile(join(root, "20260910 - Berlin", "b.jpg"), "x");
+      await writeFile(join(root, "c.jpg"), "x");
+      const { photos, warnings } = await scanContentRoot(root);
+      const byId = Object.fromEntries(photos.map((entry) => [entry.id, entry]));
+      expect(byId["a"]).toMatchObject({
+        file: "misc/a.jpg",
+        absolutePath: join(root, "misc", "a.jpg"),
+        dirName: null,
+      });
+      expect(byId["b"]).toMatchObject({
+        file: "20260910 - Berlin/b.jpg",
+        absolutePath: join(root, "20260910 - Berlin", "b.jpg"),
+        dirName: "20260910 - Berlin",
+      });
+      expect(byId["c"]).toMatchObject({ file: "c.jpg", dirName: null });
+      expect(warnings.some((warning) => warning.startsWith("misc:"))).toBe(true);
+    });
   });
 });

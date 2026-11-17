@@ -84,14 +84,23 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
   const albumFolders: AlbumFolder[] = [];
   const warnings: string[] = [];
 
-  const addPhoto = (dirName: string | null, fileName: string) => {
-    const file = dirName === null ? fileName : `${dirName}/${fileName}`;
+  /**
+   * `directory` is where the file really is (null: the root); `albumDirName` is the album folder
+   * it belongs to, which is a different question: a folder whose name is not a valid album name
+   * still holds photos, they just belong to no album.
+   */
+  const addPhoto = (
+    directory: string | null,
+    albumDirName: string | null,
+    fileName: string,
+  ) => {
+    const file = directory === null ? fileName : `${directory}/${fileName}`;
     photos.push({
       id: photoIdFromFileName(fileName),
       file,
       absolutePath: join(contentDir, ...file.split("/")),
       fileName,
-      dirName,
+      dirName: albumDirName,
     });
   };
 
@@ -99,7 +108,7 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
     if (entry.name.startsWith(".")) continue;
     if (!entry.isDirectory()) {
       const kind = classifyFile(entry.name);
-      if (kind === "photo") addPhoto(null, entry.name);
+      if (kind === "photo") addPhoto(null, null, entry.name);
       if (kind === "unsupported")
         warnings.push(`${entry.name}: unsupported file type, skipped`);
       continue;
@@ -141,7 +150,7 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
         continue;
       }
       const kind = classifyFile(child.name);
-      if (kind === "photo") addPhoto(parsed ? entry.name : null, child.name);
+      if (kind === "photo") addPhoto(entry.name, parsed ? entry.name : null, child.name);
       if (kind === "unsupported")
         warnings.push(`${path}: unsupported file type, skipped`);
     }
