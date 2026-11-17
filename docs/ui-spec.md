@@ -250,12 +250,8 @@ Desktop / tablet:
   at navigation time: the thumbnail of the opened photo (only when it is on screen) or the main
   image; the name is removed when the transition ends or when the page comes back from the
   back/forward cache. Between photos nothing morphs. Without the events or with reduced motion
-  the script does nothing. Chromium skips a cross-document transition when the new page is
-  revealed before it can start (typically while the document is hidden) and then logs "Uncaught
-  (in promise) InvalidStateError: Transition was aborted because of invalid state. Page already
-  revealed"; the promise is internal to the browser (it is not the event's `viewTransition`, which
-  is null then), so the script only cancels that one `unhandledrejection` to keep the console
-  clean. It was reproduced with the document hidden and not in a visible tab.
+  the script does nothing, and it keeps the console clean of one known browser rejection (see
+  architecture.md, "View transitions and zoom").
 
 ## Album list (`/albums/`) and story list (`/stories/`)
 
@@ -424,5 +420,7 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 spec per flow: timeline loading, keyboard shortcuts dialog, the settings panel (every control, spacing
 per scale, persistence), the compact rail, the timeline deep link and story caption links, photo
 navigation with Back restoring scroll, album and story context, search palette and results, zoom, map,
-swipe, no horizontal overflow and no console errors on every page type. The map's OpenStreetMap tiles are
-stubbed. No screenshots or baselines are kept.
+swipe, back/forward cache restore, no horizontal overflow and no console errors on every page type.
+OpenStreetMap tiles are answered by the shared fixture and any other non-local request fails the
+test. A WebKit smoke project covers the dialog, focus, preference and zoom flows. No screenshots or
+baselines are kept.

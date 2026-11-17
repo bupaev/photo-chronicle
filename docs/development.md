@@ -303,8 +303,8 @@ run as "no obviously dead exports", not as proof.
   folders are gitignored.
 - **Network.** Specs import `test` from `e2e/fixtures/test.ts` (lint forbids the plain Playwright
   one): requests to `localhost` pass, OpenStreetMap tiles get a 1x1 PNG, any other request is
-  blocked and fails the test, with the URL in the message. Do not call `stubTiles`-style helpers in
-  specs; the fixture does it for every test.
+  blocked and fails the test, with the URL in the message. Specs do not stub tiles themselves; the
+  fixture does it for every test.
 - **WebKit.** `pnpm exec playwright install webkit` once, then `pnpm test:e2e:webkit`: a smoke run
   of the dialog, focus, preference, back/forward cache and zoom specs and the phone sheet. It is
   not part of `pnpm test:e2e`, which runs the Chromium and touch projects only.

@@ -310,7 +310,11 @@ the list, so the list's scroll position is restored (`lib/photo/trail.ts`).
 Navigation is ordinary full page loads. Native cross-document view transitions
 (`@view-transition { navigation: auto }`) are a progressive enhancement; Astro's `<ClientRouter />`
 is not used. One inline script (`lib/view-transition-script.ts`) names exactly one element
-`photo-hero` at navigation time (the opened thumbnail, or the main image) so it morphs.
+`photo-hero` at navigation time (the opened thumbnail, or the main image) so it morphs. One
+Chromium quirk is handled there: when the new page is revealed before a cross-document transition
+can start (typically a hidden document), Chromium rejects an internal promise with an
+`InvalidStateError`; skipping is the right outcome, so the script only cancels that one unhandled
+rejection (details in the script's header comment).
 
 Zoom (`src/scripts/photo/zoom.ts` + `lib/photo/zoom.ts`): a CSS transform on the photo box. The 4096
 variant is loaded when zooming starts; the scale at 100% is variant pixels / device pixel ratio /
@@ -425,9 +429,11 @@ refresh that moves the capture across a year renames the files, no re-encoding) 
 schema rejects a path outside its capture year's folder.
 
 A source smaller than a size skips it; the top AVIF and the JPEG are emitted at source size when the
-source is smaller than their nominal size. Measured on the 108-photo test set (AVIF q50 for
-thumbnails, q55 for the rest, JPEG q80): average 13 / 36 / 106 / 230 / 550 KB for AVIF
-400 / 800 / 1600 / 2560 / 4096 and 302 KB for the JPEG, about 1.2 MB and 6 files per photo.
+source is smaller than their nominal size. AVIF is q50 for the thumbnail sizes and q55 for the rest,
+JPEG q80. Sizes on disk depend on the photos: the end-of-run summary of `pnpm pipeline` prints the
+count, average and total per variant for the real content (on one run of 116 photos the total
+was about 140 MB, 6 files per photo, 1.2 MB each; treat that as an order of magnitude, not a
+measurement).
 
 ## 7. Content model
 
