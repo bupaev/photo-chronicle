@@ -31,6 +31,10 @@
     text-align: center;
   }
 
+  .menu-icon {
+    flex: none;
+  }
+
   // Soft accent plate with a solid left edge behind the active item, as on paulbu.com.
   &::before {
     position: absolute;

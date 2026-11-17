@@ -1,5 +1,6 @@
 ---
 import Icon from "@/components/icon/icon.astro";
+import MenuIcon from "@/components/icon/menu-icon.astro";
 import RailTip from "./rail-tip.astro";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
@@ -11,6 +12,9 @@ type Props = {
 };
 
 const { current } = Astro.props;
+
+/** Menu illustrations at the size of the paulbu.com menu (2em of 20 px). */
+const RAIL_ICON_SIZE = 40;
 ---
 
 <div class="rail">
@@ -22,7 +26,7 @@ const { current } = Astro.props;
         data-overlay-trigger="palette"
         aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
       >
-        <Icon name={SEARCH_ITEM.icon} />
+        <MenuIcon name={SEARCH_ITEM.menuIcon} size={RAIL_ICON_SIZE} />
         <span class="rail-label">{SEARCH_ITEM.label}</span>
       </a>
     </RailTip>
@@ -37,7 +41,7 @@ const { current } = Astro.props;
               href={item.href}
               aria-current={current === item.id ? "page" : undefined}
             >
-              <Icon name={item.icon} />
+              <MenuIcon name={item.menuIcon} size={RAIL_ICON_SIZE} />
               <span class="rail-label">{item.label}</span>
             </a>
           </RailTip>
@@ -48,13 +52,17 @@ const { current } = Astro.props;
   <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
     <RailTip label={en.nav.settings}>
       <button class="rail-link" type="button" data-overlay-trigger="settings">
-        <Icon name="settings" />
+        <MenuIcon name="settings" size={RAIL_ICON_SIZE} />
         <span class="rail-label">{en.nav.settings}</span>
       </button>
     </RailTip>
     <RailTip label={en.controls.shortcuts}>
-      <button class="rail-link rail-link--shortcuts" type="button" data-overlay-trigger="shortcuts">
-        <Icon name="keyboard" />
+      <button
+        class="rail-link rail-link--shortcuts"
+        type="button"
+        data-overlay-trigger="shortcuts"
+      >
+        <MenuIcon name="shortcuts" size={RAIL_ICON_SIZE} />
         <span class="rail-label">{en.controls.shortcuts}</span>
       </button>
     </RailTip>
@@ -133,7 +141,8 @@ const { current } = Astro.props;
     justify-content: flex-start;
     width: 100%;
     min-height: 44px;
-    padding: 0 20px;
+    // 28 px puts the chevron on the axis of the 40 px menu illustrations.
+    padding: 0 28px;
     color: var(--color-text);
     cursor: pointer;
     background: none;
@@ -168,6 +177,12 @@ const { current } = Astro.props;
 
       &::before {
         inset: 2px 6px;
+      }
+
+      // 56 px column: the 40 px drawing would touch the plate, so it shrinks to 36 px.
+      .menu-icon {
+        width: 36px;
+        height: 36px;
       }
 
       &:hover::before {
