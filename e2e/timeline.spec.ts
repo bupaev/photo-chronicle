@@ -1,18 +1,16 @@
 import { expect, test } from "@playwright/test";
-import { photoCount } from "./helpers";
+import { PHOTO_COUNT, TIMELINE_INITIAL } from "./fixtures/content.ts";
+import { grid } from "./helpers";
 
-test("the timeline renders and loads every photo while scrolling", async ({
-  page,
-  request,
-}) => {
-  const total = await photoCount(request);
-  expect(total).toBeGreaterThan(60);
+test("the timeline renders and loads every photo while scrolling", async ({ page }) => {
+  const total = PHOTO_COUNT;
 
   await page.goto("/");
-  const items = page.locator(".tl-item");
+  const items = grid.items(page);
+  // The build embeds only the newest photos; the rest arrive progressively, by year.
+  await expect(items.first()).toBeVisible();
   const initial = await items.count();
-  // The build embeds only the newest photos; the rest arrive progressively.
-  expect(initial).toBeGreaterThan(0);
+  expect(initial).toBeGreaterThanOrEqual(TIMELINE_INITIAL);
   expect(initial).toBeLessThan(total);
   await expect(page.locator(".tl-heading").first()).toBeVisible();
   await expect(page.locator(".tl-item img").first()).toHaveJSProperty("complete", true);

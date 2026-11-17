@@ -3,8 +3,14 @@ import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import { chronicleMedia } from "./integrations/chronicle-media.ts";
 
+// The end-to-end tests build into a folder and a cache of their own (e2e/prepare.ts), so that the
+// owner's dist/ and Astro cache stay untouched.
+const { CHRONICLE_DIST_DIR, CHRONICLE_CACHE_DIR } = process.env;
+
 export default defineConfig({
   output: "static",
+  ...(CHRONICLE_DIST_DIR ? { outDir: CHRONICLE_DIST_DIR } : {}),
+  ...(CHRONICLE_CACHE_DIR ? { cacheDir: CHRONICLE_CACHE_DIR } : {}),
   site: "https://photo.paulbu.com",
   // Only links marked `data-astro-prefetch` are prefetched (the previous and next photo).
   prefetch: { prefetchAll: false, defaultStrategy: "hover" },

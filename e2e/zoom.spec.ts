@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { newestPhoto } from "./fixtures/content.ts";
+import { photoPath } from "./helpers";
 
 test("zoom toggles and loads the 4096 variant", async ({ page }) => {
-  await page.goto("/");
-  const href = await page.locator(".tl-item").first().getAttribute("href");
-  await page.goto(href ?? "");
+  // The newest photo has a 4096 px source, so the zoom variant exists.
+  await page.goto(photoPath(newestPhoto.id));
   const html = page.locator("html");
   const figure = page.locator("figure.photo");
   await expect(figure.locator("img[data-photo-image]")).toHaveJSProperty(
@@ -80,8 +81,7 @@ test("zoom toggles and loads the 4096 variant", async ({ page }) => {
 });
 
 test("the wheel zooms around the pointer", async ({ page }) => {
-  await page.goto("/");
-  await page.goto((await page.locator(".tl-item").first().getAttribute("href")) ?? "");
+  await page.goto(photoPath(newestPhoto.id));
   const figure = page.locator("figure.photo");
   await expect(figure.locator("img[data-photo-image]")).toHaveJSProperty(
     "complete",

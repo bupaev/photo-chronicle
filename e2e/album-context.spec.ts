@@ -1,56 +1,49 @@
 import { expect, test } from "@playwright/test";
-import { arrivedAt, photoId } from "./helpers";
+import { eventAlbum, photosIn } from "./fixtures/content.ts";
+import { albumPath, arrivedAt, grid, ids, photoId, photoPath } from "./helpers";
 
-test("album to photo: next stays in the album and Back returns to it", async ({
-  page,
-}) => {
+const albumPhotos = ids(photosIn(eventAlbum.folder));
+
+test("album to photo: next stays in the album and Back returns to it", async ({ page }) => {
   await page.goto("/albums/");
-  await page.locator('a[href^="/album/"]').first().click();
-  await expect(page).toHaveURL(/\/album\/[^/]+\/$/);
-  const albumPath = new URL(page.url()).pathname;
+  await page.locator(`a[href="${albumPath(eventAlbum)}"]`).click();
+  await expect(page).toHaveURL(albumPath(eventAlbum));
 
   // The album's photos in the order of the page (oldest first).
-  const hrefs = await page
-    .locator(".tl-item")
+  const hrefs = await grid
+    .items(page)
     .evaluateAll((items) => items.map((item) => item.getAttribute("href") ?? ""));
-  expect(hrefs.length).toBeGreaterThan(2);
-  const ids = hrefs.map(photoId);
+  expect(hrefs.map(photoId)).toEqual(albumPhotos);
   expect(hrefs[0]).toContain("?in=album:");
 
-  await page.locator(".tl-item").first().click();
-  await arrivedAt(page, new RegExp(`/photo/${ids[0]}/\\?in=album:`));
+  await grid.items(page).first().click();
+  await arrivedAt(page, new RegExp(`/photo/${albumPhotos[0]}/\\?in=album:`));
   const label = page.locator("[data-context-label]");
-  await expect(label).toHaveText(new RegExp(`· 1 / ${ids.length}$`));
-  await expect(page.locator("[data-back]")).toHaveAttribute("href", albumPath);
-  await expect(page.locator("[data-back]")).toHaveAccessibleName(/^Back to album /);
+  await expect(label).toHaveText(new RegExp(`· 1 / ${albumPhotos.length}$`));
+  await expect(page.locator("[data-back]")).toHaveAttribute("href", albumPath(eventAlbum));
+  await expect(page.locator("[data-back]")).toHaveAccessibleName(
+    new RegExp(`^Back to album ${eventAlbum.title}`),
+  );
   await expect(page.locator("a[rel=prev]")).toBeHidden();
 
   // The filmstrip is the album's too.
-  const strip = await page
-    .locator(".filmstrip a")
+  const strip = await grid
+    .filmstripLinks(page)
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
-  expect(strip.map(photoId)).toEqual(ids.slice(1, 4));
+  expect(strip.map(photoId)).toEqual(albumPhotos.slice(1, 4));
 
   await page.keyboard.press("ArrowRight");
-  await arrivedAt(page, new RegExp(`/photo/${ids[1]}/\\?in=album:`));
-  await expect(label).toHaveText(new RegExp(`· 2 / ${ids.length}$`));
+  await arrivedAt(page, new RegExp(`/photo/${albumPhotos[1]}/\\?in=album:`));
+  await expect(label).toHaveText(new RegExp(`· 2 / ${albumPhotos.length}$`));
   await page.keyboard.press("ArrowLeft");
-  await arrivedAt(page, new RegExp(`/photo/${ids[0]}/`));
+  await arrivedAt(page, new RegExp(`/photo/${albumPhotos[0]}/`));
 
   await page.locator("[data-back]").click();
-  await expect(page).toHaveURL(new RegExp(`${albumPath}$`));
+  await expect(page).toHaveURL(albumPath(eventAlbum));
 });
 
-test("a photo that is not in the context falls back to the timeline", async ({
-  page,
-}) => {
-  await page.goto("/albums/");
-  const albumHref = await page.locator('a[href^="/album/"]').first().getAttribute("href");
-  const albumId = /\/album\/([^/]+)\//.exec(albumHref ?? "")?.[1] ?? "";
-  // The newest photo of the timeline is not in the oldest-first... any album: use a bogus id.
-  await page.goto("/");
-  const first = await page.locator(".tl-item").first().getAttribute("href");
-  await page.goto(`${first}?in=album:no-such-album-${albumId}`);
+test("a photo that is not in the context falls back to the timeline", async ({ page }) => {
+  await page.goto(`${photoPath(albumPhotos[0] ?? "")}?in=album:no-such-album`);
   await expect(page.locator("html")).not.toHaveAttribute("data-context-pending", "");
   await expect(page.locator("[data-context-label]")).toBeEmpty();
   await expect(page.locator("[data-back]")).toHaveAttribute("href", "/");

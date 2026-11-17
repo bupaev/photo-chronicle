@@ -1,20 +1,6 @@
-import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
-import { stubTiles } from "./helpers";
-
-/** The photos in timeline order (newest first), from the search data: `[id, ..., takenAt]`. */
-async function timelineOrder(request: APIRequestContext): Promise<string[]> {
-  const response = await request.get("/data/search.json");
-  const records: unknown = await response.json();
-  const rows = Array.isArray(records) ? records : [];
-  return rows
-    .flatMap((row) =>
-      Array.isArray(row) && typeof row[0] === "string" && typeof row[5] === "string"
-        ? [{ id: row[0], takenAt: row[5] }]
-        : [],
-    )
-    .sort((a, b) => b.takenAt.localeCompare(a.takenAt))
-    .map((row) => row.id);
-}
+import { expect, test, type Locator } from "@playwright/test";
+import { PHOTO_COUNT, TIMELINE_INITIAL, story, timelineOrder } from "./fixtures/content.ts";
+import { grid, stubTiles, storyPath } from "./helpers";
 
 /** Distance in px between the middle of the item and the middle of the window. */
 function centreOffset(item: Locator): Promise<number> {
@@ -26,12 +12,11 @@ function centreOffset(item: Locator): Promise<number> {
 
 test("a deep link loads the photo's months, centres it, outlines it and cleans the URL", async ({
   page,
-  request,
 }) => {
-  const order = await timelineOrder(request);
-  expect(order.length).toBeGreaterThan(90);
-  // Well past the 60 photos in the HTML, with plenty of photos below it.
-  const id = order[75] ?? "";
+  // Past the photos in the HTML, with photos below it.
+  const index = TIMELINE_INITIAL + 5;
+  expect(PHOTO_COUNT).toBeGreaterThan(index + 10);
+  const id = timelineOrder()[index]?.id ?? "";
   await page.goto(`/?at=${id}`);
 
   const item = page.locator(`.tl-item[data-id="${id}"]`);
@@ -52,12 +37,10 @@ test("a deep link loads the photo's months, centres it, outlines it and cleans t
 
 test("with grouping off the deep link works too, and reduced motion keeps the outline still", async ({
   page,
-  request,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => localStorage.setItem("pc:date-grouping", "off"));
-  const order = await timelineOrder(request);
-  const id = order[70] ?? "";
+  const id = timelineOrder()[TIMELINE_INITIAL]?.id ?? "";
   await page.goto(`/?at=${id}`);
   const item = page.locator(`.tl-item[data-id="${id}"]`);
   await expect(item).toHaveClass(/is-found/);
@@ -77,7 +60,7 @@ test("an unknown id is ignored silently and still leaves the URL clean", async (
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/?at=19990101-nothing");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".tl-item").first()).toBeVisible();
+  await expect(grid.items(page).first()).toBeVisible();
   expect(await page.locator(".is-found").count()).toBe(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(errors).toEqual([]);
@@ -87,8 +70,7 @@ test("a story caption links to the photo in the timeline and to the map", async 
   page,
 }) => {
   await stubTiles(page);
-  await page.goto("/stories/");
-  await page.locator('a[href^="/story/"]').first().click();
+  await page.goto(storyPath(story));
   const caption = page.locator(".caption").first();
   const time = caption.locator("a").nth(0);
   const place = caption.locator("a").nth(1);

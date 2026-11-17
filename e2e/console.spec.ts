@@ -4,7 +4,7 @@ import { collectProblems, pageTypes, paletteShortcut, stubTiles } from "./helper
 test("no page type logs errors or fails a request", async ({ page }) => {
   await stubTiles(page);
   const problems = collectProblems(page);
-  for (const type of await pageTypes(page)) {
+  for (const type of pageTypes()) {
     await page.goto(type.path);
     await page.waitForLoadState("networkidle");
     expect(problems, `${type.name} (${type.path})`).toEqual([]);

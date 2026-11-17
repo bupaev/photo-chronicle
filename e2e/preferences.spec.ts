@@ -1,17 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { firstHref } from "./helpers";
+import { eventAlbum } from "./fixtures/content.ts";
+import { albumPath } from "./helpers";
 
 /** Every page that renders the photo grid takes the grid keys; the layout decides, not the page. */
-async function gridPages(page: Parameters<typeof firstHref>[0]) {
+function gridPages() {
   return [
     { name: "timeline", path: "/" },
-    { name: "album", path: await firstHref(page, "/albums/", "/album/") },
+    { name: "album", path: albumPath(eventAlbum) },
     { name: "search", path: "/search/" },
   ];
 }
 
 test("the keys 1, 2 and 3 choose the grid scale on every grid page", async ({ page }) => {
-  for (const { name, path } of await gridPages(page)) {
+  for (const { name, path } of gridPages()) {
     await page.goto(path);
     const html = page.locator("html");
     await expect(html, name).toHaveAttribute("data-page", "grid");

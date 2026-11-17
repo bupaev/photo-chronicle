@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { firstHref } from "./helpers";
+import { eventAlbum, newestPhoto } from "./fixtures/content.ts";
+import { albumPath, grid, photoPath } from "./helpers";
 
 const dialog = (page: Page) =>
   page.locator("ui-dialog[data-settings-dialog] ui-dialog-content");
@@ -66,7 +67,7 @@ test("the settings row opens the keyboard shortcuts in its place", async ({ page
 });
 
 test("the photo page has a settings button", async ({ page }) => {
-  await page.goto(await firstHref(page, "/", "/photo/"));
+  await page.goto(photoPath(newestPhoto.id));
   const button = page.getByRole("button", { name: "Settings (S)" });
   await button.click();
   await expect(dialog(page)).toBeVisible();
@@ -142,9 +143,7 @@ test("the spacing slider sets the gap for every grid scale and persists", async 
       await slider.fill(String(index));
       await expect(html).toHaveAttribute("data-grid-gap", String(index));
       await expect(slider).toHaveAttribute("aria-valuetext", `${base} px`);
-      const gap = await page
-        .locator(".tl-grid")
-        .first()
+      const gap = await grid.firstGrid(page)
         .evaluate((grid) => getComputedStyle(grid).columnGap);
       expect(gap, `${scale} at position ${index}`).toBe(`${base * MULTIPLIERS[scale]}px`);
     }
@@ -163,7 +162,7 @@ test("the spacing slider sets the gap for every grid scale and persists", async 
 test("the spacing is shared by album and search grids", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("pc:grid-gap", "4"));
-  await page.goto(await firstHref(page, "/albums/", "/album/"));
+  await page.goto(albumPath(eventAlbum));
   const gap = await page
     .locator(".tl-grid")
     .first()

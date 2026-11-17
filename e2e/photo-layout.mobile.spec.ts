@@ -1,14 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { sampleOrientations } from "./helpers";
+import { landscapeId, portraitId } from "./fixtures/content.ts";
+import { photoPath } from "./helpers";
 
 test("with the info open the filmstrip starts below the photo and the info follows closely", async ({
   page,
-  request,
 }) => {
-  const { landscape, portrait } = await sampleOrientations(request);
-  for (const id of [landscape, portrait]) {
-    await page.addInitScript(() => localStorage.setItem("pc:info-panel", "open"));
-    await page.goto(`/photo/${id}/`);
+  await page.addInitScript(() => localStorage.setItem("pc:info-panel", "open"));
+  for (const id of [landscapeId, portraitId]) {
+    await page.goto(photoPath(id));
     await expect(page.locator("html")).toHaveAttribute("data-info-panel", "open");
     const photo = await page.locator(".photo").boundingBox();
     const strip = await page.locator(".filmstrip").boundingBox();

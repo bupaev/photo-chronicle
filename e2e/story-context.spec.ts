@@ -1,18 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { arrivedAt, photoId } from "./helpers";
+import { story } from "./fixtures/content.ts";
+import { arrivedAt, photoId, storyPath } from "./helpers";
 
 test("story to photo keeps the order of the story", async ({ page }) => {
   await page.goto("/stories/");
-  await page.locator('a[href^="/story/"]').first().click();
-  await expect(page).toHaveURL(/\/story\/[^/]+\/$/);
-  const storyPath = new URL(page.url()).pathname;
+  await page.locator(`a[href="${storyPath(story)}"]`).click();
+  await expect(page).toHaveURL(storyPath(story));
 
   const hrefs = await page
     .locator('a[href^="/photo/"]')
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
   // Each photo once, in the order they appear in the text.
   const ids = [...new Set(hrefs.map(photoId))];
-  expect(ids.length).toBeGreaterThan(2);
+  expect(ids).toHaveLength(story.photoCount);
   expect(hrefs[0]).toContain("?in=story:");
 
   await page.locator('a[href^="/photo/"]').first().click();
@@ -26,7 +26,7 @@ test("story to photo keeps the order of the story", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await arrivedAt(page, new RegExp(`/photo/${ids[2]}/\\?in=story:`));
 
-  await expect(page.locator("[data-back]")).toHaveAccessibleName(/^Back to story /);
+  await expect(page.locator("[data-back]")).toHaveAccessibleName(new RegExp(`^Back to story ${story.title}`));
   await page.locator("[data-back]").click();
-  await expect(page).toHaveURL(new RegExp(`${storyPath}$`));
+  await expect(page).toHaveURL(storyPath(story));
 });

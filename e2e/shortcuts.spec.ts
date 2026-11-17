@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { firstHref, paletteShortcut } from "./helpers";
+import { newestPhoto } from "./fixtures/content.ts";
+import { paletteShortcut, photoPath } from "./helpers";
 
 const dialog = (page: Page) =>
   page.locator("ui-dialog[data-shortcuts] ui-dialog-content");
@@ -63,8 +64,7 @@ test("? does not interfere with the palette's / or with typing", async ({ page }
 test("on a photo page the photo groups come first and its keys stand back", async ({
   page,
 }) => {
-  const photo = await firstHref(page, "/", "/photo/");
-  await page.goto(photo);
+  await page.goto(photoPath(newestPhoto.id));
   await page.keyboard.press("?");
   await expect(dialog(page)).toBeVisible();
   await expect(headings(page).nth(0)).toHaveText("Photo");
@@ -95,7 +95,7 @@ test("the rail button opens the shortcuts", async ({ page }) => {
 });
 
 test("the photo page button opens the shortcuts", async ({ page }) => {
-  await page.goto(await firstHref(page, "/", "/photo/"));
+  await page.goto(photoPath(newestPhoto.id));
   const button = page.getByRole("button", { name: "Keyboard shortcuts (?)" });
   await expect(button).toHaveAttribute("title", "Keyboard shortcuts (?)");
   await button.click();

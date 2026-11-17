@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { BERLIN_MATCHES, BERLIN_QUERY, PHOTO_COUNT, cyrillicAlbum, searchMatches } from "./fixtures/content.ts";
 import { arrivedAt, paletteShortcut } from "./helpers";
+
+const results = "#search-results .tl-item";
 
 test("the palette opens with the shortcut and filters; the results page has removable chips", async ({
   page,
@@ -20,7 +23,7 @@ test("the palette opens with the shortcut and filters; the results page has remo
   await expect(rows.first()).toBeVisible();
   const before = await rows.count();
 
-  await input.fill("berlin");
+  await input.fill(BERLIN_QUERY);
   await expect(dialog.locator('ui-command-item[value="see-all"]')).toBeVisible();
   await expect(rows).not.toHaveCount(before);
 
@@ -34,36 +37,36 @@ test("the palette opens with the shortcut and filters; the results page has remo
   expect(box?.width ?? 0).toBeLessThanOrEqual(640);
 
   await dialog.locator('ui-command-item[value="see-all"] a').click();
-  await expect(page).toHaveURL(/\/search\/\?q=berlin$/);
+  await expect(page).toHaveURL(`/search/?q=${BERLIN_QUERY}`);
   await expect(dialog).toBeHidden();
 
   const chip = page.locator("#search-chips .chip");
   await expect(chip).toHaveCount(1);
-  await expect(chip).toContainText("berlin");
+  await expect(chip).toContainText(BERLIN_QUERY);
   await expect(page.locator("#search-status")).toContainText("photos found");
-  const found = await page.locator("#search-results .tl-item").count();
-  expect(found).toBeGreaterThan(0);
+  await expect(page.locator(results)).toHaveCount(BERLIN_MATCHES);
   // Results open their photos in the context of the search.
   await expect(page.locator("#search-results .tl-item").first()).toHaveAttribute(
     "href",
-    /\?in=search:q%3Dberlin$/,
+    new RegExp(`\\?in=search:q%3D${BERLIN_QUERY}$`),
   );
 
   await chip.click();
   await expect(page).toHaveURL(/\/search\/$/);
   await expect(page.locator("#search-chips .chip")).toHaveCount(0);
-  expect(await page.locator("#search-results .tl-item").count()).toBeGreaterThan(found);
+  await expect.poll(() => page.locator(results).count()).toBeGreaterThan(BERLIN_MATCHES);
+  expect(PHOTO_COUNT).toBeGreaterThan(BERLIN_MATCHES);
 });
 
 test("a photo opened from results steps through the results and Back restores the query", async ({
   page,
 }) => {
-  await page.goto("/search/?q=berlin");
+  await page.goto(`/search/?q=${BERLIN_QUERY}`);
   await expect(page.locator("#search-results .tl-item").first()).toBeVisible();
   const hrefs = await page
     .locator("#search-results .tl-item")
     .evaluateAll((items) => items.map((item) => item.getAttribute("href") ?? ""));
-  expect(hrefs.length).toBeGreaterThan(2);
+  expect(hrefs).toHaveLength(BERLIN_MATCHES);
   await page.locator("#search-results .tl-item").first().click();
   await expect(page.locator("[data-context-label]")).toHaveText(
     new RegExp(`^Search results · 1 / ${hrefs.length}$`),
@@ -73,7 +76,7 @@ test("a photo opened from results steps through the results and Back restores th
   const second = hrefs[1]?.split("?")[0] ?? "";
   await arrivedAt(page, new RegExp(second));
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/search\/\?q=berlin$/);
+  await expect(page).toHaveURL(`/search/?q=${BERLIN_QUERY}`);
   await expect(page.locator("#search-chips .chip")).toHaveCount(1);
 });
 
@@ -85,7 +88,7 @@ test("clicking inside the open palette keeps the query and the results", async (
   await expect(dialog.locator("[data-palette-message]")).toBeHidden();
 
   const input = dialog.locator("input");
-  await input.fill("berlin");
+  await input.fill(BERLIN_QUERY);
   const seeAll = dialog.locator('ui-command-item[value="see-all"]');
   await expect(seeAll).toBeVisible();
   const labels = await dialog.locator("ui-command-item").allInnerTexts();
@@ -95,7 +98,16 @@ test("clicking inside the open palette keeps the query and the results", async (
   await dialog.click({ position: { x: 3, y: 3 } });
 
   await expect(dialog).toBeVisible();
-  await expect(input).toHaveValue("berlin");
+  await expect(input).toHaveValue(BERLIN_QUERY);
   await expect(seeAll).toBeVisible();
   expect(await dialog.locator("ui-command-item").allInnerTexts()).toEqual(labels);
+});
+
+test("a Cyrillic query finds the photos of the Cyrillic album", async ({ page }) => {
+  const word = "вечер";
+  await page.goto(`/search/?q=${encodeURIComponent(word)}`);
+  await expect(page.locator("#search-chips .chip")).toContainText(word);
+  const expected = searchMatches(word);
+  expect(expected).toHaveLength(cyrillicAlbum.photoCount);
+  await expect(page.locator(results)).toHaveCount(expected.length);
 });

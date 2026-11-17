@@ -1,10 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_ENV } from "./e2e/env.ts";
 
 /**
- * End-to-end tests run against the production build served by `pnpm preview:local` (the media
- * folder symlinked into `dist/`), on a port of their own so a running `pnpm dev` is left alone.
- * `--ignore-lock` keeps astro preview in the foreground, which Playwright needs, even when it
- * is started from an AI agent's shell (astro would otherwise detach it).
+ * End-to-end tests run against a production build of the synthetic content set
+ * (`e2e/prepare.ts` generates it, runs the pipeline and builds into `.dist-e2e/`), served by
+ * `astro preview` on a port of their own so a running `pnpm dev` is left alone. The owner's
+ * content, `.chronicle/` and `dist/` are not involved. `--ignore-lock` keeps astro preview in
+ * the foreground, which Playwright needs, even when it is started from an AI agent's shell.
  */
 const PORT = 4400;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -20,10 +22,12 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `pnpm preview:local --port ${PORT} --ignore-lock`,
+    command: `node e2e/prepare.ts && pnpm exec astro preview --port ${PORT} --ignore-lock`,
+    env: { ...E2E_ENV },
     url: BASE_URL,
-    timeout: 180_000,
-    reuseExistingServer: !process.env["CI"],
+    timeout: 300_000,
+    // Never reuse a server: it could still be serving other content.
+    reuseExistingServer: false,
   },
   projects: [
     {

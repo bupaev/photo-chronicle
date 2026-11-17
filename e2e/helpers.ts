@@ -1,4 +1,31 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import {
+  BERLIN_QUERY,
+  eventAlbum,
+  newestPhoto,
+  photosIn,
+  story,
+  type FixturePhoto,
+} from "./fixtures/content.ts";
+
+type Collection = { id: string };
+
+export const albumPath = (album: Collection): string => `/album/${album.id}/`;
+export const storyPath = (entry: Collection): string => `/story/${entry.id}/`;
+export const photoPath = (id: string): string => `/photo/${id}/`;
+
+/**
+ * Handles on the markup that specs share, in one place: a rename touches this list, not every
+ * spec. Prefer roles, labels and `data-` attributes; these are the few structural classes left.
+ */
+export const grid = {
+  items: (page: Page) => page.locator(".tl-item"),
+  firstGrid: (page: Page) => page.locator(".tl-grid").first(),
+  filmstripLinks: (page: Page) => page.locator("[data-filmstrip] a"),
+};
+
+/** Ids of photos, in order. */
+export const ids = (list: readonly FixturePhoto[]): string[] => list.map((photo) => photo.id);
 
 /** A 1x1 transparent PNG: stands in for OpenStreetMap tiles, the only third-party request. */
 const TILE = Buffer.from(
@@ -32,26 +59,6 @@ export function collectProblems(page: Page): string[] {
   return problems;
 }
 
-/** Number of photos on the site, from the search data. */
-export async function photoCount(request: APIRequestContext): Promise<number> {
-  const response = await request.get("/data/search.json");
-  expect(response.ok()).toBe(true);
-  const records: unknown = await response.json();
-  return Array.isArray(records) ? records.length : 0;
-}
-
-/** The first `href` on a page that starts with `prefix`. */
-export async function firstHref(
-  page: Page,
-  path: string,
-  prefix: string,
-): Promise<string> {
-  await page.goto(path);
-  const href = await page.locator(`a[href^="${prefix}"]`).first().getAttribute("href");
-  expect(href, `a link to ${prefix} on ${path}`).not.toBeNull();
-  return href ?? "";
-}
-
 /** The id in `/photo/<id>/...`. */
 export function photoId(url: string): string {
   const id = /\/photo\/([^/?]+)/.exec(url)?.[1];
@@ -61,22 +68,18 @@ export function photoId(url: string): string {
 
 type PageType = { name: string; path: string };
 
-/** One page of every kind the site has, with real content behind each. */
-export async function pageTypes(page: Page): Promise<PageType[]> {
-  const album = await firstHref(page, "/albums/", "/album/");
-  const story = await firstHref(page, "/stories/", "/story/");
-  const photo = await firstHref(page, "/", "/photo/");
-  const albumPhoto = await firstHref(page, album, "/photo/");
+/** One page of every kind the site has, with the synthetic content behind each. */
+export function pageTypes(): PageType[] {
   return [
     { name: "timeline", path: "/" },
     { name: "albums", path: "/albums/" },
     { name: "stories", path: "/stories/" },
-    { name: "album", path: album },
-    { name: "story", path: story },
-    { name: "photo", path: photo },
-    { name: "photo in album", path: albumPhoto },
+    { name: "album", path: albumPath(eventAlbum) },
+    { name: "story", path: storyPath(story) },
+    { name: "photo", path: photoPath(newestPhoto.id) },
+    { name: "photo in album", path: photoPath(photosIn("berlin")[0]?.id ?? newestPhoto.id) },
     { name: "search", path: "/search/" },
-    { name: "search results", path: "/search/?q=berlin" },
+    { name: "search results", path: `/search/?q=${BERLIN_QUERY}` },
     { name: "map", path: "/map/" },
   ];
 }
@@ -106,27 +109,4 @@ export async function pressAndArrive(page: Page, key: string): Promise<void> {
   await expect(page).not.toHaveURL(before);
   await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("html")).not.toHaveAttribute("data-context-pending", "");
-}
-
-/** Ids of the first landscape and the first portrait photo on the site, from the search data. */
-export async function sampleOrientations(
-  request: APIRequestContext,
-): Promise<{ landscape: string; portrait: string }> {
-  const response = await request.get("/data/search.json");
-  expect(response.ok()).toBe(true);
-  const records: unknown = await response.json();
-  const rows = Array.isArray(records) ? records : [];
-  let landscape = "";
-  let portrait = "";
-  for (const row of rows) {
-    if (!Array.isArray(row)) continue;
-    const [id, width, height] = row;
-    if (typeof id !== "string" || typeof width !== "number") continue;
-    if (typeof height !== "number") continue;
-    if (width > height && landscape === "") landscape = id;
-    if (height > width && portrait === "") portrait = id;
-  }
-  expect(landscape, "a landscape photo").not.toBe("");
-  expect(portrait, "a portrait photo").not.toBe("");
-  return { landscape, portrait };
 }

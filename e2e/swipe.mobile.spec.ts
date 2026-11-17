@@ -1,16 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { photoId } from "./helpers";
+import { eventAlbum, photosIn } from "./fixtures/content.ts";
+import { albumPath, grid, ids } from "./helpers";
+
+const albumPhotos = ids(photosIn(eventAlbum.folder));
 
 test("swiping the photo moves through the album; a short swipe springs back", async ({
   page,
 }) => {
-  await page.goto("/albums/");
-  await page.locator('a[href^="/album/"]').first().click();
-  const hrefs = await page
-    .locator(".tl-item")
-    .evaluateAll((items) => items.map((item) => item.getAttribute("href") ?? ""));
-  const ids = hrefs.map(photoId);
-  await page.locator(".tl-item").nth(1).click();
+  await page.goto(albumPath(eventAlbum));
+  const ids = albumPhotos;
+  await grid.items(page).nth(1).click();
   await expect(page).toHaveURL(new RegExp(`/photo/${ids[1]}/`));
   await expect(page.locator("[data-context-label]")).not.toBeEmpty();
 
@@ -31,16 +30,17 @@ test("swiping the photo moves through the album; a short swipe springs back", as
     const steps = 6;
     for (let step = 1; step <= steps; step++) {
       await touch("touchMove", from + ((to - from) * step) / steps, 300);
-      await page.waitForTimeout(16);
+      // One frame between the moves, as a finger would.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     }
     await touch("touchEnd", to, 300);
   };
 
   // A short swipe springs back.
   await swipe(200, 230);
-  await page.waitForTimeout(400);
+  // The photo springs back: its computed translate returns to none once the transition ends.
+  await expect(page.locator("figure.photo")).toHaveCSS("translate", "none");
   await expect(page).toHaveURL(new RegExp(`/photo/${ids[1]}/`));
-  await expect(page.locator("figure.photo")).toHaveJSProperty("style.translate", "");
 
   // A long swipe to the left shows the next photo, to the right the previous one.
   await swipe(320, 120);

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { story } from "./fixtures/content.ts";
+import { grid, storyPath } from "./helpers";
 
 const rail = (page: Page) => page.locator(".rail");
 const toggle = (page: Page) => page.locator(".rail [data-rail-toggle]");
@@ -19,13 +21,13 @@ test("the chevron collapses the rail to 56 px of icons, the content follows, and
   await expect(html).toHaveAttribute("data-rail", "full");
   await expect(toggle(page)).toHaveAccessibleName("Collapse sidebar");
   await expect.poll(() => geometry(page)).toEqual({ rail: 168, content: 168 });
-  const before = await page.locator(".tl-item").first().boundingBox();
+  const before = await grid.items(page).first().boundingBox();
 
   await toggle(page).click();
   await expect(html).toHaveAttribute("data-rail", "compact");
   await expect(toggle(page)).toHaveAccessibleName("Expand sidebar");
   await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
-  const after = await page.locator(".tl-item").first().boundingBox();
+  const after = await grid.items(page).first().boundingBox();
   expect(after?.width ?? 0).toBeGreaterThan(before?.width ?? 0);
 
   // Labels are hidden but remain the accessible names; the items are 44 px or more.
@@ -72,8 +74,17 @@ test("the compact rail shows each item's label in a tooltip on hover and on focu
 
 test("on the full rail the item tooltips stay off", async ({ page }) => {
   await page.goto("/");
-  await rail(page).getByRole("link", { name: "Map" }).hover();
-  await page.waitForTimeout(800);
+  const map = rail(page).getByRole("link", { name: "Map" });
+  await map.hover();
+  // The tooltip module loads on the first hover; the item tooltips are switched off by an
+  // attribute while the labels are visible, so wait for the module and then for two frames.
+  await page.waitForFunction(() => customElements.get("ui-tooltip") !== undefined);
+  await expect(page.locator("ui-tooltip[data-rail-tip=compact]").first()).toHaveAttribute(
+    "disabled",
+  );
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   await expect(page.locator("ui-tooltip-content:popover-open")).toHaveCount(0);
 });
 
@@ -131,8 +142,7 @@ test("the story cover and the map follow the rail width", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("pc:rail", "compact"));
   await page.goto("/map/");
   await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
-  await page.goto("/stories/");
-  await page.locator('a[href^="/story/"]').first().click();
+  await page.goto(storyPath(story));
   // The cover spans the window; the heading starts after the rail.
   const heading = await page.locator("h1").first().boundingBox();
   expect(heading?.x ?? 0).toBeGreaterThanOrEqual(56);

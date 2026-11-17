@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { arrivedAt, pressAndArrive } from "./helpers";
+import { eventAlbum } from "./fixtures/content.ts";
+import { albumPath, arrivedAt, grid, pressAndArrive } from "./helpers";
 
 test("a photo opened from the timeline: arrows move on, Back restores the scroll", async ({
   page,
@@ -37,9 +38,8 @@ test("a photo opened from the timeline: arrows move on, Back restores the scroll
 });
 
 test("the photo page has a canonical link without the context", async ({ page }) => {
-  await page.goto("/albums/");
-  await page.locator('a[href^="/album/"]').first().click();
-  await page.locator('a[href^="/photo/"]').first().click();
+  await page.goto(albumPath(eventAlbum));
+  await grid.items(page).first().click();
   await expect(page).toHaveURL(/\?in=album:/);
   const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
   expect(canonical).toMatch(/\/photo\/[^/?]+\/$/);
