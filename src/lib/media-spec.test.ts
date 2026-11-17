@@ -24,6 +24,26 @@ describe("media spec", () => {
     expect([COVER_SRC_EDGE, PHOTO_MAX_EDGE, ZOOM_EDGE]).toEqual([1600, 2560, 4096]);
   });
 
+  it("gives every role one of the AVIF sizes and keeps the roles in a sensible order", () => {
+    const roles = [
+      THUMBNAIL_EDGE,
+      GRID_FALLBACK_EDGE,
+      GRID_MAX_EDGE,
+      COVER_SRC_EDGE,
+      PHOTO_MAX_EDGE,
+      ZOOM_EDGE,
+    ];
+    for (const role of roles) expect(AVIF_LONG_EDGES as readonly number[]).toContain(role);
+    expect(THUMBNAIL_EDGE).toBe(AVIF_LONG_EDGES[0]);
+    expect(ZOOM_EDGE).toBe(AVIF_LONG_EDGES.at(-1));
+    expect(THUMBNAIL_EDGE).toBeLessThan(GRID_FALLBACK_EDGE);
+    expect(GRID_FALLBACK_EDGE).toBeLessThanOrEqual(GRID_MAX_EDGE);
+    expect(GRID_MAX_EDGE).toBeLessThanOrEqual(COVER_SRC_EDGE);
+    expect(COVER_SRC_EDGE).toBeLessThan(PHOTO_MAX_EDGE);
+    expect(PHOTO_MAX_EDGE).toBeLessThan(ZOOM_EDGE);
+    expect(AVIF_LONG_EDGES.length).toBeGreaterThanOrEqual(5);
+  });
+
   it("limits grid and photo page edges", () => {
     expect(gridEdges(4096, 2731)).toEqual([400, 800, 1600]);
     expect(photoPageEdges(4096, 2731)).toEqual([400, 800, 1600, 2560]);

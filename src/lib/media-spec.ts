@@ -4,26 +4,28 @@
  * Encoding quality is not part of it; that lives in `pipeline/variants.ts`.
  */
 
-/** Long edges of the AVIF variants, ascending. A variant larger than the source is skipped. */
+/**
+ * Long edges of the AVIF variants, ascending. A variant larger than the source is skipped. Every
+ * role below is an explicit value that must be one of these (`media-spec.test.ts`), so adding a
+ * size never shifts a role.
+ */
 export const AVIF_LONG_EDGES = [400, 800, 1600, 2560, 4096] as const;
 
 /** Long edge of the JPEG fallback / social image. */
 export const JPEG_LONG_EDGE = 2048;
 
-const [SMALLEST, MIDDLE, THIRD, FOURTH, LARGEST] = AVIF_LONG_EDGES;
-
 /** Smallest variant: filmstrip, palette and map thumbnails. */
-export const THUMBNAIL_EDGE = SMALLEST;
+export const THUMBNAIL_EDGE = 400;
 /** `src` fallback of a grid image (the middle of its `srcset`). */
-export const GRID_FALLBACK_EDGE = MIDDLE;
+export const GRID_FALLBACK_EDGE = 800;
 /** Largest variant a grid or card `srcset` may reference. */
-export const GRID_MAX_EDGE = THIRD;
+export const GRID_MAX_EDGE = 1600;
 /** Smallest variant used as the `src` of a large (cover, story) image. */
-export const COVER_SRC_EDGE = THIRD;
+export const COVER_SRC_EDGE = 1600;
 /** Largest variant the photo page `srcset` may reference. */
-export const PHOTO_MAX_EDGE = FOURTH;
+export const PHOTO_MAX_EDGE = 2560;
 /** Loaded only when the visitor zooms. */
-export const ZOOM_EDGE = LARGEST;
+export const ZOOM_EDGE = 4096;
 
 /**
  * Long edges of the AVIF variants emitted for a photo: the standard sizes up to the source, plus
