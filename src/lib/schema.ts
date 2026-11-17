@@ -38,19 +38,8 @@ const locationSchema = z.object({
   country: z.string().min(1).optional(),
 });
 
-export const photoSchema = z.object({
-  /** Lowercased file name without extension. */
-  id: z.string().min(1),
-  /** Path relative to the content root, forward slashes. */
-  file: z.string().min(1),
-  /** Public album the photo's folder belongs to; null for folders without album markdown. */
-  albumId: z.string().min(1).nullable(),
-  /** Story the photo's folder belongs to. Mutually exclusive with `albumId`. */
-  storyId: z.string().min(1).optional(),
-  /** Pixels after applying EXIF orientation. */
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-  aspectRatio: z.number().positive(),
+/** What the pipeline reads from a photo's EXIF, XMP and IPTC (`pipeline/photo-metadata.ts`). */
+export const photoMetadataSchema = z.object({
   /** Local wall-clock time without offset, e.g. "2026-09-10T14:31:53". */
   takenAt: localDateTime,
   /** e.g. "+01:00"; null when the file does not say. */
@@ -64,6 +53,22 @@ export const photoSchema = z.object({
   exposure: exposureSchema.optional(),
   gps: gpsSchema.optional(),
   location: locationSchema.optional(),
+});
+
+export const photoSchema = z.object({
+  /** Lowercased file name without extension. */
+  id: z.string().min(1),
+  /** Path relative to the content root, forward slashes. */
+  file: z.string().min(1),
+  /** Public album the photo's folder belongs to; null for folders without album markdown. */
+  albumId: z.string().min(1).nullable(),
+  /** Story the photo's folder belongs to. Mutually exclusive with `albumId`. */
+  storyId: z.string().min(1).optional(),
+  /** Pixels after applying EXIF orientation. */
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  aspectRatio: z.number().positive(),
+  ...photoMetadataSchema.shape,
   /** Base64 ThumbHash placeholder. */
   thumbhash: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
   /** Hex SHA-256 of the source file bytes. */
@@ -209,6 +214,7 @@ export const chronicleIndexSchema = z
   });
 
 export type Photo = z.infer<typeof photoSchema>;
+export type PhotoMetadata = z.infer<typeof photoMetadataSchema>;
 export type Album = z.infer<typeof albumSchema>;
 export type Story = z.infer<typeof storySchema>;
 export type StoryBlock = z.infer<typeof storyBlockSchema>;

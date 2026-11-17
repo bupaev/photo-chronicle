@@ -1,29 +1,23 @@
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
-import type { ChronicleIndex, Photo, Variant } from "../src/lib/schema.ts";
+import type { ChronicleIndex, Photo } from "../src/lib/schema.ts";
 import { buildCollections, buildIndex, parseCollections } from "./collections.ts";
-import { decideCache, loadCache, variantPaths } from "./cache.ts";
-import type { Cache, CacheEntry } from "./cache.ts";
-import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.ts";
+import type { ParsedCollection } from "./collections.ts";
+import { loadCache, variantPaths } from "./cache.ts";
+import type { Cache } from "./cache.ts";
 import { createExifReader } from "./exif-reader.ts";
 import type { ExifReader } from "./exif-reader.ts";
 import { pruneMedia, writeFileAtomic } from "./fs-utils.ts";
 import { hashSource } from "./hash.ts";
-import { METADATA_MAPPING_VERSION, mapMetadata } from "./photo-metadata.ts";
-import type { MappingResult } from "./photo-metadata.ts";
+import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.ts";
+import { ENCODING_SETTINGS, hashSettings, serializeSettings } from "./photo-variants.ts";
+import type { EncodingSettings } from "./photo-variants.ts";
+import { NO_PLACEMENT, processPhoto } from "./photo-step.ts";
+import type { PhotoContext, PhotoDeps, PhotoOutcome, Placement } from "./photo-step.ts";
 import { mapPool } from "./pool.ts";
-import { variantPath } from "../src/lib/media-spec.ts";
 import { findDuplicateAlbumIds, findDuplicateIds, scanContentRoot } from "./scan.ts";
 import type { SourcePhoto } from "./scan.ts";
-import {
-  ENCODING_SETTINGS,
-  hashSettings,
-  planVariants,
-  serializeSettings,
-  variantExtension,
-} from "./photo-variants.ts";
-import type { VariantPlan } from "./photo-variants.ts";
 
 export type PipelineConfig = {
   contentDir: string;
@@ -36,6 +30,21 @@ export type PipelineConfig = {
 export type Logger = {
   info: (message: string) => void;
   verbose: (message: string) => void;
+};
+
+/** The settings and collaborators of a run; tests pass substitutes, the CLI the defaults. */
+export type PipelineDeps = PhotoDeps & {
+  settings: EncodingSettings;
+  createExifReader: () => ExifReader;
+};
+
+export const defaultDeps: PipelineDeps = {
+  settings: ENCODING_SETTINGS,
+  hashSource,
+  readSourceInfo,
+  createThumbHash,
+  encodeVariant,
+  createExifReader,
 };
 
 export type PipelineResult = {
@@ -60,132 +69,21 @@ export class PipelineError extends Error {
   }
 }
 
-type PhotoOutcome =
-  | {
-      kind: "ok";
-      photo: Photo;
-      entry: CacheEntry;
-      mode: "processed" | "reused" | "refreshed";
-    }
-  | { kind: "failed"; file: string; message: string };
+type Scan = Awaited<ReturnType<typeof scanContentRoot>>;
 
-async function fileExists(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isFile();
-  } catch {
-    return false;
-  }
-}
-
-async function allExist(root: string, paths: readonly string[]): Promise<boolean> {
-  const checks = await Promise.all(paths.map((path) => fileExists(join(root, path))));
-  return checks.every(Boolean);
-}
-
-async function encodeAndWrite(
-  source: SourcePhoto,
-  plan: VariantPlan,
-  year: string,
-  hash8: string,
-  mediaDir: string,
-): Promise<Variant> {
-  const data = await encodeVariant(source.absolutePath, plan);
-  const path = variantPath(
-    year,
-    source.id,
-    plan.longEdge,
-    hash8,
-    variantExtension(plan.format),
-  );
-  await writeFileAtomic(join(mediaDir, path), data);
-  return { width: plan.width, height: plan.height, path, bytes: data.length };
-}
-
-/** Where a photo's folder is published: a public album, a story, or nowhere. */
-type Placement = { albumId: string | null; storyId: string | null };
-
-const NO_PLACEMENT: Placement = { albumId: null, storyId: null };
-
-function storyField(placement: Placement): { storyId?: string } {
-  return placement.storyId === null ? {} : { storyId: placement.storyId };
-}
-
-/** Re-applies folder membership to a cached photo; the encoded media is untouched. */
-function withPlacement(photo: Photo, file: string, placement: Placement): Photo {
-  const rest: Photo = { ...photo, file, albumId: placement.albumId };
-  delete rest.storyId;
-  return { ...rest, ...storyField(placement) };
-}
-
-type Processed = { photo: Photo; warnings: string[] };
-
-async function readMetadata(
-  source: SourcePhoto,
-  exif: ExifReader,
-): Promise<MappingResult> {
-  const mapped = mapMetadata(await exif.read(source.absolutePath), source.fileName);
-  if (!mapped) {
-    throw new Error(
-      "no capture time in EXIF and no YYYYMMDD date prefix in the file name",
-    );
-  }
-  return mapped;
-}
-
-async function processPhoto(
-  source: SourcePhoto,
-  placement: Placement,
-  sourceHash: string,
-  hash8: string,
-  mapped: MappingResult,
-  mediaDir: string,
-): Promise<Processed> {
-  const size = await readSourceInfo(source.absolutePath);
-  const plans = planVariants(size.width, size.height);
-  const year = mapped.metadata.takenAt.slice(0, 4);
-  const [thumbhash, avif, jpeg] = await Promise.all([
-    createThumbHash(source.absolutePath),
-    Promise.all(
-      plans.avif.map((plan) => encodeAndWrite(source, plan, year, hash8, mediaDir)),
-    ),
-    encodeAndWrite(source, plans.jpeg, year, hash8, mediaDir),
-  ]);
-  const photo: Photo = {
-    id: source.id,
-    file: source.file,
-    albumId: placement.albumId,
-    ...storyField(placement),
-    width: size.width,
-    height: size.height,
-    aspectRatio: size.width / size.height,
-    ...mapped.metadata,
-    thumbhash,
-    sourceHash,
-    variants: { avif, jpeg },
-  };
-  return { photo, warnings: mapped.warnings };
-}
-
-export async function runPipeline(
-  config: PipelineConfig,
-  log: Logger,
-): Promise<PipelineResult> {
-  const startedAt = Date.now();
-  const mediaDir = join(config.outDir, "media");
-  const settingsJson = serializeSettings(ENCODING_SETTINGS);
-  const settingsHash = hashSettings(ENCODING_SETTINGS);
-
-  const scan = await scanContentRoot(config.contentDir);
-
+/** Reads and parses the album markdown; invalid markdown and duplicate ids stop the run. */
+async function loadCollections(
+  contentDir: string,
+  scan: Scan,
+): Promise<ReturnType<typeof parseCollections>> {
   const sources = await Promise.all(
     scan.albumFolders.flatMap((folder) =>
       folder.markdownFile === null
         ? []
         : [
-            readFile(
-              join(config.contentDir, folder.dirName, folder.markdownFile),
-              "utf8",
-            ).then((text) => ({ folder, text })),
+            readFile(join(contentDir, folder.dirName, folder.markdownFile), "utf8").then(
+              (text) => ({ folder, text }),
+            ),
           ],
     ),
   );
@@ -193,7 +91,6 @@ export async function runPipeline(
   if (parsed.errors.length > 0) {
     throw new PipelineError("Invalid album markdown, nothing was written", parsed.errors);
   }
-
   const duplicates = [
     ...findDuplicateIds(scan.photos).map(
       (d) => `Duplicate photo id "${d.id}": ${d.files.join(" and ")}`,
@@ -205,6 +102,66 @@ export async function runPipeline(
   if (duplicates.length > 0) {
     throw new PipelineError("Duplicate ids found, nothing was written", duplicates);
   }
+  return parsed;
+}
+
+function placementsByDir(collections: readonly ParsedCollection[]): Map<string, Placement> {
+  return new Map(
+    collections.map((collection) => [
+      collection.dirName,
+      collection.kind === "album"
+        ? { albumId: collection.id }
+        : { albumId: null, storyId: collection.id },
+    ]),
+  );
+}
+
+/** Runs every photo through `processPhoto` with a bounded pool, logging progress. */
+async function processPhotos(
+  photos: readonly SourcePhoto[],
+  placements: ReadonlyMap<string, Placement>,
+  context: PhotoContext,
+  config: PipelineConfig,
+  log: Logger,
+): Promise<PhotoOutcome[]> {
+  let finished = 0;
+  return mapPool(photos, config.concurrency, async (source) => {
+    const placement =
+      source.dirName === null
+        ? NO_PLACEMENT
+        : (placements.get(source.dirName) ?? NO_PLACEMENT);
+    const outcome = await processPhoto(source, placement, context);
+    finished += 1;
+    const progress = `[${finished}/${photos.length}]`;
+    if (outcome.kind === "failed") {
+      log.info(`${progress} FAILED ${source.file}: ${outcome.message}`);
+    } else if (config.verbose) {
+      log.verbose(`${progress} ${outcome.mode.padEnd(9)} ${source.file}`);
+    } else if (finished % 10 === 0 || finished === photos.length) {
+      log.info(`  ${finished}/${photos.length}`);
+    }
+    return outcome;
+  });
+}
+
+/**
+ * One run: scan the content root, parse the collections, process the photos, write the cache,
+ * build and write the index, prune stale media. Orchestration only; the per-photo work is in
+ * `photo-step.ts`.
+ *
+ * Failure semantics: broken markdown or duplicate ids stop the run before anything is written. A
+ * photo that fails does not stop the others, and `cache.json` is written even then, so the work
+ * of every photo that succeeded is kept. The failed photo gets no cache entry (a stale one could
+ * otherwise be trusted next time), and `index.json` is not touched until a run has no failures.
+ */
+export async function runPipeline(
+  config: PipelineConfig,
+  log: Logger,
+  deps: PipelineDeps = defaultDeps,
+): Promise<PipelineResult> {
+  const startedAt = Date.now();
+  const scan = await scanContentRoot(config.contentDir);
+  const parsed = await loadCollections(config.contentDir, scan);
   const albumCount = parsed.collections.filter((c) => c.kind === "album").length;
   log.info(
     `Found ${scan.photos.length} photos, ${albumCount} albums and ${parsed.collections.length - albumCount} stories in ${config.contentDir}`,
@@ -212,108 +169,21 @@ export async function runPipeline(
 
   const cachePath = join(config.outDir, "cache.json");
   const cache = await loadCache(cachePath);
-  const placementByDir = new Map<string, Placement>(
-    parsed.collections.map((collection) => [
-      collection.dirName,
-      collection.kind === "album"
-        ? { albumId: collection.id, storyId: null }
-        : { albumId: null, storyId: collection.id },
-    ]),
-  );
-  const exif = createExifReader();
-  let finished = 0;
-
-  async function handlePhoto(source: SourcePhoto): Promise<PhotoOutcome> {
-    try {
-      const placement =
-        source.dirName === null
-          ? NO_PLACEMENT
-          : (placementByDir.get(source.dirName) ?? NO_PLACEMENT);
-      const { sourceHash, hash8 } = await hashSource(source.absolutePath, settingsJson);
-      const entry = cache.entries[source.id];
-      const decision = decideCache({
-        entry,
-        sourceHash,
-        settingsHash,
-        mappingVersion: METADATA_MAPPING_VERSION,
-        force: config.force,
-        mediaPresent: entry ? await allExist(mediaDir, variantPaths(entry.photo)) : false,
-      });
-      const common = {
-        sourceHash,
-        settingsHash,
-        mappingVersion: METADATA_MAPPING_VERSION,
-      };
-
-      if (decision.action === "reuse" && entry) {
-        const photo = withPlacement(entry.photo, source.file, placement);
-        return { kind: "ok", photo, entry: { ...entry, photo }, mode: "reused" };
-      }
-
-      const mapped = await readMetadata(source, exif);
-      if (decision.action === "refresh-metadata" && entry) {
-        const { id, width, height, aspectRatio, thumbhash, variants } = entry.photo;
-        const photo: Photo = {
-          id,
-          file: source.file,
-          albumId: placement.albumId,
-          ...storyField(placement),
-          width,
-          height,
-          aspectRatio,
-          ...mapped.metadata,
-          thumbhash,
-          sourceHash,
-          variants,
-        };
-        return {
-          kind: "ok",
-          photo,
-          entry: { ...common, photo, warnings: mapped.warnings },
-          mode: "refreshed",
-        };
-      }
-
-      const { photo, warnings } = await processPhoto(
-        source,
-        placement,
-        sourceHash,
-        hash8,
-        mapped,
-        mediaDir,
-      );
-      return {
-        kind: "ok",
-        photo,
-        entry: { ...common, photo, warnings },
-        mode: "processed",
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return { kind: "failed", file: source.file, message };
-    }
-  }
-
-  const outcomes: PhotoOutcome[] = [];
+  const placements = placementsByDir(parsed.collections);
+  const exif = deps.createExifReader();
+  const context: PhotoContext = {
+    mediaDir: join(config.outDir, "media"),
+    settings: deps.settings,
+    settingsJson: serializeSettings(deps.settings),
+    settingsHash: hashSettings(deps.settings),
+    force: config.force,
+    cache,
+    exif,
+    deps,
+  };
+  let outcomes: PhotoOutcome[];
   try {
-    outcomes.push(
-      ...(await mapPool(scan.photos, config.concurrency, async (source) => {
-        const outcome = await handlePhoto(source);
-        finished += 1;
-        if (outcome.kind === "failed")
-          log.info(
-            `[${finished}/${scan.photos.length}] FAILED ${source.file}: ${outcome.message}`,
-          );
-        else if (config.verbose) {
-          log.verbose(
-            `[${finished}/${scan.photos.length}] ${outcome.mode.padEnd(9)} ${source.file}`,
-          );
-        } else if (finished % 10 === 0 || finished === scan.photos.length) {
-          log.info(`  ${finished}/${scan.photos.length}`);
-        }
-        return outcome;
-      })),
-    );
+    outcomes = await processPhotos(scan.photos, placements, context, config, log);
   } finally {
     await exif.close();
   }
@@ -325,6 +195,7 @@ export async function runPipeline(
     outcome.kind === "ok" ? [outcome] : [],
   );
 
+  // Written even when photos failed, so that the successful work is not redone.
   const newCache: Cache = {
     version: 1,
     entries: Object.fromEntries(successes.map((s) => [s.photo.id, s.entry])),
@@ -343,14 +214,11 @@ export async function runPipeline(
   const photoById = new Map(photos.map((photo) => [photo.id, photo]));
   for (const source of scan.photos) {
     const photo = photoById.get(source.id);
-    if (source.dirName === null || !photo || !placementByDir.has(source.dirName))
-      continue;
+    if (source.dirName === null || !photo || !placements.has(source.dirName)) continue;
     photosByDir.set(source.dirName, [...(photosByDir.get(source.dirName) ?? []), photo]);
   }
   const built = buildCollections(parsed.collections, photosByDir);
-  const index = chronicleIndexSchema.parse(
-    buildIndex(photos, built.albums, built.stories),
-  );
+  const index = chronicleIndexSchema.parse(buildIndex(photos, built.albums, built.stories));
 
   const warnings = [
     ...scan.warnings,
@@ -368,7 +236,7 @@ export async function runPipeline(
   );
 
   const keep = new Set(photos.flatMap((photo) => variantPaths(photo)));
-  const pruned = await pruneMedia(mediaDir, keep);
+  const pruned = await pruneMedia(context.mediaDir, keep);
   const removed = Object.keys(cache.entries).filter(
     (id) => !(id in newCache.entries),
   ).length;

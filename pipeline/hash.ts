@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 
-type SourceHashes = {
+export type SourceHashes = {
   /** Hex SHA-256 of the file bytes. */
   sourceHash: string;
   /** First 8 hex chars of SHA-256(file bytes + serialized encoding settings). */

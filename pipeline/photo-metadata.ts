@@ -1,4 +1,4 @@
-import type { Photo } from "../src/lib/schema.ts";
+import type { Photo, PhotoMetadata } from "../src/lib/schema.ts";
 import { parseFileNameDate } from "./folder-name.ts";
 
 /** A value as ExifTool reports it: a scalar, a list, or absent. */
@@ -52,21 +52,8 @@ export type RawExif = {
  */
 export const METADATA_MAPPING_VERSION = 1;
 
-type MappedMetadata = Omit<
-  Photo,
-  | "id"
-  | "file"
-  | "albumId"
-  | "width"
-  | "height"
-  | "aspectRatio"
-  | "thumbhash"
-  | "sourceHash"
-  | "variants"
->;
-
 export type MappingResult = {
-  metadata: MappedMetadata;
+  metadata: PhotoMetadata;
   warnings: string[];
 };
 
@@ -225,7 +212,7 @@ function mapExposure(raw: RawExif): Photo["exposure"] {
 export function mapMetadata(raw: RawExif, fileName: string): MappingResult | null {
   const capture = resolveCaptureTime(raw, fileName);
   if (!capture) return null;
-  const metadata: MappedMetadata = {
+  const metadata: PhotoMetadata = {
     takenAt: capture.time.takenAt,
     utcOffset: capture.time.utcOffset,
     title: firstString(raw.xmpTitle, raw.iptcObjectName),
@@ -249,7 +236,7 @@ export function mapMetadata(raw: RawExif, fileName: string): MappingResult | nul
   };
   const withoutUndefined = Object.fromEntries(
     Object.entries(metadata).filter(([, value]) => value !== undefined),
-  ) as MappedMetadata;
+  ) as PhotoMetadata;
   return {
     metadata: withoutUndefined,
     warnings: capture.warning ? [capture.warning] : [],
