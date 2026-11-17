@@ -1,4 +1,5 @@
 import {
+  canZoomTo,
   clampPan,
   clampScale,
   FIT_VIEW,
@@ -158,9 +159,13 @@ export function createZoom(): ZoomController | null {
         apply(view, false);
       },
       () => {
-        // The larger image failed: stay with the one on screen and cap the zoom by it.
+        // The larger image failed: stay with the one on screen and cap the zoom by it. The
+        // current view may exceed the new limit: clamp it now (to fit when nothing is left to
+        // zoom) and bring the markers and the cursor in line.
         naturalWidth = image?.naturalWidth ?? naturalWidth;
         hires = undefined;
+        apply(view, false);
+        controller.refreshAvailability();
       },
     );
     return hires;
@@ -172,7 +177,7 @@ export function createZoom(): ZoomController | null {
   }
 
   function zoomTo(scale: number, at: Point | undefined, animate: boolean): void {
-    if (!available()) return;
+    if (!canZoomTo(view, max())) return;
     if (!isZoomed(view)) enter();
     const point = at ?? { x: center.x, y: center.y };
     apply(scaleAround(view, clampScale(scale, max()), point, center), animate);
@@ -192,7 +197,7 @@ export function createZoom(): ZoomController | null {
     "wheel",
     (event) => {
       if (activeOverlay() !== null) return;
-      if (!available()) return;
+      if (!canZoomTo(view, max())) return;
       event.preventDefault();
       const target = wheelScale(view.scale, event.deltaY, event.deltaMode, event.ctrlKey);
       if (view.scale <= 1 && target <= 1) return;

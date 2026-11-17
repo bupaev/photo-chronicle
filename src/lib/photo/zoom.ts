@@ -37,6 +37,15 @@ export function isZoomed(view: View): boolean {
   return view.scale > 1.001;
 }
 
+/**
+ * Whether a zoom operation may proceed. Zooming in needs a limit worth offering; a view that is
+ * already zoomed can always be operated on, so leaving the zoom is never refused (the limit may
+ * have dropped after the zoom variant failed to load).
+ */
+export function canZoomTo(view: View, max: number): boolean {
+  return isZoomed(view) || max >= MIN_ZOOMABLE;
+}
+
 /** Fit, or 100% when the photo is at fit (a click, `z`, the button). */
 export function toggleScale(scale: number, max: number): number {
   return scale > SNAP_TO_FIT ? 1 : max;

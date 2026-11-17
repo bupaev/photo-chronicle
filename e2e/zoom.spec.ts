@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { newestPhoto } from "./fixtures/content.ts";
 import { photoPath } from "./helpers";
 
@@ -98,4 +98,56 @@ test("the wheel zooms around the pointer", async ({ page }) => {
   const shareY = (point.y - after.top) / after.height;
   expect(shareX).toBeCloseTo(0.75, 1);
   expect(shareY).toBeCloseTo(0.25, 1);
+});
+
+test.describe("when the zoom variant cannot be decoded", () => {
+  const failZoomVariant = (page: Page) =>
+    page.route(/\.w4096\.[0-9a-f]{8}\.avif$/, (route) => route.abort());
+
+  /** The largest scale the photo already on screen supports, as the page computes it. */
+  const shownLimit = (page: Page) =>
+    page.locator("figure.photo").evaluate((node: HTMLElement) => {
+      const image = node.querySelector<HTMLImageElement>("img[data-photo-image]");
+      return (image?.naturalWidth ?? 0) / window.devicePixelRatio / node.offsetWidth;
+    });
+
+  const currentScale = (page: Page) =>
+    page.locator("figure.photo").evaluate((node: HTMLElement) => {
+      const match = /scale\(([\d.]+)\)/.exec(node.style.transform);
+      return match ? Number(match[1]) : 1;
+    });
+
+  async function zoomWithFailingVariant(page: Page): Promise<void> {
+    await failZoomVariant(page);
+    await page.goto(photoPath(newestPhoto.id));
+    const figure = page.locator("figure.photo");
+    await expect(figure.locator("img[data-photo-image]")).toHaveJSProperty("complete", true);
+    await figure.click({ position: { x: 100, y: 80 } });
+  }
+
+  test("the view is clamped to what the shown image supports and can be left", async ({
+    page,
+  }) => {
+    await zoomWithFailingVariant(page);
+    const limit = await shownLimit(page);
+    await expect.poll(() => currentScale(page)).toBeLessThanOrEqual(limit + 0.01);
+    // Whatever is left of the zoom, the way out works and the interface comes back.
+    if ((await page.locator("html").getAttribute("data-zoomed")) !== null) {
+      await page.locator(".zoom-exit").click();
+    }
+    await expect(page.locator("html")).not.toHaveAttribute("data-zoomed", "");
+    await expect(page.locator(".toolbar")).toBeVisible();
+  });
+
+  test.describe("on a dense screen", () => {
+    test.use({ deviceScaleFactor: 3 });
+
+    test("nothing is left to zoom and the page is not stuck zoomed", async ({ page }) => {
+      await zoomWithFailingVariant(page);
+      await expect.poll(() => shownLimit(page)).toBeLessThan(1.05);
+      await expect(page.locator("html")).not.toHaveAttribute("data-zoomed", "");
+      await expect(page.locator(".toolbar")).toBeVisible();
+      await expect(page.locator(".zoom-exit")).toBeHidden();
+    });
+  });
 });

@@ -113,7 +113,7 @@ export function setUpGestures(zoom: ZoomController): void {
       tap = false;
       if (mode === "swipe") setSwipe(0, 0);
       const [a, b] = [...pointers.values()];
-      if (a && b && zoom.available()) {
+      if (a && b && (zoom.available() || zoom.zoomed())) {
         mode = "pinch";
         if (!zoom.zoomed()) zoom.prepare();
         pinchStart = {

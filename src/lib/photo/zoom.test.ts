@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampPan,
+  canZoomTo,
   clampScale,
   distanceBetween,
   maxScale,
@@ -42,6 +43,18 @@ describe("zoom scale", () => {
     expect(wheelScale(2, 100, 0, false)).toBeLessThan(2);
     expect(wheelScale(1, -5, 0, true)).toBeGreaterThan(wheelScale(1, -5, 0, false));
     expect(wheelScale(1, -3, 1, false)).toBeCloseTo(wheelScale(1, -48, 0, false));
+  });
+});
+
+describe("zoom availability", () => {
+  it("offers zooming in only when there is something to zoom", () => {
+    expect(canZoomTo({ scale: 1, x: 0, y: 0 }, 1.5)).toBe(true);
+    expect(canZoomTo({ scale: 1, x: 0, y: 0 }, 1.02)).toBe(false);
+  });
+
+  it("always allows leaving a zoomed view, even when the limit dropped", () => {
+    expect(canZoomTo({ scale: 3, x: 10, y: 0 }, 1)).toBe(true);
+    expect(canZoomTo({ scale: 1.02, x: 0, y: 0 }, 1.02)).toBe(true);
   });
 });
 
