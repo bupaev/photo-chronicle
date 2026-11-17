@@ -16,8 +16,14 @@ import { activeOverlay } from "@/scripts/overlays/host";
 
 /**
  * Zoom state and image handling of the photo page: a CSS transform on the photo box, the 4096
- * variant loaded when the zoom starts, the keys and the wheel. Pointer gestures (drag, pinch,
- * tap) are in `gestures.ts` and drive this controller.
+ * variant loaded when the zoom starts and the wheel. Pointer gestures (drag, pinch, tap) are in
+ * `gestures.ts` and the keys in `keys.ts`; both drive this controller.
+ *
+ * This module is the only writer of the zoom state on the page, one writer per marker:
+ * - `data-zoomed` on `<html>`: the photo is zoomed (CSS lifts the stage above the interface);
+ * - `is-easing` on the figure: the transform animates (a key, a toggle), not while dragging;
+ * - `is-dragging` on the stage: a drag is panning (the grabbing cursor);
+ * - `data-zoomable` on the stage: the photo can be zoomed (the zoom-in cursor).
  */
 
 const EASE_MS = 220;
@@ -43,6 +49,10 @@ export type ZoomController = {
   set(view: View): void;
   /** Screen position of the unmoved box centre, and the bounds of the stage. */
   geometry(): { center: Point; max: number };
+  /** Marks the stage while a drag pans the photo. */
+  setDragging(dragging: boolean): void;
+  /** Updates `data-zoomable` after the sizes may have changed. */
+  refreshAvailability(): void;
 };
 
 function prefersReducedMotion(): boolean {
@@ -224,8 +234,11 @@ export function createZoom(): ZoomController | null {
       apply(next, false);
     },
     geometry: () => ({ center, max: max() }),
+    setDragging: (dragging) => stage.classList.toggle("is-dragging", dragging),
+    refreshAvailability: () => stage.toggleAttribute("data-zoomable", available()),
   };
   measureCenter();
+  controller.refreshAvailability();
   return controller;
 }
 

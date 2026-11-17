@@ -251,9 +251,10 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 - **Navigation rail** (`src/components/navigation-rail`): `data-rail` (`pc:rail`) switches it between
   the full and the compact 56 px column through `--rail-width`; `src/scripts/rail.ts` (initial
   load) owns the chevron, the `[` key and the tooltips, importing `@ui-sdk/web/tooltip` when idle.
-- **Photo page behaviour** is split into small modules under `src/scripts/photo/` (context,
-  zoom controller, gestures: pan, pinch, tap, swipe, image warming) on top of
-  `src/scripts/photo-page.ts` (Back with its trail, copy link, keys); the maths and rules are pure
+- **Photo page behaviour** is split into small modules under `src/scripts/photo/` (`back`,
+  `copy-link`, `keys`, `context`, `sizes`, zoom controller, gestures: pan, pinch, tap, swipe, image
+  warming) wired by the small entry `src/scripts/photo/index.ts`; `zoom.ts` is the only writer of
+  `data-zoomed`, `is-easing`, `is-dragging` and `data-zoomable`; the maths and rules are pure
   functions in `src/lib/photo/` (`context`, `zoom`, `swipe`, `trail`, `strip`) with unit tests.
   The thumbnail morph is one inline script (`src/lib/view-transition-script.ts`); the grid scale
   gestures are `src/scripts/grid-gestures.ts` with `src/lib/grid/scale-gesture.ts`.

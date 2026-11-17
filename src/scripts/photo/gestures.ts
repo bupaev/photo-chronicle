@@ -52,11 +52,6 @@ export function setUpGestures(zoom: ZoomController): void {
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const point = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
 
-  function setAvailability(): void {
-    stage.toggleAttribute("data-zoomable", zoom.available());
-  }
-  setAvailability();
-
   function setSwipe(distance: number, duration: number): void {
     figure.style.transition = duration > 0 ? `translate ${duration}ms ease-out` : "none";
     figure.style.translate = distance === 0 ? "" : `${distance}px 0`;
@@ -113,7 +108,7 @@ export function setUpGestures(zoom: ZoomController): void {
     };
     pointers.set(event.pointerId, tracked);
     stage.setPointerCapture(event.pointerId);
-    setAvailability();
+    zoom.refreshAvailability();
     if (pointers.size === 2) {
       tap = false;
       if (mode === "swipe") setSwipe(0, 0);
@@ -164,7 +159,7 @@ export function setUpGestures(zoom: ZoomController): void {
       return;
     }
     if (mode === "pan") {
-      stage.classList.toggle("is-dragging", !tap);
+      zoom.setDragging(!tap);
       if (!tap) zoom.set({ ...panStart, x: panStart.x + dx, y: panStart.y + dy });
       return;
     }
@@ -185,7 +180,7 @@ export function setUpGestures(zoom: ZoomController): void {
     const tracked = pointers.get(event.pointerId);
     if (!tracked) return;
     pointers.delete(event.pointerId);
-    stage.classList.remove("is-dragging");
+    zoom.setDragging(false);
 
     if (mode === "pinch") {
       const remaining = [...pointers.values()][0];
@@ -215,7 +210,7 @@ export function setUpGestures(zoom: ZoomController): void {
       lastTouchToggle = event.timeStamp;
     }
     zoom.toggle(point(event));
-    setAvailability();
+    zoom.refreshAvailability();
   }
 
   // A mouse drag on an image would otherwise start the browser's own image drag and cancel ours.
