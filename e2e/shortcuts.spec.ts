@@ -23,6 +23,7 @@ test("? opens the shortcuts on the timeline, groups of the page first; Esc close
   await expect(headings(page)).toHaveText([
     "Timeline and grids",
     "Global",
+    "Album and story",
     "Photo",
     "Zoom",
     "Search palette",
