@@ -1,7 +1,8 @@
 import { escapeHtml } from "@/lib/html";
 
 /**
- * Line icons on a 24 px grid, 2 px stroke, round joins. Every icon lives here; `svgIcon` wraps one
+ * Line icons on a 24 px grid, 2 px stroke, round joins. Every UI icon lives here (the navigation's
+ * illustrations are in `menu-icons.ts`); `svgIcon` wraps one
  * in the `<svg>` that sets `stroke="currentColor"` and `fill="none"`.
  *
  * The three grid-scale icons follow the Figma "Mode Selectors": a rounded square that is empty
@@ -51,20 +52,32 @@ const iconPaths = {
 export type IconName = keyof typeof iconPaths;
 
 /**
- * The one place that writes an icon's `<svg>`: server components and client scripts share it.
- * `attrs` (for example `class`) come first and are escaped; the icon is decorative.
+ * The one place that writes an icon's `<svg>`: server components and client scripts share it, and
+ * `menu-icons.ts` reuses it with its own grid. `attrs` (for example `class`) come first and are
+ * escaped; the icon is decorative.
  */
-export function svgIcon(
-  name: IconName,
+export function svgElement(
+  paths: string,
   size: number,
+  viewBox: number,
+  strokeWidth: number,
   attrs: Readonly<Record<string, string>> = {},
 ): string {
   const extra = Object.entries(attrs)
     .map(([key, value]) => ` ${key}="${escapeHtml(value)}"`)
     .join("");
   return (
-    `<svg${extra} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
-    `stroke="currentColor" stroke-width="2" stroke-linecap="round" ` +
-    `stroke-linejoin="round" aria-hidden="true" focusable="false">${iconPaths[name]}</svg>`
+    `<svg${extra} width="${size}" height="${size}" viewBox="0 0 ${viewBox} ${viewBox}" fill="none" ` +
+    `stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" ` +
+    `stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`
   );
+}
+
+/** A 24 px UI icon (toolbar, palette, dialogs); the navigation uses `menuIconSvg`. */
+export function svgIcon(
+  name: IconName,
+  size: number,
+  attrs: Readonly<Record<string, string>> = {},
+): string {
+  return svgElement(iconPaths[name], size, 24, 2, attrs);
 }
