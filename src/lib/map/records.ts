@@ -1,6 +1,6 @@
 import type { Photo } from "@/lib/schema";
 import { photoToItem } from "@/lib/grid/from-photo";
-import type { TimelineItem } from "@/lib/grid/item";
+import type { GridItem } from "@/lib/grid/item";
 import {
   decodeTuple,
   encodeTuple,
@@ -23,7 +23,7 @@ export type MapPoint = {
   lat: number;
   lon: number;
   takenAt: string;
-  item: TimelineItem;
+  item: GridItem;
 };
 
 /** Six decimals are about 11 cm. */

@@ -19,7 +19,7 @@ import {
 import { filterEntries } from "@/lib/search/match";
 import { parseQuery } from "@/lib/search/query";
 import { decodeRecords } from "@/lib/search/records";
-import type { TimelineItem } from "@/lib/grid/item";
+import type { GridItem } from "@/lib/grid/item";
 import { fetchJson } from "@/scripts/fetch-json";
 import { setWarmTargets } from "@/scripts/photo/warm";
 import { photoHref } from "@/lib/photo/href";
@@ -41,7 +41,7 @@ async function loadSequence(context: PhotoContext): Promise<ContextSequence | nu
   return url === null ? null : await fetchJson(url, decodeContextFile);
 }
 
-function setLink(link: HTMLAnchorElement | null, item: TimelineItem | undefined, query: string) {
+function setLink(link: HTMLAnchorElement | null, item: GridItem | undefined, query: string) {
   if (!link) return;
   if (!item) {
     link.hidden = true;

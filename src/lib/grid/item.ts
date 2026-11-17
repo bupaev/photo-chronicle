@@ -2,8 +2,8 @@ import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { formatDate } from "@/lib/dates";
 
-/** What the timeline needs to know about a photo. Media paths are derived from it. */
-export type TimelineItem = {
+/** What a photo grid (timeline, album, search) needs to know about a photo. Media paths are derived from it. */
+export type GridItem = {
   id: string;
   /** Pixels after EXIF orientation. */
   width: number;
@@ -18,12 +18,12 @@ export type TimelineItem = {
   alt: string;
 };
 
-export function aspectRatio(item: Pick<TimelineItem, "width" | "height">): number {
+export function aspectRatio(item: Pick<GridItem, "width" | "height">): number {
   return item.width / item.height;
 }
 
 /** Alt text: the stored one, otherwise the dictionary fallback with the date. */
-export function resolveAlt(item: Pick<TimelineItem, "alt" | "takenAt">): string {
+export function resolveAlt(item: Pick<GridItem, "alt" | "takenAt">): string {
   if (item.alt !== "") return item.alt;
   return fill(en.timeline.altFallback, { date: formatDate(item.takenAt) });
 }

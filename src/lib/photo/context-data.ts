@@ -1,4 +1,4 @@
-import type { TimelineItem } from "@/lib/grid/item";
+import type { GridItem } from "@/lib/grid/item";
 import { decodeYear, encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
 
 /**
@@ -8,11 +8,11 @@ import { decodeYear, encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
  */
 export type ContextFile = { title: string; photos: TimelineTuple[] };
 
-export type ContextSequence = { title: string; items: TimelineItem[] };
+export type ContextSequence = { title: string; items: GridItem[] };
 
 export function toContextFile(
   title: string,
-  items: readonly TimelineItem[],
+  items: readonly GridItem[],
 ): ContextFile {
   return { title, photos: items.map(encodeTuple) };
 }

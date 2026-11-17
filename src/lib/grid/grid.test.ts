@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_GAP_INDEX, GAP_BASES, gapBase, gridGap, parseGapIndex } from "./gap";
-import { resolveAlt, type TimelineItem } from "./item";
+import { resolveAlt, type GridItem } from "./item";
 import { renderItem, srcsetFor } from "./markup";
 import {
   feedWheel,
@@ -11,7 +11,7 @@ import {
 import { sizesFor } from "./sizes";
 import { decodeTuple, decodeYear, encodeTuple, TUPLE_FIELDS, TUPLE_LENGTH } from "./tuples";
 
-const landscape: TimelineItem = {
+const landscape: GridItem = {
   id: "20260910-dsc00454",
   width: 4096,
   height: 2731,
@@ -20,7 +20,7 @@ const landscape: TimelineItem = {
   takenAt: "2026-09-10T16:24",
   alt: "Friends laugh",
 };
-const portrait: TimelineItem = {
+const portrait: GridItem = {
   ...landscape,
   id: "p1",
   width: 2731,

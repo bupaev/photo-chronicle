@@ -3,7 +3,7 @@ import { GRID_FALLBACK_EDGE } from "@/lib/media-spec";
 import type { GridScale } from "@/lib/preferences-config";
 import { escapeHtml } from "@/lib/html";
 import { photoHref } from "@/lib/photo/href";
-import { aspectRatio, resolveAlt, type TimelineItem } from "./item";
+import { aspectRatio, resolveAlt, type GridItem } from "./item";
 import { sizesFor, type RailMode } from "./sizes";
 
 /**
@@ -27,21 +27,21 @@ type ItemOptions = {
 };
 
 /** `srcset` of the grid variants with their real pixel widths. */
-export function srcsetFor(item: TimelineItem, base: string): string {
+export function srcsetFor(item: GridItem, base: string): string {
   return timelineVariants(item.width, item.height)
     .map((variant) => `${itemVariantUrl(item, variant.longEdge, base)} ${variant.width}w`)
     .join(", ");
 }
 
 /** Fallback `src`: the middle variant (when the photo has one, else the largest). */
-export function srcFor(item: TimelineItem, base: string): string {
+export function srcFor(item: GridItem, base: string): string {
   const variants = timelineVariants(item.width, item.height);
   const chosen =
     variants.find((variant) => variant.longEdge === GRID_FALLBACK_EDGE) ?? variants.at(-1);
   return itemVariantUrl(item, chosen?.longEdge ?? GRID_FALLBACK_EDGE, base);
 }
 
-export function renderItem(item: TimelineItem, options: ItemOptions = {}): string {
+export function renderItem(item: GridItem, options: ItemOptions = {}): string {
   const {
     scale = "medium",
     gap,

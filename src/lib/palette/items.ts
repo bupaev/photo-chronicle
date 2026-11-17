@@ -11,7 +11,7 @@ import { normalizeText, queryWords } from "@/lib/search/normalize";
 import { searchHref, type FacetKey, type SearchQuery } from "@/lib/search/query";
 import type { SearchEntry } from "@/lib/search/records";
 import { formatDate, formatMonth } from "@/lib/dates";
-import type { TimelineItem } from "@/lib/grid/item";
+import type { GridItem } from "@/lib/grid/item";
 import type { PaletteCollection, PaletteCollections } from "./collections";
 import { facetsFor, type FacetCount } from "./facets";
 import { rankItems, wordScore } from "./rank";
@@ -55,7 +55,7 @@ export type PaletteItem = {
   /** Muted text after the label (a date). */
   detail: string;
   /** Photo rows: the item whose thumbnail is shown. */
-  thumb: TimelineItem | null;
+  thumb: GridItem | null;
   /** Link rows. */
   href: string | null;
   command: PaletteCommand | null;

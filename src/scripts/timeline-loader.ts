@@ -2,7 +2,7 @@ import { AT_PARAMETER, yearsToFetch } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
 import { renderItem } from "@/lib/grid/markup";
-import type { TimelineItem } from "@/lib/grid/item";
+import type { GridItem } from "@/lib/grid/item";
 import { decodeYear } from "@/lib/grid/tuples";
 import { fetchJson } from "@/scripts/fetch-json";
 import { gridSettings } from "@/scripts/grid-settings";
@@ -22,7 +22,7 @@ const root = document.getElementById("tl-root");
 const sentinel = document.getElementById("tl-sentinel");
 const manifestElement = document.getElementById("tl-manifest");
 
-function append(container: HTMLElement, items: TimelineItem[]): void {
+function append(container: HTMLElement, items: GridItem[]): void {
   const settings = gridSettings();
   for (const group of groupByMonth(items)) {
     const html = group.items.map((item) => renderItem(item, settings)).join("");
@@ -40,7 +40,7 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     ),
   );
   /** Decoded items of fetched years that are not on the page yet. */
-  let pending: TimelineItem[] = [];
+  let pending: GridItem[] = [];
   let loading = false;
 
   const observer = new IntersectionObserver(

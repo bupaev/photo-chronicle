@@ -1,10 +1,10 @@
-import type { TimelineItem } from "@/lib/grid/item";
+import type { GridItem } from "@/lib/grid/item";
 import { gridEdges, scaleToLongEdge, THUMBNAIL_EDGE, variantPath } from "@/lib/media-spec";
 
 const DEFAULT_MEDIA_BASE = "/media";
 
 /** The fields of a photo that name its media files. */
-type MediaItem = Pick<TimelineItem, "id" | "width" | "height" | "hash8" | "takenAt">;
+type MediaItem = Pick<GridItem, "id" | "width" | "height" | "hash8" | "takenAt">;
 
 /** Base URL of the media folder without a trailing slash (`PUBLIC_MEDIA_BASE`, default `/media`). */
 export function mediaBase(raw: unknown = import.meta.env["PUBLIC_MEDIA_BASE"]): string {

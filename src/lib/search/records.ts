@@ -1,7 +1,7 @@
 import { cameraLabel, fileName } from "@/lib/photo/format";
 import type { Photo } from "@/lib/schema";
 import { photoToItem } from "@/lib/grid/from-photo";
-import type { TimelineItem } from "@/lib/grid/item";
+import type { GridItem } from "@/lib/grid/item";
 import {
   decodeTuple,
   encodeTuple,
@@ -45,7 +45,7 @@ export const SEARCH_RECORD_LENGTH = TUPLE_LENGTH + SEARCH_FIELDS.length;
  * title and facet values as written.
  */
 export type SearchEntry = {
-  item: TimelineItem;
+  item: GridItem;
   text: string;
   tags: string[];
   title: string;

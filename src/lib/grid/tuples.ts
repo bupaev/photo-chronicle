@@ -1,4 +1,4 @@
-import type { TimelineItem } from "./item";
+import type { GridItem } from "./item";
 
 /** `[id, width, height, hash8, color, takenAt, alt]`: the compact form shipped per year. */
 export type TimelineTuple = [
@@ -20,12 +20,12 @@ export const TUPLE_FIELDS = [
   "color",
   "takenAt",
   "alt",
-] as const satisfies readonly (keyof TimelineItem)[];
+] as const satisfies readonly (keyof GridItem)[];
 
 /** Number of fields in a tuple; records that extend it begin their own fields at this index. */
 export const TUPLE_LENGTH = TUPLE_FIELDS.length;
 
-export function encodeTuple(item: TimelineItem): TimelineTuple {
+export function encodeTuple(item: GridItem): TimelineTuple {
   return [
     item.id,
     item.width,
@@ -41,7 +41,7 @@ const isPositiveInt = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value > 0;
 
 /** Validates one tuple fetched from the browser; returns null when it is malformed. */
-export function decodeTuple(value: unknown): TimelineItem | null {
+export function decodeTuple(value: unknown): GridItem | null {
   if (!Array.isArray(value) || value.length !== TUPLE_LENGTH) return null;
   const [id, width, height, hash8, color, takenAt, alt]: unknown[] = value;
   if (typeof id !== "string" || id === "") return null;
@@ -56,7 +56,7 @@ export function decodeTuple(value: unknown): TimelineItem | null {
 }
 
 /** Decodes a year file; malformed entries are dropped. */
-export function decodeYear(value: unknown): TimelineItem[] {
+export function decodeYear(value: unknown): GridItem[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
     const item = decodeTuple(entry);

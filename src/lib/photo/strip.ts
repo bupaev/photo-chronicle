@@ -1,12 +1,12 @@
 import { itemVariantUrl, mediaBase, thumbnailSize, thumbnailUrl } from "@/lib/media";
 import { photoPageEdges, scaleToLongEdge } from "@/lib/media-spec";
-import { aspectRatio, resolveAlt, type TimelineItem } from "@/lib/grid/item";
+import { aspectRatio, resolveAlt, type GridItem } from "@/lib/grid/item";
 import { photoSizes } from "./sizes";
 import { escapeHtml } from "@/lib/html";
 import { photoHref } from "@/lib/photo/href";
 
 /**
- * Filmstrip and image warming from the compact `TimelineItem`, so the server (timeline order) and
+ * Filmstrip and image warming from the compact `GridItem`, so the server (timeline order) and
  * the browser (album, story and search order) draw the same thing.
  */
 
@@ -15,18 +15,18 @@ const MOBILE_RADIUS = 2;
 /** Filmstrip photos on each side. */
 export const STRIP_RADIUS = 3;
 
-export type StripEntry = { item: TimelineItem; offset: number };
+export type StripEntry = { item: GridItem; offset: number };
 
 /** Filmstrip thumbnail: the smallest grid variant (or the photo's own size). */
 export function stripThumbnail(
-  item: TimelineItem,
+  item: GridItem,
   base: string = mediaBase(),
 ): { url: string; width: number; height: number } {
   return { url: thumbnailUrl(item, base), ...thumbnailSize(item) };
 }
 
 /** `srcset` of the photo page image, identical to what the photo's own page uses. */
-export function photoPageSrcset(item: TimelineItem, base: string = mediaBase()): string {
+export function photoPageSrcset(item: GridItem, base: string = mediaBase()): string {
   return photoPageEdges(item.width, item.height)
     .map((edge) => {
       const { width } = scaleToLongEdge(item.width, item.height, edge);
@@ -38,7 +38,7 @@ export function photoPageSrcset(item: TimelineItem, base: string = mediaBase()):
 /** What the warming code needs to fetch a neighbour: its `srcset` and `sizes`. */
 export type WarmTarget = { srcset: string; sizes: string };
 
-export function warmTarget(item: TimelineItem, base: string = mediaBase()): WarmTarget {
+export function warmTarget(item: GridItem, base: string = mediaBase()): WarmTarget {
   return {
     srcset: photoPageSrcset(item, base),
     sizes: photoSizes(aspectRatio(item), false),

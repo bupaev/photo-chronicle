@@ -1,6 +1,6 @@
 import type { Photo } from "@/lib/schema";
 import { thumbhashToHex } from "@/lib/build/thumbhash-color";
-import { resolveAlt, type TimelineItem } from "./item";
+import { resolveAlt, type GridItem } from "./item";
 
 /** `<year>/<id>.w<edge>.<hash8>.avif` → hash8. */
 function hash8Of(photo: Photo): string {
@@ -14,13 +14,13 @@ function hash8Of(photo: Photo): string {
  * object, not the id: the build shares one set of photo objects, and when `astro dev` reloads the
  * index the new objects start with no stale entries.
  */
-const items = new WeakMap<Photo, TimelineItem>();
+const items = new WeakMap<Photo, GridItem>();
 
 /** Build-time only: reduces a photo record to what the timeline renders. */
-export function photoToItem(photo: Photo): TimelineItem {
+export function photoToItem(photo: Photo): GridItem {
   const known = items.get(photo);
   if (known) return known;
-  const item: TimelineItem = {
+  const item: GridItem = {
     id: photo.id,
     width: photo.width,
     height: photo.height,
