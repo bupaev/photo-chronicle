@@ -1,5 +1,5 @@
 ---
-import Icon from "@/components/icon/icon.astro";
+import MenuIcon from "@/components/icon/menu-icon.astro";
 import { en } from "@/i18n/en";
 import { BOTTOM_BAR_ITEMS, type NavSection } from "@/lib/nav";
 
@@ -8,6 +8,9 @@ type Props = {
 };
 
 const { current } = Astro.props;
+
+/** Six items at 375 px: the same drawings, smaller. */
+const BAR_ICON_SIZE = 30;
 ---
 
 <nav class="bottom-bar" aria-label={en.nav.bottomBar}>
@@ -19,14 +22,14 @@ const { current } = Astro.props;
       aria-current={current === item.id ? "page" : undefined}
     >
       <span class="item-icon">
-        <Icon name={item.icon} />
+        <MenuIcon name={item.menuIcon} size={BAR_ICON_SIZE} />
       </span>
       <span class="item-label">{item.label}</span>
     </a>
   ))}
   <button class="item" type="button" data-overlay-trigger="settings">
     <span class="item-icon">
-      <Icon name="settings" />
+      <MenuIcon name="settings" size={BAR_ICON_SIZE} />
     </span>
     <span class="item-label">{en.nav.settings}</span>
   </button>
@@ -73,7 +76,7 @@ const { current } = Astro.props;
   .item-icon {
     display: grid;
     place-items: center;
-    height: 28px;
+    height: 30px;
   }
 
   // Same soft accent plate as the rail's active item, around the icon and its label, with the

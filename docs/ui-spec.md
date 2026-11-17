@@ -42,8 +42,14 @@ position alone.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
   bottom (Settings and Shortcuts). Only destinations that exist are rendered: today the middle group
   is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
-- Item: line icon (24 px, 2 px stroke, `currentColor`) + label in Dosis 400, 1.25 rem,
-  sentence case. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
+- Item: menu illustration (40 px; 36 px in the compact column) + label in Dosis 400, 1.25 rem,
+  sentence case. The illustrations (`src/lib/menu-icons.ts`) are hand-drawn line icons in the manner of
+  paulbu.com/cv/: a 48 unit grid, one 1.5 unit stroke (about 1.2 px at 40 px), round caps and joins,
+  `currentColor` only, a few small details each (sun and peaks, sprocket holes, a dotted route).
+  Search is a lens over a photo, Timeline a film strip over a timeline, Albums fanned prints, Stories
+  an open book, Map a folded map with a pin, Settings sliders, Shortcuts a keyboard. The mobile bar
+  draws the same set at 30 px. The 24 px UI icons (photo toolbar, palette, dialogs, collapse chevron)
+  are separate (`src/lib/icons.ts`). Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
   edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
   movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
 

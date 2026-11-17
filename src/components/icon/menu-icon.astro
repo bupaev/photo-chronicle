@@ -1,0 +1,17 @@
+---
+import { menuIconSvg, type MenuIconName } from "@/lib/menu-icons";
+
+type Props = {
+  name: MenuIconName;
+  /** Rendered size in px (the rail 40, the bottom bar 30). */
+  size: number;
+  class?: string | undefined;
+};
+
+const { name, size, class: className } = Astro.props;
+const icon = menuIconSvg(name, size, {
+  class: ["menu-icon", className].filter(Boolean).join(" "),
+});
+---
+
+<Fragment set:html={icon} />
