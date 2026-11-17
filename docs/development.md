@@ -121,7 +121,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 4. A navigation entry also needs a menu illustration: draw it on the 48 unit grid with the 1.5 stroke
    (`currentColor` only, under 2 KB) into `menuIconPaths` in `src/lib/menu-icons.ts` and name it in the
    item's `menuIcon` (`src/lib/nav.ts`); the rail and the bar render it with `<MenuIcon>`
-   (`src/components/icon/menu-icon.astro`). Check it at 40 px and 28 px, light and dark.
+   (`src/components/icon/menu-icon.astro`). Check it at 40 px and 30 px, light and dark.
 
 ## Add a media variant size
 
