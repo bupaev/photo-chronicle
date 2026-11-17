@@ -19,7 +19,7 @@ const { strip } = Astro.props;
   <ul set:html={renderStripItems(strip, "")} />
 </nav>
 
-<style is:global lang="scss">
+<style lang="scss">
   @use "../../styles/mixins";
 
   $gap: 6px;
@@ -42,49 +42,49 @@ const { strip } = Astro.props;
     }
   }
 
-  .filmstrip {
-    ul {
-      display: flex;
-      gap: $gap;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      margin: 0;
-      list-style: none;
-    }
+  // The items are written by `lib/photo/strip.ts` (at build time and in the browser), so they are
+  // styled globally, but only inside this strip.
+  .filmstrip :global(ul) {
+    display: flex;
+    gap: $gap;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
 
-    li {
-      display: block;
+  .filmstrip :global(li) {
+    display: block;
 
-      @include mixins.mobile {
-        &[data-offset="3"],
-        &[data-offset="-3"] {
-          display: none;
-        }
+    @include mixins.mobile {
+      &[data-offset="3"],
+      &[data-offset="-3"] {
+        display: none;
       }
     }
+  }
 
-    .thumb {
-      display: block;
-      height: var(--thumb-h);
-      opacity: 0.75;
-      transition: opacity 150ms;
+  .filmstrip :global(.thumb) {
+    display: block;
+    height: var(--thumb-h);
+    opacity: 0.75;
+    transition: opacity 150ms;
 
-      &:hover {
-        opacity: 1;
-      }
-    }
-
-    .current {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
+    &:hover {
       opacity: 1;
     }
+  }
 
-    img {
-      display: block;
-      width: auto;
-      height: 100%;
-    }
+  .filmstrip :global(.current) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    opacity: 1;
+  }
+
+  .filmstrip :global(img) {
+    display: block;
+    width: auto;
+    height: 100%;
   }
 </style>
