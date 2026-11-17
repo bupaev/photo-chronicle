@@ -41,5 +41,20 @@ export default defineConfig({
       use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } },
       testMatch: /(\.mobile|layout|console)\.spec\.ts$/,
     },
+    {
+      // A smoke run in WebKit (Safari's engine) of the specs about dialogs, focus, preferences,
+      // the back/forward cache and zoom: the places where the engines differ most. Not the whole
+      // suite. Install once with `pnpm exec playwright install webkit`.
+      name: "webkit",
+      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
+      testMatch: /(settings|shortcuts|preferences|bfcache|zoom)\.spec\.ts$/,
+    },
+    {
+      // The phone settings sheet and the layout checks at 375 px in WebKit. The swipe and the
+      // bfcache touch specs drive Chromium's input protocol and are not part of this project.
+      name: "webkit-mobile",
+      use: { ...devices["iPhone 14"], viewport: { width: 375, height: 812 } },
+      testMatch: /(settings\.mobile|layout)\.spec\.ts$/,
+    },
   ],
 });

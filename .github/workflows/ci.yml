@@ -1,0 +1,96 @@
+# The gate, as the project's own rules state it (CLAUDE.md, docs/development.md): lint, type check
+# and unit tests on every push and pull request, then the end-to-end tests in Chromium and the
+# 375 px touch project, and a WebKit smoke run. Nothing here touches the owner's private photos:
+# the build and the tests run on the synthetic content set that `e2e/prepare.ts` generates.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # the version comes from `packageManager` in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc # the oldest supported Node; `engines` allows newer ones
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      # `astro check` needs a pipeline output (the content collection reads `index.json`), and a
+      # plain `pnpm build` needs one too: use the synthetic content of the end-to-end tests. The
+      # preparation also proves that the pipeline and a production build work.
+      - name: Prepare the synthetic content, pipeline output and a production build
+        run: node e2e/prepare.ts
+      - name: Types and dead exports
+        run: pnpm check
+        env:
+          CHRONICLE_OUT_DIR: .chronicle-e2e
+
+  e2e:
+    name: End-to-end (Chromium, touch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Run the Chromium and mobile projects
+        run: pnpm exec playwright test --project=chromium --project=mobile-chrome
+        env:
+          CI: "true"
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-chromium
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  webkit:
+    name: End-to-end (WebKit smoke)
+    runs-on: ubuntu-latest
+    # A smoke run of the dialog, focus, preference, bfcache and zoom specs in Safari's engine.
+    # Linux WebKit is not Safari: a failure here is a prompt to look, not yet a gate.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit
+      - name: Run the WebKit projects
+        run: pnpm exec playwright test --project=webkit --project=webkit-mobile
+        env:
+          CI: "true"
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-webkit
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
