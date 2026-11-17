@@ -97,7 +97,7 @@ build-only code.
 | `nav.ts`, `icons.ts`, `html.ts`, `text.ts`, `dates.ts` | Navigation sections, the icon set, HTML escaping, text helpers, date formatting |
 | `grid/` | The photo grid: `GridItem`, the compact tuple wire format, item and grid markup, `sizes`, gap rules, the scale gesture state machine |
 | `timeline/` | Month grouping, the per-year manifest, month markup, locating a photo across lazily loaded years |
-| `collection/` | Album and story cards, headings, hrefs, membership, story photo order, card `sizes` |
+| `collection/` | Album and story headings, hrefs, membership, story photo order, card `sizes` |
 | `photo/` | Photo page logic: context (`?in=`), neighbours, filmstrip, `srcset`, `sizes`, zoom maths, swipe rules, the Back trail, info formatting |
 | `search/` | Query in the URL, normalisation, matching, records (`/data/search.json`), chips, result paging |
 | `palette/` | What the command palette lists: groups, facets, ranking, recents, markup |
