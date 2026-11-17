@@ -423,9 +423,8 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     }
   }
 
-  // Lights-out: the bottom bar's own line goes with the rest of the interface.
-  :global(html[data-lights="dim"]) .bar,
-  :global(html[data-lights="off"]) .bar {
+  // Dim mode: the bottom bar's own line goes with the rest of the interface.
+  :global(html[data-lights="dim"]) .bar {
     border-top-color: transparent;
   }
 

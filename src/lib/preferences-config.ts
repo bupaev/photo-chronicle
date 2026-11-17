@@ -43,13 +43,14 @@ export const preferenceDefinitions = {
     on: "open",
   },
   /**
-   * Lights-out on the photo page (`L` cycles): `dim` covers everything but the photo with a dark
-   * scrim, `off` hides the interface on pure black. Other pages ignore it.
+   * Dim mode on the photo page (`L` toggles): the page darkens around the photo and the interface
+   * fades. Other pages ignore it. A stored `off` from an earlier version is not a value any more,
+   * so it falls back to `normal` like any unknown text.
    */
   lights: {
     attribute: "data-lights",
     storageKey: "pc:lights",
-    values: ["normal", "dim", "off"],
+    values: ["normal", "dim"],
     fallback: "normal",
   },
   /** Navigation rail from 769 px: `full` (labels) or `compact` (icons only, 56 px). */

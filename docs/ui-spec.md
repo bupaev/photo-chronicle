@@ -192,7 +192,7 @@ Desktop / tablet:
   its visual, semi-transparent at rest. Hover or keyboard focus: pointer cursor, the arrow fully
   visible and a very faint edge gradient in the text colour (theme aware, no transition under
   reduced motion). A click on the photo itself still zooms. The zones are hidden while zoomed and
-  do not exist on mobile (bottom bar and swipe). `Esc` leaves the zoom, then the lights-out, then goes back; `i`
+  do not exist on mobile (bottom bar and swipe). `Esc` leaves the zoom, then the dim mode, then goes back; `i`
   toggles info. Which photos they lead to depends on the context.
 - **Looping.** Previous and next wrap around in every sequence (the timeline, an album, a story,
   search results): next from the last photo goes to the first, previous from the first goes to
@@ -256,19 +256,17 @@ Desktop / tablet:
   (opening it changes the stage size and resets the zoom). The pure maths (clamp, anchored
   scaling, pan bounds, pinch) is in `src/lib/photo/zoom.ts`. The zoom button is not shown on
   mobile, where gestures do it.
-- **Lights-out** (`L`, as in Lightroom). `L` cycles normal, **dim**, **off**, normal. Dim: the page
-  is about 80% black whatever the theme and the interface (toolbar, arrows, filmstrip, info panel)
-  is at 20% opacity, back to full on hover or keyboard focus, still clickable. Off: pure black
-  and every interface element invisible (opacity 0, no pointer events, so moving the mouse
-  brings nothing back, as in Lightroom) but still in the tab order: a focused control shows
-  itself; the copy message shows while it has text. Inside the page the colour tokens are those of a
-  dark surface in both states, so returning controls stay legible. Fade between states 200 ms,
-  none under reduced motion. It is the `lights` preference (`normal` / `dim` / `off`, attribute
-  `data-lights`, `pc:lights`, restored by the boot script and re-read after a bfcache restore),
-  so it follows the visitor from photo to photo; only the photo page reads it (the rules are
-  scoped to `data-page="photo"` and to elements marked `data-lights-ui`). Zoom works in every
-  state. `Esc`: leave the zoom, then the lights-out, then go back. It has no Settings control
-  and no palette row.
+- **Dim mode** (`L`, as in Lightroom). `L` toggles between normal and **dim**. Dim: the page is
+  about 80% black whatever the theme and the interface (toolbar, arrows, filmstrip, info panel)
+  is at 20% opacity, back to full on hover or keyboard focus, still clickable; the copy message
+  shows in full while it has text. Inside the page the colour tokens are those of a dark surface,
+  so returning controls stay legible. Fade 200 ms, none under reduced motion. It is the `lights`
+  preference (`normal` / `dim`, attribute `data-lights`, `pc:lights`, restored by the boot script
+  and re-read after a bfcache restore), so it follows the visitor from photo to photo; a stored
+  `off` from an earlier version is not a value any more and falls back to `normal`. Only the
+  photo page reads it (the rules are scoped to `data-page="photo"` and to elements marked
+  `data-lights-ui`). Zoom works in both states. `Esc`: leave the zoom, then the dim mode, then
+  go back. It has no Settings control and no palette row.
 - **Zoomed view is immersive.** While zoomed the photo is shown over the whole window, on an
   opaque backdrop in the page colour; the toolbar, arrows, filmstrip, info panel and the mobile
   bottom bar are hidden (also from the tab order). The stage keeps its size so the fitted box

@@ -305,9 +305,9 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     visibility: hidden;
   }
 
-  // Lights-out (`data-lights` on <html>, cycled with L; only this page reads it). `dim` darkens
+  // Dim mode (`data-lights="dim"` on <html>, toggled with L; only this page reads it) darkens
   // the page to about 80% black and the interface to 20% (back to full on hover or keyboard
-  // focus); `off` is pure black with the interface invisible, still reachable by keyboard.
+  // focus).
   // The interface is every element marked `data-lights-ui`. Inside `.page` the tokens are those
   // of a dark surface whatever the theme, so the interface stays legible when it comes back.
   :global(html[data-page="photo"][data-lights="dim"]) {
@@ -318,23 +318,17 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     --lights-bg: #040609;
   }
 
-  :global(html[data-page="photo"][data-lights="off"]) {
-    --lights-bg: #000;
-  }
-
-  :global(html[data-page="photo"]:is([data-lights="dim"], [data-lights="off"]) body) {
+  :global(html[data-page="photo"][data-lights="dim"] body) {
     background-color: var(--lights-bg);
     transition: background-color 200ms;
   }
 
   // The zoom backdrop is the page colour too.
-  :global(
-    html[data-page="photo"]:is([data-lights="dim"], [data-lights="off"])[data-zoomed] body
-  )::before {
+  :global(html[data-page="photo"][data-lights="dim"][data-zoomed] body)::before {
     background: var(--lights-bg);
   }
 
-  :global(html[data-page="photo"]:is([data-lights="dim"], [data-lights="off"])) {
+  :global(html[data-page="photo"][data-lights="dim"]) {
     .page {
       --color-text: #fafafa;
       --color-background: var(--lights-bg);
@@ -367,19 +361,9 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     opacity: 1;
   }
 
-  // Off: invisible, out of reach of the pointer (moving the mouse brings nothing back), but a
-  // control with the keyboard focus shows itself. The copy message shows while it has text.
-  :global(html[data-page="photo"][data-lights="off"] [data-lights-ui]) {
-    pointer-events: none;
-    opacity: 0;
-  }
-
+  // The copy message shows in full while it has text.
   :global(
-    html[data-page="photo"][data-lights="off"]
-      [data-lights-ui]:is(:focus-visible, :has(:focus-visible))
-  ),
-  :global(
-    html[data-page="photo"][data-lights] [data-lights-ui][data-copy-status]:not(:empty)
+    html[data-page="photo"][data-lights="dim"] [data-lights-ui][data-copy-status]:not(:empty)
   ) {
     opacity: 1;
   }
