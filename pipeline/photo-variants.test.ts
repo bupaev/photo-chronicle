@@ -98,6 +98,15 @@ describe("settings hash and paths", () => {
     expect(serializeSettings()).toContain('"effort":4');
   });
 
+  it("serializes byte for byte as when the sizes were a setting, so existing media keeps its names", () => {
+    // Golden values taken before the variant sizes left `ENCODING_SETTINGS`: changing either is
+    // a re-encode of every photo and a rename of every media file.
+    expect(serializeSettings()).toBe(
+      '{"avif":{"sizes":[400,800,1600,2560,4096],"qualityBySize":{"400":50,"800":50,"1600":55,"2560":55,"4096":55},"topQuality":55,"effort":4},"jpeg":{"longEdge":2048,"quality":80,"mozjpeg":true,"progressive":true},"sharpen":{"maxLongEdge":800,"sigma":0.6}}',
+    );
+    expect(hashSettings()).toBe("36ecff78970fbc131292da774a7b0e80efe28991b7a1a5aa4b641424d094e03d");
+  });
+
   it("formats media paths", () => {
     expect(variantPath("2026", "20260910-dsc00012", 800, "abcd1234", variantExtension("avif"))).toBe(
       "2026/20260910-dsc00012.w800.abcd1234.avif",

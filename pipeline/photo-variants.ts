@@ -21,14 +21,13 @@ function avifQualityBySize(): Record<number, number> {
 }
 
 /**
- * Every encoding parameter lives here; changing any value invalidates all cached media. The
- * variant sizes come from `src/lib/media-spec.ts`; the serialized form (and so `hash8`) is the
- * same as when they were written out here.
+ * Every encoding parameter that is not a size lives here; changing any value invalidates all
+ * cached media. The variant sizes are not a setting: they come from `src/lib/media-spec.ts`, which
+ * the site shares, and `planVariants` takes them from there (see `serializeSettings` for how they
+ * still count towards `hash8`).
  */
 export const ENCODING_SETTINGS = {
   avif: {
-    /** Long-edge sizes. The largest one is also the "top" variant. */
-    sizes: AVIF_LONG_EDGES,
     qualityBySize: avifQualityBySize(),
     /** Quality for a top variant emitted at a non-standard source size. */
     topQuality: 55,
@@ -113,10 +112,15 @@ export function planVariants(
   };
 }
 
+/**
+ * The text that is hashed into the media file names. The variant sizes are part of it, first in
+ * `avif` where they always were, so that a change of the shared sizes renames the media and the
+ * serialization of existing media stays byte-identical (a test pins it).
+ */
 export function serializeSettings(
   settings: EncodingSettings = ENCODING_SETTINGS,
 ): string {
-  return JSON.stringify(settings);
+  return JSON.stringify({ ...settings, avif: { sizes: AVIF_LONG_EDGES, ...settings.avif } });
 }
 
 export function hashSettings(settings: EncodingSettings = ENCODING_SETTINGS): string {
