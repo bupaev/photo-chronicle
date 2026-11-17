@@ -76,8 +76,8 @@ export type PaletteGroup = {
 
 export type PaletteSettings = {
   theme: ThemeSetting;
-  /** The current value of every preference. */
-  preferences: Readonly<Record<PreferenceName, string>>;
+  /** The current value of every preference, by name (a missing one counts as its default). */
+  preferences: Readonly<Record<string, string>>;
 };
 
 export type PaletteInput = {
@@ -223,8 +223,8 @@ function preferenceRows(settings: PaletteSettings): Row[] {
   return PREFERENCE_NAMES.flatMap((name) => {
     const labels = labelled[name];
     if (!labels) return [];
-    const { values } = preferenceDefinitions[name];
-    const current = settings.preferences[name];
+    const { values, fallback } = preferenceDefinitions[name];
+    const current = settings.preferences[name] ?? fallback;
     const make = (value: string, id: string, label: string, isCurrent: boolean): Row => {
       const hint = PREFERENCE_HINTS[name];
       return {

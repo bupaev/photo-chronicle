@@ -14,6 +14,7 @@ import {
   type PaletteItem,
   type PaletteSettings,
 } from "@/lib/palette/items";
+import { PREFERENCE_NAMES } from "@/lib/preferences-config";
 import { renderGroups } from "@/lib/palette/markup";
 import { addRecent, loadRecents, saveRecents, type Recent } from "@/lib/palette/recents";
 import { EMPTY_QUERY, parseQuery, type SearchQuery } from "@/lib/search/query";
@@ -60,13 +61,9 @@ function isOpen(): boolean {
 function currentSettings(): PaletteSettings {
   return {
     theme: getThemeSetting(),
-    preferences: {
-      gridScale: getPreference("gridScale"),
-      gridGap: getPreference("gridGap"),
-      dateGrouping: getPreference("dateGrouping"),
-      infoPanel: getPreference("infoPanel"),
-      rail: getPreference("rail"),
-    },
+    preferences: Object.fromEntries(
+      PREFERENCE_NAMES.map((name) => [name, getPreference(name)]),
+    ),
   };
 }
 
