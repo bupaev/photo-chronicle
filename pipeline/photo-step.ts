@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { photoMetadataSchema } from "../src/lib/schema.ts";
 import type { Photo, PhotoMetadata, Variant } from "../src/lib/schema.ts";
 import { variantPath } from "../src/lib/media-spec.ts";
-import { decideCache, variantPaths } from "./cache.ts";
-import type { Cache, CacheEntry } from "./cache.ts";
+import { decideCache, trustedSourceHash, variantPaths } from "./cache.ts";
+import type { Cache, CacheEntry, SourceFingerprint } from "./cache.ts";
 import type { ExifReader } from "./exif-reader.ts";
 import { writeFileAtomic } from "./fs-utils.ts";
 import type { SourceHashes } from "./hash.ts";
@@ -72,7 +72,7 @@ type PhotoParts = {
 };
 
 /** The one place a `Photo` record is put together, whichever way its parts were obtained. */
-export function assemblePhoto(parts: PhotoParts): Photo {
+function assemblePhoto(parts: PhotoParts): Photo {
   const { source, placement, size } = parts;
   return {
     id: source.id,
@@ -172,8 +172,9 @@ async function encodePhoto(
 }
 
 /**
- * Decides what a photo needs and does it. A failure is returned, not thrown, so one bad photo
- * does not stop the others.
+ * Decides what a photo needs and does it. The source file is read only when its size or
+ * modification time differs from the cache entry (or `force` is set): otherwise the stored hash
+ * stands. A failure is returned, not thrown, so one bad photo does not stop the others.
  */
 export async function processPhoto(
   source: SourcePhoto,
@@ -181,9 +182,21 @@ export async function processPhoto(
   context: PhotoContext,
 ): Promise<PhotoOutcome> {
   try {
+    const info = await stat(source.absolutePath);
+    const fingerprint: SourceFingerprint = {
+      sourceSize: info.size,
+      sourceMtimeMs: info.mtimeMs,
+    };
     const entry = context.cache.entries[source.id];
-    const hashes = await context.deps.hashSource(source.absolutePath, context.settingsJson);
-    const { sourceHash } = hashes;
+    const trusted = trustedSourceHash(entry, fingerprint, context.force);
+    let hashes: SourceHashes | undefined;
+    let sourceHash: string;
+    if (trusted === undefined) {
+      hashes = await context.deps.hashSource(source.absolutePath, context.settingsJson);
+      sourceHash = hashes.sourceHash;
+    } else {
+      sourceHash = trusted;
+    }
 
     const decision = decideCache({
       entry,
@@ -197,6 +210,7 @@ export async function processPhoto(
       sourceHash,
       settingsHash: context.settingsHash,
       mappingVersion: METADATA_MAPPING_VERSION,
+      ...fingerprint,
     };
 
     if (decision.action === "reuse" && entry) {
@@ -206,7 +220,7 @@ export async function processPhoto(
         sourceHash,
         ...cachedParts(entry.photo),
       });
-      return { kind: "ok", photo, entry: { ...entry, photo }, mode: "reused" };
+      return { kind: "ok", photo, entry: { ...entry, ...common, photo }, mode: "reused" };
     }
 
     const mapped = await readMetadata(source, context.exif);
@@ -226,11 +240,14 @@ export async function processPhoto(
       };
     }
 
+    // The media paths carry a hash of the bytes and the settings, so encoding needs the file read
+    // even when the stored source hash was trusted (settings changed, media files missing).
+    hashes ??= await context.deps.hashSource(source.absolutePath, context.settingsJson);
     const photo = await encodePhoto(source, placement, hashes, mapped, context);
     return {
       kind: "ok",
       photo,
-      entry: { ...common, photo, warnings: mapped.warnings },
+      entry: { ...common, sourceHash: hashes.sourceHash, photo, warnings: mapped.warnings },
       mode: "processed",
     };
   } catch (error) {

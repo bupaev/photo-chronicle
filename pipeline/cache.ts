@@ -10,6 +10,13 @@ const cacheEntrySchema = z.object({
   photo: photoSchema,
   /** Warnings raised when the photo was processed; replayed on every reuse. */
   warnings: z.array(z.string()),
+  /**
+   * Size and modification time of the source file when `sourceHash` was computed. While both
+   * still match, the stored hash is trusted and the file is not read. Absent in caches written
+   * before the fast path existed; such entries are hashed once and upgraded.
+   */
+  sourceSize: z.number().int().nonnegative().optional(),
+  sourceMtimeMs: z.number().optional(),
 });
 
 const cacheSchema = z.object({
@@ -22,6 +29,25 @@ export type Cache = z.infer<typeof cacheSchema>;
 
 function emptyCache(): Cache {
   return { version: 1, entries: {} };
+}
+
+/** What the file system says about a source file without reading it. */
+export type SourceFingerprint = { sourceSize: number; sourceMtimeMs: number };
+
+/**
+ * The cached hash of a source whose size and modification time have not changed, so that the
+ * file need not be read again; undefined when the file has to be hashed. `--force` never trusts.
+ */
+export function trustedSourceHash(
+  entry: CacheEntry | undefined,
+  fingerprint: SourceFingerprint,
+  force: boolean,
+): string | undefined {
+  if (force || !entry) return undefined;
+  const sameFile =
+    entry.sourceSize === fingerprint.sourceSize &&
+    entry.sourceMtimeMs === fingerprint.sourceMtimeMs;
+  return sameFile ? entry.sourceHash : undefined;
 }
 
 type CacheDecision =
