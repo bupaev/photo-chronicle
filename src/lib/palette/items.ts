@@ -3,7 +3,7 @@ import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { NAV_ITEMS, SEARCH_ITEM } from "@/lib/nav";
 import { contextQuery, searchContext } from "@/lib/photo/context";
-import type { GridScale } from "@/lib/preferences-config";
+import { preferenceDefinitions, PREFERENCE_NAMES, type PreferenceName } from "@/lib/preferences-config";
 import type { ThemeSetting } from "@/lib/theme";
 import { describeQuery } from "@/lib/search/chips";
 import { filterEntries } from "@/lib/search/match";
@@ -42,10 +42,8 @@ export type PaletteCommand =
   | { type: "expand"; group: PaletteGroupId }
   | { type: "clear-recents" }
   | { type: "theme"; theme: ThemeSetting }
-  | { type: "grid-scale"; scale: GridScale }
-  | { type: "date-grouping"; value: "on" | "off" }
-  | { type: "overlay"; id: "settings" | "shortcuts" }
-  | { type: "rail"; value: "full" | "compact" };
+  | { type: "preference"; name: PreferenceName; value: string }
+  | { type: "overlay"; id: "settings" | "shortcuts" };
 
 export type PaletteItem = {
   /** Unique within the palette; the value of the command row. */
@@ -78,9 +76,8 @@ export type PaletteGroup = {
 
 export type PaletteSettings = {
   theme: ThemeSetting;
-  gridScale: GridScale;
-  dateGrouping: "on" | "off";
-  rail: "full" | "compact";
+  /** The current value of every preference. */
+  preferences: Readonly<Record<PreferenceName, string>>;
 };
 
 export type PaletteInput = {
@@ -197,19 +194,73 @@ function pageRows(): Row[] {
   }));
 }
 
+type PreferenceLabels = {
+  label?: string;
+  values: Readonly<Record<string, string>>;
+  keywords?: string;
+};
+
+/** Icons per value for the preferences that have a meaningful one; the rest get the settings icon. */
+const PREFERENCE_ICONS: Partial<Record<PreferenceName, Readonly<Record<string, IconName>>>> = {
+  gridScale: { small: "scaleSmall", medium: "scaleMedium", large: "scaleLarge" },
+  dateGrouping: { on: "calendar", off: "calendar" },
+  rail: { compact: "chevronLeft", full: "chevronRight" },
+};
+
+/** The key that does the same as the row, for the preferences that have one. */
+const PREFERENCE_HINTS: Partial<Record<PreferenceName, Parameters<typeof shortcutKey>[0]>> = {
+  rail: "rail",
+};
+
+/**
+ * Rows for the preferences that have labels in the dictionary (`palette.settings.preferences`),
+ * built from `preferenceDefinitions`: a preference with two values is one row that switches to the
+ * other (named by it), one with more has a row per value, the current one marked.
+ */
+function preferenceRows(settings: PaletteSettings): Row[] {
+  const labelled: Readonly<Record<string, PreferenceLabels | undefined>> =
+    en.palette.settings.preferences;
+  return PREFERENCE_NAMES.flatMap((name) => {
+    const labels = labelled[name];
+    if (!labels) return [];
+    const { values } = preferenceDefinitions[name];
+    const current = settings.preferences[name];
+    const make = (value: string, id: string, label: string, isCurrent: boolean): Row => {
+      const hint = PREFERENCE_HINTS[name];
+      return {
+        item: item({
+          id,
+          label,
+          icon: PREFERENCE_ICONS[name]?.[value] ?? "settings",
+          detail: isCurrent ? en.palette.settings.current : "",
+          current: isCurrent,
+          hint: hint ? shortcutKey(hint) : "",
+          command: { type: "preference", name, value },
+        }),
+        keywords: labels.keywords ?? "",
+      };
+    };
+    if (values.length === 2) {
+      const target = values.find((value) => value !== current) ?? current;
+      return [make(target, `setting:${name}`, labels.values[target] ?? target, false)];
+    }
+    return values.map((value) =>
+      make(
+        value,
+        `setting:${name}:${value}`,
+        fill(labels.label ?? "{value}", { value: labels.values[value] ?? value }),
+        value === current,
+      ),
+    );
+  });
+}
+
 function settingRows(settings: PaletteSettings): Row[] {
   const themes: { theme: ThemeSetting; name: string; icon: IconName }[] = [
     { theme: "system", name: en.controls.themeSystem, icon: "monitor" },
     { theme: "light", name: en.controls.themeLight, icon: "sun" },
     { theme: "dark", name: en.controls.themeDark, icon: "moon" },
   ];
-  const sizes: { scale: GridScale; name: string; icon: IconName }[] = [
-    { scale: "small", name: en.controls.scaleSmall, icon: "scaleSmall" },
-    { scale: "medium", name: en.controls.scaleMedium, icon: "scaleMedium" },
-    { scale: "large", name: en.controls.scaleLarge, icon: "scaleLarge" },
-  ];
-  const groupingOn = settings.dateGrouping === "on";
-  const compact = settings.rail === "compact";
   return [
     {
       item: item({
@@ -232,38 +283,7 @@ function settingRows(settings: PaletteSettings): Row[] {
       }),
       keywords: en.palette.settings.themeKeywords,
     })),
-    ...sizes.map(({ scale, name, icon }) => ({
-      item: item({
-        id: `setting:grid:${scale}`,
-        label: fill(en.palette.settings.gridScale, { size: name }),
-        icon,
-        detail: scale === settings.gridScale ? en.palette.settings.current : "",
-        current: scale === settings.gridScale,
-        command: { type: "grid-scale" as const, scale },
-      }),
-      keywords: en.palette.settings.gridKeywords,
-    })),
-    {
-      item: item({
-        id: "setting:grouping",
-        label: groupingOn
-          ? en.palette.settings.groupingOff
-          : en.palette.settings.groupingOn,
-        icon: "calendar",
-        command: { type: "date-grouping", value: groupingOn ? "off" : "on" },
-      }),
-      keywords: en.palette.settings.groupingKeywords,
-    },
-    {
-      item: item({
-        id: "setting:rail",
-        label: compact ? en.palette.settings.railFull : en.palette.settings.railCompact,
-        icon: compact ? "chevronRight" : "chevronLeft",
-        hint: shortcutKey("rail"),
-        command: { type: "rail", value: compact ? "full" : "compact" },
-      }),
-      keywords: en.palette.settings.railKeywords,
-    },
+    ...preferenceRows(settings),
     {
       item: item({
         id: "setting:shortcuts",

@@ -4,6 +4,7 @@
  * The controls are bound by `preferences.ts`; this module only opens and closes the container.
  */
 import { MOBILE_QUERY } from "@/lib/layout";
+import { bindPreferenceControls } from "@/scripts/preferences/bind";
 import { bindDialog, type DialogBinding } from "./bind-dialog";
 
 /** Shown while the panel is open, so that only that container is closed again. */
@@ -26,6 +27,8 @@ export async function open(): Promise<boolean> {
     phone ? import("@ui-sdk/web/drawer") : import("@ui-sdk/web/dialog"),
   ]);
   await customElements.whenDefined(phone ? "ui-drawer" : "ui-dialog");
+  // The controls show the stored choices before the panel appears.
+  bindPreferenceControls();
   active = binding;
   binding.show();
   return true;

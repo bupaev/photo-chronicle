@@ -209,8 +209,7 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
 - **Settings panel** (`src/components/settings`, in the base layout): one content component in two
   containers, a `ui-dialog` (from 769 px) and a `ui-drawer` (below), loaded on first use by
   `src/scripts/overlays/settings.ts`; only the overlay host is in the initial load. Controls are bound by
-  `src/scripts/preferences.ts` (`data-pref` segmented controls, `data-pref-range` slider,
-  `data-pref-switch` switch); the segmented controls are upgraded only when the panel opens, so
+  `src/scripts/preferences/controls.ts` through one attribute, `data-preference="<name>"`; the segmented controls are upgraded only when the panel opens, so
   the chosen value is also written to their `default-value`.
 - **Overlays** (`src/scripts/overlays/`): the command palette, the settings panel and the
   shortcuts dialog share one host. `registry.ts` lists them as `{ id, load() }`; each overlay
@@ -237,6 +236,18 @@ rest, JPEG quality 80): average 13 KB / 36 KB / 106 KB / 230 KB / 550 KB for AVI
   modifiers, only what belongs to the open overlay) are pure functions in
   `src/lib/shortcuts/match.ts` with unit tests; `tests/hotkeys-drift.test.ts` fails when the
   registry and the registrations drift apart.
+- **Preferences** (`src/scripts/preferences/`): `store.ts` is the typed store (`getPreference(name)`,
+  `setPreference(name, value)`, `subscribe`, cross-tab follow); value types, validation and
+  defaults come from `preferenceDefinitions` in `src/lib/preferences-config.ts` (the boot script is
+  generated from it), and the page and storage are injected so it is unit-tested with a fake
+  storage. `theme.ts` resolves System / Light / Dark (cookie, live system changes), `controls.ts`
+  binds every control that carries `data-preference="<name>"` (a segmented control, range, checkbox
+  or button, by what it is), `index.ts` is the browser wiring with `initPreferences()` called from
+  the shell entry (`src/scripts/app.ts`). Consumers subscribe: `grid-sizes.ts` recomputes image
+  `sizes` on grid pages, `photo/sizes.ts` on the photo page, the rail reacts to its own value.
+  The palette builds its setting rows from the definitions and the dictionary
+  (`palette.settings.preferences`) with one command, `{ type: "preference", name, value }`. A new
+  preference is one entry in the config, one dictionary label and one control in the markup.
 - **Navigation rail** (`src/components/navigation-rail`): `data-rail` (`pc:rail`) switches it between
   the full and the compact 56 px column through `--rail-width`; `src/scripts/rail.ts` (initial
   load) owns the chevron, the `[` key and the tooltips, importing `@ui-sdk/web/tooltip` when idle.

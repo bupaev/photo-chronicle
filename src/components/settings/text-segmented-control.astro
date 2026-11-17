@@ -5,7 +5,7 @@ type Props = {
   options: { value: string; label: string }[];
   /** `default-value`: the option shown before the preferences script has synced the control. */
   defaultValue: string;
-  /** The attribute that tells `preferences.ts` what the control sets: `data-theme-control` or `data-pref`. */
+  /** The attribute that tells preferences module what the control sets: `data-preference`. */
   bind: Record<string, string>;
 };
 

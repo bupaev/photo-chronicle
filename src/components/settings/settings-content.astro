@@ -29,7 +29,7 @@ const labels = en.settings.rows;
       <TextSegmentedControl
         labelledby={id("theme")}
         defaultValue="system"
-        bind={{ "data-theme-control": "" }}
+        bind={{ "data-preference": "theme" }}
         options={[
           { value: "system", label: en.controls.themeSystem },
           { value: "light", label: en.controls.themeLight },
@@ -70,7 +70,7 @@ const labels = en.settings.rows;
           type="checkbox"
           role="switch"
           checked
-          data-pref-switch="dateGrouping"
+          data-preference="dateGrouping"
           aria-describedby={id("grouping-note")}
         />
         <span class="switch-track" aria-hidden="true"></span>
@@ -90,7 +90,7 @@ const labels = en.settings.rows;
         <TextSegmentedControl
           labelledby={id("sidebar")}
           defaultValue="full"
-          bind={{ "data-pref": "rail" }}
+          bind={{ "data-preference": "rail" }}
           options={[
             { value: "full", label: labels.sidebarFull },
             { value: "compact", label: labels.sidebarCompact },

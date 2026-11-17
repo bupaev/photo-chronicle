@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { en } from "@/i18n/en";
+import { isPreferenceName, preferenceDefinitions } from "@/lib/preferences-config";
 import { describeQuery, queryChips, removeChip } from "@/lib/search/chips";
 import { EMPTY_QUERY, type SearchQuery } from "@/lib/search/query";
 import type { SearchEntry } from "@/lib/search/records";
@@ -83,7 +85,10 @@ const input = (over: Partial<PaletteInput> = {}): PaletteInput => ({
   query: "",
   base: EMPTY_QUERY,
   recents: [],
-  settings: { theme: "system", gridScale: "medium", dateGrouping: "on", rail: "full" },
+  settings: {
+    theme: "system",
+    preferences: { gridScale: "medium", gridGap: "3", dateGrouping: "on", infoPanel: "closed", rail: "full" },
+  },
   expanded: new Set<PaletteGroupId>(),
   ...over,
 });
@@ -210,7 +215,10 @@ describe("palette items, empty query", () => {
 
   it("builds settings that reflect the current state", () => {
     const dark = labels("settings", {
-      settings: { theme: "dark", gridScale: "large", dateGrouping: "off", rail: "compact" },
+      settings: {
+        theme: "dark",
+        preferences: { gridScale: "large", gridGap: "3", dateGrouping: "off", infoPanel: "closed", rail: "compact" },
+      },
     });
     expect(dark).toEqual(
       expect.arrayContaining(["Theme: System", "Theme: Light", "Theme: Dark"]),
@@ -223,6 +231,35 @@ describe("palette items, empty query", () => {
       "Theme: System",
       "Grid scale: Medium",
     ]);
+  });
+});
+
+describe("preference rows", () => {
+  it("has dictionary labels for exactly the values of the preferences it lists", () => {
+    const labelled: Record<string, { values: Record<string, string> } | undefined> =
+      en.palette.settings.preferences;
+    for (const [name, labels] of Object.entries(labelled)) {
+      expect(isPreferenceName(name), name).toBe(true);
+      if (!isPreferenceName(name) || !labels) continue;
+      expect(Object.keys(labels.values).sort()).toEqual(
+        [...preferenceDefinitions[name].values].sort(),
+      );
+    }
+  });
+
+  it("builds a row per value for a choice and one switching row for a two-state preference", () => {
+    const ids = buildPalette(input())
+      .find((group) => group.id === "settings")
+      ?.items.map((row) => row.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "setting:gridScale:small",
+        "setting:gridScale:medium",
+        "setting:gridScale:large",
+        "setting:dateGrouping",
+        "setting:rail",
+      ]),
+    );
   });
 });
 
@@ -281,7 +318,7 @@ describe("palette items, typing", () => {
     expect(rows?.find((row) => row.id === "setting:rail")).toMatchObject({
       label: "Compact sidebar",
       hint: "[",
-      command: { type: "rail", value: "compact" },
+      command: { type: "preference", name: "rail", value: "compact" },
     });
   });
 

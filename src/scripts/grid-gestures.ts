@@ -1,4 +1,4 @@
-import { isGridScale, type GridScale } from "@/lib/preferences-config";
+import type { GridScale } from "@/lib/preferences-config";
 import {
   feedWheel,
   INITIAL_WHEEL,
@@ -20,8 +20,7 @@ import { getPreference, setPreference } from "@/scripts/preferences";
 const GRID = ".tl-root";
 
 function currentScale(): GridScale {
-  const scale = getPreference("gridScale");
-  return isGridScale(scale) ? scale : "medium";
+  return getPreference("gridScale");
 }
 
 /** The photo at a point, or the nearest one in the same row when the point is in a gap. */

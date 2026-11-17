@@ -16,14 +16,13 @@ import {
 } from "@/lib/palette/items";
 import { renderGroups } from "@/lib/palette/markup";
 import { addRecent, loadRecents, saveRecents, type Recent } from "@/lib/palette/recents";
-import { isGridScale } from "@/lib/preferences-config";
 import { EMPTY_QUERY, parseQuery, type SearchQuery } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { fetchJson } from "@/scripts/fetch-json";
 import {
   getPreference,
   getThemeSetting,
-  setPreference,
+  setPreferenceFromText,
   setTheme,
 } from "@/scripts/preferences";
 
@@ -59,12 +58,15 @@ function isOpen(): boolean {
 }
 
 function currentSettings(): PaletteSettings {
-  const scale = getPreference("gridScale");
   return {
     theme: getThemeSetting(),
-    gridScale: isGridScale(scale) ? scale : "medium",
-    dateGrouping: getPreference("dateGrouping") === "off" ? "off" : "on",
-    rail: getPreference("rail") === "compact" ? "compact" : "full",
+    preferences: {
+      gridScale: getPreference("gridScale"),
+      gridGap: getPreference("gridGap"),
+      dateGrouping: getPreference("dateGrouping"),
+      infoPanel: getPreference("infoPanel"),
+      rail: getPreference("rail"),
+    },
   };
 }
 
@@ -173,14 +175,8 @@ function run(commandToRun: PaletteCommand, id: string): void {
     case "theme":
       setTheme(commandToRun.theme);
       break;
-    case "grid-scale":
-      setPreference("gridScale", commandToRun.scale);
-      break;
-    case "date-grouping":
-      setPreference("dateGrouping", commandToRun.value);
-      break;
-    case "rail":
-      setPreference("rail", commandToRun.value);
+    case "preference":
+      setPreferenceFromText(commandToRun.name, commandToRun.value);
       break;
     case "overlay":
       // The settings panel and the shortcuts dialog are overlays of their own: the palette

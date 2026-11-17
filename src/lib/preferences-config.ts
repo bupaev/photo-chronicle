@@ -1,9 +1,8 @@
 /**
  * Single source of truth for the view preferences stored on `<html>`. The inline boot script in
- * the layout is generated from this, and `src/scripts/preferences.ts` uses it at runtime.
+ * the layout is generated from this, and `src/scripts/preferences/` uses it at runtime. A new
+ * preference is one entry here (plus a dictionary label and a control in the settings markup).
  */
-export type PreferenceName = "gridScale" | "gridGap" | "dateGrouping" | "infoPanel" | "rail";
-
 type PreferenceDefinition = {
   /** Attribute on `<html>`. */
   attribute: string;
@@ -11,6 +10,8 @@ type PreferenceDefinition = {
   storageKey: string;
   values: readonly string[];
   fallback: string;
+  /** For two-state preferences: the value that means "on" (a pressed toggle, a checked switch). */
+  on?: string;
 };
 
 export const preferenceDefinitions = {
@@ -32,12 +33,14 @@ export const preferenceDefinitions = {
     storageKey: "pc:date-grouping",
     values: ["on", "off"],
     fallback: "on",
+    on: "on",
   },
   infoPanel: {
     attribute: "data-info-panel",
     storageKey: "pc:info-panel",
     values: ["open", "closed"],
     fallback: "closed",
+    on: "open",
   },
   /** Navigation rail from 769 px: `full` (labels) or `compact` (icons only, 56 px). */
   rail: {
@@ -46,9 +49,15 @@ export const preferenceDefinitions = {
     values: ["full", "compact"],
     fallback: "full",
   },
-} as const satisfies Record<PreferenceName, PreferenceDefinition>;
+} as const satisfies Record<string, PreferenceDefinition>;
 
-export type GridScale = (typeof preferenceDefinitions.gridScale.values)[number];
+export type PreferenceName = keyof typeof preferenceDefinitions;
+
+/** The values a preference can have, derived from its definition. */
+export type PreferenceValue<N extends PreferenceName> =
+  (typeof preferenceDefinitions)[N]["values"][number];
+
+export type GridScale = PreferenceValue<"gridScale">;
 
 export const THEME_COOKIE = "color-scheme";
 export const THEME_ATTRIBUTE = "data-color-scheme";
@@ -59,6 +68,11 @@ export const THEME_COOKIE_MAX_AGE = 21600;
 /** The cookie is shared with the main site on this domain; on other hosts it stays host-only. */
 export const THEME_COOKIE_DOMAIN = ".paulbu.com";
 
-export function isGridScale(value: unknown): value is GridScale {
-  return preferenceDefinitions.gridScale.values.some((scale) => scale === value);
+export function isPreferenceName(value: unknown): value is PreferenceName {
+  return typeof value === "string" && value in preferenceDefinitions;
 }
+
+/** Every preference, in definition order. */
+export const PREFERENCE_NAMES: readonly PreferenceName[] = Object.keys(
+  preferenceDefinitions,
+).filter(isPreferenceName);

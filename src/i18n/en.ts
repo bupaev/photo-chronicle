@@ -168,20 +168,31 @@ export const en = {
     settings: {
       /** `{name}` is System, Light or Dark. */
       theme: "Theme: {name}",
-      /** `{size}` is Small, Medium or Large. */
-      gridScale: "Grid scale: {size}",
-      groupingOn: "Turn date grouping on",
-      groupingOff: "Turn date grouping off",
       current: "Current",
       open: "Settings",
-      railCompact: "Compact sidebar",
-      railFull: "Full sidebar",
-      railKeywords: "navigation rail menu collapse expand icons narrow",
       openKeywords: "preferences options panel",
       /** Extra words the filter matches. */
       themeKeywords: "theme appearance mode night day",
-      gridKeywords: "grid size scale thumbnails",
-      groupingKeywords: "group month headings",
+      /**
+       * A palette row for each preference listed here (the names of `preferenceDefinitions`; one
+       * with more than two values gets a row per value, `label` with `{value}`, the current one
+       * marked; one with two gets a single row that switches to the other, named by `values`).
+       */
+      preferences: {
+        gridScale: {
+          label: "Grid scale: {value}",
+          values: { small: "Small", medium: "Medium", large: "Large" },
+          keywords: "grid size scale thumbnails",
+        },
+        dateGrouping: {
+          values: { on: "Turn date grouping on", off: "Turn date grouping off" },
+          keywords: "group month headings",
+        },
+        rail: {
+          values: { compact: "Compact sidebar", full: "Full sidebar" },
+          keywords: "navigation rail menu collapse expand icons narrow",
+        },
+      },
       shortcuts: "Keyboard shortcuts",
       shortcutsKeywords: "keys help hotkeys keybindings",
     },

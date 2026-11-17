@@ -1,5 +1,3 @@
-import { parseGapIndex } from "@/lib/grid/gap";
-import { isGridScale, type GridScale } from "@/lib/preferences-config";
 import { svgIcon } from "@/lib/icons";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
@@ -19,7 +17,8 @@ import { isApplePlatform } from "@/lib/shortcuts/platform";
 import { shortcutById } from "@/lib/shortcuts/registry";
 import { renderItem } from "@/lib/grid/markup";
 import { fetchJson } from "@/scripts/fetch-json";
-import { getPreference } from "@/scripts/preferences";
+import { gridSettings } from "@/scripts/grid-settings";
+import { setUpGridSizes } from "@/scripts/grid-sizes";
 import { escapeHtml } from "@/lib/html";
 
 /**
@@ -35,11 +34,6 @@ const prompt = document.getElementById("search-prompt");
 const status = document.getElementById("search-status");
 const results = document.getElementById("search-results");
 const more = document.getElementById("search-more");
-
-function currentScale(): GridScale {
-  const scale = getPreference("gridScale");
-  return isGridScale(scale) ? scale : "medium";
-}
 
 const CLOSE_ICON = svgIcon("close", 16, { class: "icon" });
 
@@ -80,15 +74,13 @@ function start(
   }
 
   function renderBatch(): string {
-    const scale = currentScale();
-    const gap = parseGapIndex(getPreference("gridGap"));
-    const rail = getPreference("rail") === "compact" ? "compact" : "full";
+    const settings = gridSettings();
     const batch = matched.slice(shown, shown + PAGE_SIZE);
     shown += batch.length;
     // Photos open in the context of this search (its results, in this order).
     const photoContext = contextQuery(searchContext(serializeQuery(query)));
     return batch
-      .map((entry) => renderItem(entry.item, { scale, gap, rail, contextQuery: photoContext }))
+      .map((entry) => renderItem(entry.item, { ...settings, contextQuery: photoContext }))
       .join("");
   }
 
@@ -152,6 +144,7 @@ function start(
     });
 }
 
+setUpGridSizes();
 if (ui && chipList && clearAll && prompt && status && results && more) {
   start(ui, chipList, clearAll, prompt, status, results, more);
 }

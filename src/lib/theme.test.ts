@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bootScript } from "./boot-script";
-import { resolveTheme, themeFromCookie } from "./theme";
+import { resolveTheme, themeCookie, themeFromCookie } from "./theme";
 
 describe("theme settings", () => {
   it("treats a missing or unknown cookie as System", () => {
@@ -56,5 +56,22 @@ describe("boot script", () => {
       "data-color-scheme": "light",
       "data-theme-setting": "system",
     });
+  });
+});
+
+describe("theme cookie", () => {
+  it("stores light and dark for six hours and removes the cookie for System", () => {
+    expect(themeCookie("dark", "localhost")).toBe(
+      "color-scheme=dark; max-age=21600; path=/; samesite=lax",
+    );
+    expect(themeCookie("system", "localhost")).toBe(
+      "color-scheme=; max-age=0; path=/; samesite=lax",
+    );
+  });
+
+  it("shares the cookie with paulbu.com on its own domain only", () => {
+    expect(themeCookie("light", "photo.paulbu.com")).toContain("domain=.paulbu.com");
+    expect(themeCookie("light", "paulbu.com")).toContain("domain=.paulbu.com");
+    expect(themeCookie("light", "example.com")).not.toContain("domain=");
   });
 });

@@ -1,6 +1,6 @@
 import { en } from "@/i18n/en";
 import { onShortcut } from "@/scripts/hotkeys";
-import { getPreference, PREFERENCE_EVENT, setPreference } from "@/scripts/preferences";
+import { getPreference, setPreference, subscribePreference } from "@/scripts/preferences";
 
 /**
  * Navigation rail behaviour in the initial load: the collapse / expand button and the `[` key,
@@ -56,7 +56,7 @@ export function initRail(): void {
   // Phones have the bottom bar: the preference would change nothing there.
   onShortcut("rail", toggleRail, { when: () => getComputedStyle(rail).display !== "none" });
 
-  document.addEventListener(PREFERENCE_EVENT, sync);
+  subscribePreference("rail", sync);
   window.addEventListener("pageshow", sync);
   sync();
 }

@@ -1,5 +1,3 @@
-import { isGridScale, type GridScale } from "@/lib/preferences-config";
-import { parseGapIndex } from "@/lib/grid/gap";
 import { AT_PARAMETER, yearsToFetch } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";
@@ -7,7 +5,8 @@ import { renderItem } from "@/lib/grid/markup";
 import type { TimelineItem } from "@/lib/grid/item";
 import { decodeYear } from "@/lib/grid/tuples";
 import { fetchJson } from "@/scripts/fetch-json";
-import { getPreference } from "@/scripts/preferences";
+import { gridSettings } from "@/scripts/grid-settings";
+import { setUpGridSizes } from "@/scripts/grid-sizes";
 import { renderMonth } from "@/lib/timeline/markup";
 
 /**
@@ -23,17 +22,10 @@ const root = document.getElementById("tl-root");
 const sentinel = document.getElementById("tl-sentinel");
 const manifestElement = document.getElementById("tl-manifest");
 
-function currentScale(): GridScale {
-  const scale = getPreference("gridScale");
-  return isGridScale(scale) ? scale : "medium";
-}
-
 function append(container: HTMLElement, items: TimelineItem[]): void {
-  const scale = currentScale();
-  const gap = parseGapIndex(getPreference("gridGap"));
-  const rail = getPreference("rail") === "compact" ? "compact" : "full";
+  const settings = gridSettings();
   for (const group of groupByMonth(items)) {
-    const html = group.items.map((item) => renderItem(item, { scale, gap, rail })).join("");
+    const html = group.items.map((item) => renderItem(item, settings)).join("");
     const grid = container.querySelector(`.tl-month[data-month="${group.key}"] .tl-grid`);
     if (grid) grid.insertAdjacentHTML("beforeend", html);
     else container.insertAdjacentHTML("beforeend", renderMonth(group.key, html));
@@ -195,6 +187,7 @@ function showPhoto(container: HTMLElement, id: string): void {
 }
 
 if (root && sentinel && manifestElement) {
+  setUpGridSizes();
   try {
     start(root, sentinel, JSON.parse(manifestElement.textContent ?? "[]"));
   } catch {
