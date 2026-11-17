@@ -246,6 +246,7 @@ function buildPhotos(): FixturePhoto[] {
 
 /**
  * Photos that exist for one specific behaviour each, written out by hand (numbers from 91).
+ * - `BIG_CLUSTER`: see below.
  * - `YEAR_MISMATCH`: a production-style id whose date is a year the EXIF capture time disagrees
  *   with, so the timeline deep link cannot rely on the file name.
  */
@@ -264,7 +265,31 @@ const EXTRA_PHOTOS: readonly FixturePhoto[] = [
   },
 ];
 
-export const photos: readonly FixturePhoto[] = [...buildPhotos(), ...EXTRA_PHOTOS];
+/** More photos at one spot than a map popup lists at once (`POPUP_LIMIT`, 12). */
+export const BIG_CLUSTER_GPS = { lat: 48.8584, lon: 2.2945 };
+const BIG_CLUSTER_SIZE = 14;
+const BIG_CLUSTER: readonly FixturePhoto[] = Array.from({ length: BIG_CLUSTER_SIZE }, (_, index) => {
+  const n = 92 + index;
+  const k = String(n).padStart(3, "0");
+  return {
+    n,
+    id: `fx-${k}`,
+    file: `fx-${k}.jpg`,
+    folder: null,
+    takenAt: `2023-09-10T${two(9 + index)}:15:00`,
+    width: 1280,
+    height: 853,
+    title: `Plaza ${k}`,
+    tags: ["landmark"],
+    gps: BIG_CLUSTER_GPS,
+    camera: must(CAMERAS[0], "camera"),
+  };
+});
+
+export const photos: readonly FixturePhoto[] = [...buildPhotos(), ...EXTRA_PHOTOS, ...BIG_CLUSTER];
+
+/** The photos of the big cluster, oldest first. */
+export const bigClusterPhotos = (): FixturePhoto[] => [...BIG_CLUSTER];
 
 export const PHOTO_COUNT = photos.length;
 

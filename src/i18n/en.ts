@@ -86,6 +86,8 @@ export const en = {
     markerCluster: "{count} photos, newest: {alt}",
     /** Popup heading for photos that zooming cannot separate. */
     popupTitle: "{count} photos here",
+    /** Button under the popup's thumbnails; `{count}` is how many more it adds. */
+    popupMore: "Show {count} more",
   },
   search: {
     title: "Search",

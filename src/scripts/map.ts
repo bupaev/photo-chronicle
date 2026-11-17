@@ -52,29 +52,56 @@ function markerLabel(cluster: Cluster<MapPoint>): string {
     : fill(en.map.markerCluster, { count: String(count), alt });
 }
 
-/** Popup for photos that zooming cannot separate: up to POPUP_LIMIT thumbnails as links. */
-function popupContent(cluster: Cluster<MapPoint>): HTMLElement {
+/**
+ * Popup for photos that zooming cannot separate: POPUP_LIMIT thumbnails as links, and a button
+ * that adds the next POPUP_LIMIT until every photo of the spot is listed. `resize` runs after the
+ * list grew, so the popup follows its content.
+ */
+function popupContent(cluster: Cluster<MapPoint>, resize: () => void): HTMLElement {
   const root = document.createElement("div");
   const title = document.createElement("p");
   title.className = "map-popup-title";
   title.textContent = fill(en.map.popupTitle, { count: String(cluster.points.length) });
   const list = document.createElement("ul");
   list.className = "map-popup-list";
-  for (const point of cluster.points.slice(0, POPUP_LIMIT)) {
-    const item = document.createElement("li");
-    const link = document.createElement("a");
-    link.href = photoHref(point.id);
-    link.style.setProperty("--bg", `#${point.item.color}`);
-    const image = document.createElement("img");
-    image.src = thumbnailUrl(point.item);
-    image.alt = altOf(point);
-    image.width = 56;
-    image.height = 56;
-    link.append(image);
-    item.append(link);
-    list.append(item);
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "map-popup-more";
+  let shown = 0;
+
+  function showNext(): void {
+    const batch = cluster.points.slice(shown, shown + POPUP_LIMIT);
+    let first: HTMLAnchorElement | undefined;
+    for (const point of batch) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = photoHref(point.id);
+      link.style.setProperty("--bg", `#${point.item.color}`);
+      const image = document.createElement("img");
+      image.src = thumbnailUrl(point.item);
+      image.alt = altOf(point);
+      image.width = 56;
+      image.height = 56;
+      link.append(image);
+      item.append(link);
+      list.append(item);
+      first ??= link;
+    }
+    const wasEmpty = shown === 0;
+    shown += batch.length;
+    const remaining = cluster.points.length - shown;
+    more.hidden = remaining <= 0;
+    more.textContent = fill(en.map.popupMore, {
+      count: String(Math.min(POPUP_LIMIT, remaining)),
+    });
+    resize();
+    // Keyboard and screen reader users land on what was just added, not on a vanished button.
+    if (!wasEmpty) first?.focus();
   }
-  root.append(title, list);
+
+  more.addEventListener("click", showNext);
+  showNext();
+  root.append(title, list, more);
   return root;
 }
 
@@ -112,10 +139,8 @@ function start(element: HTMLElement, points: MapPoint[]): void {
     const bounds = L.latLngBounds([south, west], [north, east]);
     const target = Math.min(map.getBoundsZoom(bounds), TILE_LAYER.maxZoom);
     if (cluster.identical || target <= map.getZoom()) {
-      L.popup({ maxWidth: 280 })
-        .setLatLng([cluster.lat, cluster.lon])
-        .setContent(popupContent(cluster))
-        .openOn(map);
+      const popup = L.popup({ maxWidth: 280 }).setLatLng([cluster.lat, cluster.lon]);
+      popup.setContent(popupContent(cluster, () => popup.update())).openOn(map);
       return;
     }
     map.fitBounds(bounds, {

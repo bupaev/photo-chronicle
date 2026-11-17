@@ -348,7 +348,7 @@ cover-cropped thumbnails with a 2 px border in the page colour; photos whose pro
 fall in the same 64 px cell at the current zoom form a cluster that shows the newest photo and a
 count badge (re-clustered on every zoom). A photo marker opens `/photo/<id>/`; a cluster zooms to
 its bounds, or, when its photos share coordinates or the map is at maximum zoom, opens a popup of
-up to 12 thumbnails. The map and the markers are keyboard focusable (markers carry an
+12 thumbnails and a "Show N more" button that adds the next 12 until every photo of the spot is listed. The map and the markers are keyboard focusable (markers carry an
 `aria-label`). `/map/?photo=<id>` centres on that photo at zoom 17 and outlines its marker (it is
 never folded into a cluster). Clusters whose centres are less than 16 px apart are merged
 (a grid cell border can split photos that sit right next to each other), so markers never stack:

@@ -116,6 +116,22 @@
   letter-spacing: 0.06em;
 }
 
+.map-popup-more {
+  display: block;
+  margin: 8px 0 0;
+  padding: 4px 0;
+  font: inherit;
+  color: var(--color-text);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 .map-popup-list {
   display: grid;
   grid-template-columns: repeat(4, 56px);
