@@ -269,7 +269,7 @@ function followViewport(): void {
 }
 
 /** Starts every opening from a clean state: no query, nothing expanded, the page's own search. */
-function prepare(): void {
+function reset(): void {
   query = "";
   callApi("setQuery", "");
   if (input) input.value = "";
@@ -298,13 +298,17 @@ if (dialog && command && input && list) {
   window.visualViewport?.addEventListener("scroll", followViewport);
 }
 
-export async function open(): Promise<boolean> {
+export async function prepare(): Promise<boolean> {
   if (!binding) return false;
   await customElements.whenDefined("ui-dialog");
   await customElements.whenDefined("ui-command");
-  prepare();
-  binding.show();
   return true;
+}
+
+export function show(): void {
+  if (!binding) return;
+  reset();
+  binding.show();
 }
 
 export function close(): void {

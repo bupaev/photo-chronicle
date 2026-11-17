@@ -13,13 +13,17 @@ const dialog = document.querySelector<HTMLElement>("ui-dialog[data-shortcuts]");
 const body = dialog?.querySelector<HTMLElement>("[data-shortcuts-body]") ?? null;
 const binding = dialog ? bindDialog(dialog, "shortcuts") : null;
 
-export async function open(): Promise<boolean> {
+export async function prepare(): Promise<boolean> {
   if (!binding || !body) return false;
   await customElements.whenDefined("ui-dialog");
+  return true;
+}
+
+export function show(): void {
+  if (!binding || !body) return;
   body.innerHTML = renderShortcuts(pageKind(), isApplePlatform());
   body.scrollTop = 0;
   binding.show();
-  return true;
 }
 
 export function close(): void {

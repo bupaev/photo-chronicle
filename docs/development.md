@@ -80,8 +80,11 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 
 ## Add an overlay
 
-1. Create `src/scripts/overlays/<name>.ts` exporting `open(options?)` and `close()`; bind its
-   `ui-dialog` / `ui-drawer` with `bindDialog` (`bind-dialog.ts`).
+1. Create `src/scripts/overlays/<name>.ts` exporting `prepare(options?)` (async: imports, waiting for
+   custom elements, data; no visible effect; resolves `false` when there is nothing to show), a
+   synchronous `show(options?)` and `close()`; bind its `ui-dialog` / `ui-drawer` with `bindDialog`
+   (`bind-dialog.ts`). The host calls `show` only if the open was not closed or replaced while
+   `prepare` was pending, so a module cannot show a dialog the host no longer tracks.
 2. Add `{ id: "<name>", load: () => import("./<name>") }` to `overlays` in
    `src/scripts/overlays/registry.ts`.
 3. Markup: a component under `src/components/` using `dialog-shell` (`dialog-shell.astro`), rendered in
@@ -90,7 +93,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 4. A key: add a shortcut with `toggles: "<name>"` (see above). `src/scripts/overlays/init.ts`
    registers it.
 5. Code that must stand back while a modal is open asks `activeOverlay()` from
-   `src/scripts/overlays/host.ts`. Add the module's `open`/`close` to the check-dead allowlist
+   `src/scripts/overlays/host.ts`. Add the module's `prepare`/`show`/`close` to the check-dead allowlist
    pattern if the tool flags them (`scripts/check-dead.allowlist.json` already covers
    `src/scripts/overlays/*.ts`).
 

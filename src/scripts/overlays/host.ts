@@ -56,7 +56,11 @@ export async function openOverlay(id: OverlayId, options?: OverlayOptions): Prom
   try {
     const module = await load(id);
     if (generation !== mine) return;
-    if (!(await module.open(options)) && generation === mine) release(id);
+    const ready = await module.prepare(options);
+    // Closed or replaced while the module was preparing: nothing is shown, nothing to undo.
+    if (generation !== mine) return;
+    if (ready) module.show(options);
+    else release(id);
   } catch {
     release(id);
   }

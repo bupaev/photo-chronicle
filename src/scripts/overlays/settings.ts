@@ -18,7 +18,10 @@ const forget = (): void => {
 const dialogBinding = dialog ? bindDialog(dialog, "settings", forget) : null;
 const drawerBinding = drawer ? bindDialog(drawer, "settings", forget) : null;
 
-export async function open(): Promise<boolean> {
+/** The container chosen when preparing, so `show` needs no second look at the viewport. */
+let prepared: DialogBinding | null = null;
+
+export async function prepare(): Promise<boolean> {
   const phone = matchMedia(MOBILE_QUERY).matches;
   const binding = phone ? drawerBinding : dialogBinding;
   if (!binding) return false;
@@ -27,11 +30,16 @@ export async function open(): Promise<boolean> {
     phone ? import("@ui-sdk/web/drawer") : import("@ui-sdk/web/dialog"),
   ]);
   await customElements.whenDefined(phone ? "ui-drawer" : "ui-dialog");
+  prepared = binding;
+  return true;
+}
+
+export function show(): void {
+  if (!prepared) return;
   // The controls show the stored choices before the panel appears.
   bindPreferenceControls();
-  active = binding;
-  binding.show();
-  return true;
+  active = prepared;
+  prepared.show();
 }
 
 export function close(): void {

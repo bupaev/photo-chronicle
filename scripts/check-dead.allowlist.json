@@ -26,7 +26,8 @@
     {
       "file": "src/scripts/overlays/*.ts",
       "names": [
-        "open",
+        "prepare",
+        "show",
         "close"
       ],
       "reason": "Overlay modules are loaded with a dynamic import() by the overlay host, whose members are not tracked."

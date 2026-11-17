@@ -190,8 +190,10 @@ control in the markup.
 ### 5.3 Overlay host
 
 The palette, the settings panel and the shortcuts dialog share one host (`src/scripts/overlays/`).
-`registry.ts` lists them as `{ id, load() }`; each module exports `open(options?)` and `close()` and
-is imported on first use (a failed import is retried). `host.ts` owns which overlay is open
+`registry.ts` lists them as `{ id, load() }`; each module exports `prepare(options?)` (asynchronous, invisible), a synchronous
+`show(options?)` and `close()`, and is imported on first use (a failed import is retried). The host
+checks a generation counter after every await and calls `show` only for the open that is still
+current, so closing or replacing an overlay while it prepares can never leave a visible dialog. `host.ts` owns which overlay is open
 (`data-overlay` on `<html>`) with `openOverlay`, `closeOverlay`, `toggleOverlay`, `activeOverlay`,
 `replaceOverlay`. One overlay at a time; opening while another is open is ignored except as an
 explicit replacement. Anything that asks "is a modal open?" calls `activeOverlay()`. Triggers are
