@@ -438,6 +438,14 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
   `tests/hotkeys-drift.test.ts` on a shortcut without its handler or a handler without its entry.
   Labels and `aria-keyshortcuts` that name a key ("Settings (S)", the rail toggle) are derived
   from the registry too.
+- **Independent of the keyboard layout.** A key matches by the character it types (`event.key`).
+  When that fails and the key is one character outside ASCII (Russian, Ukrainian, Greek, Hebrew
+  layouts), the physical key (`event.code`) is compared with the US-layout position of the
+  shortcut's key, so `L` works on the physical L key while the layout is Russian, and Cmd/Ctrl K
+  on the physical K key. The table is `physicalKey` in the registry (letters, digits, `[ ] / - =`
+  and a few more; `?` is Shift+Slash, which a Russian layout types as `?` anyway). An ASCII
+  key is never second-guessed: on AZERTY the physical Q key types "a" and fires nothing bound to
+  "q". Modifiers are matched exactly as before.
 - **One policy for every key** (`src/lib/shortcuts/match.ts`, applied by the dispatcher in
   `src/scripts/hotkeys.ts`). A shortcut never fires: while text is being composed (IME); when
   the event was already handled (`defaultPrevented`); when the focus is in a field that takes text

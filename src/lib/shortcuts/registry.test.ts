@@ -4,6 +4,7 @@ import { ariaKeyShortcuts, keyCap, renderShortcuts, shortcutText } from "./marku
 import {
   NAMED_KEYS,
   orderGroups,
+  physicalKey,
   shortcutGroups,
   shortcutById,
   shortcutKey,
@@ -50,6 +51,19 @@ describe("shortcut registry", () => {
         }
       }
     }
+  });
+
+  it("knows the US keyboard position of every one-character token", () => {
+    for (const shortcut of shortcuts) {
+      for (const token of shortcut.keys.flat()) {
+        if ((NAMED_KEYS as readonly string[]).includes(token)) continue;
+        expect(physicalKey(token), `${shortcut.id}: "${token}"`).toBeDefined();
+      }
+    }
+    expect(physicalKey("l")).toEqual({ code: "KeyL" });
+    expect(physicalKey("2")).toEqual({ code: "Digit2" });
+    expect(physicalKey("?")).toEqual({ code: "Slash", shift: true });
+    expect(physicalKey("esc")).toBeUndefined();
   });
 
   it("has a label for every named key", () => {

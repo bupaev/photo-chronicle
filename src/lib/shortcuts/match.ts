@@ -1,12 +1,16 @@
 import type { Platform } from "./platform";
-import { allShortcuts, type PageKind, type Shortcut } from "./registry";
+import { allShortcuts, physicalKey, type PageKind, type Shortcut } from "./registry";
 
 /**
  * Matching a key event against the shortcut registry, and the one policy that decides whether a
  * match may act. Pure: the DOM listener in `src/scripts/hotkeys.ts` only feeds it events.
  *
  * Matching: the key is compared as the character it produces (`?` is whatever key makes a `?` on
- * the layout), modifiers must match exactly (a shortcut without `mod` does not fire with Ctrl,
+ * the layout). When that fails and the key is one character outside ASCII (a Russian, Greek or
+ * Hebrew layout), the physical key (`code`) is compared with the US position of the shortcut's
+ * key, so `L` works on the physical L key in any layout. An ASCII key is never second-guessed:
+ * on AZERTY the physical Q key types "a" and must not fire the shortcut bound to "q".
+ * Modifiers must match exactly (a shortcut without `mod` does not fire with Ctrl,
  * Cmd or Alt held; Shift is ignored only for symbols and digits, whose `key` already carries it)
  * and AltGraph, which some layouts report as Ctrl+Alt, counts as no modifier.
  */
@@ -18,6 +22,8 @@ export type KeyEventLike = {
   metaKey: boolean;
   altKey: boolean;
   shiftKey: boolean;
+  /** `KeyboardEvent.code`, the physical key; used only when `key` is a non-ASCII character. */
+  code?: string;
   /** `getModifierState("AltGraph")` */
   altGraph?: boolean;
 };
@@ -50,6 +56,20 @@ const GROUPS: Readonly<Record<string, readonly string[]>> = {
 /** Tokens that are not a key on the keyboard. */
 const NOT_KEYS = new Set(["mod", "scroll"]);
 
+/** One character outside ASCII: what a non-Latin layout types. */
+function isNonAscii(key: string): boolean {
+  const chars = [...key];
+  return chars.length === 1 && (chars[0]?.codePointAt(0) ?? 0) > 127;
+}
+
+/** Whether the physical key of the event is where the US layout has `token`. */
+function samePhysicalKey(token: string, event: KeyEventLike): boolean {
+  if (event.code === undefined || !isNonAscii(event.key)) return false;
+  const physical = physicalKey(token);
+  if (physical === undefined || physical.code !== event.code) return false;
+  return physical.shift !== true || event.shiftKey;
+}
+
 function isLetter(token: string): boolean {
   return token.length === 1 && token.toLowerCase() !== token.toUpperCase();
 }
@@ -68,7 +88,7 @@ function keyToken(token: string, event: KeyEventLike, modified: boolean): string
     modified && isLetter(token)
       ? event.key.toLowerCase() === token
       : event.key === token;
-  return same ? token : null;
+  return same || samePhysicalKey(token, event) ? token : null;
 }
 
 function matchCombination(

@@ -20,6 +20,58 @@ const key = (name: string, extra: Partial<KeyEventLike> = {}): KeyEventLike => (
 const ids = (event: KeyEventLike, platform: "apple" | "other" = "other"): string[] =>
   matchShortcut(event, platform).map((match) => match.shortcut.id);
 
+describe("keyboard layouts", () => {
+  const physical = (name: string, code: string, extra: Partial<KeyEventLike> = {}) =>
+    key(name, { code, ...extra });
+
+  it("matches a Russian layout by the physical key", () => {
+    expect(ids(physical("д", "KeyL"))).toEqual(["lights"]);
+    expect(ids(physical("ы", "KeyS"))).toEqual(["settings"]);
+    expect(ids(physical("ш", "KeyI"))).toEqual(["info"]);
+    expect(ids(physical("я", "KeyZ"))).toEqual(["zoom-toggle"]);
+    expect(ids(physical("х", "BracketLeft"))).toEqual(["rail"]);
+  });
+
+  it("matches Cmd/Ctrl+K on a Russian layout", () => {
+    expect(ids(physical("л", "KeyK", { metaKey: true }), "apple")).toEqual(["search"]);
+    expect(ids(physical("л", "KeyK", { ctrlKey: true }), "other")).toEqual(["search"]);
+    // Modifiers stay exact.
+    expect(ids(physical("л", "KeyK", { ctrlKey: true }), "apple")).toEqual([]);
+    expect(ids(physical("д", "KeyL", { ctrlKey: true }))).toEqual([]);
+    expect(ids(physical("д", "KeyL", { altKey: true }))).toEqual([]);
+    expect(ids(physical("Д", "KeyL", { shiftKey: true }))).toEqual([]);
+  });
+
+  it("still takes ? and the digits by the character on a Russian layout", () => {
+    expect(ids(physical("?", "Digit7", { shiftKey: true }))).toEqual(["help"]);
+    expect(ids(physical("2", "Digit2"))).toEqual(["grid-medium"]);
+    expect(ids(physical("1", "Digit1"))).toEqual(["grid-small"]);
+  });
+
+  it("falls back to the physical position for symbols and digits of other alphabets", () => {
+    expect(ids(physical("ъ", "BracketRight"))).toEqual([]);
+    expect(ids(physical("α", "Digit2"))).toEqual(["grid-medium"]);
+    expect(ids(physical("ש", "KeyZ"))).toEqual(["zoom-toggle"]);
+  });
+
+  it("does not use the physical key when the character is ASCII", () => {
+    // AZERTY: the physical Q key types "a".
+    expect(ids(physical("a", "KeyQ"))).toEqual([]);
+    expect(ids(physical("z", "KeyW"))).toEqual(["zoom-toggle"]);
+    // QWERTZ: the physical Y key types "z".
+    expect(ids(physical("z", "KeyY"))).toEqual(["zoom-toggle"]);
+    expect(ids(physical("y", "KeyZ"))).toEqual([]);
+    // A Russian layout's "." sits on the Slash key but is not a "/".
+    expect(ids(physical(".", "Slash"))).toEqual([]);
+  });
+
+  it("ignores events without a code, and named or multi-character keys", () => {
+    expect(ids(key("д"))).toEqual([]);
+    expect(ids(physical("Dead", "KeyL"))).toEqual([]);
+    expect(ids(physical("Unidentified", "KeyL"))).toEqual([]);
+  });
+});
+
 describe("matchShortcut", () => {
   it("matches single keys by the character they produce", () => {
     expect(ids(key("s"))).toEqual(["settings"]);
@@ -47,10 +99,12 @@ describe("matchShortcut", () => {
   });
 
   it("treats AltGraph as no modifier at all", () => {
-    expect(ids(key("[", { ctrlKey: true, altKey: true, altGraph: true }))).toEqual(["rail"]);
-    expect(ids(key("?", { ctrlKey: true, altKey: true, altGraph: true, shiftKey: true }))).toEqual(
-      ["help"],
-    );
+    expect(ids(key("[", { ctrlKey: true, altKey: true, altGraph: true }))).toEqual([
+      "rail",
+    ]);
+    expect(
+      ids(key("?", { ctrlKey: true, altKey: true, altGraph: true, shiftKey: true })),
+    ).toEqual(["help"]);
   });
 
   it("uses Cmd on Apple platforms and Ctrl elsewhere for mod", () => {
@@ -73,7 +127,9 @@ describe("matchShortcut", () => {
     expect(left.map((match) => match.shortcut.id)).toEqual(["previous", "zoom-pan"]);
     expect(left.map((match) => match.key)).toEqual(["left", "left"]);
     const down = matchShortcut(key("ArrowDown"), "other");
-    expect(down.map((match) => [match.shortcut.id, match.key])).toEqual([["zoom-pan", "down"]]);
+    expect(down.map((match) => [match.shortcut.id, match.key])).toEqual([
+      ["zoom-pan", "down"],
+    ]);
   });
 
   it("matches alternatives of one shortcut once", () => {
@@ -103,7 +159,9 @@ describe("matchShortcut", () => {
           ctrlKey: combination.includes("mod"),
           shiftKey: last === "?",
         });
-        expect(ids(event), `${shortcut.id} ${combination.join("+")}`).toContain(shortcut.id);
+        expect(ids(event), `${shortcut.id} ${combination.join("+")}`).toContain(
+          shortcut.id,
+        );
       }
     }
   });

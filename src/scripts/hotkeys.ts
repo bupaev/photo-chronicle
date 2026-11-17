@@ -53,6 +53,7 @@ function onKeydown(event: KeyboardEvent): void {
   const matches = matchShortcut(
     {
       key: event.key,
+      code: event.code,
       ctrlKey: event.ctrlKey,
       metaKey: event.metaKey,
       altKey: event.altKey,

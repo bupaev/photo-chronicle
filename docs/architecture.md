@@ -270,6 +270,16 @@ pure matching and the single firing policy: not while composing text, not when a
 in a text field (unless the combination has a modifier), exact modifiers, only what belongs to the
 open overlay. `tests/hotkeys-drift.test.ts` fails when the registry and the registrations disagree.
 
+Shortcuts do not depend on the keyboard layout. A key is matched by `event.key` first. When that
+fails and `event.key` is one character outside ASCII (a Russian, Ukrainian, Greek or Hebrew layout),
+the matcher compares `event.code`, the physical key, with the US-layout position of the shortcut's
+key (`physicalKey` in `registry.ts`: letters `KeyX`, digits `DigitN`, a small table for the
+symbols; `?` is Shift+Slash). An ASCII `key` is never second-guessed, so on AZERTY or QWERTZ the
+character the visitor sees decides (the physical Q key of AZERTY types "a" and does not fire the
+shortcut bound to "q"). Modifiers stay exact, so Cmd/Ctrl+K works on a Russian layout too. Keys that
+are not matched here are unaffected: the palette list and Leaflet use named keys (arrows, Home,
+End, Enter) and `+`/`-`.
+
 ### 5.5 Page kinds
 
 Each page declares its kind once, as the `page` prop of its layout; the layout writes

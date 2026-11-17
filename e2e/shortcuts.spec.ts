@@ -119,3 +119,24 @@ test("the palette's Settings row opens the shortcuts", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
 });
+
+test("shortcuts work by the physical key on a Russian layout", async ({ page }) => {
+  await page.goto(photoPath(newestPhoto.id));
+  const html = page.locator("html");
+  // The browser reports the letter of the layout in `key` and the physical key in `code`.
+  const press = (key: string, code: string) =>
+    page.evaluate(
+      (init) =>
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }),
+        ),
+      { key, code },
+    );
+  await expect(html).toHaveAttribute("data-lights", "normal");
+  await press("д", "KeyL");
+  await expect(html).toHaveAttribute("data-lights", "dim");
+  await press("д", "KeyL");
+  await expect(html).toHaveAttribute("data-lights", "normal");
+  await press("ы", "KeyS");
+  await expect(page.locator("ui-dialog[data-settings-dialog] ui-dialog-content")).toBeVisible();
+});

@@ -357,3 +357,34 @@ export function shortcutById(id: ShortcutId): Shortcut {
 export function shortcutToggling(overlay: string): Shortcut | undefined {
   return allShortcuts().find((shortcut) => shortcut.toggles === overlay);
 }
+
+/**
+ * Where a single-character key token sits on a US keyboard, as `KeyboardEvent.code` names it. A
+ * layout with a non-Latin alphabet (Russian, Greek, Hebrew…) reports the letter it types in
+ * `key`, so the matcher falls back to this physical position (`match.ts`). `shift` is for a
+ * token that is the shifted character of its key.
+ */
+type PhysicalKey = { code: string; shift?: true };
+
+const PHYSICAL_SYMBOLS: Readonly<Record<string, PhysicalKey>> = {
+  "[": { code: "BracketLeft" },
+  "]": { code: "BracketRight" },
+  "/": { code: "Slash" },
+  "?": { code: "Slash", shift: true },
+  "-": { code: "Minus" },
+  "=": { code: "Equal" },
+  "+": { code: "Equal", shift: true },
+  ",": { code: "Comma" },
+  ".": { code: "Period" },
+  ";": { code: "Semicolon" },
+  "'": { code: "Quote" },
+  "\\": { code: "Backslash" },
+  "`": { code: "Backquote" },
+};
+
+/** The US-layout key of a single-character token (letters `KeyX`, digits `DigitN`); undefined for others. */
+export function physicalKey(token: string): PhysicalKey | undefined {
+  if (/^[a-z]$/.test(token)) return { code: `Key${token.toUpperCase()}` };
+  if (/^[0-9]$/.test(token)) return { code: `Digit${token}` };
+  return PHYSICAL_SYMBOLS[token];
+}
