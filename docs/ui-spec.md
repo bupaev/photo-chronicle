@@ -216,7 +216,9 @@ Desktop / tablet:
   is kept, when the visitor came from that very page, however many photos they stepped through
   since (a trail of photo pages is kept in the history state and `sessionStorage`: Back goes back
   by the length of the trail); otherwise it is an ordinary link.
-- **Copy link** copies the canonical URL and confirms in a live region.
+- **Copy link** copies the canonical URL and confirms in a live region ("Link copied", "Could not
+  copy" when the clipboard refuses; the message clears itself after 2.5 s). The same button and
+  script (`src/scripts/copy-link.ts`) are on the album and story pages.
 - **Filmstrip**: the current photo with three neighbours on each side (two on mobile) in the
   context's order, wrapping around, 56 px high, current one outlined in the accent colour.
 - **Zoom.** A click or tap on the photo, `z` and the zoom button toggle between fit and 100% of
@@ -305,7 +307,8 @@ whole card links to the page. Without entries the page shows one sentence. No gr
 
 Heading `Title / Place / date` (Dosis, bold, 1.5 rem), the subtitle, the description (max
 900 px, body type), then the photos oldest first in the timeline's justified grid (same markup,
-styles and scale controls, no month headings). Photos link to `/photo/<id>/?in=album:<id>`. Head: title,
+styles and scale controls, no month headings). A copy-link icon button (the photo toolbar's icon
+and behaviour, copies `/album/<id>/`) sits right of the heading, its confirmation beside it. Photos link to `/photo/<id>/?in=album:<id>`. Head: title,
 description (subtitle, else the start of the text, else a photo count), `og:image` = cover JPEG.
 
 ## Story (`/story/<id>/`)
@@ -315,6 +318,9 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
   pinstriped veil in the page colour that fades out downwards (no box). Where scroll-driven
   animations are supported, the heading and veil stay pinned to the top of the window and fade
   to transparent over the first 50 dvh of scrolling; elsewhere they scroll with the cover.
+  The copy-link button (copies `/story/<id>/`) sits right of the title: the band lets pointer
+  events through, the button does not, it fades with the band and becomes unreachable
+  (`visibility: hidden`) at the end of the fade.
 - **Body**: column of at most 1360 px, 64 px between blocks. *Prose* blocks (max 900 px) use the
   site's content typography (body 1.1 rem). A *layout* block is rows of photos and an optional
   text column; cell widths are the percentages from the index, 16 px gap, row centred, text

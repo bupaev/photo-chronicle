@@ -1,6 +1,5 @@
 import { setUpBack } from "@/scripts/photo/back";
 import { applyContext } from "@/scripts/photo/context";
-import { setUpCopy } from "@/scripts/photo/copy-link";
 import { setUpGestures } from "@/scripts/photo/gestures";
 import { setUpInfoClose } from "@/scripts/photo/info";
 import { setUpInfoTransition } from "@/scripts/photo/info-transition";
@@ -8,6 +7,7 @@ import { setUpKeys } from "@/scripts/photo/keys";
 import { setUpPhotoSizes } from "@/scripts/photo/sizes";
 import { setUpWarming } from "@/scripts/photo/warm";
 import { createZoom } from "@/scripts/photo/zoom";
+import { setUpCopyLinks } from "@/scripts/copy-link";
 import { onPageRestore } from "@/scripts/page-lifecycle";
 import { bindPreferenceControls } from "@/scripts/preferences/bind";
 
@@ -17,7 +17,7 @@ import { bindPreferenceControls } from "@/scripts/preferences/bind";
  */
 
 setUpBack();
-setUpCopy();
+setUpCopyLinks();
 const zoom = createZoom();
 if (zoom) setUpGestures(zoom);
 setUpKeys(zoom);

@@ -2,6 +2,7 @@
 import type { GetStaticPaths } from "astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
+import CopyLink from "@/components/copy-link/copy-link.astro";
 import AppLayout from "@/layouts/app-layout.astro";
 import { getAlbums, getPhotos } from "@/lib/build/chronicle";
 import { contextQuery } from "@/lib/photo/context";
@@ -14,6 +15,7 @@ import "@/styles/timeline.scss";
 import { plainText } from "@/lib/html";
 import { truncate } from "@/lib/text";
 import { formatHeading } from "@/lib/collection/headings";
+import { collectionHref } from "@/lib/collection/href";
 
 export const getStaticPaths = (async () => {
   const [albums, photos] = await Promise.all([getAlbums(), getPhotos()]);
@@ -48,6 +50,7 @@ const gridHtml = renderGrid(
     )
     .join(""),
 );
+const canonical = new URL(collectionHref("album", album.id), Astro.site).toString();
 const description =
   album.subtitle ??
   (album.descriptionHtml
@@ -70,7 +73,10 @@ const description =
 >
   <div class="tl-page">
     <header class="head">
-      <h1 class="heading">{formatHeading(album)}</h1>
+      <div class="title">
+        <h1 class="heading">{formatHeading(album)}</h1>
+        <CopyLink url={canonical} />
+      </div>
       {album.subtitle && <p class="subtitle">{album.subtitle}</p>}
       {album.descriptionHtml && (
         <div class="content description" set:html={album.descriptionHtml} />
@@ -82,9 +88,11 @@ const description =
 </AppLayout>
 
 <script>
+  import { setUpCopyLinks } from "@/scripts/copy-link";
   import { setUpGridSizes } from "@/scripts/grid-sizes";
 
   setUpGridSizes();
+  setUpCopyLinks();
 </script>
 
 <style lang="scss">
@@ -92,8 +100,16 @@ const description =
     margin-bottom: 32px;
   }
 
+  // The heading and its copy-link button on one line.
+  .title {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
   .heading {
-    margin: 0 0 12px;
+    margin: 0;
     font-family: var(--font-accent);
     font-size: 1.5rem;
     font-weight: var(--font-weight-bold);

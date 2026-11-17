@@ -1,5 +1,6 @@
 ---
 import type { GetStaticPaths } from "astro";
+import CopyLink from "@/components/copy-link/copy-link.astro";
 import StoryBody from "@/components/story/story-body.astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
@@ -9,6 +10,7 @@ import { largeImage } from "@/lib/build/cover";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Photo, Story } from "@/lib/schema";
 import { formatHeading } from "@/lib/collection/headings";
+import { collectionHref } from "@/lib/collection/href";
 
 export const getStaticPaths = (async () => {
   const [stories, photos] = await Promise.all([getStories(), getPhotos()]);
@@ -31,6 +33,7 @@ type Props = { story: Story; cover: Photo; photos: Photo[] };
 const { story, cover, photos } = Astro.props;
 const photoById = new Map(photos.map((photo) => [photo.id, photo]));
 const heading = formatHeading(story);
+const canonical = new URL(collectionHref("story", story.id), Astro.site).toString();
 const hero = largeImage(cover);
 const jpeg = photoJpeg(cover);
 const description =
@@ -62,7 +65,12 @@ const description =
       />
       <div class="band">
         <div class="band-inner">
-          <h1 class="heading">{heading}</h1>
+          <div class="title">
+            <h1 class="heading">{heading}</h1>
+            <div class="copy-link">
+              <CopyLink url={canonical} />
+            </div>
+          </div>
           {story.subtitle && <p class="subtitle">{story.subtitle}</p>}
         </div>
       </div>
@@ -72,6 +80,12 @@ const description =
     </div>
   </article>
 </AppLayout>
+
+<script>
+  import { setUpCopyLinks } from "@/scripts/copy-link";
+
+  setUpCopyLinks();
+</script>
 
 <style lang="scss">
   @use "../../styles/mixins";
@@ -111,13 +125,17 @@ const description =
     padding-block: 40px 24px;
     padding-left: var(--rail-width);
 
+    // (The animation is written as longhands on purpose: the build's CSS minifier folds a complete
+    // set into the `animation` shorthand with the timeline in it, which not every Chromium parses.)
     // Where scroll-driven animations exist, the heading and its veil stay pinned to the top of
     // the window and fade out as the page scrolls (as on paulbu.com, without blur or scale).
     @supports (animation-timeline: scroll()) {
       position: fixed;
       z-index: var(--z-sticky);
       pointer-events: none;
-      animation: band-fade linear both;
+      animation-name: band-fade;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: scroll(root block);
       animation-range: 0 50dvh;
     }
@@ -138,7 +156,12 @@ const description =
         transparent 10px,
         transparent 13px
       );
-      mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 85%) 30%, transparent 100%);
+      mask-image: linear-gradient(
+        to bottom,
+        #000 0,
+        rgb(0 0 0 / 85%) 30%,
+        transparent 100%
+      );
     }
 
     @include mixins.mobile {
@@ -165,6 +188,32 @@ const description =
     max-width: 1360px;
     padding-inline: var(--content-padding);
     margin-inline: auto;
+  }
+
+  .title {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  // The band lets pointer events through to the photo and the page behind it; the button must
+  // not. It fades out with the band and, at the end of that fade, stops being reachable.
+  .copy-link {
+    pointer-events: auto;
+
+    @supports (animation-timeline: scroll()) {
+      animation-name: copy-link-fade;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 50dvh;
+    }
+  }
+
+  @keyframes copy-link-fade {
+    to {
+      visibility: hidden;
+    }
   }
 
   .heading {

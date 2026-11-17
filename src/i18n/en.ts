@@ -289,6 +289,12 @@ export const en = {
     /** `{coordinates}` is 52.5208° N, 13.4094° E. */
     showOnMap: "Show on map: {coordinates}",
   },
+  /** The copy-link button of the photo, album and story pages. */
+  copy: {
+    link: "Copy link",
+    copied: "Link copied",
+    failed: "Could not copy",
+  },
   photo: {
     /** `{title}` is the photo title or its formatted date. */
     pageTitle: "{title} — Photo Chronicle",
@@ -304,9 +310,6 @@ export const en = {
     /** Shown next to Back: `{title}` is the album, story or "Search results", then the place in it. */
     contextPosition: "{title} · {position} / {total}",
     contextSearch: "Search results",
-    copyLink: "Copy link",
-    linkCopied: "Link copied",
-    copyFailed: "Could not copy",
     info: "Photo info",
     infoHide: "Hide photo info",
     zoomExit: "Leave the zoom",

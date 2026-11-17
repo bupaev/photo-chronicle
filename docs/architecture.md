@@ -165,7 +165,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `timeline-loader.ts` | Progressive loading by year, the `?at=` deep link |
 | `search.ts` | The results page |
 | `map.ts` | The map page (Leaflet) |
-| `photo/` | The photo page: `index.ts` wires `zoom`, `gestures`, `keys`, `context`, `back`, `sizes`, `warm`, `copy-link` |
+| `photo/` | The photo page: `index.ts` wires `zoom`, `gestures`, `keys`, `context`, `back`, `sizes`, `warm`, `info`, `info-transition` |
+| `copy-link.ts` | The copy-link buttons of the photo, album and story pages (`[data-copy-link]` in a `[data-copy]` group with its live region) |
 | `fetch-json.ts` | Fetch and decode a JSON file |
 
 ### `src/components`, `src/layouts`, `src/pages`, `src/styles`, `src/i18n`
@@ -178,6 +179,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `components/command-palette`, `settings`, `shortcuts-dialog`, `dialog-shell` | Overlay markup (shell shared by dialogs) |
 | `components/photo` | Photo page parts: image, toolbar, filmstrip, info panel |
 | `components/collection`, `story` | Album/story cards, story body |
+| `components/copy-link` | The copy-link button of the album and story headings |
 | `components/icon` | Renders an icon from `lib/icons.ts` |
 | `pages/` | Routes (see section 5.7); `pages/data/*.json.ts` are the JSON endpoints |
 | `styles/` | Global SCSS: tokens, mixins, typography, the grid (`timeline.scss`), overlay chrome, map |

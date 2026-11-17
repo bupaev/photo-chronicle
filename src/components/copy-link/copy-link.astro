@@ -1,0 +1,73 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import { en } from "@/i18n/en";
+
+type Props = {
+  /** The absolute canonical URL the button copies. */
+  url: string;
+};
+
+const { url } = Astro.props;
+---
+
+<!--
+  The copy-link button of the album and story headings (the photo toolbar has its own markup, the
+  same script: `src/scripts/copy-link.ts`). The message appears beside it and clears itself.
+  Hidden without JavaScript, where it could do nothing.
+-->
+<span class="copy" data-copy>
+  <button class="btn" type="button" data-copy-link={url} aria-label={en.copy.link}>
+    <Icon name="link" />
+  </button>
+  <span class="status" role="status" aria-live="polite" data-copy-status></span>
+</span>
+
+<style lang="scss">
+  @use "../../styles/icon-button";
+
+  .copy {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-self: center;
+  }
+
+  // Without JavaScript (the boot script sets the attribute) the button would do nothing.
+  :global(html:not([data-info-panel])) .copy {
+    display: none;
+  }
+
+  .btn {
+    @include icon-button.icon-button;
+
+    --hover-bg: var(--tint-hover);
+
+    // Over a photo (the story's cover) the button needs its own plate to be readable.
+    background: color-mix(in srgb, var(--color-background), transparent 35%);
+
+    &:hover {
+      background: var(--hover-bg);
+    }
+  }
+
+  .status {
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    padding: 4px 12px;
+    margin-left: 4px;
+    font-family: var(--font-main);
+    font-size: var(--text-body-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-text);
+    white-space: nowrap;
+    pointer-events: none;
+    background: var(--color-background);
+    border-radius: 16px;
+    translate: 0 -50%;
+
+    &:empty {
+      display: none;
+    }
+  }
+</style>
