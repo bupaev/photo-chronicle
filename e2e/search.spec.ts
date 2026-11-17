@@ -111,3 +111,69 @@ test("a Cyrillic query finds the photos of the Cyrillic album", async ({ page })
   expect(expected).toHaveLength(cyrillicAlbum.photoCount);
   await expect(page.locator(results)).toHaveCount(expected.length);
 });
+
+/**
+ * Hand-authored expectations: the ids are written out, not computed from the fixture description,
+ * so a mistake in the description's own matcher cannot hide a mistake in the site. Results come
+ * in timeline order (newest first; photos with the same capture time by id).
+ */
+const LITERAL_CASES: readonly { name: string; query: string; ids: string[] }[] = [
+  {
+    name: "diacritics fold: Müller finds the café album's photos",
+    query: "muller",
+    ids: ["fx-024", "fx-025", "fx-026", "fx-023", "fx-027", "fx-028"],
+  },
+  {
+    name: "diacritics fold the other way: the query may carry them",
+    query: "Café Müller",
+    ids: ["fx-024", "fx-025", "fx-026", "fx-023", "fx-027", "fx-028"],
+  },
+  {
+    name: "Cyrillic ё folds to е, case does not matter",
+    query: "ЗЕЛЁНЫЙ",
+    ids: ["fx-088", "fx-077", "fx-066", "fx-055"],
+  },
+  { name: "Cyrillic ё folds to е", query: "зеленый", ids: ["fx-088", "fx-077", "fx-066", "fx-055"] },
+  {
+    name: "Cyrillic title words",
+    query: "вечерняя",
+    ids: [
+      "fx-016", "fx-021", "fx-022", "fx-018", "fx-014",
+      "fx-017", "fx-013", "fx-020", "fx-019", "fx-015",
+    ],
+  },
+  {
+    name: "umlaut ü finds u",
+    query: "gruner",
+    ids: ["fx-084", "fx-070", "fx-063", "fx-056", "fx-049"],
+  },
+  {
+    name: "the file name is searchable; its year is not the capture year",
+    query: "dsc00091",
+    ids: ["20250105-dsc00091"],
+  },
+  {
+    name: "equal capture times order by id, a later second comes first",
+    query: "tied",
+    ids: ["fx-108", "fx-106", "fx-107"],
+  },
+  {
+    name: "a spot with more photos than a map popup lists",
+    query: "plaza",
+    ids: [
+      "fx-105", "fx-104", "fx-103", "fx-102", "fx-101", "fx-100", "fx-099",
+      "fx-098", "fx-097", "fx-096", "fx-095", "fx-094", "fx-093", "fx-092",
+    ],
+  },
+];
+
+for (const { name, query, ids } of LITERAL_CASES) {
+  test(`search results, hand-authored: ${name}`, async ({ page }) => {
+    await page.goto(`/search/?q=${encodeURIComponent(query)}`);
+    await expect(page.locator("#search-status")).toContainText(`${ids.length} photo`);
+    const found = await page
+      .locator(results)
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-id")));
+    expect(found).toEqual(ids);
+  });
+}

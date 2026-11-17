@@ -286,7 +286,34 @@ const BIG_CLUSTER: readonly FixturePhoto[] = Array.from({ length: BIG_CLUSTER_SI
   };
 });
 
-export const photos: readonly FixturePhoto[] = [...buildPhotos(), ...EXTRA_PHOTOS, ...BIG_CLUSTER];
+/**
+ * Three photos for ordering: two share their capture time to the second (the id decides), one
+ * is 30 seconds later but still the same minute as the others (the tuple only carries minutes).
+ */
+const TIED_AT = "2022-02-02T12:00:00";
+const TIED: readonly FixturePhoto[] = [
+  { n: 106, takenAt: TIED_AT },
+  { n: 107, takenAt: TIED_AT },
+  { n: 108, takenAt: "2022-02-02T12:00:30" },
+].map(({ n, takenAt }) => ({
+  n,
+  id: `fx-${n}`,
+  file: `fx-${n}.jpg`,
+  folder: null,
+  takenAt,
+  width: 1280,
+  height: 853,
+  title: `Tied moment ${n}`,
+  tags: ["tie"],
+  camera: must(CAMERAS[1], "camera"),
+}));
+
+export const photos: readonly FixturePhoto[] = [
+  ...buildPhotos(),
+  ...EXTRA_PHOTOS,
+  ...BIG_CLUSTER,
+  ...TIED,
+];
 
 /** The photos of the big cluster, oldest first. */
 export const bigClusterPhotos = (): FixturePhoto[] => [...BIG_CLUSTER];

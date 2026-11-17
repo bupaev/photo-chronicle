@@ -2,14 +2,15 @@ import { access, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PipelineError, defaultDeps, runPipeline } from "./pipeline.ts";
 import type { PipelineConfig, PipelineDeps } from "./pipeline.ts";
 
 /**
  * What a run reads and encodes when nothing, a timestamp, or the content of a source changed, and
  * what a photo that failed leaves behind in the cache. The collaborators are counted, not mocked:
- * the real files are processed.
+ * the real files are processed. Every test starts from its own content root and output folder
+ * and brings the state it needs itself (a first run, a changed file); none relies on another.
  */
 
 const silent = { info: () => undefined, verbose: () => undefined };
@@ -56,7 +57,7 @@ describe("pipeline incrementality", () => {
     );
   }
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), "chronicle-incremental-"));
     await mkdir(join(root, "content"), { recursive: true });
     await createJpeg(a(), 100);
@@ -70,7 +71,7 @@ describe("pipeline incrementality", () => {
     };
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   });
 
@@ -88,6 +89,7 @@ describe("pipeline incrementality", () => {
   });
 
   it("does not read an unchanged source", async () => {
+    await run();
     const second = await run();
     expect(second.reused).toBe(2);
     expect(second.processed).toBe(0);
@@ -96,6 +98,7 @@ describe("pipeline incrementality", () => {
   });
 
   it("rehashes a touched file but does not re-encode it, then trusts it again", async () => {
+    await run();
     const later = new Date(Date.now() + 3_600_000);
     await utimes(a(), later, later);
     const touched = await run();
@@ -109,6 +112,7 @@ describe("pipeline incrementality", () => {
   });
 
   it("re-encodes a file whose content changed", async () => {
+    await run();
     await createJpeg(a(), 30);
     const changed = await run();
     expect(hashed).toEqual([a()]);
@@ -118,6 +122,7 @@ describe("pipeline incrementality", () => {
   });
 
   it("hashes once, without re-encoding, when the cache comes from before the fast path", async () => {
+    await run();
     const cache = JSON.parse(await readFile(cachePath(), "utf8")) as {
       entries: Record<string, Record<string, unknown>>;
     };
@@ -138,6 +143,7 @@ describe("pipeline incrementality", () => {
   });
 
   it("--force ignores the fast path", async () => {
+    await run();
     const forced = await run({ force: true });
     expect(hashed).toHaveLength(2);
     expect(forced.processed).toBe(2);

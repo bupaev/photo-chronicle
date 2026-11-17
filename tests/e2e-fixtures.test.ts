@@ -28,7 +28,8 @@ describe("e2e fixture description", () => {
   it("has unique ids and the declared count", () => {
     expect(photos).toHaveLength(PHOTO_COUNT);
     expect(new Set(photos.map((photo) => photo.id)).size).toBe(PHOTO_COUNT);
-    expect(new Set(photos.map((photo) => photo.takenAt)).size).toBe(PHOTO_COUNT);
+    // Capture times are distinct except for the two photos that tie on purpose (ordering specs).
+    expect(new Set(photos.map((photo) => photo.takenAt)).size).toBe(PHOTO_COUNT - 1);
   });
 
   it("names collections the way the pipeline does", () => {

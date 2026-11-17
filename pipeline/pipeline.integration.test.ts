@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ExifTool } from "exiftool-vendored";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
 import { listFiles } from "./fs-utils.ts";
 import { PipelineError, runPipeline } from "./pipeline.ts";
-import type { PipelineConfig, PipelineResult } from "./pipeline.ts";
+import type { PipelineConfig } from "./pipeline.ts";
 
 const BERLIN_MD = "---\ntitle: Rain in Lisbon\nplace: Berlin\n---\nA **grey** day.\n";
 const RUSSIAN_MD =
@@ -37,13 +37,18 @@ async function exists(path: string): Promise<boolean> {
   );
 }
 
+/**
+ * The pipeline over a small real content root (JPEGs with EXIF, two collections, a loose photo).
+ * Every test gets a fresh root and output folder and runs the pipeline itself where it needs a
+ * first run; none depends on what another test did.
+ */
 describe("pipeline (integration)", () => {
   let root: string;
   let config: PipelineConfig;
   const contentDir = () => join(root, "content");
   const outDir = () => join(root, "out");
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), "chronicle-test-"));
     const berlin = join(contentDir(), "20260910 - Rain in Lisbon");
     const russian = join(contentDir(), "2026-09-18 Зимний день");
@@ -88,14 +93,12 @@ describe("pipeline (integration)", () => {
     };
   }, 60_000);
 
-  afterAll(async () => {
+  afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  let first: PipelineResult;
-
   it("builds a valid index with variants that carry no metadata", async () => {
-    first = await runPipeline(config, silent);
+    const first = await runPipeline(config, silent);
     expect(first.processed).toBe(3);
     expect(first.reused).toBe(0);
 
@@ -169,6 +172,7 @@ describe("pipeline (integration)", () => {
   }, 120_000);
 
   it("reuses everything from the cache on the second run", async () => {
+    const first = await runPipeline(config, silent);
     const second = await runPipeline(config, silent);
     expect(second.processed).toBe(0);
     expect(second.reused).toBe(3);
@@ -177,6 +181,7 @@ describe("pipeline (integration)", () => {
   }, 60_000);
 
   it("applies markdown edits without re-encoding any image", async () => {
+    const first = await runPipeline(config, silent);
     const berlin = join(contentDir(), "20260910 - Rain in Lisbon");
     await writeFile(
       join(berlin, "album.md"),
@@ -207,12 +212,14 @@ describe("pipeline (integration)", () => {
   }, 60_000);
 
   it("--force reprocesses without changing the output", async () => {
+    const first = await runPipeline(config, silent);
     const forced = await runPipeline({ ...config, force: true }, silent);
     expect(forced.processed).toBe(3);
     expect(forced.index).toEqual(first.index);
   }, 120_000);
 
   it("removes variants when a source disappears", async () => {
+    const first = await runPipeline(config, silent);
     const victim = first.index.photos.find((p) => p.id === "20260101-c");
     expect(victim).toBeDefined();
     if (!victim) return;
@@ -231,14 +238,15 @@ describe("pipeline (integration)", () => {
 
   it("fails hard on invalid front matter and writes nothing new", async () => {
     const berlin = join(contentDir(), "20260910 - Rain in Lisbon");
+    await runPipeline(config, silent);
     await writeFile(join(berlin, "album.md"), "no front matter here");
     const before = await readFile(join(outDir(), "index.json"), "utf8");
     await expect(runPipeline(config, silent)).rejects.toThrow(/Invalid album markdown/);
     expect(await readFile(join(outDir(), "index.json"), "utf8")).toBe(before);
-    await writeFile(join(berlin, "album.md"), BERLIN_MD);
   }, 60_000);
 
   it("fails hard on duplicate ids and writes nothing new", async () => {
+    await runPipeline(config, silent);
     await createJpeg(join(contentDir(), "20260910-a.jpg"), 100, 100);
     const before = await readFile(join(outDir(), "index.json"), "utf8");
     await expect(runPipeline(config, silent)).rejects.toThrow(PipelineError);
