@@ -27,19 +27,6 @@ export const grid = {
 /** Ids of photos, in order. */
 export const ids = (list: readonly FixturePhoto[]): string[] => list.map((photo) => photo.id);
 
-/** A 1x1 transparent PNG: stands in for OpenStreetMap tiles, the only third-party request. */
-const TILE = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-  "base64",
-);
-
-/** Keeps the map tests offline and deterministic. */
-export async function stubTiles(page: Page): Promise<void> {
-  await page.route("https://tile.openstreetmap.org/**", (route) =>
-    route.fulfill({ status: 200, contentType: "image/png", body: TILE }),
-  );
-}
-
 /** Console errors, uncaught exceptions and failed requests of a page, collected as they happen. */
 export function collectProblems(page: Page): string[] {
   const problems: string[] = [];

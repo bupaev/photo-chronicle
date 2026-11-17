@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { eventAlbum, photosIn } from "./fixtures/content.ts";
 import { albumPath, grid, ids, restoreFromCache } from "./helpers";
 

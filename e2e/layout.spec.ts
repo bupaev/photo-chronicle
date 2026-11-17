@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { pageTypes } from "./helpers";
 
 test("no page type scrolls horizontally at 375 px", async ({ page }) => {

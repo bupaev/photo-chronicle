@@ -227,6 +227,26 @@ export default defineConfig([
     },
   },
   { plugins: { local: localRules } },
+  {
+    // Every spec takes `test` from the hermetic fixture (e2e/fixtures/test.ts), which blocks
+    // requests to non-local origins; the plain Playwright `test` would not.
+    files: ["e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message:
+                'Import { test } from "./fixtures/test.ts": it fails a test on a request to a non-local origin.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   ...boundaries,
   {
     files: ["**/*.{ts,astro}"],

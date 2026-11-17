@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
+import type { Page } from "@playwright/test";
 import { story } from "./fixtures/content.ts";
 import { grid, storyPath } from "./helpers";
 

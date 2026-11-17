@@ -7,9 +7,12 @@
  *
  * `playwright.config.ts` runs this before it starts `astro preview`; it is also fine to run by
  * hand (`node e2e/prepare.ts`). The owner's `.env`, `.chronicle/` and `dist/` are never read or
- * written: every path comes from the environment set here.
+ * written: every path comes from the environment set here, and Astro is pointed at an empty folder
+ * for its own `.env*` lookup (`CHRONICLE_ENV_DIR`, `astro.config.mjs`). Not isolated: variables
+ * already present in the shell that runs the tests are inherited, as for any process.
  */
 import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { E2E_ENV, ROOT } from "./env.ts";
 import { CONTENT_DIR, ensureContent } from "./fixtures/build-content.ts";
 
@@ -21,6 +24,7 @@ function step<T>(label: string, work: () => T): T {
 }
 
 const env = { ...process.env, ...E2E_ENV, CHRONICLE_CONTENT_DIR: CONTENT_DIR };
+mkdirSync(E2E_ENV.CHRONICLE_ENV_DIR, { recursive: true });
 
 const started = Date.now();
 const rebuilt = await ensureContent();

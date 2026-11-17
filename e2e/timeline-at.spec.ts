@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
+import type { Locator } from "@playwright/test";
 import {
   PHOTO_COUNT,
   TIMELINE_INITIAL,
@@ -6,7 +7,7 @@ import {
   story,
   timelineOrder,
 } from "./fixtures/content.ts";
-import { grid, stubTiles, storyPath } from "./helpers";
+import { grid, storyPath } from "./helpers";
 
 /** Distance in px between the middle of the item and the middle of the window. */
 function centreOffset(item: Locator): Promise<number> {
@@ -98,7 +99,6 @@ test("an unknown id is ignored silently and still leaves the URL clean", async (
 test("a story caption links to the photo in the timeline and to the map", async ({
   page,
 }) => {
-  await stubTiles(page);
   await page.goto(storyPath(story));
   const caption = page.locator(".caption").first();
   const time = caption.locator("a").nth(0);

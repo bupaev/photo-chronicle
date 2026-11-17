@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { BERLIN_MATCHES, BERLIN_QUERY, PHOTO_COUNT, cyrillicAlbum, searchMatches } from "./fixtures/content.ts";
 import { arrivedAt, paletteShortcut } from "./helpers";
 

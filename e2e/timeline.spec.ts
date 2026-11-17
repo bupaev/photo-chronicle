@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
+import type { Page } from "@playwright/test";
 import { PHOTO_COUNT, TIMELINE_INITIAL } from "./fixtures/content.ts";
 import { grid } from "./helpers";
 
@@ -34,7 +35,7 @@ test("the timeline renders and loads every photo while scrolling", async ({ page
 test.describe("when a year file cannot be loaded", () => {
   const YEAR_FILES = "**/data/timeline/*.json";
 
-  async function scrollToEnd(page: import("@playwright/test").Page): Promise<void> {
+  async function scrollToEnd(page: Page): Promise<void> {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   }
 

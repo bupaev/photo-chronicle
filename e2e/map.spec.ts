@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import {
   CLUSTER_GPS,
   bigClusterPhotos,
@@ -6,10 +6,8 @@ import {
   geoPhotos,
   timelineOrder,
 } from "./fixtures/content.ts";
-import { stubTiles } from "./helpers";
 
 test("the map shows markers and a marker opens its photo", async ({ page }) => {
-  await stubTiles(page);
   await page.goto("/map/");
   const markers = page.locator(".map-marker");
   await expect(markers.first()).toBeVisible();
@@ -25,7 +23,6 @@ test("the map shows markers and a marker opens its photo", async ({ page }) => {
 });
 
 test("photos at identical coordinates are reachable one by one", async ({ page }) => {
-  await stubTiles(page);
   const cluster = clusterPhotos();
   expect(cluster.every((photo) => photo.gps?.lat === CLUSTER_GPS.lat)).toBe(true);
   const target = cluster[2]?.id ?? "";
@@ -37,7 +34,6 @@ test("photos at identical coordinates are reachable one by one", async ({ page }
 });
 
 test("a cluster that cannot be split lists every photo, a page at a time", async ({ page }) => {
-  await stubTiles(page);
   const photos = bigClusterPhotos();
   expect(photos.length).toBeGreaterThan(12);
   await page.goto("/map/");
@@ -63,7 +59,6 @@ test("a cluster that cannot be split lists every photo, a page at a time", async
 });
 
 test("only the markers near the viewport exist as elements", async ({ page }) => {
-  await stubTiles(page);
   const parisCluster = bigClusterPhotos().length;
   const berlin = geoPhotos().find((photo) => photo.city === "Berlin" && photo.folder === "berlin");
   expect(berlin).toBeDefined();

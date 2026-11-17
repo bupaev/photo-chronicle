@@ -1,8 +1,7 @@
-import { expect, test } from "@playwright/test";
-import { collectProblems, pageTypes, paletteShortcut, stubTiles } from "./helpers";
+import { expect, test } from "./fixtures/test.ts";
+import { collectProblems, pageTypes, paletteShortcut } from "./helpers";
 
 test("no page type logs errors or fails a request", async ({ page }) => {
-  await stubTiles(page);
   const problems = collectProblems(page);
   for (const type of pageTypes()) {
     await page.goto(type.path);

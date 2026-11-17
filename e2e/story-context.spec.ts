@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
 import { story } from "./fixtures/content.ts";
 import { arrivedAt, photoId, storyPath } from "./helpers";
 
