@@ -1,0 +1,35 @@
+@use "mixins";
+
+// The round 44 px icon button (photo page toolbar, zoom exit; the dialogs' close button is the
+// same shape): transparent, a soft tint on hover, the accent when pressed. Variants come after it.
+@mixin icon-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--color-text);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    background: var(--hover-bg);
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--ink-on-accent);
+    background: var(--color-accent);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  @include mixins.mobile {
+    justify-self: center;
+  }
+}

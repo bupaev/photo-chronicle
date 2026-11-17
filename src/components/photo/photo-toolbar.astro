@@ -1,0 +1,339 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { photoHref } from "@/lib/photo/href";
+import { ariaKeyShortcuts, shortcutText } from "@/lib/shortcuts/markup";
+import { shortcutById } from "@/lib/shortcuts/registry";
+import type { Photo } from "@/lib/schema";
+
+type Props = {
+  previous: Photo | undefined;
+  next: Photo | undefined;
+  /** The link that "copy link" puts on the clipboard. */
+  canonical: string;
+};
+
+const { previous, next, canonical } = Astro.props;
+
+const settingsLabel = fill(en.photo.settings, {
+  key: shortcutText(shortcutById("settings"), false),
+});
+const shortcutsLabel = fill(en.photo.shortcuts, {
+  key: shortcutText(shortcutById("help"), false),
+});
+---
+
+<!--
+  The top bar: Back, search, where the photo was opened from, then a group of tools at the right.
+  The controls (`.bar`) sit in the same row on tablet and desktop (previous and next float over the
+  page edges) and become the fixed bottom bar on mobile: previous, info, copy, next.
+-->
+<header class="toolbar">
+  <a class="back" href="/" data-back aria-label={en.photo.backLabel}>
+    <Icon name="arrowLeft" />
+    <span>{en.photo.back}</span>
+  </a>
+  <a
+    class="icon-btn search"
+    href="/search/"
+    data-overlay-trigger="palette"
+    aria-label={en.nav.search}
+  >
+    <Icon name="search" />
+  </a>
+  <span class="context" data-context-label></span>
+  <button
+    class="icon-btn tool settings"
+    type="button"
+    data-overlay-trigger="settings"
+    title={settingsLabel}
+    aria-label={settingsLabel}
+  >
+    <Icon name="settings" />
+  </button>
+  <div class="bar" data-photo-controls>
+    <button
+      class="icon-btn tool shortcuts"
+      type="button"
+      data-overlay-trigger="shortcuts"
+      title={shortcutsLabel}
+      aria-label={shortcutsLabel}
+    >
+      <Icon name="keyboard" />
+    </button>
+    <a
+      class="icon-btn prev"
+      href={previous ? photoHref(previous.id) : undefined}
+      rel="prev"
+      aria-label={en.photo.previous}
+      data-astro-prefetch={previous ? "load" : undefined}
+      hidden={!previous}
+    >
+      <Icon name="chevronLeft" />
+    </a>
+    <button
+      class="icon-btn tool info"
+      type="button"
+      data-preference="infoPanel"
+      aria-pressed="false"
+      aria-controls="info-panel"
+      aria-label={en.photo.info}
+    >
+      <Icon name="info" />
+    </button>
+    <button
+      class="icon-btn tool zoom"
+      type="button"
+      data-zoom-toggle
+      aria-pressed="false"
+      aria-keyshortcuts={ariaKeyShortcuts(shortcutById("zoom-toggle"), false)}
+      aria-label={en.photo.zoom}
+    >
+      <Icon name="zoomIn" />
+    </button>
+    <div class="copy">
+      <span class="status" role="status" aria-live="polite" data-copy-status></span>
+      <button
+        class="icon-btn tool copy-btn"
+        type="button"
+        data-copy-link={canonical}
+        aria-label={en.photo.copyLink}
+      >
+        <Icon name="link" />
+      </button>
+    </div>
+    <a
+      class="icon-btn next"
+      href={next ? photoHref(next.id) : undefined}
+      rel="next"
+      aria-label={en.photo.next}
+      data-astro-prefetch={next ? "load" : undefined}
+      hidden={!next}
+    >
+      <Icon name="chevronRight" />
+    </a>
+  </div>
+</header>
+
+<style lang="scss">
+  @use "../../styles/icon-button";
+  @use "../../styles/mixins";
+
+  $edge: 14px;
+
+  .toolbar {
+    --hover-bg: color-mix(in srgb, var(--color-text) 9%, transparent);
+
+    display: flex;
+    align-items: center;
+    padding-inline: $edge;
+  }
+
+  // The base icon button; the variants below only change where it sits.
+  .icon-btn {
+    @include icon-button.icon-button;
+  }
+
+  // Next to Back.
+  .search {
+    margin-inline-start: 4px;
+  }
+
+  // Where the photo was opened from and its place in it; nothing for the timeline. It gives way
+  // (and ends in an ellipsis) when the tools need the room.
+  .context {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-body-small);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    white-space: nowrap;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .back {
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 10px 14px;
+    font-family: var(--font-accent);
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-radius: 22px;
+
+    &:hover {
+      background: var(--hover-bg);
+    }
+  }
+
+  // Tablet and desktop: the tools are a group at the right end of the toolbar, left to right
+  // settings, shortcuts, zoom, copy, info (`order`); adding one is adding a `.tool` with an order.
+  // Previous and next float over the left and right edges of the page.
+  .bar,
+  .copy {
+    display: contents;
+  }
+
+  .tool {
+    flex: none;
+    margin-inline-start: 4px;
+  }
+
+  .settings {
+    order: 2;
+    margin-inline-start: auto;
+  }
+
+  // With the message showing, it takes the free space and the group follows it closely.
+  .toolbar:has(.status:not(:empty)) .settings {
+    margin-inline-start: 4px;
+  }
+
+  .shortcuts {
+    order: 3;
+
+    // Opens a dialog for keyboard users: not on touch.
+    @media (hover: none) {
+      display: none;
+    }
+  }
+
+  .zoom {
+    order: 4;
+  }
+
+  .copy-btn {
+    order: 5;
+  }
+
+  .info {
+    order: 6;
+  }
+
+  // The copy message sits left of the group.
+  .status {
+    order: 1;
+    margin-inline-start: auto;
+    font-size: var(--text-body-small);
+    color: var(--color-text);
+    white-space: nowrap;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .prev,
+  .next {
+    @include mixins.tablet {
+      position: absolute;
+      top: calc(var(--toolbar-h) + (100% - var(--toolbar-h) - var(--strip-h)) / 2);
+      translate: 0 -50%;
+    }
+  }
+
+  .prev {
+    @include mixins.tablet {
+      left: $edge;
+    }
+  }
+
+  .next {
+    @include mixins.tablet {
+      right: $edge;
+    }
+  }
+
+  // Mobile: previous, info, copy, next in the fixed bottom bar; settings stays at the right end
+  // of the toolbar (it is not in the bar), zoom and shortcuts are not offered (touch zooms with gestures).
+  @include mixins.mobile {
+    .bar {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      height: var(--bottom-bar-height);
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--color-background);
+      border-top: 1px solid var(--shell-border);
+    }
+
+    .bar .tool {
+      margin-inline-start: 0;
+    }
+
+    .prev,
+    .next,
+    .info,
+    .copy-btn {
+      grid-row: 1;
+    }
+
+    .prev {
+      grid-column: 1;
+    }
+
+    .info {
+      grid-column: 2;
+    }
+
+    .copy-btn {
+      grid-column: 3;
+    }
+
+    .next {
+      grid-column: 4;
+    }
+
+    .zoom,
+    .shortcuts {
+      display: none;
+    }
+
+    .status {
+      position: fixed;
+      bottom: calc(var(--bottom-bar-height) + 12px);
+      left: 50%;
+      z-index: 11;
+      padding: 6px 12px;
+      margin: 0;
+      background: var(--color-background);
+      border-radius: 16px;
+      translate: -50% 0;
+    }
+  }
+
+  // Opened from an album, story or search: the timeline neighbours must not show before the
+  // sequence of that context is known (layout is kept, so nothing jumps).
+  :global(html[data-context-pending]) .prev,
+  :global(html[data-context-pending]) .next {
+    visibility: hidden;
+  }
+
+  // Everything under the zoom backdrop is also taken out of the tab order and the accessibility tree.
+  :global(html[data-zoomed]) .toolbar {
+    visibility: hidden;
+  }
+
+  // Without JavaScript the toggles do nothing, so they are not offered.
+  :global(html:not([data-info-panel])) {
+    .settings,
+    .info,
+    .zoom,
+    .shortcuts,
+    .copy {
+      display: none;
+    }
+  }
+</style>

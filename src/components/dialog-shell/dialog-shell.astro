@@ -41,6 +41,7 @@ const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
 </ui-dialog>
 
 <style lang="scss">
+  @use "../../styles/icon-button";
   @use "../../styles/mixins";
   @use "../../styles/overlay";
 
@@ -108,20 +109,9 @@ const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
     flex: none;
 
     button {
-      display: grid;
-      place-items: center;
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      color: var(--color-text);
-      cursor: pointer;
-      background: none;
-      border: 0;
-      border-radius: 50%;
+      @include icon-button.icon-button;
 
-      &:hover {
-        background: color-mix(in srgb, var(--color-text) 9%, transparent);
-      }
+      --hover-bg: color-mix(in srgb, var(--color-text) 9%, transparent);
     }
   }
 </style>

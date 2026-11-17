@@ -4,6 +4,7 @@ import Filmstrip from "@/components/photo/filmstrip.astro";
 import Icon from "@/components/icon/icon.astro";
 import InfoPanel from "@/components/photo/info-panel.astro";
 import PhotoImage from "@/components/photo/photo-image.astro";
+import PhotoToolbar from "@/components/photo/photo-toolbar.astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import BaseLayout from "@/layouts/base-layout.astro";
@@ -18,8 +19,6 @@ import { formatDate } from "@/lib/dates";
 import { photoAlt, photoToItem } from "@/lib/grid/from-photo";
 import { photoHref } from "@/lib/photo/href";
 import type { PhotoCollection } from "@/lib/collection/href";
-import { ariaKeyShortcuts, shortcutText } from "@/lib/shortcuts/markup";
-import { shortcutById } from "@/lib/shortcuts/registry";
 
 export const getStaticPaths = (async () => {
   const [photos, albums, stories] = await Promise.all([
@@ -59,12 +58,6 @@ const description =
     : fill(en.photo.descriptionFallbackWithPlace, { date, place }));
 const jpeg = photoJpeg(photo);
 const canonical = new URL(photoHref(photo.id), Astro.site).toString();
-const settingsLabel = fill(en.photo.settings, {
-  key: shortcutText(shortcutById("settings"), false),
-});
-const shortcutsLabel = fill(en.photo.shortcuts, {
-  key: shortcutText(shortcutById("help"), false),
-});
 ---
 
 <BaseLayout
@@ -94,30 +87,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     data-photo-id={photo.id}
   >
     <div class="main">
-      <header class="toolbar">
-        <a class="back" href="/" data-back aria-label={en.photo.backLabel}>
-          <Icon name="arrowLeft" />
-          <span>{en.photo.back}</span>
-        </a>
-        <a
-          class="icon-btn search"
-          href="/search/"
-          data-overlay-trigger="palette"
-          aria-label={en.nav.search}
-        >
-          <Icon name="search" />
-        </a>
-        <span class="context" data-context-label></span>
-        <button
-          class="icon-btn settings"
-          type="button"
-          data-overlay-trigger="settings"
-          title={settingsLabel}
-          aria-label={settingsLabel}
-        >
-          <Icon name="settings" />
-        </button>
-      </header>
+      <PhotoToolbar previous={previous} next={next} canonical={canonical} />
 
       <main class="stage" id="main">
         <h1 class="visually-hidden">{title}</h1>
@@ -142,69 +112,6 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
           offset,
         }))}
       />
-
-      <div class="bar" data-photo-controls>
-        <button
-          class="icon-btn shortcuts"
-          type="button"
-          data-overlay-trigger="shortcuts"
-          title={shortcutsLabel}
-          aria-label={shortcutsLabel}
-        >
-          <Icon name="keyboard" />
-        </button>
-        <a
-          class="icon-btn prev"
-          href={previous ? photoHref(previous.id) : undefined}
-          rel="prev"
-          aria-label={en.photo.previous}
-          data-astro-prefetch={previous ? "load" : undefined}
-          hidden={!previous}
-        >
-          <Icon name="chevronLeft" />
-        </a>
-        <button
-          class="icon-btn info"
-          type="button"
-          data-preference="infoPanel"
-          aria-pressed="false"
-          aria-controls="info-panel"
-          aria-label={en.photo.info}
-        >
-          <Icon name="info" />
-        </button>
-        <button
-          class="icon-btn zoom"
-          type="button"
-          data-zoom-toggle
-          aria-pressed="false"
-          aria-keyshortcuts={ariaKeyShortcuts(shortcutById("zoom-toggle"), false)}
-          aria-label={en.photo.zoom}
-        >
-          <Icon name="zoomIn" />
-        </button>
-        <div class="copy">
-          <span class="status" role="status" aria-live="polite" data-copy-status></span>
-          <button
-            class="icon-btn"
-            type="button"
-            data-copy-link={canonical}
-            aria-label={en.photo.copyLink}
-          >
-            <Icon name="link" />
-          </button>
-        </div>
-        <a
-          class="icon-btn next"
-          href={next ? photoHref(next.id) : undefined}
-          rel="next"
-          aria-label={en.photo.next}
-          data-astro-prefetch={next ? "load" : undefined}
-          hidden={!next}
-        >
-          <Icon name="chevronRight" />
-        </a>
-      </div>
     </div>
 
     <InfoPanel photo={photo} collection={collection} />
@@ -216,9 +123,8 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
 </script>
 
 <style lang="scss">
+  @use "../../styles/icon-button";
   @use "../../styles/mixins";
-
-  $edge: 14px;
 
   .page {
     --toolbar-h: 64px;
@@ -272,60 +178,14 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     }
   }
 
-  .toolbar {
-    display: flex;
-    align-items: center;
-    padding-inline: $edge;
-  }
-
-  // Next to Back: the right-hand side belongs to the copy and info buttons and the copy message.
-  .search {
-    margin-inline-start: 4px;
-  }
-
-  // Where the photo was opened from and its place in it; nothing for the timeline.
-  .context {
-    min-width: 0;
-    padding-inline: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: var(--text-body-small);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-    white-space: nowrap;
-
-    &:empty {
-      display: none;
-    }
-
-    @include mixins.tablet {
-      max-width: calc(100% - 2 * #{$edge} - 5 * 48px - 140px);
-    }
-  }
-
-  .back {
-    display: inline-flex;
-    flex: none;
-    gap: 8px;
-    align-items: center;
-    min-height: 44px;
-    padding-inline: 10px 14px;
-    font-family: var(--font-accent);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    border-radius: 22px;
-
-    &:hover {
-      background: var(--hover-bg);
-    }
-  }
-
-  // Free area for the photo: the box of the photo is computed from this container's size.
+  // Free area for the photo: the box of the photo is computed from this container's size. The
+  // zoomed photo is clipped to the stage and moved by the pointer.
   .stage {
     display: grid;
     place-items: center;
     padding: 0 72px 8px;
     container-type: size;
+    overflow: hidden;
 
     @include mixins.mobile {
       padding: 0;
@@ -358,30 +218,6 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     }
   }
 
-  // Previous, next, info and copy: floating over the page edges on tablet and desktop, the
-  // bottom bar on mobile (previous, info, copy, next in that order).
-  .bar {
-    display: contents;
-
-    @include mixins.mobile {
-      position: fixed;
-      inset: auto 0 0;
-      z-index: 10;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      align-items: center;
-      height: var(--bottom-bar-height);
-      padding-bottom: env(safe-area-inset-bottom);
-      background: var(--color-background);
-      border-top: 1px solid var(--shell-border);
-    }
-  }
-
-  // The zoomed photo is clipped to the stage and moved by the pointer.
-  .stage {
-    overflow: hidden;
-  }
-
   :global(.stage[data-zoomable]) {
     cursor: zoom-in;
   }
@@ -408,16 +244,19 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     cursor: grabbing;
   }
 
-  // Everything under the backdrop is also taken out of the tab order and the accessibility tree.
-  :global(html[data-zoomed]) .toolbar,
-  :global(html[data-zoomed]) .bar,
+  // Everything under the backdrop is also taken out of the tab order and the accessibility tree
+  // (the toolbar does the same for itself).
   :global(html[data-zoomed] .filmstrip),
   :global(html[data-zoomed]) .page :global(.panel) {
     visibility: hidden;
   }
 
   // The only control left while zoomed: a way out for pointer and touch (Esc and z also work).
-  .icon-btn.zoom-exit {
+  .zoom-exit {
+    @include icon-button.icon-button;
+
+    --hover-bg: var(--color-background);
+
     position: fixed;
     top: calc(12px + env(safe-area-inset-top));
     right: calc(12px + env(safe-area-inset-right));
@@ -425,219 +264,19 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     display: none;
     background: color-mix(in srgb, var(--color-background), transparent 25%);
 
-    &:hover {
-      background: var(--color-background);
-    }
-
     &[aria-pressed="true"] {
       color: var(--color-text);
       background: color-mix(in srgb, var(--color-background), transparent 25%);
     }
   }
 
-  :global(html[data-zoomed]) .icon-btn.zoom-exit {
+  :global(html[data-zoomed]) .zoom-exit {
     display: grid;
   }
 
   // Opened from an album, story or search: the timeline neighbours must not show before the
   // sequence of that context is known (layout is kept, so nothing jumps).
-  :global(html[data-context-pending]) .prev,
-  :global(html[data-context-pending]) .next,
   :global(html[data-context-pending] .filmstrip) {
     visibility: hidden;
-  }
-
-  .icon-btn[hidden] {
-    display: none;
-  }
-
-  .icon-btn {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    color: var(--color-text);
-    cursor: pointer;
-    background: transparent;
-    border: 0;
-    border-radius: 50%;
-    -webkit-tap-highlight-color: transparent;
-
-    &:hover {
-      background: var(--hover-bg);
-    }
-
-    &[aria-pressed="true"] {
-      color: var(--ink-on-accent);
-      background: var(--color-accent);
-    }
-
-    @include mixins.mobile {
-      justify-self: center;
-    }
-  }
-
-  .prev,
-  .next {
-    @include mixins.tablet {
-      position: absolute;
-      top: calc(var(--toolbar-h) + (100% - var(--toolbar-h) - var(--strip-h)) / 2);
-      translate: 0 -50%;
-    }
-
-    @include mixins.mobile {
-      grid-row: 1;
-    }
-  }
-
-  .prev {
-    @include mixins.tablet {
-      left: $edge;
-    }
-
-    @include mixins.mobile {
-      grid-column: 1;
-    }
-  }
-
-  .next {
-    @include mixins.tablet {
-      right: $edge;
-    }
-
-    @include mixins.mobile {
-      grid-column: 4;
-    }
-  }
-
-  .info {
-    @include mixins.tablet {
-      position: absolute;
-      top: 10px;
-      right: $edge;
-    }
-
-    @include mixins.mobile {
-      grid-row: 1;
-      grid-column: 2;
-    }
-  }
-
-  .copy {
-    display: contents;
-  }
-
-  // Settings: leftmost of the top-right group on tablet and desktop; at the right end of the
-  // toolbar on mobile, where the bottom bar has no room for it.
-  .settings {
-    @include mixins.tablet {
-      position: absolute;
-      top: 10px;
-      right: calc(#{$edge} + 192px);
-
-      // The shortcuts button is not there on touch.
-      @media (hover: none) {
-        right: calc(#{$edge} + 144px);
-      }
-    }
-
-    @include mixins.mobile {
-      margin-inline-start: auto;
-    }
-  }
-
-  // Left of the zoom button, for keyboard users only: not on touch, not on mobile.
-  .shortcuts {
-    @include mixins.tablet {
-      position: absolute;
-      top: 10px;
-      right: calc(#{$edge} + 144px);
-    }
-
-    @include mixins.mobile {
-      display: none;
-    }
-
-    @media (hover: none) {
-      display: none;
-    }
-  }
-
-  // Zoom sits to the left of copy on tablet and desktop; touch zooms with gestures.
-  .zoom {
-    @include mixins.tablet {
-      position: absolute;
-      top: 10px;
-      right: calc(#{$edge} + 96px);
-    }
-
-    @include mixins.mobile {
-      display: none;
-    }
-  }
-
-  // Copy sits to the left of the info button on tablet and desktop.
-  .copy .icon-btn {
-    @include mixins.tablet {
-      position: absolute;
-      top: 10px;
-      right: calc(#{$edge} + 48px);
-    }
-
-    @include mixins.mobile {
-      grid-row: 1;
-      grid-column: 3;
-    }
-  }
-
-  .status {
-    font-size: var(--text-body-small);
-    color: var(--color-text);
-    white-space: nowrap;
-
-    &:empty {
-      display: none;
-    }
-
-    @include mixins.tablet {
-      position: absolute;
-      top: 10px;
-      right: calc(#{$edge} + 240px);
-      line-height: 44px;
-
-      // The shortcuts button is not there on touch.
-      @media (hover: none) {
-        right: calc(#{$edge} + 192px);
-      }
-    }
-
-    @include mixins.mobile {
-      position: fixed;
-      bottom: calc(var(--bottom-bar-height) + 12px);
-      left: 50%;
-      z-index: 11;
-      padding: 6px 12px;
-      background: var(--color-background);
-      border-radius: 16px;
-      translate: -50% 0;
-    }
-  }
-
-  // Hover tint shared by the icon buttons and the back link.
-  .page {
-    --hover-bg: color-mix(in srgb, var(--color-text) 9%, transparent);
-  }
-
-  // Without JavaScript the toggles do nothing, so they are not offered.
-  :global(html:not([data-info-panel])) {
-    .settings,
-    .info,
-    .zoom,
-    .shortcuts,
-    .copy {
-      display: none;
-    }
   }
 </style>
