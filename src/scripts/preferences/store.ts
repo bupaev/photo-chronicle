@@ -62,6 +62,12 @@ function fallbackOf<N extends PreferenceName>(name: N): PreferenceValues[N] {
 export function createPreferenceStore(deps: {
   view: PreferenceView;
   storage: PreferenceStorage;
+  /**
+   * Lets a page run a change of its own making (`set`, a control, a command) inside something else,
+   * such as a view transition: it must call `apply` once, now or soon. Changes that follow other
+   * tabs or the back/forward cache are applied directly.
+   */
+  around?: (name: PreferenceName, apply: () => void) => void;
 }): PreferenceStore {
   const listeners = new Map<PreferenceName, Set<() => void>>();
 
@@ -88,7 +94,9 @@ export function createPreferenceStore(deps: {
   }
 
   function set<N extends PreferenceName>(name: N, value: PreferenceValues[N]): void {
-    apply(name, value, true);
+    const run = (): void => apply(name, value, true);
+    if (deps.around) deps.around(name, run);
+    else run();
   }
 
   function setFromText<N extends PreferenceName>(name: N, text: string): boolean {

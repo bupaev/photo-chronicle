@@ -46,4 +46,54 @@
     animation-duration: 300ms;
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
+
+  // Showing and hiding the photo page's info panel (src/scripts/photo/info-transition.ts), a
+  // same-document transition that only runs with `data-info-vt` on <html>. The photo box morphs
+  // to the new stage size and the panel slides; the rest of the page stays as it is.
+  html[data-info-vt]::view-transition-old(root) {
+    display: none;
+  }
+
+  html[data-info-vt]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+
+  html[data-info-vt]::view-transition-group(photo-fit),
+  html[data-info-vt]::view-transition-group(info-panel) {
+    animation-duration: 220ms;
+    animation-timing-function: ease-out;
+  }
+
+  html[data-info-vt]::view-transition-old(info-panel) {
+    animation: 220ms ease-out both info-out;
+  }
+
+  html[data-info-vt]::view-transition-new(info-panel) {
+    animation: 220ms ease-out both info-in;
+  }
+
+  @keyframes info-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes info-out {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  // Mobile: the panel rises into place below the photo.
+  #info-panel.is-entering {
+    animation: 200ms ease-out info-rise;
+  }
+
+  @keyframes info-rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
 }

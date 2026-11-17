@@ -249,6 +249,13 @@ Desktop / tablet:
   accessible name "Hide photo info") sits in the top right corner, level with the first line of
   the title, on desktop and mobile; it closes the panel through the same preference as the info
   toggle and moves the focus to the toggle. Hidden without JavaScript.
+  **Animation.** Showing and hiding (the `i` key, the toggle and the close button alike) takes
+  220 ms with ease-out and nothing extra is downloaded. Tablet and desktop: the panel slides in
+  from the right (out to the right on hide) while the photo box morphs to the narrower stage, with
+  a same-document view transition around the preference change (`photo-fit` and `info-panel` are
+  named only while it runs; the cross-document `photo-hero` is not touched); without the API the
+  panel changes at once. Mobile: the panel fades and rises 12 px into place (CSS animation; hiding
+  is immediate). Reduced motion, and a zoomed photo, change the panel without animation.
 - Mobile: bottom bar with previous, info, copy link, next. With info closed the photo is
   vertically centred; with info open the photo sits at the top and the info flows below it
   as a normal scrolling page.

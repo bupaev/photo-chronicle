@@ -18,6 +18,19 @@ import { createTheme, type Theme } from "./theme";
 type Instances = { store: PreferenceStore; theme: Theme };
 let instances: Instances | undefined;
 
+const wrappers = new Map<PreferenceName, (apply: () => void) => void>();
+
+/**
+ * Runs the changes the visitor makes to a preference through `wrapper` (which must call `apply`),
+ * so that a page can animate them, for example with a view transition.
+ */
+export function wrapPreferenceChange(
+  name: PreferenceName,
+  wrapper: (apply: () => void) => void,
+): void {
+  wrappers.set(name, wrapper);
+}
+
 const view: PreferenceView = {
   read: (attribute) => document.documentElement.getAttribute(attribute),
   write: (attribute, value) => document.documentElement.setAttribute(attribute, value),
@@ -28,6 +41,11 @@ export function preferenceInstances(): Instances {
   instances ??= {
     store: createPreferenceStore({
       view,
+      around: (name, apply) => {
+        const wrapper = wrappers.get(name);
+        if (wrapper) wrapper(apply);
+        else apply();
+      },
       storage: {
         write: (key, value) => localStorage.setItem(key, value),
         read: (key) => localStorage.getItem(key),

@@ -316,6 +316,13 @@ can start (typically a hidden document), Chromium rejects an internal promise wi
 `InvalidStateError`; skipping is the right outcome, so the script only cancels that one unhandled
 rejection (details in the script's header comment).
 
+The info panel's show and hide is a same-document view transition (`src/scripts/photo/info-transition.ts`)
+wrapped around the preference change through `wrapPreferenceChange` (`src/scripts/preferences`, the store's
+`around` hook), so the toggle, the `i` key and the close button all animate. The photo (`photo-fit`)
+and the panel (`info-panel`) get their names inline, and `data-info-vt` on `<html>` scopes the
+keyframes in `styles/base.scss`, only while it runs, so they never meet the cross-document `photo-hero`.
+Not used with reduced motion, while zoomed, below 769 px (a CSS rise instead) or without the API.
+
 Zoom (`src/scripts/photo/zoom.ts` + `lib/photo/zoom.ts`): a CSS transform on the photo box. The 4096
 variant is loaded when zooming starts; the scale at 100% is variant pixels / device pixel ratio /
 fitted width. The view is clamped to the window. `zoom.ts` is the only writer of the zoom markers.
