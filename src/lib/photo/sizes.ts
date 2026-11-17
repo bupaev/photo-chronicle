@@ -9,10 +9,19 @@
  */
 import { MOBILE_QUERY } from "@/lib/layout";
 
-const PANEL_WIDTH = 340;
-const ARROWS_WIDTH = 144;
-const DESKTOP_CHROME_HEIGHT = 160;
-const MOBILE_CHROME_HEIGHT = 184;
+/** Mirrored in `pages/photo/[id].astro` and `photo-toolbar.astro` (`tests/layout-constants.test.ts`). */
+export const PHOTO_LAYOUT = {
+  /** The info panel column. */
+  PANEL_WIDTH: 340,
+  /** The stage's side padding, twice. */
+  ARROWS_WIDTH: 144,
+  /** Toolbar 64, filmstrip 88 and the stage's bottom padding 8. */
+  DESKTOP_CHROME_HEIGHT: 160,
+  /** Toolbar 56, filmstrip 72 and the bottom bar 56. */
+  MOBILE_CHROME_HEIGHT: 184,
+} as const;
+
+const { PANEL_WIDTH, ARROWS_WIDTH, DESKTOP_CHROME_HEIGHT, MOBILE_CHROME_HEIGHT } = PHOTO_LAYOUT;
 
 const round = (value: number): number => Math.round(value * 10000) / 10000;
 

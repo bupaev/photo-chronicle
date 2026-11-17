@@ -143,3 +143,6 @@ export function viewTransform(view: View): string {
   if (!isZoomed(view)) return "";
   return `translate(${view.x.toFixed(2)}px, ${view.y.toFixed(2)}px) scale(${view.scale.toFixed(4)})`;
 }
+
+/** How long a zoom animates, ms; `photo-image.astro` has the same duration in its transition. */
+export const ZOOM_EASE_MS = 220;

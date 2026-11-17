@@ -9,6 +9,7 @@ import {
   toggleScale,
   viewTransform,
   wheelScale,
+  ZOOM_EASE_MS,
   type Point,
   type View,
 } from "@/lib/photo/zoom";
@@ -26,7 +27,6 @@ import { activeOverlay } from "@/scripts/overlays/host";
  * - `data-zoomable` on the stage: the photo can be zoomed (the zoom-in cursor).
  */
 
-const EASE_MS = 220;
 /** One `+` / `-` key press. */
 const KEY_STEP = 1.5;
 /** Arrow key pan distance while zoomed. */
@@ -124,7 +124,7 @@ export function createZoom(): ZoomController | null {
     if (animate) {
       easing = window.setTimeout(
         () => figure.classList.remove("is-easing"),
-        EASE_MS + 50,
+        ZOOM_EASE_MS + 50,
       );
     }
     view = clamped(next);

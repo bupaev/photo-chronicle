@@ -12,7 +12,7 @@ import { DEFAULT_GAP_INDEX, gridGap } from "./gap";
  * Layout targets from docs/ui-spec.md, mirrored in src/styles/timeline.scss: `n` landscape 3:2
  * photos per row, per scale and breakpoint. The gap comes from `gap.ts`.
  */
-const LAYOUT = {
+export const GRID_COLUMNS = {
   small: { mobile: 3, compact: 4, wide: 6 },
   medium: { mobile: 2, compact: 2, wide: 3 },
 } as const;
@@ -43,7 +43,7 @@ function slotWidth(
   gapIndex: number,
   rail: RailMode,
 ): string {
-  const n = LAYOUT[scale][breakpoint];
+  const n = GRID_COLUMNS[scale][breakpoint];
   const gap = gridGap(gapIndex, scale, breakpoint);
   const factor = round((aspectRatio / 1.5) * HEADROOM);
   return `min(${gridWidth(breakpoint, rail)}, calc((${gridWidth(breakpoint, rail)} - ${(n - 1) * gap}px) / ${n} * ${factor}))`;

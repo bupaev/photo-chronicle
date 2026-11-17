@@ -1,7 +1,7 @@
 /**
  * Layout constants that TypeScript needs (the `sizes` attributes, the settings sheet). The same
  * numbers are written in SCSS (`src/styles/variables.scss`, `tokens.scss`, `mixins.scss`);
- * docs/ui-spec.md names both.
+ * docs/ui-spec.md names both. `tests/layout-constants.test.ts` fails when they differ.
  */
 
 /** Below the rail: bottom bar, no navigation rail (`mixins.mobile`). */
