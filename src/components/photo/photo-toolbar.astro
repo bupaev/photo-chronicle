@@ -26,8 +26,9 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
 
 <!--
   The top bar: Back, search, where the photo was opened from, then a group of tools at the right.
-  The controls (`.bar`) sit in the same row on tablet and desktop (previous and next float over the
-  page edges) and become the fixed bottom bar on mobile: previous, info, copy, next.
+  The controls (`.bar`) sit in the same row on tablet and desktop (previous and next are click
+  zones over the empty stage on either side of the photo) and become the fixed bottom bar on
+  mobile: previous, info, copy, next.
 -->
 <header class="toolbar">
   <a class="back" href="/" data-back aria-label={en.photo.backLabel}>
@@ -63,14 +64,14 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       <Icon name="keyboard" />
     </button>
     <a
-      class="icon-btn prev"
+      class="zone prev"
       href={previous ? photoHref(previous.id) : undefined}
       rel="prev"
       aria-label={en.photo.previous}
       data-astro-prefetch={previous ? "load" : undefined}
       hidden={!previous}
     >
-      <Icon name="chevronLeft" />
+      <span class="arrow"><Icon name="chevronLeft" /></span>
     </a>
     <button
       class="icon-btn tool info"
@@ -104,14 +105,14 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       </button>
     </div>
     <a
-      class="icon-btn next"
+      class="zone next"
       href={next ? photoHref(next.id) : undefined}
       rel="next"
       aria-label={en.photo.next}
       data-astro-prefetch={next ? "load" : undefined}
       hidden={!next}
     >
-      <Icon name="chevronRight" />
+      <span class="arrow"><Icon name="chevronRight" /></span>
     </a>
   </div>
 </header>
@@ -232,24 +233,106 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     }
   }
 
-  .prev,
-  .next {
+  // Tablet and desktop: previous and next are zones, the whole empty stage to the left and to the
+  // right of the photo, from the toolbar down to the filmstrip. The `<a>` is the zone and the
+  // arrow is its visual, so there is one focusable element per direction. The width follows the
+  // photo box without JavaScript: `.main` is a size container (see the page) and the box is
+  // computed as the stage does (`photo-image.astro`); the stage's 72 px padding is the minimum.
+  .zone {
+    &[hidden] {
+      display: none;
+    }
+
     @include mixins.tablet {
+      --photo-w: min(
+        calc(100cqw - 144px),
+        calc((100cqh - var(--toolbar-h) - var(--strip-h) - 8px) * var(--ar)),
+        calc(var(--pw) * 1px)
+      );
+      --zone-tint: color-mix(in srgb, var(--color-text) 6%, transparent);
+
       position: absolute;
-      top: calc(var(--toolbar-h) + (100% - var(--toolbar-h) - var(--strip-h)) / 2);
-      translate: 0 -50%;
+      top: var(--toolbar-h);
+      bottom: var(--strip-h);
+      display: grid;
+      place-items: center;
+      width: max(72px, calc((100cqw - var(--photo-w)) / 2));
+      cursor: pointer;
+
+      // The edge gradient that appears on hover.
+      &::before {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        content: "";
+        opacity: 0;
+        transition: opacity 150ms;
+      }
+
+      &:hover::before,
+      &:focus-visible::before {
+        opacity: 1;
+      }
+
+      // The ring goes round the arrow, not round the whole zone.
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+
+      &:focus-visible .arrow {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 1px;
+        box-shadow: 0 0 0 1px var(--color-contrasty);
+      }
+
+      &:hover .arrow,
+      &:focus-visible .arrow {
+        background: var(--hover-bg);
+        opacity: 1;
+      }
+    }
+  }
+
+  .arrow {
+    @include mixins.tablet {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      opacity: 0.55;
+      transition:
+        opacity 150ms,
+        background 150ms;
     }
   }
 
   .prev {
     @include mixins.tablet {
-      left: $edge;
+      left: 0;
+
+      &::before {
+        background: linear-gradient(to right, var(--zone-tint), transparent);
+      }
     }
   }
 
   .next {
     @include mixins.tablet {
-      right: $edge;
+      right: 0;
+
+      &::before {
+        background: linear-gradient(to left, var(--zone-tint), transparent);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .zone::before,
+    .arrow {
+      transition: none;
     }
   }
 
@@ -271,6 +354,14 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
 
     .bar .tool {
       margin-inline-start: 0;
+    }
+
+    .zone {
+      @include icon-button.icon-button;
+    }
+
+    .arrow {
+      display: contents;
     }
 
     .prev,

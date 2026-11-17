@@ -84,7 +84,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
 
   <div
     class="page"
-    style={`--ar:${(photo.width / photo.height).toFixed(4)}`}
+    style={`--ar:${(photo.width / photo.height).toFixed(4)};--pw:${photo.width}`}
     data-photo-id={photo.id}
   >
     <div class="main">
@@ -156,6 +156,11 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
     flex: 1;
     grid-template-rows: var(--toolbar-h) minmax(0, 1fr) var(--strip-h);
     min-width: 0;
+
+    // Previous and next are click zones sized from this box (see the toolbar).
+    @include mixins.tablet {
+      container-type: size;
+    }
 
     @include mixins.mobile {
       grid-template-rows: var(--toolbar-h) var(--stage-max) var(--strip-h);

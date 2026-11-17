@@ -171,15 +171,23 @@ Desktop / tablet:
 
 ```
 [← Back] [search]  Old Port · 12 / 56      [zoom] [copy link] [info]
-[‹]                 photo (contain)                  [›]  │ info panel
+[‹ zone]            photo (contain)            [zone ›]  │ info panel
                     filmstrip                            │ 340 px, when open
 ```
 
 - **Photo**: fitted inside the free area, never upscaled beyond its pixels; `srcset`
   of every AVIF variant up to 2560 (400 / 800 / 1600 / 2560 for a full-size source; 4096 is for zoom only), high fetch priority, blurred ThumbHash
   placeholder behind it.
-- **Previous / next** are real links at the left and right edges, ← / → keys. `Esc` leaves the
-  zoom, then goes back; `i` toggles info. Which photos they lead to depends on the context.
+- **Previous / next** are real links (`rel="prev"` / `rel="next"`, one per direction) and the
+  ← / → keys. On tablet and desktop each link is a large click zone: the whole empty stage on that
+  side of the photo, full height from the toolbar to the filmstrip, never narrower than the
+  stage's 72 px padding (a portrait photo leaves wide zones). The zone follows the photo box in
+  CSS alone (`.main` is a size container, the same maths as the photo box); the 44 px arrow is
+  its visual, semi-transparent at rest. Hover or keyboard focus: pointer cursor, the arrow fully
+  visible and a very faint edge gradient in the text colour (theme aware, no transition under
+  reduced motion). A click on the photo itself still zooms. The zones are hidden while zoomed and
+  do not exist on mobile (bottom bar and swipe). `Esc` leaves the zoom, then goes back; `i`
+  toggles info. Which photos they lead to depends on the context.
 - **Context.** The URL stays canonical (`/photo/<id>/`, the `<link rel="canonical">` never has a
   parameter) and carries where the photo was opened from in `?in=`: `album:<id>`, `story:<id>`,
   `search:<encoded search query string>`; no parameter means the timeline. Links from album
