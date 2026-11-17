@@ -1,29 +1,55 @@
 # Photo Chronicle
 
-Personal photo gallery for [photo.paulbu.com](https://photo.paulbu.com): a static Astro
-site fed by a local photo pipeline. Media is produced outside the Astro build and synced
-separately.
+Personal photo gallery for [photo.paulbu.com](https://photo.paulbu.com): a static
+[Astro](https://astro.build) site fed by a local photo pipeline. Photos are exported from Lightroom,
+processed locally into AVIF and JPEG variants plus a JSON index, and the site is built from that index.
+Media is produced outside the Astro build and synced to the server separately.
 
-## Commands
+## Prerequisites
 
-| Command         | What it does                                                                                                                                              |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`      | Astro dev server                                                                                                                                          |
-| `pnpm build`    | Static build to `dist/`                                                                                                                                   |
-| `pnpm preview`  | Preview the built site                                                                                                                                    |
-| `pnpm check`    | Astro and TypeScript checks, then `pnpm check:dead`                                                                                                       |
-| `pnpm lint`     | ESLint and Stylelint                                                                                                                                      |
-| `pnpm format`   | Prettier                                                                                                                                                  |
-| `pnpm test`     | Vitest                                                                                                                                                    |
-| `pnpm test:e2e` | Playwright end-to-end tests (builds and serves the site on port 4400; `pnpm test:e2e:ui` for UI mode; first run: `pnpm exec playwright install chromium`) |
+- Node.js that runs `.ts` files directly (22.18 or newer; developed on 26) and pnpm 10.
+- ExifTool is vendored (`exiftool-vendored`); it needs Perl, which macOS and most Linux systems have.
+- A content root: a folder outside this repository with album folders of exported JPEGs and markdown (see
+  [docs/photo-export.md](docs/photo-export.md)).
 
-Copy `.env.example` to `.env` and set `CHRONICLE_CONTENT_DIR`.
+## Quick start
 
-Album and story markdown for the development photo set is versioned in
-`pipeline/fixtures/test-content/` (folder names mirror the content root); copy the files into
-the matching folders of the content root by hand, the JPEGs are not part of the repo.
+```
+pnpm install
+cp .env.example .env        # set CHRONICLE_CONTENT_DIR to your content root
+pnpm pipeline               # photos -> .chronicle/ (incremental; the first run encodes everything)
+pnpm dev                    # http://localhost:4321, media served at /media
+```
 
-## Docs
+`pnpm build` writes the static site to `dist/` (without media); `pnpm preview:local` builds and links the
+media folder so a production build can be checked locally.
 
-Start with [CLAUDE.md](CLAUDE.md) and [docs/architecture.md](docs/architecture.md).
-Requirements: [docs/requirements.md](docs/requirements.md).
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Astro dev server (serves `.chronicle/media` at `/media`) |
+| `pnpm pipeline` | Process the content root into `.chronicle/` (`--force`, `--verbose`, `--concurrency N`) |
+| `pnpm pipeline:test-metadata` | Owner's local fixtures: write test metadata into the development photos |
+| `pnpm build` | Static build to `dist/` |
+| `pnpm preview` | Preview the built site |
+| `pnpm preview:local` | Build with media linked into `dist/`, then preview |
+| `pnpm check` | Astro and TypeScript checks, then `pnpm check:dead` |
+| `pnpm check:dead` | Unused exports and dictionary keys |
+| `pnpm lint` | ESLint (with import boundaries) and Stylelint |
+| `pnpm format` | Prettier |
+| `pnpm test` | Vitest: unit and drift tests |
+| `pnpm test:e2e` | Playwright end-to-end tests against generated synthetic content (first run: `pnpm exec playwright install chromium`) |
+| `pnpm test:e2e:ui` | The same in Playwright's UI mode |
+
+## Documentation
+
+| Document | Covers |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | Entry point for coding agents: commands, layer rules, conventions, commit rules |
+| [docs/architecture.md](docs/architecture.md) | The system: constraints, data flow, layers, module map, runtime mechanisms, pipeline, testing, decisions, roadmap |
+| [docs/development.md](docs/development.md) | How-tos: add a page, preference, shortcut, overlay, icon, variant size, media kind; run the pipeline and tests |
+| [docs/ui-spec.md](docs/ui-spec.md) | The UI contract |
+| [docs/photo-export.md](docs/photo-export.md) | Lightroom export settings, file and folder naming, metadata |
+| [docs/requirements.md](docs/requirements.md) | The original product brief (historical) |
+| [docs/wireframes/](docs/wireframes/) | Wireframes (PNG) |
