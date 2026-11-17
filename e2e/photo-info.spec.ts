@@ -98,6 +98,7 @@ test.describe("the panel animates", () => {
     page,
   }) => {
     await page.goto(photoPath(id));
+    await expect(page.locator("img[data-photo-image]")).toHaveJSProperty("complete", true);
     await page.keyboard.press("z");
     await expect(page.locator("html")).toHaveAttribute("data-zoomed", "");
     await page.keyboard.press("i");
