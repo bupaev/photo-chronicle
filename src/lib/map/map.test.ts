@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Photo } from "@/lib/schema";
 import { clusterPoints, mergeNearby, project, type ClusterPoint } from "./cluster";
-import { decodeMapRecord, decodeMapRecords, MAP_RECORD_LENGTH, toMapRecord } from "./records";
+import { decodeMapRecord, decodeMapRecords, MAP_RECORD_LENGTH } from "./records";
+import { toMapRecord } from "@/lib/build/map-record";
 
 const point = (
   id: string,

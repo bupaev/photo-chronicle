@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Photo } from "@/lib/schema";
-import { photoAlt, photoToItem } from "./from-photo";
+import { photoAlt, photoToItem } from "./photo-item";
 
 const photo: Photo = {
   id: "p1",

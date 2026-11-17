@@ -1,6 +1,6 @@
 import type { Photo } from "@/lib/schema";
-import { thumbhashToHex } from "@/lib/build/thumbhash-color";
-import { resolveAlt, type GridItem } from "./item";
+import { resolveAlt, type GridItem } from "@/lib/grid/item";
+import { thumbhashToHex } from "./thumbhash-color";
 
 /** `<year>/<id>.w<edge>.<hash8>.avif` → hash8. */
 function hash8Of(photo: Photo): string {
@@ -16,7 +16,7 @@ function hash8Of(photo: Photo): string {
  */
 const items = new WeakMap<Photo, GridItem>();
 
-/** Build-time only: reduces a photo record to what the timeline renders. */
+/** Reduces a photo record to what the timeline renders. */
 export function photoToItem(photo: Photo): GridItem {
   const known = items.get(photo);
   if (known) return known;

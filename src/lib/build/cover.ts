@@ -2,7 +2,7 @@ import { mediaBase, mediaUrl } from "@/lib/media";
 import { COVER_SRC_EDGE } from "@/lib/media-spec";
 import { photoSrcset, photoVariants } from "@/lib/photo/image";
 import type { Photo } from "@/lib/schema";
-import { photoAlt, photoToItem } from "@/lib/grid/from-photo";
+import { photoAlt, photoToItem } from "./photo-item";
 import { resolveAlt } from "@/lib/grid/item";
 import { srcFor, srcsetFor } from "@/lib/grid/markup";
 

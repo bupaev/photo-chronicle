@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { getAlbums, getPhotos, getStories } from "@/lib/build/chronicle";
-import { toSearchRecord } from "@/lib/search/records";
+import { toSearchRecord } from "@/lib/build/search-record";
 
 /** Every photo as a compact record for the search page, newest first. */
 export const GET: APIRoute = async () => {

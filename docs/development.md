@@ -127,12 +127,13 @@ the next pipeline run re-encodes everything and prunes the old files.
 The grid tuple is shared by the timeline files, the search and the map records, so a field added to it
 reaches all of them.
 
-1. Add the field to `GridItem` (`src/lib/grid/item.ts`), fill it in `src/lib/grid/from-photo.ts`.
+1. Add the field to `GridItem` (`src/lib/grid/item.ts`), fill it in `src/lib/build/photo-item.ts` (the build-side photo to item projection).
 2. `src/lib/grid/tuples.ts`: the `TimelineTuple` type, `TUPLE_FIELDS`, `encodeTuple`, `decodeTuple`
    (validation of what the browser receives). `TUPLE_LENGTH` follows `TUPLE_FIELDS`.
 3. Records that extend the tuple (`src/lib/search/records.ts` with `SEARCH_FIELDS`,
-   `src/lib/map/records.ts`) start their own fields at `TUPLE_LENGTH`; a field only for one record goes
-   there instead.
+   `src/lib/map/records.ts`: the format and the browser decoder) start their own fields at
+   `TUPLE_LENGTH`; a field only for one record goes there instead. The build side that fills a record
+   from a `Photo` is `src/lib/build/search-record.ts` and `src/lib/build/map-record.ts`.
 4. If the field comes from the index, add it to `src/lib/schema.ts` and to the pipeline
    (`pipeline/photo-metadata.ts`; bump `METADATA_MAPPING_VERSION` when the mapping of existing photos
    changes so cached photos are re-mapped without re-encoding).
@@ -163,7 +164,7 @@ Schema and site:
 
 6. `src/lib/schema.ts`: the record (a discriminated union in `photos`) and the cross-reference checks in
    `chronicleIndexSchema`.
-7. `src/lib/grid/item.ts`, `from-photo.ts`, `tuples.ts` (the wire format needs the kind), item markup in
+7. `src/lib/grid/item.ts`, `src/lib/build/photo-item.ts`, `src/lib/grid/tuples.ts` (the wire format needs the kind), item markup in
    `src/lib/grid/markup.ts`.
 8. Photo page: `src/pages/photo/[id].astro`, `src/components/photo/photo-image.astro`,
    `info-panel.astro`, zoom (`src/lib/photo/zoom.ts`, `src/scripts/photo/zoom.ts`) and the keys.

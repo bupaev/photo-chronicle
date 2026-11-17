@@ -17,9 +17,8 @@ import {
   decodeRecords,
   SEARCH_FIELDS,
   SEARCH_RECORD_LENGTH,
-  searchText,
-  toSearchRecord,
 } from "./records";
+import { searchText, toSearchRecord } from "@/lib/build/search-record";
 import { cameraLabel } from "@/lib/photo/format";
 
 const q = (partial: Partial<SearchQuery>): SearchQuery => ({

@@ -1,22 +1,14 @@
-import { cameraLabel, fileName } from "@/lib/photo/format";
-import type { Photo } from "@/lib/schema";
-import { photoToItem } from "@/lib/grid/from-photo";
 import type { GridItem } from "@/lib/grid/item";
-import {
-  decodeTuple,
-  encodeTuple,
-  TUPLE_LENGTH,
-  type TimelineTuple,
-} from "@/lib/grid/tuples";
+import { decodeTuple, TUPLE_LENGTH, type TimelineTuple } from "@/lib/grid/tuples";
 import { decodeList } from "@/lib/wire";
-import { normalizeText, tagKey } from "./normalize";
+import { tagKey } from "./normalize";
 
 /**
  * One photo as shipped in `/data/search.json`: the timeline tuple that renders the item, the
  * normalised searchable text, the tags as written, then the title and the facets (country,
  * city, camera, lens), each an empty string when the photo has none.
  */
-type SearchRecord = [
+export type SearchRecord = [
   ...TimelineTuple,
   text: string,
   tags: string[],
@@ -55,46 +47,6 @@ export type SearchEntry = {
   camera: string;
   lens: string;
 };
-
-/**
- * Everything free text matches against: title, description, tags, album or story title,
- * location parts and file name, normalised and joined with spaces.
- */
-export function searchText(photo: Photo, collectionTitle: string | undefined): string {
-  const location = photo.location;
-  return normalizeText(
-    [
-      photo.title,
-      photo.description,
-      ...photo.tags,
-      collectionTitle,
-      location?.sublocation,
-      location?.city,
-      location?.state,
-      location?.country,
-      fileName(photo.file),
-    ]
-      .filter((part) => part !== undefined)
-      .join(" "),
-  );
-}
-
-/** Build time: `collectionTitle` is the title of the photo's album or story, if any. */
-export function toSearchRecord(
-  photo: Photo,
-  collectionTitle: string | undefined,
-): SearchRecord {
-  return [
-    ...encodeTuple(photoToItem(photo)),
-    searchText(photo, collectionTitle),
-    photo.tags,
-    photo.title ?? "",
-    photo.location?.country ?? "",
-    photo.location?.city ?? "",
-    cameraLabel(photo.camera),
-    photo.lens ?? "",
-  ];
-}
 
 /** Validates one record fetched by the browser; null when it is malformed. */
 export function decodeRecord(value: unknown): SearchEntry | null {

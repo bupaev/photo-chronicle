@@ -55,17 +55,30 @@ from drifting.
 
 | Layer | Directories | May import |
 |---|---|---|
-| Pure logic | `src/lib/**` except `build/` | other pure logic, `src/i18n`, `zod`; no DOM objects, no Astro modules, no Node built-ins, nothing from `scripts`, `components`, `pages`, `layouts` |
+| Pure logic | `src/lib/**` except `build/` | other pure logic, `src/i18n`, `zod`; no browser or Node globals, no Astro modules, no Node built-ins, nothing from `build/`, `scripts`, `components`, `pages`, `layouts` |
 | Build-only | `src/lib/build/` | Node, `astro:content`, pure logic; not components, pages, layouts, scripts |
 | Browser | `src/scripts/**` | pure logic, `src/i18n`, ui-sdk, Leaflet; not `lib/build`, Node, components, pages, the pipeline |
 | Astro | `src/pages`, `src/layouts`, `src/components` | everything under `src/lib` (incl. `build`), `src/i18n`, `src/styles` |
 | Pipeline | `pipeline/**` | Node, sharp, ExifTool; from the site only `src/lib/schema.ts` and `src/lib/media-spec.ts` |
 | Tooling | `integrations/`, `src/scripts/`, `e2e/`, `tests/` | anything (they run in Node) |
 
-These are enforced by `no-restricted-imports` blocks in `eslint.config.mjs`; `pnpm lint` fails on a
-violation. `src/lib` modules are written so the same code renders markup on the server at build
-time and in the browser at run time (the grid items, the palette list, the shortcuts list), which
-is why they must not touch the DOM.
+What `pnpm lint` enforces (`eslint.config.mjs`): the import boundaries of the table (static imports
+through `no-restricted-imports`, dynamic `import("...")` with a literal specifier through a small
+local rule), including **pure → build** (nothing under `src/lib` outside `build/` and tests may
+import `src/lib/build`); and `no-restricted-globals` for `window`, `document`, `navigator`,
+`localStorage`, `sessionStorage`, `location`, `history`, `Buffer` and `process` in `src/lib`. The
+exceptions are three files, listed in the config with their reason: the two inline-script
+generators (`boot-script.ts`, `view-transition-script.ts`, where those names are text) and
+`shortcuts/platform.ts` (reads `navigator`). A dynamic import whose specifier is not a literal
+cannot be checked.
+
+`src/lib` modules are written so the same code renders markup on the server at build time and in
+the browser at run time (the grid items, the palette list, the shortcuts list), which is why they
+must not touch the DOM. A wire format is split by environment: the format, the encoder of an
+environment-independent value (`encodeTuple`) and the decoder the browser runs stay in the pure
+module; whatever needs a `Photo`, ThumbHash or `Buffer` to produce a record (`photoToItem`,
+`toSearchRecord`, `toMapRecord`) is in `src/lib/build/`. Browser bundles therefore contain no
+build-only code.
 
 ## 4. Module map
 
@@ -98,7 +111,10 @@ is why they must not touch the DOM.
 | `chronicle-paths.ts` | Where `index.json` and `media/` are (`CHRONICLE_OUT_DIR`, `.env`) |
 | `index-loader.ts` | Astro content loader that reads `index.json` as one entry; a bad file fails the build; reloads in dev |
 | `chronicle.ts` | `getPhotos`, `getAlbums`, `getStories` over the content collection, sorted |
-| `placeholder.ts`, `thumbhash-color.ts` | ThumbHash to a data URL and to an average colour |
+| `placeholder.ts`, `thumbhash-color.ts` | ThumbHash to a data URL and to an average colour (`thumbhash-color` uses `Buffer`) |
+| `photo-item.ts` | The photo to `GridItem` projection (decodes a ThumbHash), memoised per photo object; `photoAlt` |
+| `search-record.ts`, `map-record.ts` | A `Photo` to its row of `/data/search.json` / `/data/map.json`. Only the encoding side lives here; the formats and the browser decoders are in `lib/search/records.ts` and `lib/map/records.ts` |
+| `cover.ts`, `cards.ts` | Card and cover images and the album/story cards (built from `Photo` objects, used by Astro pages only) |
 
 ### `src/scripts` (browser)
 

@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { getPhotos } from "@/lib/build/chronicle";
-import { toMapRecord, type MapRecord } from "@/lib/map/records";
+import { toMapRecord } from "@/lib/build/map-record";
+import type { MapRecord } from "@/lib/map/records";
 
 /** Photos with coordinates, newest first, for the map page. */
 export const GET: APIRoute = async () => {

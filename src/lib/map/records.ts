@@ -1,13 +1,6 @@
-import type { Photo } from "@/lib/schema";
 import { decodeList } from "@/lib/wire";
-import { photoToItem } from "@/lib/grid/from-photo";
 import type { GridItem } from "@/lib/grid/item";
-import {
-  decodeTuple,
-  encodeTuple,
-  TUPLE_LENGTH,
-  type TimelineTuple,
-} from "@/lib/grid/tuples";
+import { decodeTuple, TUPLE_LENGTH, type TimelineTuple } from "@/lib/grid/tuples";
 
 /** One photo with coordinates as shipped in `/data/map.json`: the timeline tuple, then lat, lon. */
 export type MapRecord = [...TimelineTuple, lat: number, lon: number];
@@ -26,15 +19,6 @@ export type MapPoint = {
   takenAt: string;
   item: GridItem;
 };
-
-/** Six decimals are about 11 cm. */
-const round = (value: number): number => Math.round(value * 1e6) / 1e6;
-
-/** Build time: null for photos without coordinates. */
-export function toMapRecord(photo: Photo): MapRecord | null {
-  if (!photo.gps) return null;
-  return [...encodeTuple(photoToItem(photo)), round(photo.gps.lat), round(photo.gps.lon)];
-}
 
 export function decodeMapRecord(value: unknown): MapPoint | null {
   if (!Array.isArray(value) || value.length !== MAP_RECORD_LENGTH) return null;
