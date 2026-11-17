@@ -197,65 +197,40 @@ describe("sizes", () => {
 describe("neighbours", () => {
   const list = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-  it("takes a window around the photo", () => {
-    const result = neighboursAt(list, 5, 3);
+  it("gives the photos before and after", () => {
+    const result = neighboursAt(list, 5);
     expect(result.previous).toBe(4);
     expect(result.next).toBe(6);
-    expect(result.strip.map((entry) => entry.photo)).toEqual([2, 3, 4, 5, 6, 7, 8]);
-    expect(result.strip.map((entry) => entry.offset)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+    expect([result.wrapsPrevious, result.wrapsNext]).toEqual([false, false]);
   });
 
-  it("wraps around at both ends, in the links and in the strip", () => {
-    const first = neighboursAt(list, 0, 3);
+  it("wraps around at both ends", () => {
+    const first = neighboursAt(list, 0);
     expect(first.previous).toBe(9);
     expect(first.wrapsPrevious).toBe(true);
     expect(first.next).toBe(1);
     expect(first.wrapsNext).toBe(false);
-    expect(first.strip.map((entry) => entry.photo)).toEqual([7, 8, 9, 0, 1, 2, 3]);
-    expect(first.strip.map((entry) => entry.offset)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
-    const last = neighboursAt(list, 9, 3);
+    const last = neighboursAt(list, 9);
     expect(last.next).toBe(0);
     expect(last.wrapsNext).toBe(true);
     expect(last.wrapsPrevious).toBe(false);
-    expect(last.strip.map((entry) => entry.photo)).toEqual([6, 7, 8, 9, 0, 1, 2]);
   });
 
   it("shows no neighbours for a single photo", () => {
-    const only = neighboursAt([42], 0, 3);
+    const only = neighboursAt([42], 0);
     expect(only.previous).toBeUndefined();
     expect(only.next).toBeUndefined();
     expect(only.wrapsPrevious).toBe(false);
     expect(only.wrapsNext).toBe(false);
-    expect(only.strip).toEqual([{ photo: 42, offset: 0 }]);
   });
 
   it("leads two photos to each other, both ways marked by the end they are at", () => {
-    const first = neighboursAt(["a", "b"], 0, 3);
+    const first = neighboursAt(["a", "b"], 0);
     expect([first.previous, first.next]).toEqual(["b", "b"]);
     expect([first.wrapsPrevious, first.wrapsNext]).toEqual([true, false]);
-    const second = neighboursAt(["a", "b"], 1, 3);
+    const second = neighboursAt(["a", "b"], 1);
     expect([second.previous, second.next]).toEqual(["a", "a"]);
     expect([second.wrapsPrevious, second.wrapsNext]).toEqual([false, true]);
-    expect(second.strip.map((entry) => entry.photo)).toEqual(["b", "a"]);
-  });
-
-  it("shows each photo once when the sequence is shorter than the strip", () => {
-    const short = ["a", "b", "c", "d", "e"];
-    for (let index = 0; index < short.length; index++) {
-      const { strip } = neighboursAt(short, index, 3);
-      expect(strip.map((entry) => entry.photo).sort()).toEqual(short);
-      expect(strip.find((entry) => entry.offset === 0)?.photo).toBe(short[index]);
-    }
-    expect(neighboursAt(short, 0, 3).strip.map((entry) => entry.photo)).toEqual([
-      "d",
-      "e",
-      "a",
-      "b",
-      "c",
-    ]);
-    // Exactly as long as the strip: the whole sequence, each photo once.
-    const exact = neighboursAt([0, 1, 2, 3, 4, 5, 6], 6, 3);
-    expect(exact.strip.map((entry) => entry.photo)).toEqual([3, 4, 5, 6, 0, 1, 2]);
   });
 
   it("names the link that wraps", () => {

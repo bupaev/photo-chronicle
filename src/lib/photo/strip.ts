@@ -10,12 +10,64 @@ import { photoHref } from "@/lib/photo/href";
  * the browser (album, story and search order) draw the same thing.
  */
 
-/** Mobile shows two photos on each side; the outer ones are hidden by CSS. */
-const MOBILE_RADIUS = 2;
-/** Filmstrip photos on each side. */
-export const STRIP_RADIUS = 3;
+/** Thumbnails in the filmstrip on tablet and desktop. */
+export const STRIP_CAPACITY = 7;
+/** Thumbnails in the filmstrip on mobile (`mixins.mobile`). */
+export const STRIP_CAPACITY_MOBILE = 5;
 
-export type StripEntry = { item: GridItem; offset: number };
+type StripEntry = { item: GridItem; current: boolean };
+
+/** The filmstrip of both layouts; the page paging depends on the capacity, so each has its own. */
+export type Strips = { desktop: StripEntry[]; mobile: StripEntry[] };
+
+/** The page of the filmstrip that shows photo `currentIndex` of a sequence. */
+type StripPage = {
+  /** Index in the sequence of the first thumbnail. */
+  start: number;
+  /** Indices in the sequence of the thumbnails, in order. */
+  indices: number[];
+  /** Slot of the current photo within `indices`; -1 when the sequence has no such photo. */
+  currentSlot: number;
+};
+
+/**
+ * The filmstrip is fixed: a sequence that fits shows all of it, always the same; a longer one
+ * is cut into pages of `capacity` photos aligned to multiples of `capacity`, and only the
+ * outline of the current photo moves through the page. The last page ends at the last photo, so
+ * it is always full (it then starts earlier than its multiple and shares photos with the one
+ * before). Never centred on the current photo, never duplicates.
+ */
+export function stripPage(
+  sequenceLength: number,
+  currentIndex: number,
+  capacity: number,
+): StripPage {
+  const size = Math.max(Math.floor(capacity), 1);
+  if (sequenceLength <= 0 || currentIndex < 0 || currentIndex >= sequenceLength) {
+    return { start: 0, indices: [], currentSlot: -1 };
+  }
+  const shown = Math.min(sequenceLength, size);
+  const aligned = Math.floor(currentIndex / size) * size;
+  const start = Math.min(aligned, sequenceLength - shown);
+  return {
+    start,
+    indices: Array.from({ length: shown }, (_, slot) => start + slot),
+    currentSlot: currentIndex - start,
+  };
+}
+
+/** `stripPage` applied to the items: each with whether it is the current photo. */
+export function stripWindow<T>(
+  items: readonly T[],
+  currentIndex: number,
+  capacity: number,
+): { item: T; current: boolean }[] {
+  const { indices, currentSlot } = stripPage(items.length, currentIndex, capacity);
+  return indices.flatMap((index, slot) => {
+    const item = items[index];
+    return item === undefined ? [] : [{ item, current: slot === currentSlot }];
+  });
+}
 
 /** Filmstrip thumbnail: the smallest grid variant (or the photo's own size). */
 export function stripThumbnail(
@@ -45,48 +97,56 @@ export function warmTarget(item: GridItem, base: string = mediaBase()): WarmTarg
   };
 }
 
-/** Thumbnails share one height; these are the sums of aspect ratios and gaps that fit them in a row. */
+/** Thumbnails share one height; these are the sum of aspect ratios and the gaps that fit them in a row. */
 export function stripMetrics(entries: readonly StripEntry[]): {
   sum: number;
-  sumMobile: number;
   gaps: number;
-  gapsMobile: number;
 } {
   const sum = entries.reduce((total, entry) => total + aspectRatio(entry.item), 0);
-  const sumMobile = entries
-    .filter((entry) => Math.abs(entry.offset) <= MOBILE_RADIUS)
-    .reduce((total, entry) => total + aspectRatio(entry.item), 0);
-  return {
-    sum,
-    sumMobile,
-    gaps: Math.max(entries.length - 1, 0),
-    gapsMobile: Math.max(Math.min(entries.length, 2 * MOBILE_RADIUS + 1) - 1, 0),
-  };
+  return { sum, gaps: Math.max(entries.length - 1, 0) };
 }
 
 /** The `style` value for the filmstrip `nav` (custom properties of `stripMetrics`). */
-export function stripStyle(entries: readonly StripEntry[]): string {
-  const { sum, sumMobile, gaps, gapsMobile } = stripMetrics(entries);
-  return `--sum:${sum.toFixed(4)};--sum-mobile:${sumMobile.toFixed(4)};--gaps:${gaps};--gaps-mobile:${gapsMobile}`;
+export function stripStyle(strips: Strips): string {
+  const desktop = stripMetrics(strips.desktop);
+  const mobile = stripMetrics(strips.mobile);
+  return (
+    `--sum:${desktop.sum.toFixed(4)};--sum-mobile:${mobile.sum.toFixed(4)};` +
+    `--gaps:${desktop.gaps};--gaps-mobile:${mobile.gaps}`
+  );
 }
 
-/** The `<li>` elements of the filmstrip; links keep the `contextQuery` (`?in=…` or ""). */
+/** The `<li>` elements of one strip; links keep the `contextQuery` (`?in=…` or ""). */
 export function renderStripItems(
   entries: readonly StripEntry[],
   contextQuery: string,
   base: string = mediaBase(),
 ): string {
   return entries
-    .map(({ item, offset }) => {
+    .map(({ item, current }) => {
       const thumb = stripThumbnail(item, base);
       const image =
         `<img src="${escapeHtml(thumb.url)}" width="${thumb.width}" height="${thumb.height}" ` +
-        `alt="${escapeHtml(resolveAlt(item))}" decoding="async" fetchpriority="low">`;
-      const thumbnail =
-        offset === 0
-          ? `<span class="thumb current" aria-current="page">${image}</span>`
-          : `<a class="thumb" href="${escapeHtml(photoHref(item.id, contextQuery))}">${image}</a>`;
-      return `<li data-offset="${offset}">${thumbnail}</li>`;
+        `alt="${escapeHtml(resolveAlt(item))}" loading="lazy" decoding="async" fetchpriority="low">`;
+      const thumbnail = current
+        ? `<span class="thumb current" aria-current="page">${image}</span>`
+        : `<a class="thumb" href="${escapeHtml(photoHref(item.id, contextQuery))}">${image}</a>`;
+      return `<li>${thumbnail}</li>`;
     })
     .join("");
+}
+
+/**
+ * Both lists of the filmstrip; CSS shows the one of the viewport (`mixins.mobile`), so there is
+ * no layout shift and no script is needed. The hidden list's lazy images are never fetched.
+ */
+export function renderStripLists(
+  strips: Strips,
+  contextQuery: string,
+  base: string = mediaBase(),
+): string {
+  return (
+    `<ul data-strip="desktop">${renderStripItems(strips.desktop, contextQuery, base)}</ul>` +
+    `<ul data-strip="mobile">${renderStripItems(strips.mobile, contextQuery, base)}</ul>`
+  );
 }

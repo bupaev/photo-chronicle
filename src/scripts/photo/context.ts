@@ -10,11 +10,13 @@ import {
   type PhotoContext,
 } from "@/lib/photo/context";
 import {
-  renderStripItems,
-  STRIP_RADIUS,
+  renderStripLists,
+  STRIP_CAPACITY,
+  STRIP_CAPACITY_MOBILE,
   stripStyle,
+  stripWindow,
   warmTarget,
-  type StripEntry,
+  type Strips,
 } from "@/lib/photo/strip";
 import { stepLabel } from "@/lib/photo/neighbours";
 import { filterEntries } from "@/lib/search/match";
@@ -28,7 +30,7 @@ import { photoHref } from "@/lib/photo/href";
 /**
  * Photo page navigation in context. The page is static and only knows the timeline neighbours; when
  * the URL says `?in=album:…`, `story:…` or `search:…` this fetches the ordered photos of that
- * context and rewrites previous / next, the filmstrip, Back, the position label and the warmed
+ * context and rewrites previous / next, the filmstrip pages, Back, the position label and the warmed
  * images. If the photo is not in the context or anything fails, the timeline stays.
  */
 
@@ -64,7 +66,7 @@ function apply(
   sequence: ContextSequence,
   id: string,
 ): boolean {
-  const view = sequenceView(sequence.items, id, STRIP_RADIUS);
+  const view = sequenceView(sequence.items, id);
   if (!view) return false;
   const query = contextQuery(context);
 
@@ -81,15 +83,14 @@ function apply(
     stepLabel("next", view.wrapsNext),
   );
 
-  const entries: StripEntry[] = view.strip.map(({ photo, offset }) => ({
-    item: photo,
-    offset,
-  }));
+  const strips: Strips = {
+    desktop: stripWindow(sequence.items, view.index, STRIP_CAPACITY),
+    mobile: stripWindow(sequence.items, view.index, STRIP_CAPACITY_MOBILE),
+  };
   const strip = document.querySelector<HTMLElement>("[data-filmstrip]");
-  const list = strip?.querySelector("ul");
-  if (strip && list) {
-    strip.setAttribute("style", stripStyle(entries));
-    list.innerHTML = renderStripItems(entries, query);
+  if (strip) {
+    strip.setAttribute("style", stripStyle(strips));
+    strip.innerHTML = renderStripLists(strips, query);
   }
 
   const back = document.querySelector<HTMLAnchorElement>("[data-back]");

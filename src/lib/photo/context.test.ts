@@ -14,7 +14,14 @@ import {
 } from "./context";
 import { decodeContextFile, toContextFile } from "./context-data";
 import { extendTrail, parseTrail, stepsBack } from "./trail";
-import { photoPageSrcset, renderStripItems, stripMetrics, stripThumbnail } from "./strip";
+import {
+  photoPageSrcset,
+  renderStripItems,
+  renderStripLists,
+  stripMetrics,
+  stripStyle,
+  stripThumbnail,
+} from "./strip";
 import { photoHref } from "@/lib/photo/href";
 
 const item = (id: string, width = 6000, height = 4000) => ({
@@ -136,24 +143,22 @@ describe("back and labels", () => {
 describe("sequence", () => {
   const items = ["a", "b", "c", "d", "e"].map((id) => item(id));
 
-  it("gives neighbours, window and position", () => {
-    const view = sequenceView(items, "c", 1);
+  it("gives neighbours and position", () => {
+    const view = sequenceView(items, "c");
     expect(view?.previous?.id).toBe("b");
     expect(view?.next?.id).toBe("d");
-    expect(view?.strip.map((entry) => entry.photo.id)).toEqual(["b", "c", "d"]);
-    expect(view?.strip.map((entry) => entry.offset)).toEqual([-1, 0, 1]);
     expect([view?.index, view?.position, view?.total]).toEqual([2, 3, 5]);
   });
 
   it("wraps around beyond the ends", () => {
-    expect(sequenceView(items, "a", 3)?.previous?.id).toBe("e");
-    expect(sequenceView(items, "e", 3)?.next?.id).toBe("a");
-    expect(sequenceView([item("a")], "a", 3)?.next).toBeUndefined();
+    expect(sequenceView(items, "a")?.previous?.id).toBe("e");
+    expect(sequenceView(items, "e")?.next?.id).toBe("a");
+    expect(sequenceView([item("a")], "a")?.next).toBeUndefined();
   });
 
   it("is null when the photo is not part of it", () => {
-    expect(sequenceView(items, "zzz", 3)).toBeNull();
-    expect(sequenceView([], "a", 3)).toBeNull();
+    expect(sequenceView(items, "zzz")).toBeNull();
+    expect(sequenceView([], "a")).toBeNull();
   });
 });
 
@@ -223,8 +228,8 @@ describe("filmstrip and warming from compact items", () => {
   it("renders links with the context and a plain current thumbnail", () => {
     const html = renderStripItems(
       [
-        { item: item("a"), offset: -1 },
-        { item: item("b"), offset: 0 },
+        { item: item("a"), current: false },
+        { item: item("b"), current: true },
       ],
       "?in=album:x",
       "/media",
@@ -236,11 +241,31 @@ describe("filmstrip and warming from compact items", () => {
 
   it("sums aspect ratios for the row fit", () => {
     const metrics = stripMetrics(
-      [-3, -2, -1, 0, 1, 2, 3].map((offset) => ({ item: item("x", 3000, 2000), offset })),
+      [0, 1, 2, 3, 4, 5, 6].map((slot) => ({
+        item: item("x", 3000, 2000),
+        current: slot === 3,
+      })),
     );
     expect(metrics.sum).toBeCloseTo(10.5);
-    expect(metrics.sumMobile).toBeCloseTo(7.5);
-    expect([metrics.gaps, metrics.gapsMobile]).toEqual([6, 4]);
+    expect(metrics.gaps).toBe(6);
+  });
+
+  it("writes both lists of the filmstrip, one per capacity", () => {
+    const entries = (n: number) =>
+      Array.from({ length: n }, (_, slot) => ({
+        item: item(`p${slot}`),
+        current: slot === 0,
+      }));
+    const html = renderStripLists(
+      { desktop: entries(3), mobile: entries(2) },
+      "",
+      "/media",
+    );
+    expect(html.match(/<ul data-strip="(desktop|mobile)">/g)).toHaveLength(2);
+    expect(html.match(/<li>/g)).toHaveLength(5);
+    expect(stripStyle({ desktop: entries(3), mobile: entries(2) })).toContain(
+      "--gaps:2;",
+    );
   });
 });
 

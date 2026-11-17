@@ -304,7 +304,9 @@ it was opened from. The canonical URL never has the parameter; it only changes w
 the filmstrip and Back mean. The page is static and renders the timeline neighbours; with `?in=` an
 inline script sets `data-context-pending`, and `src/scripts/photo/context.ts` fetches the context and
 rewrites the links (`lib/photo/context.ts` is the pure part). If the photo is not in the context, or
-anything fails, the timeline neighbours stay. Back goes through history when the visitor came from
+anything fails, the timeline neighbours stay. The filmstrip is a fixed page of 7 photos (5 on
+mobile) with a moving outline (`stripPage` in `lib/photo/strip.ts`); both capacities are in the
+markup and CSS shows one. Back goes through history when the visitor came from
 the list, so the list's scroll position is restored (`lib/photo/trail.ts`).
 
 ### 5.8 View transitions and zoom

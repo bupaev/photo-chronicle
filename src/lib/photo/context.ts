@@ -128,19 +128,15 @@ type SequenceView<T> = Neighbours<T> & {
   position: number;
 };
 
-/**
- * Where the photo `id` sits in an ordered sequence, with its neighbours and the filmstrip
- * window; null when the photo is not part of it.
- */
+/** Where the photo `id` sits in an ordered sequence, with its neighbours; null when it is not part of it. */
 export function sequenceView<T extends { id: string }>(
   items: readonly T[],
   id: string,
-  radius: number,
 ): SequenceView<T> | null {
   const index = items.findIndex((item) => item.id === id);
   if (index === -1) return null;
   return {
-    ...neighboursAt(items, index, radius),
+    ...neighboursAt(items, index),
     index,
     total: items.length,
     position: index + 1,

@@ -13,7 +13,7 @@ import { collectionOf } from "@/lib/collection/membership";
 import { formatLocation, resolveTitle } from "@/lib/photo/format";
 import { photoJpeg } from "@/lib/photo/image";
 import { neighboursAt } from "@/lib/photo/neighbours";
-import { STRIP_RADIUS } from "@/lib/photo/strip";
+import { STRIP_CAPACITY, STRIP_CAPACITY_MOBILE, stripWindow } from "@/lib/photo/strip";
 import type { Photo } from "@/lib/schema";
 import { formatDate } from "@/lib/dates";
 import { photoAlt, photoToItem } from "@/lib/build/photo-item";
@@ -33,7 +33,11 @@ export const getStaticPaths = (async () => {
     props: {
       photo,
       collection: collectionOf(photo, albumTitles, storyTitles),
-      ...neighboursAt(photos, index, STRIP_RADIUS),
+      ...neighboursAt(photos, index),
+      strip: {
+        desktop: stripWindow(photos, index, STRIP_CAPACITY),
+        mobile: stripWindow(photos, index, STRIP_CAPACITY_MOBILE),
+      },
     },
   }));
 }) satisfies GetStaticPaths;
@@ -45,7 +49,7 @@ type Props = {
   next: Photo | undefined;
   wrapsPrevious: boolean;
   wrapsNext: boolean;
-  strip: { photo: Photo; offset: number }[];
+  strip: Record<"desktop" | "mobile", { item: Photo; current: boolean }[]>;
 };
 
 const { photo, collection, previous, next, wrapsPrevious, wrapsNext, strip } =
@@ -117,10 +121,16 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
       </button>
 
       <Filmstrip
-        strip={strip.map(({ photo: entry, offset }) => ({
-          item: photoToItem(entry),
-          offset,
-        }))}
+        strips={{
+          desktop: strip.desktop.map(({ item, current }) => ({
+            item: photoToItem(item),
+            current,
+          })),
+          mobile: strip.mobile.map(({ item, current }) => ({
+            item: photoToItem(item),
+            current,
+          })),
+        }}
       />
     </div>
 

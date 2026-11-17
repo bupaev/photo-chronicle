@@ -21,7 +21,8 @@ export const photoPath = (id: string): string => `/photo/${id}/`;
 export const grid = {
   items: (page: Page) => page.locator(".tl-item"),
   firstGrid: (page: Page) => page.locator(".tl-grid").first(),
-  filmstripLinks: (page: Page) => page.locator("[data-filmstrip] a"),
+  /** Links of the filmstrip list that the viewport shows (the other list is hidden by CSS). */
+  filmstripLinks: (page: Page) => page.locator("[data-filmstrip] ul:visible a"),
 };
 
 /** Ids of photos, in order. */
@@ -114,4 +115,44 @@ export async function leaveToCache(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
   });
+}
+
+/** What the visible filmstrip shows: the thumbnails in order and the slot of the outlined one. */
+export async function stripState(page: Page): Promise<{ thumbs: string[]; slot: number }> {
+  const items = page.locator("[data-filmstrip] ul:visible li");
+  const thumbs = await items.evaluateAll((list) =>
+    list.map((li) => li.querySelector("img")?.getAttribute("src") ?? ""),
+  );
+  const slot = await items.evaluateAll((list) =>
+    list.findIndex((li) => li.querySelector("[aria-current=page]") !== null),
+  );
+  return { thumbs, slot };
+}
+
+/**
+ * Steps through a sequence with ArrowRight (once round and one step more, so the wrap is
+ * included) and checks the fixed filmstrip: the page of `capacity` photos aligned to multiples
+ * of `capacity` (the last one ending at the last photo) stays while only the outline moves, and
+ * the wrap lands on the first page with the outline on slot 0. Expects to start on the first photo.
+ */
+export async function expectFixedStrip(page: Page, total: number, capacity: number): Promise<void> {
+  const shown = Math.min(total, capacity);
+  const pages = new Map<number, string[]>();
+  for (let step = 0; step <= total; step++) {
+    const index = step % total;
+    await expect(page.locator("[data-context-label]")).toHaveText(
+      new RegExp(`· ${index + 1} / ${total}$`),
+    );
+    const start = Math.min(Math.floor(index / capacity) * capacity, total - shown);
+    const { thumbs, slot } = await stripState(page);
+    expect(thumbs, `thumbnails at ${index + 1}`).toHaveLength(shown);
+    expect(new Set(thumbs).size).toBe(shown);
+    expect(slot, `outline at ${index + 1}`).toBe(index - start);
+    const seen = pages.get(start);
+    if (seen) expect(thumbs, `same page at ${index + 1}`).toEqual(seen);
+    else pages.set(start, thumbs);
+    if (step < total) await pressAndArrive(page, "ArrowRight");
+  }
+  // The pass ended on the first photo again: slot 0 of the first page.
+  expect((await stripState(page)).slot).toBe(0);
 }

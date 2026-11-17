@@ -1,24 +1,23 @@
 ---
 import { en } from "@/i18n/en";
-import { renderStripItems, stripStyle, type StripEntry } from "@/lib/photo/strip";
+import { renderStripLists, stripStyle, type Strips } from "@/lib/photo/strip";
 
 type Props = {
-  /** Timeline neighbours as rendered by the build; the browser replaces them for other contexts. */
-  strip: StripEntry[];
+  /** The timeline's filmstrip pages as rendered by the build; the browser replaces them for other contexts. */
+  strips: Strips;
 };
 
-const { strip } = Astro.props;
+const { strips } = Astro.props;
 ---
 
 <nav
   class="filmstrip"
   aria-label={en.photo.nearby}
-  style={stripStyle(strip)}
+  style={stripStyle(strips)}
   data-filmstrip
   data-lights-ui
->
-  <ul set:html={renderStripItems(strip, "")} />
-</nav>
+  set:html={renderStripLists(strips, "")}
+/>
 
 <style lang="scss">
   @use "../../styles/mixins";
@@ -26,7 +25,8 @@ const { strip } = Astro.props;
   $gap: 6px;
 
   // The row is a size container: thumbnails are 56 px high, or smaller when the row is too
-  // narrow for all of them at their real aspect ratios (the 7 of desktop, the 5 of mobile).
+  // narrow for all of them at their real aspect ratios (the 7 of desktop, the 5 of mobile). Both
+  // lists are in the markup; the one that does not belong to the viewport is not displayed.
   .filmstrip {
     --thumb-h: min(56px, calc((100cqw - var(--gaps) * #{$gap}) / var(--sum)));
 
@@ -55,15 +55,22 @@ const { strip } = Astro.props;
     list-style: none;
   }
 
+  .filmstrip :global(ul[data-strip="mobile"]) {
+    display: none;
+  }
+
+  @include mixins.mobile {
+    .filmstrip :global(ul[data-strip="desktop"]) {
+      display: none;
+    }
+
+    .filmstrip :global(ul[data-strip="mobile"]) {
+      display: flex;
+    }
+  }
+
   .filmstrip :global(li) {
     display: block;
-
-    @include mixins.mobile {
-      &[data-offset="3"],
-      &[data-offset="-3"] {
-        display: none;
-      }
-    }
   }
 
   .filmstrip :global(.thumb) {

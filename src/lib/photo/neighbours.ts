@@ -9,39 +9,23 @@ export type Neighbours<T> = {
   wrapsPrevious: boolean;
   /** `next` is the first photo of the sequence: stepping on wraps around. */
   wrapsNext: boolean;
-  /** Up to `radius` photos on each side, with the current photo in the middle. */
-  strip: { photo: T; offset: number }[];
 };
 
 const mod = (value: number, length: number): number => ((value % length) + length) % length;
 
 /**
  * Neighbours of `photos[index]` in a newest-first list. Stepping wraps around: the photo after the
- * last is the first and the photo before the first is the last, and so does the filmstrip. A
- * sequence of one photo has no neighbours; one shorter than the strip shows each photo once,
- * centred on the current one. `offset` is negative for the photos before the current one.
+ * last is the first and the photo before the first is the last. A sequence of one photo has no
+ * neighbours.
  */
-export function neighboursAt<T>(
-  photos: readonly T[],
-  index: number,
-  radius: number,
-): Neighbours<T> {
+export function neighboursAt<T>(photos: readonly T[], index: number): Neighbours<T> {
   const length = photos.length;
-  const strip: Neighbours<T>["strip"] = [];
-  const count = Math.min(length, 2 * radius + 1);
-  const first = -Math.floor((count - 1) / 2);
-  for (let step = 0; step < count; step++) {
-    const offset = first + step;
-    const photo = photos[mod(index + offset, length)];
-    if (photo !== undefined) strip.push({ photo, offset });
-  }
   const alone = length < 2;
   return {
     previous: alone ? undefined : photos[mod(index - 1, length)],
     next: alone ? undefined : photos[mod(index + 1, length)],
     wrapsPrevious: !alone && index === 0,
     wrapsNext: !alone && index === length - 1,
-    strip,
   };
 }
 

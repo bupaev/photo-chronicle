@@ -30,11 +30,11 @@ test("album to photo: next stays in the album and Back returns to it", async ({ 
     new RegExp(`/photo/${albumPhotos.at(-1)}/\\?in=album:`),
   );
 
-  // The filmstrip is the album's too.
+  // The filmstrip is the album's too: its first page, the outline on the first photo.
   const strip = await grid
     .filmstripLinks(page)
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
-  expect(strip.map(photoId)).toEqual([...albumPhotos.slice(-3), ...albumPhotos.slice(1, 4)]);
+  expect(strip.map(photoId)).toEqual(albumPhotos.slice(1, 7));
 
   await page.keyboard.press("ArrowRight");
   await arrivedAt(page, new RegExp(`/photo/${albumPhotos[1]}/\\?in=album:`));

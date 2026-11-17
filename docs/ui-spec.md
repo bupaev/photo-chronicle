@@ -196,9 +196,9 @@ Desktop / tablet:
   toggles info. Which photos they lead to depends on the context.
 - **Looping.** Previous and next wrap around in every sequence (the timeline, an album, a story,
   search results): next from the last photo goes to the first, previous from the first goes to
-  the last, for the zones, the ← / → keys, the swipe, the warmed neighbours and the filmstrip,
-  whose thumbnails continue with the other end of the sequence (a sequence shorter than the strip
-  shows each photo once, centred on the current one). The static HTML wraps too. The link that
+  the last, for the zones, the ← / → keys, the swipe and the warmed neighbours; the outline of
+  the filmstrip jumps from the last photo back to the first (see Filmstrip). The static HTML
+  wraps too. The link that
   wraps is named so: "Next photo — back to the first", "Previous photo — go to the last"
   (`stepLabel` in `src/lib/photo/neighbours.ts`). A sequence of one photo has no previous or
   next.
@@ -225,8 +225,19 @@ Desktop / tablet:
 - **Copy link** copies the canonical URL and confirms in a live region ("Link copied", "Could not
   copy" when the clipboard refuses; the message clears itself after 2.5 s). The same button and
   script (`src/scripts/copy-link.ts`) are on the album and story pages.
-- **Filmstrip**: the current photo with three neighbours on each side (two on mobile) in the
-  context's order, wrapping around, 56 px high, current one outlined in the accent colour.
+- **Filmstrip**: a fixed strip with a moving outline, 56 px high, in the context's order. It
+  holds 7 photos on tablet and desktop and 5 on mobile (`STRIP_CAPACITY`,
+  `STRIP_CAPACITY_MOBILE` in `src/lib/photo/strip.ts`). A sequence that fits shows all of it, the
+  same on every photo page, and only the outline (the current photo, accent colour,
+  `aria-current="page"`) moves; stepping on from the last photo jumps the outline back to the
+  first slot. A longer sequence is cut into pages of `capacity` photos aligned to multiples of
+  `capacity` from the start; the outline moves through the page, and stepping past its end
+  shows the next page with the outline on its first slot (stepping back, the previous page with
+  the outline on its last slot). The last page ends at the last photo, so it is always full;
+  wrapping from the last photo shows the first page. The strip never centres on the current
+  photo and never repeats one (`stripPage`). Paging depends on the capacity, so the markup has
+  both lists (desktop and mobile) and CSS shows the one of the viewport: no layout shift, and
+  the static timeline page is right without scripts.
 - **Zoom.** A click or tap on the photo, `z` and the zoom button toggle between fit and 100% of
   the largest variant (4096 px; on a screen with a device pixel ratio of 2 that is half as large
   in CSS pixels, so the scale is `variant pixels / device pixel ratio / fitted width` and never
