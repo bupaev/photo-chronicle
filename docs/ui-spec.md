@@ -1,6 +1,7 @@
-# UI specification — shell, timeline, photo page, albums, stories
+# UI specification
 
-Shell, timeline, photo page, albums, stories, search and map. Stage 2 of [architecture.md](architecture.md#delivery-stages). Sources: Figma "Design" page
+The UI contract: shell, timeline, photo page, albums, stories, search and map, and the keyboard
+shortcuts. How it is built is in [architecture.md](architecture.md). Sources: Figma "Design" page
 (visual style), wireframes in [wireframes/](wireframes/) (structure), paulbu.com (brand),
 Samsung Gallery and photos.sambecker.com (minimalism). UI language: English; every string
 comes from `src/i18n/en.ts`.
@@ -13,7 +14,8 @@ comes from `src/i18n/en.ts`.
 - State that changes layout is stored on `<html>` as data attributes and applied by CSS:
   `data-color-scheme`, `data-grid-scale` (`small` | `medium` | `large`),
   `data-grid-gap` (`0`-`4`, see "Grid spacing"), `data-date-grouping` (`on` | `off`),
-  `data-info-panel` (`open` | `closed`), `data-rail` (`full` | `compact`).
+  `data-info-panel` (`open` | `closed`), `data-rail` (`full` | `compact`). The page declares its kind
+  once (`data-page`: `photo`, `grid`, `map`, `other`) and the open overlay is `data-overlay`.
   An inline head script restores them before first paint (no flash); controls only flip the
   attribute and persist it. Theme has three
   settings (see "Theme" below); `data-color-scheme` holds the resulting look and
@@ -52,7 +54,7 @@ while the rail is compact. The active item's plate is a square around the icon w
 edge on the left. `--rail-width` (tokens.scss) is 56 px in this mode, so the content offset, the
 story cover and heading offset, the map and the `sizes` of the grid images (`sizes.ts`) all follow
 it; nothing else hard-codes the width (the album and story card `sizes` in `lib/collection/
-format.ts` still assume the full rail). The rail's own box animates for 160 ms (none under
+sizes.ts` still assume the full rail). The rail's own box animates for 160 ms (none under
 reduced motion); the content offset changes at once, so the grid reflows once. Toggles: a small
 chevron button at the very bottom of the rail ("Collapse sidebar" / "Expand sidebar", with a
 tooltip in both modes), the *Sidebar* row (Full / Compact) in the Settings dialog, a palette row
@@ -61,7 +63,7 @@ and not on phones, which have the bottom bar). The mobile bottom bar is unaffect
 has no Sidebar row.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
-hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 10 px labels so six fit at 375 px). Settings opens the settings sheet.
+hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 12 px labels, 0.75 rem, so six fit at 375 px). Settings opens the settings sheet.
 
 **Settings panel.** The view preferences live in one panel, not inline in the rail. One content
 component (`src/components/settings/settings-content.astro`), two containers in the base layout
@@ -165,7 +167,7 @@ Desktop / tablet:
 ```
 
 - **Photo**: fitted inside the free area, never upscaled beyond its pixels; `srcset`
-  800 / 1600 / 2560 (4096 is for zoom only), high fetch priority, blurred ThumbHash
+  of every AVIF variant up to 2560 (400 / 800 / 1600 / 2560 for a full-size source; 4096 is for zoom only), high fetch priority, blurred ThumbHash
   placeholder behind it.
 - **Previous / next** are real links at the left and right edges, ← / → keys. `Esc` leaves the
   zoom, then goes back; `i` toggles info. Which photos they lead to depends on the context.
@@ -199,7 +201,7 @@ Desktop / tablet:
   and a trackpad pinch (ctrl + wheel) zoom around the pointer, a two-finger pinch does so on
   touch (the midpoint pans), a double-tap on touch toggles once (a second tap within 350 ms of a
   toggle is part of the same double-tap). Dragging with the mouse or one finger pans; the photo
-  cannot leave the stage; the arrow keys pan while zoomed and move to the neighbour when not.
+  cannot be panned out of the window; the arrow keys pan while zoomed and move to the neighbour when not.
   `Esc` leaves the zoom first. Mouse cursor: zoom-in, grab, grabbing. When the zoom starts the
   4096 AVIF is loaded as a `<picture>` (the JPEG where AVIF is unsupported) and laid over the
   current image once decoded, which stays visible meanwhile; the maximum scale follows what was
@@ -382,17 +384,14 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
   non-text control with the focus (slider, switch, checkbox, button) does not stop a key.
   Shortcuts that widgets own (the palette's list, Leaflet's map keys) are marked as such in the
   registry and left to them.
-- **What changed when the policy was unified.** Before, each handler had its own guards. Now:
-  `?`, `/`, `1`-`3`, `i`, the arrows, `z`, `+`, `-`, `0` and Esc on the photo page also work with
-  a slider, switch or checkbox focused (before only `s` and `[` did; in practice the only such
+- **Consequences of the one policy.** `?`, `/`, `1`-`3`, `i`, the arrows, `z`, `+`, `-`, `0` and Esc on
+  the photo page also work with a slider, switch or checkbox focused (in practice the only such
   controls are in the settings dialog, where nothing but `s` fires); the grid keys and the photo
-  page's keys stand back while text is composed (the overlay keys and `[` already did);
-  `/` and `[` typed with AltGraph on layouts that need it now work (they were blocked as
-  Ctrl+Alt), while `?` with a plain Alt held no longer fires (it ignored Alt); and `/` with
-  the palette open and the focus outside its input closes it (it did nothing; `/` is a way to
-  toggle the palette). `aria-keyshortcuts` of the Search triggers now lists both ways
-  ("Meta+K /"), and the "Keyboard shortcuts" row inside the settings dialog, which opens a
-  dialog, says so (`aria-haspopup`, `aria-keyshortcuts="?"`).
+  page's keys stand back while text is composed; `/` and `[` typed with AltGraph work on layouts that
+  need it; `?` with a plain Alt held does not fire; `/` with the palette open and the focus outside its
+  input closes it. `aria-keyshortcuts` of the Search triggers lists both ways ("Meta+K /"), and the
+  "Keyboard shortcuts" row inside the settings dialog says it opens a dialog (`aria-haspopup`,
+  `aria-keyshortcuts="?"`).
 - **Settings** has its own key, `s` (Global group), described under "Settings panel".
 - **Opens** with `?` (matched as the character, so it works on every layout) when focus is not in
   an editable field and no other dialog is open; `?` again or Esc closes it, as do the backdrop
@@ -410,10 +409,10 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 ## End-to-end tests
 
 `e2e/` holds Playwright Test specs (Chromium desktop at 1440 x 900 and a 375 x 812 touch project,
-`mobile-chrome`) that run against the production build served by `pnpm preview:local` on port 4400
-(`playwright.config.ts` starts it; `--ignore-lock` keeps it in the foreground). One focused spec per
-flow: timeline loading, keyboard shortcuts dialog, the settings panel (every control, spacing per
-scale, persistence), the compact rail, the timeline deep link and story caption links, photo
-navigation with Back restoring scroll, album and story context, search palette and results, zoom, map, swipe, no horizontal
-overflow and no console errors on every page type. The map's OpenStreetMap tiles are stubbed. No
-screenshots or baselines are kept.
+`mobile-chrome`) that run against a production build of a synthetic content set (see
+[development.md](development.md#run-the-tests)), served by `astro preview` on port 4400. One focused
+spec per flow: timeline loading, keyboard shortcuts dialog, the settings panel (every control, spacing
+per scale, persistence), the compact rail, the timeline deep link and story caption links, photo
+navigation with Back restoring scroll, album and story context, search palette and results, zoom, map,
+swipe, no horizontal overflow and no console errors on every page type. The map's OpenStreetMap tiles are
+stubbed. No screenshots or baselines are kept.

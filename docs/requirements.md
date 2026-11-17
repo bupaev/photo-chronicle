@@ -1,3 +1,11 @@
+> **Original product brief (historical).** This is the first description of the project, written
+> before the move to static generation. **Still true:** the intended workflow (Lightroom Classic →
+> export → Obsidian markdown), the content model (photos, albums, stories) and the list of page types.
+> **Superseded:** the implementation (a React single-page application, a JSON file loaded at run time),
+> the grid width (about 1000 px; the grid is wider now), media variants and anything about hosting.
+> Where this file disagrees with [architecture.md](architecture.md) or [ui-spec.md](ui-spec.md), those
+> win.
+
 # 📝 Requirements
 
 # Problem Statement

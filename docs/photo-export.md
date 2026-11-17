@@ -1,5 +1,9 @@
 # Photo export requirements (Lightroom Classic)
 
+How to export photos and name files and folders so the pipeline can use them. For the markdown of
+albums and stories see [architecture.md](architecture.md#markdown-format); for adding one step by
+step see [development.md](development.md#add-an-album-or-a-story).
+
 The exported files are the **source** for the pipeline. Visitors never download them; the
 pipeline re-encodes every photo into AVIF variants. That is why the export quality is higher
 than a typical "web" export.
@@ -26,7 +30,7 @@ than a typical "web" export.
 - **Folder = album:** `YYYYMMDD - Album title`, e.g. `20260910 - Rain in Lisbon`
   (`YYYY-MM-DD Album title` is accepted too). Photos inside may have other dates.
 - **Markdown file in the folder** turns it into a public album (title, place, description,
-  cover photo). Without it the photos appear only in the timeline. *(Albums stage.)*
+  cover photo). Without it the photos appear only in the timeline.
 - **Content root:** one folder that contains all album folders.
 
 ## Metadata fields
@@ -37,7 +41,7 @@ than a typical "web" export.
 | Recommended | Title, Caption | Photo title and description |
 | Recommended | Keywords | Tags |
 | Recommended | GPS | Map, location line |
-| Optional | Alt Text | `alt` attribute (falls back to caption + tags) |
+| Optional | Alt Text | `alt` attribute (falls back to title, then caption, then a text with the date) |
 | Optional | Sublocation, City, State, Country | Human-readable place instead of raw coordinates |
 | Ignored | Rating, colour label, custom fields | — |
 
@@ -47,4 +51,5 @@ than a typical "web" export.
   adjusted on a trip, fix the capture time in Lightroom before exporting.
 - **Privacy.** Coordinates are published as they are. Remove them in Lightroom for photos
   taken at home, or use the per-photo / per-album "hide location" option once it exists.
-- **Not supported yet:** video, and panoramas wider than 4096 px (later stages).
+- **Not supported yet:** video, and panoramas wider than 4096 px (see the roadmap in
+  [architecture.md](architecture.md#10-status-and-roadmap)).
