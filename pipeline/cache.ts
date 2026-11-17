@@ -1,3 +1,8 @@
+/**
+ * `cache.json`: per photo, what is needed to decide whether it can be reused (hashes, settings,
+ * mapping version, size and mtime of the source) and the finished `Photo` record. Pure decisions
+ * here; reading and writing the file is the only I/O.
+ */
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { photoSchema } from "../src/lib/schema.ts";

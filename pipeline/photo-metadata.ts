@@ -1,3 +1,7 @@
+/**
+ * Photo-specific: maps the raw EXIF, XMP and IPTC tags that ExifTool returns to the metadata fields
+ * of the index (`photoMetadataSchema`). Pure; the tags are read in `exif-reader.ts`.
+ */
 import type { Photo, PhotoMetadata } from "../src/lib/schema.ts";
 import { parseFileNameDate } from "./folder-name.ts";
 

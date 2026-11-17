@@ -1,3 +1,7 @@
+/**
+ * Photo-specific: reading the oriented size of a source JPEG, its ThumbHash, and encoding one
+ * variant with sharp. What to encode (sizes, quality) is decided in `photo-variants.ts`.
+ */
 import sharp from "sharp";
 import { rgbaToThumbHash } from "thumbhash";
 import { ENCODING_SETTINGS, orientedSize } from "./photo-variants.ts";

@@ -1,3 +1,8 @@
+/**
+ * Photo-specific: the encoding settings (every parameter that changes the output, hashed into the
+ * media file names) and the plan of which variants a photo of a given size gets. The sizes
+ * themselves come from the media spec shared with the site (`src/lib/media-spec.ts`).
+ */
 import { createHash } from "node:crypto";
 import {
   AVIF_LONG_EDGES,

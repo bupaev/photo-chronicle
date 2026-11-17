@@ -9,7 +9,7 @@ test("the bottom bar opens the settings sheet with the same controls", async ({
   await expect(sheet).toBeVisible();
   // The sheet slides up from the bottom edge: wait until it sits on it. Acting while it is still
   // moving can make Playwright scroll its content into view, which the sheet reads as a drag and
-  // closes (the one 30 s timeout this test used to show under load).
+  // closes.
   await expect
     .poll(() => sheet.evaluate((element) => element.getBoundingClientRect().bottom - innerHeight))
     .toBeLessThanOrEqual(0.5);

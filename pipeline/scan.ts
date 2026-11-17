@@ -1,3 +1,8 @@
+/**
+ * Walks the content root: which files are photos, which folders are album folders. Read-only; the
+ * content root is never modified. File classification (`classifyFile`) is where a new media kind
+ * would be recognised.
+ */
 import { readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { photoIdFromFileName } from "./ids.ts";
