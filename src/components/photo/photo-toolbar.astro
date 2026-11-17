@@ -2,6 +2,7 @@
 import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
+import { stepLabel } from "@/lib/photo/neighbours";
 import { photoHref } from "@/lib/photo/href";
 import { ariaKeyShortcuts, shortcutText } from "@/lib/shortcuts/markup";
 import { shortcutById } from "@/lib/shortcuts/registry";
@@ -10,11 +11,14 @@ import type { Photo } from "@/lib/schema";
 type Props = {
   previous: Photo | undefined;
   next: Photo | undefined;
+  /** The link leads around to the other end of the sequence (the accessible name says so). */
+  wrapsPrevious: boolean;
+  wrapsNext: boolean;
   /** The link that "copy link" puts on the clipboard. */
   canonical: string;
 };
 
-const { previous, next, canonical } = Astro.props;
+const { previous, next, wrapsPrevious, wrapsNext, canonical } = Astro.props;
 
 const settingsLabel = fill(en.photo.settings, {
   key: shortcutText(shortcutById("settings"), false),
@@ -67,7 +71,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       class="zone prev"
       href={previous ? photoHref(previous.id) : undefined}
       rel="prev"
-      aria-label={en.photo.previous}
+      aria-label={stepLabel("previous", wrapsPrevious)}
       data-astro-prefetch={previous ? "load" : undefined}
       hidden={!previous}
     >
@@ -108,7 +112,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       class="zone next"
       href={next ? photoHref(next.id) : undefined}
       rel="next"
-      aria-label={en.photo.next}
+      aria-label={stepLabel("next", wrapsNext)}
       data-astro-prefetch={next ? "load" : undefined}
       hidden={!next}
     >

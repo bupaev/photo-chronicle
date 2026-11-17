@@ -188,6 +188,14 @@ Desktop / tablet:
   reduced motion). A click on the photo itself still zooms. The zones are hidden while zoomed and
   do not exist on mobile (bottom bar and swipe). `Esc` leaves the zoom, then goes back; `i`
   toggles info. Which photos they lead to depends on the context.
+- **Looping.** Previous and next wrap around in every sequence (the timeline, an album, a story,
+  search results): next from the last photo goes to the first, previous from the first goes to
+  the last, for the zones, the ← / → keys, the swipe, the warmed neighbours and the filmstrip,
+  whose thumbnails continue with the other end of the sequence (a sequence shorter than the strip
+  shows each photo once, centred on the current one). The static HTML wraps too. The link that
+  wraps is named so: "Next photo — back to the first", "Previous photo — go to the last"
+  (`stepLabel` in `src/lib/photo/neighbours.ts`). A sequence of one photo has no previous or
+  next.
 - **Context.** The URL stays canonical (`/photo/<id>/`, the `<link rel="canonical">` never has a
   parameter) and carries where the photo was opened from in `?in=`: `album:<id>`, `story:<id>`,
   `search:<encoded search query string>`; no parameter means the timeline. Links from album
@@ -210,7 +218,7 @@ Desktop / tablet:
   by the length of the trail); otherwise it is an ordinary link.
 - **Copy link** copies the canonical URL and confirms in a live region.
 - **Filmstrip**: the current photo with three neighbours on each side (two on mobile) in the
-  context's order, 56 px high, current one outlined in the accent colour.
+  context's order, wrapping around, 56 px high, current one outlined in the accent colour.
 - **Zoom.** A click or tap on the photo, `z` and the zoom button toggle between fit and 100% of
   the largest variant (4096 px; on a screen with a device pixel ratio of 2 that is half as large
   in CSS pixels, so the scale is `variant pixels / device pixel ratio / fitted width` and never

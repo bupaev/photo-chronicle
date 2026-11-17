@@ -16,6 +16,7 @@ import {
   warmTarget,
   type StripEntry,
 } from "@/lib/photo/strip";
+import { stepLabel } from "@/lib/photo/neighbours";
 import { filterEntries } from "@/lib/search/match";
 import { parseQuery } from "@/lib/search/query";
 import { decodeRecords } from "@/lib/search/records";
@@ -41,7 +42,12 @@ async function loadSequence(context: PhotoContext): Promise<ContextSequence | nu
   return url === null ? null : await fetchJson(url, decodeContextFile);
 }
 
-function setLink(link: HTMLAnchorElement | null, item: GridItem | undefined, query: string) {
+function setLink(
+  link: HTMLAnchorElement | null,
+  item: GridItem | undefined,
+  query: string,
+  label: string,
+) {
   if (!link) return;
   if (!item) {
     link.hidden = true;
@@ -50,6 +56,7 @@ function setLink(link: HTMLAnchorElement | null, item: GridItem | undefined, que
   }
   link.hidden = false;
   link.href = photoHref(item.id, query);
+  link.setAttribute("aria-label", label);
 }
 
 function apply(
@@ -61,8 +68,18 @@ function apply(
   if (!view) return false;
   const query = contextQuery(context);
 
-  setLink(document.querySelector<HTMLAnchorElement>("a[rel=prev]"), view.previous, query);
-  setLink(document.querySelector<HTMLAnchorElement>("a[rel=next]"), view.next, query);
+  setLink(
+    document.querySelector<HTMLAnchorElement>("a[rel=prev]"),
+    view.previous,
+    query,
+    stepLabel("previous", view.wrapsPrevious),
+  );
+  setLink(
+    document.querySelector<HTMLAnchorElement>("a[rel=next]"),
+    view.next,
+    query,
+    stepLabel("next", view.wrapsNext),
+  );
 
   const entries: StripEntry[] = view.strip.map(({ photo, offset }) => ({
     item: photo,

@@ -24,13 +24,17 @@ test("album to photo: next stays in the album and Back returns to it", async ({ 
   await expect(page.locator("[data-back]")).toHaveAccessibleName(
     new RegExp(`^Back to album ${eventAlbum.title}`),
   );
-  await expect(page.locator("a[rel=prev]")).toBeHidden();
+  // The first photo's previous wraps to the last one of the album.
+  await expect(page.locator("a[rel=prev]")).toHaveAttribute(
+    "href",
+    new RegExp(`/photo/${albumPhotos.at(-1)}/\\?in=album:`),
+  );
 
   // The filmstrip is the album's too.
   const strip = await grid
     .filmstripLinks(page)
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
-  expect(strip.map(photoId)).toEqual(albumPhotos.slice(1, 4));
+  expect(strip.map(photoId)).toEqual([...albumPhotos.slice(-3), ...albumPhotos.slice(1, 4)]);
 
   await page.keyboard.press("ArrowRight");
   await arrivedAt(page, new RegExp(`/photo/${albumPhotos[1]}/\\?in=album:`));

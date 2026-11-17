@@ -315,6 +315,9 @@ export const en = {
     settings: "Settings ({key})",
     previous: "Previous photo",
     next: "Next photo",
+    /** The link at the first photo leads to the last, and the other way round. */
+    previousWrap: "Previous photo — go to the last",
+    nextWrap: "Next photo — back to the first",
     nearby: "Nearby photos",
     details: "Photo details",
     labels: {

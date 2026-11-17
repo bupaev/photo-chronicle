@@ -145,9 +145,10 @@ describe("sequence", () => {
     expect([view?.index, view?.position, view?.total]).toEqual([2, 3, 5]);
   });
 
-  it("has no neighbour beyond the ends", () => {
-    expect(sequenceView(items, "a", 3)?.previous).toBeUndefined();
-    expect(sequenceView(items, "e", 3)?.next).toBeUndefined();
+  it("wraps around beyond the ends", () => {
+    expect(sequenceView(items, "a", 3)?.previous?.id).toBe("e");
+    expect(sequenceView(items, "e", 3)?.next?.id).toBe("a");
+    expect(sequenceView([item("a")], "a", 3)?.next).toBeUndefined();
   });
 
   it("is null when the photo is not part of it", () => {
