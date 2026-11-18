@@ -14,15 +14,15 @@ site writes comes from `src/i18n/en.ts` (Leaflet's zoom control and attribution 
 - State that changes layout is stored on `<html>` as data attributes and applied by CSS:
   `data-color-scheme`, `data-grid-scale` (`small` | `medium` | `large`),
   `data-grid-gap` (`0`-`4`, see "Grid spacing"), `data-date-grouping` (`on` | `off`),
-  `data-info-panel` (`open` | `closed`), `data-rail` (`full` | `compact`). The page declares its kind
+  `data-info-panel` (`open` | `closed`), `data-rail` (`full` | `compact`), `data-lights` (`normal` | `dim`, the photo page's dim mode, `L`). The page declares its kind
   once (`data-page`: `photo`, `grid`, `map`, `other`) and the open overlay is `data-overlay`.
   An inline head script restores them before first paint (no flash); controls only flip the
   attribute and persist it. Theme has three
   settings (see "Theme" below); `data-color-scheme` holds the resulting look and
   `data-theme-setting` the setting. Light and Dark are persisted in the `color-scheme` cookie
   (shared with paulbu.com), System is the absence of that cookie; the rest is in `localStorage`
-  (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`, `pc:rail`). Defaults:
-  System theme, `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`, rail `full`.
+  (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`, `pc:rail`, `pc:lights`). Defaults:
+  System theme, `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`, rail `full`, lights `normal`.
 - Reading works without JavaScript as far as static HTML goes: the timeline's newest 60 photos, the
   album and story lists and pages, and photo pages with previous/next links and Back are plain
   links. Search, the map, the rest of the timeline, the palette, settings, shortcuts, context

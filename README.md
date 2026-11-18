@@ -50,6 +50,10 @@ visitors by a small PHP login gate in front of a second, full build (`pnpm build
 | `pnpm users [--dev] add\|remove\|list\|revoke <login>` | The login gate's users (`.chronicle-private/users.json`; `--dev`: the local gate's own store) |
 | `pnpm secret:new` | Print a random key for `CHRONICLE_SECRET` (`--hex`: for the session secret) |
 | `pnpm publish:plan` | Lists to upload, to delete now (privacy) and to delete later; `--record`, `--rollback <manifest>` |
+| `pnpm share [--dev] add\|list\|extend\|revoke\|prune ...` | Share links for people without an account (`.chronicle-private/shares.json`) |
+| `pnpm build:shares [--dev]` | Rebuild every active share from the current index |
+| `pnpm check:leaks` | Scan `dist/` and the share builds for anything private (run after `pnpm build`) |
+| `pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later]` | Build and publish over FTPS with lftp (alias `pnpm ship`; password from the macOS Keychain; [docs/publishing.md](docs/publishing.md#deploying-with-pnpm-deploy)) |
 | `pnpm gate:config` | Write the gate's `config.php` and `gate.php` from `.env` |
 | `pnpm gate:dev` | The site with its login gate on this machine (`php -S`, port 4403) |
 | `pnpm test:e2e` | Playwright end-to-end tests (Chromium, touch) against generated synthetic content (first run: `pnpm exec playwright install chromium`) |

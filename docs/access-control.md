@@ -539,7 +539,7 @@ accepted at this threat level ([model](#threat-model)).
 
 | # | Finding | Result |
 |---|---|---|
-| 1 | Publication keeps old media and pages; rollback can restore disclosed paths; the pipeline prunes locally only | Fixed: `pnpm publish:plan` lists uploads, deletions to do NOW (privacy) and later ones from a recorded manifest; `--rollback` refuses restoring non-public paths ([publishing.md](publishing.md#the-publish-plan)). No upload automation, by design |
+| 1 | Publication keeps old media and pages; rollback can restore disclosed paths; the pipeline prunes locally only | Fixed: `pnpm publish:plan` lists uploads, deletions to do NOW (privacy) and later ones from a recorded manifest; `--rollback` refuses restoring non-public paths ([publishing.md](publishing.md#the-publish-plan)). `pnpm run deploy` runs the plan, the privacy deletions first, per target ([publishing.md](publishing.md#deploying-with-pnpm-deploy)) |
 | 2 | Missing `visibility` read as public; only some keyword fields read; person keywords ignored; ambiguous metadata published | Fixed: policy version and explicit visibility required, `HierarchicalSubject` and one keyword union, keywords equal to registry names count as people, `needs-review` holds ambiguous photos as private |
 | 3 | Host page cache could store audience-dependent responses | Fixed: LiteSpeed flags, directives and header on every gate response; acceptance test documented. Only the live host can confirm |
 | 4 | Private media `immutable` and browser state survive logout; bfcache | Changed by the owner's decision: media stays `private, immutable` for speed (accepted risk: stolen or shared device); sign-out clears the recent searches and the trail; pages revalidate (`private, no-cache`) instead of `no-store` |
@@ -560,7 +560,7 @@ A second adversarial review (Codex) of the share links. Each finding with its fi
 | # | Finding | Result |
 |---|---|---|
 | P1 | **High.** A share with an unlisted photo carries its `u/<slug>/` address in pages and data; the guest keeps a permanent link | Fixed: an unlisted target is refused by `pnpm share add` and `shareView`; photos with their own unlisted link are left out (counted by the CLI); a share build fails if any page or data file contains an unlisted slug |
-| P2 | Overlaying a rebuilt share leaves removed pages on the host | Fixed in the procedure: a share's folder is replaced as a whole ([publishing.md](publishing.md#a-share-is-deployed-as-a-whole-folder)), every active share is replaced with a privacy-changing release, a share can be switched off by uploading `shares.json` without it; `pnpm build:shares` says so. No upload automation, by design |
+| P2 | Overlaying a rebuilt share leaves removed pages on the host | Fixed in the procedure: a share's folder is replaced as a whole ([publishing.md](publishing.md#a-share-is-deployed-as-a-whole-folder)), every active share is replaced with a privacy-changing release, a share can be switched off by uploading `shares.json` without it; `pnpm build:shares` says so; `pnpm run deploy` replaces every active share (two renames, then the old copy is removed) and refuses a share build made from another index ([publishing.md](publishing.md#deploying-with-pnpm-deploy)) |
 | P3 | `astro preview` could serve a share build without the gate | Fixed: the share audience requires `astro build`; preview, dev and sync throw (`integrations/chronicle-audience.ts`, tested) |
 | P4 | The media allowlist is checked before a symlink is resolved | Fixed: the real file must be in the list too (PHP test with a link) |
 | P5 | `check:leaks` failed on the public login page (page fingerprints) | Fixed: share builds carry an explicit marker, the scan looks for it; the e2e preparation runs the check after the shares exist |
@@ -568,6 +568,41 @@ A second adversarial review (Codex) of the share links. Each finding with its fi
 | P7 | A failed `add` or `extend` could leave a half-written build or a changed record | Fixed: build into `<id>.staging` from a one-record store, swap in on success, change the store only then, re-reading it right before writing. **Accepted:** no lock across processes (one owner) |
 | P8 | The gate accepts far-future expiries | Fixed: more than 91 days from now makes the file invalid (logged without ids) |
 | P9 | The encoded-slash e2e case assumed PHP answers it | Fixed: host-level and PHP-level refusals are tested separately; Apache may answer `%2F` with a plain 404, which is fine |
+
+### Review findings (Antigravity, 2026-11-18)
+
+A third review, of the publication and deployment side (`pnpm run deploy`, the publish plan, shares, the gate's
+routing and the docs). Each finding was checked against the code before it was fixed.
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | One global manifest: a privacy deletion deployed to the demo is skipped for the real site; state lives in `.chronicle/` | **Fixed.** The published manifest, the private-media record and the delete-later list moved to `.chronicle-deploy/<host>__<docroot>/` (outside the pipeline output, git-ignored); the old files were moved there once. The owner will start the real site from scratch, so the per-target key is not needed for the demo, but it stays: it costs nothing and keeps a second target's state apart |
+| 2 | `.env` ignored by `pnpm build`; `deploy --skip-build` logs noindex ON for an indexable `dist/` | **Fixed.** The build reads `CHRONICLE_SITE_URL` and `CHRONICLE_NOINDEX` from `.env` (shell first, `CHRONICLE_ENV_DIR` respected); deploy compares `dist/robots.txt`, the noindex meta and the canonical host with the settings before any upload, also with `--skip-build` |
+| 3 | Rollback check approves shared pages and data that still carry a newly private photo | **Fixed.** A rollback whose archive holds anything not public now is refused; otherwise `check:leaks` runs on the restored tree first |
+| 4a | `check:leaks` never scans share builds | **Fixed.** Each `dist-shares/<id>/site` is scanned (also before deploy) with the shared item's own photos allowed; other private ids and hashes, names, unlisted slugs, other share ids and `media-private` are leaks; a share whose target is gone fails with "revoke it" |
+| 4b | A name only in a `People\|<Name>` keyword is not in `index.people` | **Fixed.** Confirmed with a failing test (fictitious names, through `extractFacts` and the pipeline): such a leaf is now a person like `PersonInImage` (`person:<id>`, in the people index, searched by `check:leaks`); mapping version bumped |
+| 5 | A guest with a share cookie gets 404 on `/u/...` | **Fixed** in the gate: `u/` falls back to the public build like `_astro/` (PHP test) |
+| 6 | `media-private/` is never pruned | **Fixed** (earlier commit): single files wait seven days; moves between the two sides are renames; `checkSteps` allows removal of single media files there only |
+| 7 | Conflicting server paths of `chronicle-private/` | **Fixed (docs, `.env.example`).** `domains/<site>/chronicle-private` beside `public_html`, the FTP root being the site's folder; `CHRONICLE_GATE_PRIVATE_DIR` must equal it |
+| 8a | Inode budget omits the full site and the shares | **Fixed (docs).** |
+| 8b | Unchanged pages are uploaded again on every deploy | **Accepted.** Known limitation: rebuilds reset modification times; documented in publishing.md |
+| 9 | A share is replaced by a slow `rm -r` of the live folder before the rename | **Fixed.** Two renames, then the old copy is removed |
+| 10 | `--skip-build` uploads a stale share build; a deleted target blocks the release without advice | **Fixed.** `media.json` records the index hash and deploy refuses another state; the message names `pnpm share revoke`; `build:shares` is in the release sequence |
+| 11a | A lost or unreadable manifest silently orphans deletions; vanished route folders stay | **Fixed.** Only a missing file means "none", five backups, vanished top-level folders are removed |
+| 11b | A missing `.chronicle/media` queues live media for removal | **Fixed** (not in the owner's list, but delete-later now runs by itself): deploy stops when a published photo's file is not in the tree |
+| 12 | A failed pipeline run moves media before aborting | **Fixed.** Moves are done once every photo succeeded, right before the index |
+| 13 | Permissions set at the end; full site and shares go live before the new media | **Fixed.** chmod where files go up; public media and assets (add only) first |
+| 14 | `CHRONICLE_SITE_URL` and `CHRONICLE_SITE_ORIGIN` can disagree | **Replaced by the owner's decision:** one setting, `CHRONICLE_SITE_URL`, for the build, the gate, the share links and the deploy; `CHRONICLE_SITE_ORIGIN` is removed and stops every tool while it is set |
+| 15 | Duplicate hash8 values give a false positive | **Fixed.** A hash lists every section it may appear in |
+| 16 | Docs: rotating `CHRONICLE_SECRET` deletes late or now? | **Fixed (docs).** Now: the old `u/` pages and media are in delete-now |
+| 17 | Docs: the grid tuple has an eighth field `dir` | **Fixed (docs, comments).** |
+| 18 | Docs: `visibility` optional; a cache entry without facts is reused | **Fixed.** The docs say the index requires it; an entry without facts is refreshed |
+| 19 | Docs: no upload automation, module map, README | **Fixed (docs).** |
+| 20a | Docs: the `data-lights` preference | **Fixed (docs).** |
+| 20b | `check:leaks --verbose` prints share ids | **Fixed.** Always redacted |
+| 20c | Stale comments | **Fixed.** |
+| 21a | Unbounded manifest backups | **Fixed.** Five are kept |
+| 21b | Wrong `media-private/` layout in a test | **Fixed.** |
 
 ## Phases
 

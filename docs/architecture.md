@@ -214,6 +214,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `integrations/chronicle-media.ts` | Astro integration: serves `.chronicle/media` at `/media` in dev; links it into `dist/` for `preview:local` |
 | `scripts/check-leaks.ts`, `scripts/leaks.ts` | `pnpm check:leaks`: scans a build for anything private ([access-control.md](access-control.md#the-leak-check)) |
 | `scripts/share.ts`, `scripts/build-shares.ts`, `scripts/gate-lib/shares-store.ts`, `share-args.ts`, `share-build.ts`, `share-report.ts` | `pnpm share` and `pnpm build:shares`: the share-link store, its CLI, the share builds and their `media.json` ([access-control.md](access-control.md#share-links-phase-3)) |
+| `scripts/deploy.ts`, `scripts/deploy-lib/`, `scripts/publish-plan.ts`, `scripts/publish-lib/` | `pnpm run deploy` (alias `pnpm ship`): the pure step list and its path rules (`steps.ts`), lftp and its redaction (`lftp.ts`), the Keychain, delete-later, media moves and the build/env check; `pnpm publish:plan`: the plan and the per-target published state (`.chronicle-deploy/`) ([publishing.md](publishing.md)) |
+| `scripts/users.ts`, `scripts/gate-config.ts`, `scripts/gate-dev.ts`, `scripts/secret-new.ts` | `pnpm users`, `pnpm gate:config`, `pnpm gate:dev`, `pnpm secret:new`: the gate's users and configuration, the local gate |
 | `scripts/check-dead.ts` | `pnpm check:dead`: unused exports and dictionary keys (a shallow check; its limits are in its header and in development.md) |
 | `.github/workflows/ci.yml` | The gate on a server: lint, tests, types, end-to-end (Chromium, touch), WebKit smoke. The repository has no remote yet |
 | `tests/` | Source-scan and drift tests (section 8) |
@@ -230,7 +232,7 @@ JavaScript.
 
 | Attribute | Written by | Meaning |
 |---|---|---|
-| `data-grid-scale`, `data-grid-gap`, `data-date-grouping`, `data-info-panel`, `data-rail` | boot script, preference store | The view preferences |
+| `data-grid-scale`, `data-grid-gap`, `data-date-grouping`, `data-info-panel`, `data-rail`, `data-lights` | boot script, preference store | The view preferences |
 | `data-color-scheme`, `data-theme-setting` | boot script, theme | The resulting look (`light`/`dark`) and the setting (`system`/`light`/`dark`) |
 | `data-page` | layout (from its `page` prop) | The page kind: `photo`, `grid`, `map`, `other` |
 | `data-overlay` | overlay host | The open overlay, absent when none |
@@ -299,7 +301,8 @@ registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declar
 
 ### 5.6 Wire formats
 
-- **Grid tuple** (`lib/grid/tuples.ts`): `[id, width, height, hash8, color, takenAt, alt]`; the
+- **Grid tuple** (`lib/grid/tuples.ts`): `[id, width, height, hash8, color, takenAt, alt, dir]` (`dir` is
+  the media folder prefix: `""`, `private/` or `u/<slug>/`); the
   compact form of a `GridItem` shipped in per-year files and as the head of other records.
   `decodeTuple` validates what the browser receives.
 - **Search record** (`lib/search/records.ts`): the tuple, then `text` (normalised searchable text),
@@ -535,8 +538,10 @@ changes: cached photos are re-mapped without re-encoding.
 
 Each photo also has `people` (ids), `faces` (normalised rectangles), `visibility` and
 `visibilityReasons`; albums and stories have `visibility` and, when unlisted, `unlistedSlug`; the
-index has `people: {id, name, public}[]`. All are optional with defaults, so an older cache or index
-migrates (the metadata mapping version went up: cached photos are refreshed, not re-encoded). The
+index has `people: {id, name, public}[]`. In `index.json` `accessPolicy` and an explicit `visibility` on every
+photo, album and story are **required** (a missing one is an error, never "public"); only the cache
+(`cache.json`) migrates an older entry by defaults, and an entry without its facts is refreshed, not reused
+(the metadata mapping version went up: cached photos are refreshed, not re-encoded). The
 index is the **full** truth and stays local; the audience filter (`src/lib/audience.ts`) is what
 turns it into the public site. The media paths carry the audience (`u/<slug>/`, `private/`). See
 [access-control.md](access-control.md).
@@ -640,7 +645,7 @@ Not done:
 - **PWA** (manifest, offline).
 - **Localization** (strings are centralised; no routing or content variants).
 - **Location-album map mode** (an album of type `place` has no map presentation of its own).
-- **Deployment** (building and syncing `dist/` and `media/` to Hostinger is manual).
+- **Hosting automation beyond FTPS** (`pnpm run deploy` uploads over FTPS with lftp, [publishing.md](publishing.md#deploying-with-pnpm-deploy); there is no CI deployment or rsync/SSH, the host has no SSH).
 
 ## 11. Design direction
 

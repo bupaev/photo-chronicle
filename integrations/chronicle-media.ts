@@ -65,7 +65,7 @@ const publicOnly = (root: string): Finder => async (requestPath) => {
  * The local "see everything" preview (`CHRONICLE_AUDIENCE=full`, dev only): a request is looked up
  * in the public root, the private root and every unlisted section folder, with and without the
  * audience prefix, so that the pages that name a private file and the browser-built URLs of the
- * grid (which know only id, year and hash) both find it.
+ * grid (id, year, hash and the tuple's `dir`) both find it.
  */
 const everything = (mediaRoot: string, privateRoot: string): Finder => async (requestPath) => {
   const sections = await readdir(join(mediaRoot, "u")).catch(() => []);

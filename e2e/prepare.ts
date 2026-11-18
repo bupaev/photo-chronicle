@@ -5,8 +5,8 @@
  *   2. the pipeline over it into `.chronicle-e2e/` (incremental, so re-runs take a moment),
  *   3. a static build against that output into `.dist-e2e/`, with its media folder linked in,
  *   4. the full build (private and unlisted photos, for the login gate) into `.dist-e2e-full/`,
- *   5. the share builds (`pnpm share`'s code) of a fictitious private album, photo and unlisted
- *      story, and of one share that is expired, into `.dist-e2e-shares/`.
+ *   5. the share builds (`pnpm share`'s code) of a fictitious private album, photo and public
+ *      story with a private photo, and of one share that is expired, into `.dist-e2e-shares/`.
  *
  * `playwright.config.ts` runs this before it starts `astro preview`; it is also fine to run by
  * hand (`node e2e/prepare.ts`). The owner's `.env`, `.chronicle/` and `dist/` are never read or

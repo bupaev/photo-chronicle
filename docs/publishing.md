@@ -214,8 +214,10 @@ the content root, not the server, is the backup.
   (a CDN) while the build has any unlisted or private photo, the build fails. Keep `/media`.
 - Make `CHRONICLE_SECRET` with `pnpm secret:new` (32 random bytes); the pipeline refuses a short or
   patterned one.
-- Rotating `CHRONICLE_SECRET` renames every unlisted section: the old `u/` folders become unreferenced
-  and are deleted by the usual rule (late), which is also when the old links stop working.
+- Rotating `CHRONICLE_SECRET` renames every unlisted section: the old `u/<slug>/` pages and
+  `media/u/<slug>/` files are no longer in the tree, so `pnpm publish:plan` puts them in **delete now**
+  ([deleting](#deleting-privacy-first-the-rest-late)): they go before anything is uploaded, and that is when the
+  old links stop working.
 
 ## The login gate
 
@@ -228,8 +230,9 @@ and the checks at the end are how you find out.
 ### What goes where
 
 ```
-/home/<user>/                           the hosting account's home; NOT served by the web server
-├── chronicle-private/                  outside every docroot
+/home/<user>/domains/<site>/            the website's folder: the FTP root of this account, and the base of
+│                                       CHRONICLE_FTP_DOCROOT and CHRONICLE_FTP_PRIVATE (pnpm run deploy)
+├── chronicle-private/                  BESIDE public_html, not inside it: the web server serves public_html only
 │   ├── config.php                      secret and site origin, mode 600     (pnpm gate:config)
 │   ├── users.json                      logins and password hashes, mode 600 (pnpm users)
 │   ├── shares.json                     the share links, mode 600            (pnpm share)
@@ -238,7 +241,7 @@ and the checks at the end are how you find out.
 │   ├── media-private/                  private photos' files (.chronicle/media-private/)
 │   ├── gate/lib/*.php                  the gate's code  (gate/lib/)
 │   └── state/                          rate-limit files; the gate creates it, mode 700
-└── domains/photo.paulbu.com/public_html/    the docroot (the path in hPanel may differ)
+└── public_html/                        the docroot
     ├── index.html, photo/, _astro/ ... the public build (dist/)
     ├── media/                          public and unlisted media (.chronicle/media/), as before
     ├── gate.php                        the entry point (.chronicle-private/gate.php)
@@ -260,8 +263,12 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
    plain-http login would never stay signed in. Open `https://photo.paulbu.com/` and check the padlock.
 2. **Secrets and settings in the local `.env`** ([.env.example](../.env.example)):
    `CHRONICLE_SESSION_SECRET` (`openssl rand -hex 32`, not the unlisted key `CHRONICLE_SECRET`),
-   `CHRONICLE_SITE_ORIGIN=https://photo.paulbu.com` and `CHRONICLE_GATE_PRIVATE_DIR` (the absolute
-   path of `chronicle-private/` on the server; File Manager or SSH shows the home path). Only if the site
+   `CHRONICLE_SITE_URL=https://photo.paulbu.com` (the one setting of the site's origin: the build, the gate's Origin
+   check and the share links all use it) and `CHRONICLE_GATE_PRIVATE_DIR` (the absolute
+   path of `chronicle-private/` on the server, which is `/home/<user>/domains/<site>/chronicle-private`
+   when the FTP root is the site's folder; File Manager or SSH shows the home path). **It must be the
+   folder `pnpm run deploy` fills** (`<FTP root>/<CHRONICLE_FTP_PRIVATE>`): a path that differs makes
+   `gate.php` fail every request with "Server error". Only if the site
    sits behind a proxy that makes `REMOTE_ADDR` the proxy's: `CHRONICLE_GATE_CLIENT_IP_HEADER` and
    `CHRONICLE_GATE_TRUSTED_PROXIES` together (the header counts only from those addresses, last entry).
    Do not commit `.env`. `pnpm secret:new -- --hex` makes the session secret.
@@ -271,7 +278,8 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
 4. **Make the first user:** `pnpm users add <login>` asks for a password twice without showing it (at
    least 12 characters) and writes `.chronicle-private/users.json`. Use a password manager.
 5. **Create the private folder** on the server (SSH or File Manager): `chronicle-private/` with
-   permission 700 (`chmod 700 ~/chronicle-private`), outside `domains/`.
+   permission 700 (`chmod 700 ~/domains/<site>/chronicle-private`), beside `public_html`, not inside it
+   (`pnpm run deploy` creates it with 700).
 6. **Upload the private files** (`rsync -av` over SSH where the plan has it, SFTP otherwise; `HOST` is
    your SSH target):
 
@@ -299,6 +307,7 @@ The public build and the media go as before. In addition, with the same pipeline
 pnpm pipeline
 pnpm build && pnpm check:leaks          # the public site: nothing private, no gate code, no symlinks, media without metadata
 pnpm build:full                         # dist-full/: everything, noindex, no sitemap (only into dist-full/)
+pnpm build:shares                       # every active share again, from this index (check:leaks scans them too)
 ```
 
 1. **Private media** `.chronicle/media-private/` to `chronicle-private/media-private/`: add only, and
@@ -454,8 +463,9 @@ in `dist/`, and the `.htaccess` refuses the private folders' names.
 A rebuilt share can have fewer pages than the one before it (a photo left the album, a photo became
 unlisted). Uploading over the old folder leaves those pages on the host, and the gate would still serve
 them. So a share's folder is always **replaced**, never overlaid: upload into `shares/<id>.new/`, then
-delete `shares/<id>/` and rename `<id>.new` to `<id>` (a short moment in which the share is not valid, which
-is why the folder is swapped and the record is not touched); or delete the old folder and upload. `pnpm share
+rename `<id>` to `<id>.old` and `<id>.new` to `<id>`, then delete `<id>.old` (two instant renames: the share is not
+valid for a moment between them, and a slow removal of the old copy never runs on the live folder, which is what
+would otherwise make the gate clear a guest's cookie); the record is not touched. `pnpm share
 extend` and `pnpm build:shares` build into a staging folder and swap it in locally, so `dist-shares/<id>/` is
 always a clean copy to upload. A **release that changes who may see what** (a visibility, `people.yaml`, a
 keyword) rebuilds and replaces every active share before, or with, the public upload; until a share is
@@ -523,7 +533,7 @@ pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later
    `CHRONICLE_FTP_PRIVATE` (`chronicle-private`). Both are folders of the FTP root, which is the website's
    folder: the docroot is the web-served one, the private folder lies next to it, outside it. The deploy
    refuses a private folder that is inside the docroot. The gate settings of
-   [the login gate](#one-time-setup) (`CHRONICLE_SESSION_SECRET`, `CHRONICLE_SITE_ORIGIN`,
+   [the login gate](#one-time-setup) (`CHRONICLE_SESSION_SECRET`,
    `CHRONICLE_GATE_PRIVATE_DIR`) are needed too, and a demo also sets `CHRONICLE_SITE_URL` and
    `CHRONICLE_NOINDEX=1` ([below](#demo--staging-deployment)): `pnpm run deploy` reads `.env`, so the builds it
    starts get them.
@@ -559,9 +569,23 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
 
 1. **Build** (not with `--skip-build`): `pnpm pipeline`, `pnpm build`, `pnpm check:leaks` (a failure aborts, nothing is
    uploaded), `pnpm build:full`, `pnpm build:shares`, `pnpm gate:config`. Any failure aborts. It prints one
-   line with the site URL and whether `noindex` is on, before anything is uploaded.
+   line with the site URL and whether `noindex` is on, before anything is uploaded. **With or without
+   `--skip-build`, before anything is uploaded** it refuses a `dist/` that is not the build the settings ask
+   for: `dist/robots.txt`, the noindex meta and the canonical host of `dist/index.html` must match
+   `CHRONICLE_NOINDEX` and `CHRONICLE_SITE_URL`. `CHRONICLE_SITE_URL` is also the gate's origin (`pnpm gate:config`)
+   and the base of the share links, so there is no second setting to disagree; the retired `CHRONICLE_SITE_ORIGIN`
+   stops every tool with an error while it is set. `pnpm build` and `astro dev` read these two
+   settings from `.env` themselves (from `CHRONICLE_ENV_DIR` when it is set); the shell wins over the file.
+   Every live share build must come from the current index (`media.json` records its hash) and, like `dist/`, is
+   scanned for leaks (`pnpm check:leaks` does the same): otherwise nothing is uploaded.
 2. **Plan**, with [the publish plan](#the-publish-plan): the tree is compared with the manifest of the last
-   deploy for the "delete now" (privacy) and "delete later" lists. It prints counts only (`--verbose` lists).
+   deploy **to this target** (host and docroot) for the "delete now" (privacy) and "delete later" lists. It
+   prints counts only (`--verbose` lists). The state of each target is in `.chronicle-deploy/<host>__<docroot>/`
+   (outside `.chronicle/`, so cleaning the pipeline output forgets nothing; git-ignored): a deletion done on the
+   demo is still due on the real site. The first run after targets were introduced moved the old
+   `.chronicle/published-manifest.json` and its companions to the target in use; a second target starts
+   with no manifest. A manifest that cannot be read (not just a missing one) aborts the deploy; five backups
+   are kept.
    With **no recorded manifest** the remote is treated as unknown: no privacy deletion can be computed, and
    stale files in public media are never deleted (media and `_astro/` are add-only in every case). The pages
    and data folders are still mirrored with deletion, but only inside the folders this build has.
@@ -573,26 +597,34 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
       Then the folders of **revoked and expired shares**
       (those of `chronicle-private/shares/` that `shares.json` does not list as live; without a local
       `shares.json` nothing is removed, and a listing that fails for any reason but a missing folder aborts the deploy).
-   2. The private side: files that went from private to public are **moved** into `media/` (no retention for the
-      private copy; a failed move falls back to the upload and the private copy is removed anyway), then
-      `media-private/` (add only), the full site to `chronicle-private/site/` (mirror with
-      deletion), each live share to `chronicle-private/shares/<id>.new`, then the old folder is removed and
-      `.new` renamed ([a share is deployed as a whole folder](#a-share-is-deployed-as-a-whole-folder): every deploy
-      replaces every live share, and a share is invalid for the moment between the removal and the rename), `gate/lib/`, then
+   2. Files that went from private to public are **moved** into `media/` (no retention for the private copy; a
+      failed move falls back to the upload and the private copy is removed anyway). The public media and
+      assets (item 3) go up next, and then the private side: `media-private/` (add only), the full site to
+      `chronicle-private/site/` (mirror with deletion), each live share to `chronicle-private/shares/<id>.new`,
+      then two renames, `<id>` to `<id>.old` and `<id>.new` to `<id>`, and only then the removal of `<id>.old`
+      ([a share is deployed as a whole folder](#a-share-is-deployed-as-a-whole-folder): every deploy replaces every
+      live share, and the share is missing only between the two renames, a moment), `gate/lib/`, then
       `config.php`, `users.json` and `shares.json` from `.chronicle-private/` (each only if it exists).
    3. The public side: `media/` and `_astro/` (add only; each with the small cache `.htaccess` of
       [cache headers](#cache-headers), kept as `gate/htaccess-immutable`), then the folders of `dist/` in the order
       detail pages, data, index pages (each mirrored with deletion, so a removed page goes), then the files of
       its top level (the sitemap last), and last `gate.php` and `.htaccess`. Only the folders the build
-      has are mirrored: whatever else is in the docroot (the host's own files, `.well-known/`) is left alone.
-      A page is re-sent whenever its modification time is newer, which after a rebuild is all of them.
-   4. Permissions: 700 on `chronicle-private`, its `media-private` and, if the gate has made it, `state`; 600 on
-      `config.php`, `users.json` and `shares.json`; 644 on `gate.php`.
+      has are mirrored: whatever else is in the docroot (the host's own files, `.well-known/`) is left alone. A
+      top-level folder of the last deploy that this build no longer has (an unlisted section, say) is removed.
+      A page is re-sent whenever its modification time is newer, which after a rebuild is all of them: **a known
+      limitation**, the pages that did not change are uploaded again every time (uploading only the changed
+      files would need the modification times kept across builds; it is not done).
+   4. Permissions are set where the files go up: 700 on `chronicle-private` when it is made and on `media-private`
+      before its files, 600 on each private file right after it is put, 644 on `gate.php` right after it is put;
+      afterwards 700 on `chronicle-private/state` if the gate has made it.
+
+   The order of the steps, in short: privacy deletions, the private folder (700), **public media and assets (add
+   only) before the full site and the shares that name them**, the private side, the pages, the gate last.
 4. **Record** (only after every step went through): the tree becomes the published manifest, as with
-   `pnpm publish:plan --record`, the private media is recorded in `.chronicle/published-private.json` (what
+   `pnpm publish:plan --record`, the private media is recorded in `published-private.json` next to it (what
    `media-private/` held; the first deploy after this was added has no such record, so files that left it
    before then are not pruned and moves from private to public are not detected), and the "delete later" paths
-   are remembered in `.chronicle/deploy-later.json`.
+   are remembered in `deploy-later.json` there.
 
 A step that fails stops the run; nothing is recorded, and running the deploy again is safe (the steps are
 idempotent). `--verbose` shows what lftp reports.
@@ -616,7 +648,7 @@ mirror would transfer or delete; other operations (removals, renames, permission
 Superseded files stay on the server for **seven days**, because old pages and open tabs name them: `_astro/*`
 that no page uses, older encodings of a published photo, and files of `media-private/` that are no longer in the
 local `.chronicle/media-private/` and were not moved. Each deploy remembers them in
-`.chronicle/deploy-later.json` with the day it first saw them. **Every deploy removes** those that are at least
+`deploy-later.json` of the target's state folder with the day it first saw them. **Every deploy removes** those that are at least
 seven days old and still unused, public and private alike, without a flag; a file that is back in the tree (or
 still local) is dropped from the list instead. `--keep-later` skips the removal for one run. (`--delete-later`
 is still accepted and does nothing: it was the opt-in for what now always happens.) The only removals from
@@ -649,8 +681,8 @@ CHRONICLE_SITE_URL=https://demo.example.com CHRONICLE_NOINDEX=1 pnpm build
 - `CHRONICLE_NOINDEX=1` puts `<meta name="robots" content="noindex, nofollow">` on every page, writes no
   sitemap, and makes `robots.txt` `User-agent: *` / `Disallow: /` with no `Sitemap:` line. Only `1` is
   accepted; any other value fails the build.
-- Both are read from the shell environment of `astro build` (the full build and the share builds honour
-  them too). The login gate and `pnpm share` still take the origin from `CHRONICLE_SITE_ORIGIN`.
+- Both are read by `astro build` from the shell environment, then from `.env` (the full build and the share
+  builds honour them too). The login gate (`pnpm gate:config`) and `pnpm share` take the origin from the same `CHRONICLE_SITE_URL`.
 
 ## Inode budget
 
@@ -661,6 +693,14 @@ The host allows about 200,000 inodes (files and directories) and 50 GB; the inod
 | Media: five AVIF sizes and one JPEG (fewer AVIF sizes for a small source) | 6 |
 | The photo page: the directory `photo/<id>/` and its `index.html` | 2 |
 | **Total** | **about 8** |
+
+On top of that, the private side of the same host counts: the full site `chronicle-private/site/` (about 2
+per photo, private ones included), the private photos' media (6 per private photo, in the total above if you
+count them as photos), and **every active share**, which is a whole copy of the public site plus the shared
+item (about 2 inodes per public photo, 20,000 at 10,000 photos), and one more copy while its `<id>.new` is
+being uploaded. At 10,000 photos: about 100,000 with the full site, and 20,000 for each share, so about 4
+shares exhaust the limit, and, during a re-encode window (140,000 plus the full site), about 2. Keep shares
+few and short, and `pnpm share prune` often.
 
 At 10,000 photos: about 80,000, 40% of the limit, plus a few hundred for albums, stories, data,
 assets and year folders (the current build has 189 files and 134 directories in `dist/` for 116
