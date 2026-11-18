@@ -26,7 +26,7 @@ const RAIL_ICON_SIZE = 40;
         data-overlay-trigger="palette"
         aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
       >
-        <MenuIcon name={SEARCH_ITEM.menuIcon} size={RAIL_ICON_SIZE} />
+        <span class="rail-icon"><Icon name={SEARCH_ITEM.icon} /></span>
         <span class="rail-label">{SEARCH_ITEM.label}</span>
       </a>
     </RailTip>
@@ -52,7 +52,7 @@ const RAIL_ICON_SIZE = 40;
   <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
     <RailTip label={en.nav.settings}>
       <button class="rail-link" type="button" data-overlay-trigger="settings">
-        <MenuIcon name="settings" size={RAIL_ICON_SIZE} />
+        <span class="rail-icon"><Icon name="settings" /></span>
         <span class="rail-label">{en.nav.settings}</span>
       </button>
     </RailTip>
@@ -62,7 +62,7 @@ const RAIL_ICON_SIZE = 40;
         type="button"
         data-overlay-trigger="shortcuts"
       >
-        <MenuIcon name="shortcuts" size={RAIL_ICON_SIZE} />
+        <span class="rail-icon"><Icon name="keyboard" /></span>
         <span class="rail-label">{en.controls.shortcuts}</span>
       </button>
     </RailTip>
@@ -114,6 +114,22 @@ const RAIL_ICON_SIZE = 40;
     display: flex;
     flex-direction: column;
     align-self: end;
+  }
+
+  // Air between the four sections (the 48 px items otherwise touch).
+  .rail-sections ul {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  // A simple line icon in a box the size of a menu illustration, so every label and axis lines up.
+  .rail-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
   }
 
   // Opens a dialog for keyboard users: nothing without JavaScript or without a fine pointer.
@@ -181,7 +197,8 @@ const RAIL_ICON_SIZE = 40;
       }
 
       // 56 px column: the 40 px drawing would touch the plate, so it shrinks to 36 px.
-      .menu-icon {
+      .menu-icon,
+      .rail-icon {
         width: 36px;
         height: 36px;
       }

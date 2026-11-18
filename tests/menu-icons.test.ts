@@ -9,7 +9,6 @@ const NAMES: MenuIconName[] = [
   "stories",
   "map",
   "settings",
-  "shortcuts",
 ];
 
 describe("menu illustrations", () => {

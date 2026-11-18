@@ -24,8 +24,6 @@ const menuIconPaths = {
   map: '<path d="M18.4 26.4H10.6Q9.6 26.4 9.2 27.4L4.6 40.6Q4.2 42 5.6 42H42.4Q43.8 42 43.4 40.6L38.8 27.4Q38.4 26.4 37.4 26.4H29.6"/><path d="M6.9 34.2Q20.6 35 26.6 42M21.5 37.9Q28.4 33.2 40.2 30.6"/><path d="M24 32.2C24 32.2 16.6 20.1 16.6 13.4a7.4 7.4 0 0 1 14.8 0C31.4 20.1 24 32.2 24 32.2z"/><circle cx="24" cy="13.4" r="2.8"/>',
   settings:
     '<path d="M4.6 8.4v5.6M4.6 11.6Q14 10.4 26.4 11.2M37.6 11.2Q41 11 43.4 11.4M43.4 8.4v5.6"/><circle cx="32" cy="11.2" r="5.2"/><circle cx="32" cy="11.2" r="1"/><path d="M4.6 21.6v5.6M4.6 24.4Q7 24.2 10.6 24.4M21.4 24.4Q33 23.6 43.4 24.4M43.4 21.6v5.6"/><circle cx="16" cy="24.4" r="5.2"/><circle cx="16" cy="24.4" r="1"/><path d="M4.6 34.6v5.6M4.6 37.4Q14 36.6 22.4 37.4M33.6 37.4Q38 37 43.4 37.6M43.4 34.6v5.6"/><circle cx="28" cy="37.4" r="5.2"/><circle cx="28" cy="37.4" r="1"/>',
-  shortcuts:
-    '<path d="M6.6 9.6Q24 8.6 41.4 9.6a3.4 3.4 0 0 1 3.4 3.4V35a3.4 3.4 0 0 1-3.4 3.4Q24 39.4 6.6 38.4A3.4 3.4 0 0 1 3.2 35V13a3.4 3.4 0 0 1 3.4-3.4z"/><rect x="6.6" y="14" width="7" height="6" rx="1.3"/><rect x="16" y="14" width="7" height="6" rx="1.3"/><rect x="25.4" y="14" width="7" height="6" rx="1.3"/><rect x="34.8" y="14" width="7" height="6" rx="1.3"/><rect x="11.3" y="22.6" width="7" height="6" rx="1.3"/><rect x="20.7" y="22.6" width="7" height="6" rx="1.3"/><rect x="30.1" y="22.6" width="7" height="6" rx="1.3"/><path d="M13.6 33.2 34.4 33.4"/>',
 } as const;
 
 export type MenuIconName = keyof typeof menuIconPaths;
