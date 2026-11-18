@@ -1,5 +1,5 @@
 import { bindHistoryBack } from "@/scripts/history-back";
-import { extendTrail, parseTrail, stepsBack, type Trail } from "@/lib/photo/trail";
+import { extendTrail, parseTrail, stepsBack, TRAIL_KEY, type Trail } from "@/lib/photo/trail";
 
 /**
  * Back on the photo page: it goes through history when the visitor came from the page it leads
@@ -8,7 +8,6 @@ import { extendTrail, parseTrail, stepsBack, type Trail } from "@/lib/photo/trai
  * kept in the history entry's state and in `sessionStorage` (for the next page).
  */
 
-const TRAIL_KEY = "pc:photo-trail";
 
 function readTrail(): Trail | null {
   try {

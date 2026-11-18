@@ -120,7 +120,7 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
           <span class="row-label">{labels.signIn}</span>
         </a>
       ) : (
-        // A plain form post, no script: the gate checks the request's Origin (and the cookie is
+        // A plain form post (sign-out.ts only clears the private traces in storage): the gate checks the request's Origin (and the cookie is
         // SameSite=Lax), so a page on another site cannot sign the visitor out.
         <form class="row" method="post" action="/logout">
           <span class="row-label">{labels.signedIn}</span>

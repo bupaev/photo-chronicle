@@ -57,3 +57,6 @@ export function parseTrail(value: unknown): Trail | null {
   if (typeof depth !== "number" || !Number.isInteger(depth) || depth < 1) return null;
   return { url, depth, origin };
 }
+
+/** The `sessionStorage` key of the trail of pages; cleared when the visitor signs out. */
+export const TRAIL_KEY = "pc:photo-trail";

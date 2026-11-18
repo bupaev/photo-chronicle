@@ -350,12 +350,24 @@ test.describe("sign out", () => {
   }, info) => {
     await signedInPage(context, "viewer", info.title);
     await page.goto("/");
+    // What a signed-in visit leaves in the browser: recent searches and the trail of pages.
+    await page.evaluate(() => {
+      localStorage.setItem("pc:search-recents", '[{"label":"x","href":"/search/?q=x"}]');
+      sessionStorage.setItem("pc:photo-trail", "[]");
+    });
     await page.getByRole("button", { name: "Settings" }).first().click();
     await page
       .locator("ui-dialog[data-settings-dialog]")
       .getByRole("button", { name: "Sign out" })
       .click();
     await expect(page).toHaveURL(/\/$/);
+    // Gone after signing out; the view preferences are not touched.
+    expect(
+      await page.evaluate(() => [
+        localStorage.getItem("pc:search-recents"),
+        sessionStorage.getItem("pc:photo-trail"),
+      ]),
+    ).toEqual([null, null]);
     expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain(
       GATE_COOKIE,
     );

@@ -5,6 +5,7 @@ import { isGridPage } from "@/lib/shortcuts/registry";
 import { pageKind } from "@/scripts/page-kind";
 import { initPreferences } from "@/scripts/preferences";
 import { initRail } from "@/scripts/rail";
+import { initSignOut } from "@/scripts/sign-out";
 
 /**
  * The one entry of the shell, loaded on every page by the base layout. What a page kind needs
@@ -15,4 +16,5 @@ initPreferences();
 initHotkeys();
 initOverlays();
 initRail();
+initSignOut();
 if (isGridPage(pageKind())) initGridGestures();
