@@ -87,12 +87,28 @@ function gate_cookie_clear(array $config): string
     return gate_cookie($config, '', ['Max-Age=0', 'Expires=Thu, 01 Jan 1970 00:00:00 GMT']);
 }
 
-function gate_cookie(array $config, string $value, array $lifetime): string
+/**
+ * The Set-Cookie value that starts a share: the share's id, which lives exactly as long as the
+ * share. `Expires` is the share's expiry; `Max-Age` says the same in seconds from now, so a guest
+ * device with a wrong clock still drops it when the share ends (a browser prefers Max-Age).
+ */
+function gate_share_cookie_set(array $config, string $id, int $expires, int $now): string
+{
+    return gate_cookie($config, $id, ['Max-Age=' . max(0, $expires - $now), 'Expires=' . gmdate('D, d M Y H:i:s', $expires) . ' GMT'], 'share_cookie_name');
+}
+
+/** The Set-Cookie value that ends a share cookie: same name and attributes, empty, already expired. */
+function gate_share_cookie_clear(array $config): string
+{
+    return gate_cookie($config, '', ['Max-Age=0', 'Expires=Thu, 01 Jan 1970 00:00:00 GMT'], 'share_cookie_name');
+}
+
+function gate_cookie(array $config, string $value, array $lifetime, string $nameKey = 'cookie_name'): string
 {
     // Path=/ and no Domain (required by the __Host- prefix): the cookie belongs to this host only.
     // HttpOnly: a script on the page cannot read it. SameSite=Lax: it is not sent with a POST from
     // another site (so no login or logout CSRF by cookie), only with a top-level GET navigation.
-    $parts = [$config['cookie_name'] . '=' . $value, 'Path=/', ...$lifetime, 'HttpOnly', 'SameSite=Lax'];
+    $parts = [$config[$nameKey] . '=' . $value, 'Path=/', ...$lifetime, 'HttpOnly', 'SameSite=Lax'];
     if ($config['cookie_secure']) {
         $parts[] = 'Secure';
     }

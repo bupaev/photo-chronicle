@@ -21,7 +21,7 @@ if (!is_string($privateDir) || $privateDir === '' || $privateDir[0] !== '/') {
     return true;
 }
 
-foreach (['token', 'next', 'paths', 'users', 'config', 'ratelimit', 'http', 'handler'] as $lib) {
+foreach (['token', 'next', 'paths', 'users', 'shares', 'config', 'ratelimit', 'http', 'handler'] as $lib) {
     require __DIR__ . '/lib/' . $lib . '.php';
 }
 require __DIR__ . '/dev/rewrite.php';

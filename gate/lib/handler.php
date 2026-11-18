@@ -40,6 +40,7 @@ function gate_run(string $privateDir, string $publicDir): void
 function gate_request_from_globals(array $config): array
 {
     $cookie = $_COOKIE[$config['cookie_name']] ?? null;
+    $shareCookie = $_COOKIE[$config['share_cookie_name']] ?? null;
     return [
         'method' => strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')),
         // REQUEST_URI is the URL the client asked for, not the rewritten one.
@@ -49,6 +50,7 @@ function gate_request_from_globals(array $config): array
         'origin' => isset($_SERVER['HTTP_ORIGIN']) ? (string) $_SERVER['HTTP_ORIGIN'] : null,
         'sec_fetch_site' => isset($_SERVER['HTTP_SEC_FETCH_SITE']) ? (string) $_SERVER['HTTP_SEC_FETCH_SITE'] : null,
         'cookie' => is_string($cookie) ? $cookie : null,
+        'share_cookie' => is_string($shareCookie) ? $shareCookie : null,
         'if_none_match' => isset($_SERVER['HTTP_IF_NONE_MATCH']) ? (string) $_SERVER['HTTP_IF_NONE_MATCH'] : null,
         'ip' => gate_client_ip($config, $_SERVER),
     ];
@@ -102,6 +104,11 @@ function gate_handle(array $config, array $request, int $now): array
     }
     if ($path === '/logout') {
         return gate_logout($config, $request);
+    }
+    // A share link is /s/ and then an id and nothing else; anything else under /s/ is an invalid link,
+    // never a page of the site (htaccess sends every ^s/ here).
+    if (str_starts_with($path, '/s/')) {
+        return gate_share_enter($config, $request, $now);
     }
     return gate_site($config, $request, $now);
 }
@@ -241,6 +248,49 @@ function gate_logout(array $config, array $request): array
     return gate_redirect('/', [gate_cookie_clear($config)]);
 }
 
+/**
+ * A small page for a share link that is not valid: unknown, expired, malformed, or its files are not
+ * there. One answer for all of them (the guest cannot tell which, and neither can anyone guessing
+ * ids), with status 404, no-index, and a link home. It clears the share cookie: a visitor who
+ * followed a dead link is not left holding a share that no longer works.
+ */
+function gate_share_invalid(array $config): array
+{
+    $body = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">'
+        . '<title>Link not valid</title>'
+        . '<style>body{font:1.1rem/1.6 system-ui,sans-serif;max-width:32rem;margin:20vh auto 0;padding:0 16px}</style>'
+        . '<h1>This link is not valid or has expired.</h1><p><a href="/">Go to the photo chronicle</a></p>';
+    return gate_response(404, ['Content-Type' => 'text/html; charset=utf-8'], $body, null, [gate_share_cookie_clear($config)]);
+}
+
+/**
+ * GET/HEAD /s/<id>: the share link. A valid, active share sets the share cookie and sends the guest
+ * (303) to the shared item's page, which is the record's `path` (checked once more by
+ * gate_safe_next, "/" if it is not a safe path: the file is ours, but a redirect is never built
+ * from data without the check). Someone who is signed in already sees everything: they are sent on
+ * without a cookie, so a share link never replaces or shadows a session.
+ */
+function gate_share_enter(array $config, array $request, int $now): array
+{
+    if ($request['method'] !== 'GET' && $request['method'] !== 'HEAD') {
+        return gate_text(405, 'Method not allowed', ['Allow' => 'GET, HEAD']);
+    }
+    // Strict: exactly /s/ and the id. No trailing slash, no extra segment, no encoding (every
+    // character of an id is URL-safe, so a percent escape is never part of a valid link).
+    $id = substr(gate_raw_path($request['uri']), 3);
+    $share = gate_find_share($config, $id, $now);
+    if ($share === null) {
+        return gate_share_invalid($config);
+    }
+    $target = gate_safe_next($share['path']);
+    if ($request['cookie'] !== null
+        && gate_session_login($config, gate_load_users($config['users_file']), $request['cookie'], $now) !== null) {
+        return gate_redirect($target);
+    }
+    return gate_redirect($target, [gate_share_cookie_set($config, $share['id'], $share['expires'], $now)]);
+}
+
 /** Pages, data, assets and private media: GET and HEAD only. */
 function gate_site(array $config, array $request, int $now): array
 {
@@ -257,6 +307,18 @@ function gate_site(array $config, array $request, int $now): array
     // the visitor gets the PUBLIC site: the same as having none. Never the full one.
     $cookies = ($cookie !== null && $login === null) ? [gate_cookie_clear($config)] : [];
 
+    // A valid session wins: the share cookie is ignored (and left alone), the visitor sees the full
+    // site. Without one, a share cookie that is a valid, active share gets that share's site; any
+    // other share cookie (expired, revoked, forged, a malformed store) is cleared and the visitor
+    // gets the public site, like an invalid session cookie.
+    $share = null;
+    if ($login === null && $request['share_cookie'] !== null) {
+        $share = gate_find_share($config, $request['share_cookie'], $now);
+        if ($share === null) {
+            $cookies[] = gate_share_cookie_clear($config);
+        }
+    }
+
     $parsed = gate_parse_path($request['uri']);
     if ($parsed === null) {
         return gate_text(404, 'Not found', [], $cookies);
@@ -264,11 +326,15 @@ function gate_site(array $config, array $request, int $now): array
     $segments = $parsed['segments'];
 
     if (count($segments) >= 2 && $segments[0] === 'media' && $segments[1] === 'private') {
-        if ($login === null) {
-            // 404, not 401 or 403: nothing says that such a file exists.
+        $rest = ['segments' => array_slice($segments, 2), 'trailing' => $parsed['trailing']];
+        // Private media: a session may load any of it, a share only the files of its allowlist
+        // (media.json: the private photos of that one item). Anyone else gets a 404, not a 401 or
+        // 403: nothing says that such a file exists.
+        $allowed = $login !== null
+            || ($share !== null && !$parsed['trailing'] && in_array(implode('/', $rest['segments']), $share['media'], true));
+        if (!$allowed) {
             return gate_text(404, 'Not found', [], $cookies);
         }
-        $rest = ['segments' => array_slice($segments, 2), 'trailing' => $parsed['trailing']];
         $found = gate_resolve_file($config['private_media_dir'], $rest, GATE_MEDIA_TYPES, false);
         return $found['kind'] === 'file'
             ? gate_file($found, true, $cookies)
@@ -280,11 +346,12 @@ function gate_site(array $config, array $request, int $now): array
         return gate_redirect(gate_safe_next($request['query']['next'] ?? '/'));
     }
 
-    $root = $login !== null ? $config['site_dir'] : $config['public_dir'];
+    $root = $login !== null ? $config['site_dir'] : ($share !== null ? gate_share_site_dir($config, $share['id']) : $config['public_dir']);
     $found = gate_resolve_file($root, $parsed, GATE_SITE_TYPES, true);
-    if ($found['kind'] === 'notfound' && $login !== null && $segments !== [] && $segments[0] === '_astro') {
-        // A page of the public site that was cached before signing in names the public build's
-        // assets; they are public, so serve them rather than leave that page broken.
+    if ($found['kind'] === 'notfound' && $root !== $config['public_dir'] && $segments !== [] && $segments[0] === '_astro') {
+        // A page of the public site that was cached before signing in (or before opening a share
+        // link) names the public build's assets; they are public, so serve them rather than leave
+        // that page broken.
         $found = gate_resolve_file($config['public_dir'], $parsed, GATE_SITE_TYPES, true);
         $root = $config['public_dir'];
     }

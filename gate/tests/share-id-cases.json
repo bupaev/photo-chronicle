@@ -1,0 +1,32 @@
+{
+  "comment": "Share ids: 128 bits in base64url, 22 characters, one canonical spelling (the last character carries 4 bits: A, Q, g or w). Run against gate/lib/shares.php and src/lib/shares.ts (tests/share-id.test.ts).",
+  "valid": [
+    "sA1B2c3D4e5F6g7H8i9J0A",
+    "tB1C2d3E4f5G6h7I8j9K0Q",
+    "uC1D2e3F4g5H6i7J8k9L0g",
+    "vD1E2f3G4h5I6j7K8l9M0w",
+    "AAAAAAAAAAAAAAAAAAAAAA",
+    "____________________-A",
+    "---------------------A"
+  ],
+  "invalid": [
+    "",
+    "sA1B2c3D4e5F6g7H8i9J0",
+    "sA1B2c3D4e5F6g7H8i9J0AA",
+    "sA1B2c3D4e5F6g7H8i9J0A=",
+    "sA1B2c3D4e5F6g7H8i9J0A==",
+    "sA1B2c3D4e5F6g7H8i9J0B",
+    "sA1B2c3D4e5F6g7H8i9J0a",
+    "sA1B2c3D4e5F6g7H8i9J0Z",
+    "sA1B2c3D4e5F6g7H8i9J0+",
+    "sA1B2c3D4e5F6g7H8i9J0/",
+    "sA1B2c3D4e5F6g7H8i9J0A\n",
+    " sA1B2c3D4e5F6g7H8i9J0A",
+    "sA1B2c3D4e5F6g7H8i9J0A ",
+    "sA1B2c3D4e5F6g7H8i9J0\u0000A",
+    "sA1B2c3D4e5F6g7H8i9J0%41",
+    "../../../../etc/passwd",
+    "sA1B2c3D4e5F6g7H8i9J0Ä",
+    "sA1B2c3D4e5F6g7H8i9J0A/"
+  ]
+}

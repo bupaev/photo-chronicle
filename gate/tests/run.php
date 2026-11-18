@@ -13,7 +13,7 @@ set_error_handler(static function (int $severity, string $message, string $file,
 });
 
 require __DIR__ . '/harness.php';
-foreach (['token', 'next', 'paths', 'users', 'config', 'ratelimit', 'http', 'handler'] as $lib) {
+foreach (['token', 'next', 'paths', 'users', 'shares', 'config', 'ratelimit', 'http', 'handler'] as $lib) {
     require __DIR__ . '/../lib/' . $lib . '.php';
 }
 require __DIR__ . '/support.php';

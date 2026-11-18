@@ -11,8 +11,9 @@ declare(strict_types=1);
  * (default true; false only for the local http test server), 'session_days' (30),
  * 'max_failures' (5) and 'window_seconds' (900) of the rate limit per address, 'max_state_files'
  * (5000), 'client_ip_header' (a $_SERVER key; used only together with 'trusted_proxies', the
- * addresses of the proxies that set it: its last entry is then the client) and the folders
- * 'site_dir', 'private_media_dir', 'users_file', 'state_dir' (default: next to config.php).
+ * addresses of the proxies that set it: its last entry is then the client) and the places
+ * 'site_dir', 'private_media_dir', 'users_file', 'state_dir', 'shares_file' and 'shares_dir'
+ * (default: next to config.php; `shares_file` is shares.json, `shares_dir` holds shares/<id>/).
  */
 
 /**
@@ -97,7 +98,7 @@ function gate_load_config(string $privateDir, string $publicDir): array
     }
 
     $paths = [];
-    foreach (['site_dir' => 'site', 'private_media_dir' => 'media-private', 'users_file' => 'users.json', 'state_dir' => 'state'] as $key => $default) {
+    foreach (['site_dir' => 'site', 'private_media_dir' => 'media-private', 'users_file' => 'users.json', 'state_dir' => 'state', 'shares_file' => 'shares.json', 'shares_dir' => 'shares'] as $key => $default) {
         $value = $raw[$key] ?? $privateDir . '/' . $default;
         if (!is_string($value) || $value === '' || $value[0] !== '/' || str_contains($value, "\0")) {
             throw new RuntimeException($key . ' must be an absolute path');
@@ -114,6 +115,8 @@ function gate_load_config(string $privateDir, string $publicDir): array
         // Domain and Path=/: no sibling subdomain can set or overwrite it. It cannot be used on
         // the plain-http local test server, which gets a plain name.
         'cookie_name' => $secure ? '__Host-pc_session' : 'pc_session',
+        // The share cookie holds a share's id; it follows the same rules (and the same prefix) as the session's.
+        'share_cookie_name' => $secure ? '__Host-pc_share' : 'pc_share',
         'session_seconds' => $days * 86400,
         'max_failures' => $maxFailures,
         'window_seconds' => $window,

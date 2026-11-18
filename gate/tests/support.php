@@ -78,6 +78,7 @@ function make_request(string $method, string $uri, array $extra = []): array
         'origin' => null,
         'sec_fetch_site' => null,
         'cookie' => null,
+        'share_cookie' => null,
         'if_none_match' => null,
         'ip' => '203.0.113.7',
     ];

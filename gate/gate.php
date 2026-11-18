@@ -49,7 +49,7 @@ register_shutdown_function(static function () use ($chronicleFail): void {
     }
 });
 
-foreach (['token', 'next', 'paths', 'users', 'config', 'ratelimit', 'http', 'handler'] as $chronicleLib) {
+foreach (['token', 'next', 'paths', 'users', 'shares', 'config', 'ratelimit', 'http', 'handler'] as $chronicleLib) {
     require $chroniclePrivateDir . '/gate/lib/' . $chronicleLib . '.php';
 }
 
