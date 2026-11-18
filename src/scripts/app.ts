@@ -1,4 +1,5 @@
 import { initGridGestures } from "@/scripts/grid-gestures";
+import { initGridScrub } from "@/scripts/grid-scrub";
 import { initHotkeys } from "@/scripts/hotkeys";
 import { initOverlays } from "@/scripts/overlays/init";
 import { isGridPage } from "@/lib/shortcuts/registry";
@@ -17,4 +18,5 @@ initHotkeys();
 initOverlays();
 initRail();
 initSignOut();
+initGridScrub();
 if (isGridPage(pageKind())) initGridGestures();

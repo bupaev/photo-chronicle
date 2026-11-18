@@ -152,6 +152,7 @@
 }
 
 .tl-item {
+  position: relative;
   display: block;
   flex: var(--ar) 1 calc(var(--ar) * var(--row-h));
   min-width: 0;
@@ -163,6 +164,28 @@
     height: 100%;
     object-fit: cover;
   }
+}
+
+// A video's hover scrub (scripts/grid-scrub.ts): an overlay the size of the tile shows one cell of
+// the sprite (3 x 3 frames) at a time, and a thin line under it shows the position. Both are added
+// while the pointer is over the tile and take no space, so the layout never moves.
+.tl-scrub {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: 300% 300%;
+}
+
+.tl-scrub-line {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: var(--z-raised);
+  height: 3px;
+  pointer-events: none;
+  background: var(--color-accent);
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
 }
 
 // Large: one photo per row, at the left like every other page's content (the gutter from the rail

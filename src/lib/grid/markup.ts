@@ -1,10 +1,11 @@
-import { itemVariantUrl, mediaBase, timelineVariants } from "@/lib/media";
+import { itemVariantUrl, mediaBase, spriteUrl, timelineVariants } from "@/lib/media";
 import { GRID_FALLBACK_EDGE } from "@/lib/media-spec";
 import type { GridScale } from "@/lib/preferences-config";
 import { escapeHtml } from "@/lib/html";
 import { photoHref } from "@/lib/photo/href";
 import { aspectRatio, resolveAlt, type GridItem } from "./item";
 import { sizesFor, type RailMode } from "./sizes";
+import { renderBadge, videoName } from "./video";
 
 /**
  * The only place that writes timeline markup. The Astro page inserts the result with `set:html`
@@ -55,13 +56,24 @@ export function renderItem(item: GridItem, options: ItemOptions = {}): string {
   } = options;
   const ratio = aspectRatio(item);
   const loading = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+  const alt = resolveAlt(item);
+  // A video: the sprite the pointer scrubs through (`scripts/grid-scrub.ts`), the name with "video" and the badge.
+  const video =
+    item.duration === undefined
+      ? { attributes: "", badge: "" }
+      : {
+          attributes:
+            ` data-sprite="${escapeHtml(spriteUrl(item, base))}"` +
+            ` aria-label="${escapeHtml(videoName(alt, item.duration))}"`,
+          badge: renderBadge(item.duration),
+        };
   return (
-    `<a class="tl-item" href="${escapeHtml(photoHref(item.id, contextQuery, hrefBase))}" data-id="${escapeHtml(item.id)}" ` +
+    `<a class="tl-item" href="${escapeHtml(photoHref(item.id, contextQuery, hrefBase))}" data-id="${escapeHtml(item.id)}"${video.attributes} ` +
     `style="--ar:${ratio.toFixed(4)};--bg:#${item.color}">` +
     `<img src="${escapeHtml(srcFor(item, base))}" srcset="${escapeHtml(srcsetFor(item, base))}" ` +
     `sizes="${escapeHtml(sizesFor(scale, ratio, gap, rail))}" width="${item.width}" height="${item.height}" ` +
-    `alt="${escapeHtml(resolveAlt(item))}" ${loading} decoding="async">` +
-    `</a>`
+    `alt="${escapeHtml(alt)}" ${loading} decoding="async">` +
+    `${video.badge}</a>`
   );
 }
 
