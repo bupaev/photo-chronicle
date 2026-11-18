@@ -83,6 +83,8 @@ export function formatSummary(result: PipelineResult): string {
   const { index } = result;
   const stats = variantStats(index);
   const photoCount = index.photos.filter((record) => record.kind === "photo").length;
+  const videoReview = new Set(result.videos.needsReview);
+  const photoReview = result.access.needsReview.filter((file) => !videoReview.has(file));
   const mediaFiles = index.photos.reduce((sum, record) => sum + artifactsOf(record).length, 0);
   const total =
     stats.reduce((sum, stat) => sum + stat.totalBytes, 0) +
@@ -108,11 +110,12 @@ export function formatSummary(result: PipelineResult): string {
           `  people not in people.yaml (${result.access.unknownNames.length}); their photos are private until you add them:`,
           ...result.access.unknownNames.map((name) => `    - ${name}`),
         ]),
-    ...(result.access.needsReview.length === 0
+    // Videos the catalogue did not vouch for are listed under "videos to review" already.
+    ...(photoReview.length === 0
       ? []
       : [
-          `  needs review (${result.access.needsReview.length}): ambiguous metadata, held back as private until you fix it:`,
-          ...result.access.needsReview.map((file) => `    - ${file}`),
+          `  needs review (${photoReview.length}): ambiguous metadata, held back as private until you fix it:`,
+          ...photoReview.map((file) => `    - ${file}`),
         ]),
     `  media files: ${mediaFiles} (${result.removedFiles} stale files deleted)`,
     "  variants:",
