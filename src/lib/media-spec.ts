@@ -151,19 +151,19 @@ export function mediaDiskPath(path: string): string {
 }
 
 /** The part of a record `artifactsOf` reads (the index record satisfies it). */
-type ArtifactRecord = {
+export type ArtifactRecord = {
   variants: { avif: readonly { path: string }[]; jpeg: { path: string } };
   video?: { sources: readonly { path: string }[]; sprite: { path: string } };
 };
 
 /** Which media root a file is on: `private` is never published (see `mediaDiskPath`), `public` is. */
-type MediaRoot = "public" | "private";
+export type MediaRoot = "public" | "private";
 
 /** What a file is: an AVIF variant, the JPEG, a video rendition or a video sprite. */
-type ArtifactRole = "avif" | "jpeg" | "video" | "sprite";
+export type ArtifactRole = "avif" | "jpeg" | "video" | "sprite";
 
 /** One file of a record: its path in the index, the media root it is on, and what it is. */
-type Artifact = { path: string; root: MediaRoot; role: ArtifactRole };
+export type Artifact = { path: string; root: MediaRoot; role: ArtifactRole };
 
 /** The media root a path (with its audience prefix) lives on. */
 export function mediaRootOf(path: string): MediaRoot {

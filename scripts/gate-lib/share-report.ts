@@ -5,7 +5,7 @@
  * are in the share, so it cannot disagree with the build.
  */
 import { shareView } from "../../src/lib/audience.ts";
-import { pathPrefix, pathWithoutPrefix } from "../../src/lib/media-spec.ts";
+import { artifactsOf, pathWithoutPrefix } from "../../src/lib/media-spec.ts";
 import type { ChronicleIndex } from "../../src/lib/schema.ts";
 import type { ShareKind } from "../../src/lib/shares.ts";
 
@@ -52,8 +52,9 @@ export function describeShare(index: ChronicleIndex, kind: ShareKind, target: st
   const files = new Set<string>();
   for (const photo of view.photos) {
     if (photo.visibility !== "private") continue;
-    for (const variant of [...photo.variants.avif, photo.variants.jpeg]) {
-      if (pathPrefix(variant.path) === "private/") files.add(pathWithoutPrefix(variant.path));
+    // Every file of the record on the private root: the poster variants and, for a video, its rendition and sprite.
+    for (const artifact of artifactsOf(photo)) {
+      if (artifact.root === "private") files.add(pathWithoutPrefix(artifact.path));
     }
   }
   return {
