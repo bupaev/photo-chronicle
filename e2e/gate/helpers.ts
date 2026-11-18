@@ -4,6 +4,7 @@ import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import {
   GATE_COOKIE,
+  GATE_SHARE_COOKIE,
   GATE_DIR,
   GATE_IP_HEADER,
   GATE_ORIGIN,
@@ -29,7 +30,10 @@ type RawResponse = {
 
 type RawOptions = {
   method?: string;
+  /** The value of the session cookie. */
   cookie?: string;
+  /** The value of the share cookie. */
+  shareCookie?: string;
   ip?: string;
   headers?: Record<string, string>;
   form?: Record<string, string>;
@@ -45,7 +49,11 @@ export function clientIp(title: string): string {
 export function raw(path: string, options: RawOptions = {}): Promise<RawResponse> {
   const body = options.form ? new URLSearchParams(options.form).toString() : undefined;
   const headers: Record<string, string> = { ...(options.headers ?? {}) };
-  if (options.cookie) headers["Cookie"] = `${GATE_COOKIE}=${options.cookie}`;
+  const cookies = [
+    options.cookie ? `${GATE_COOKIE}=${options.cookie}` : "",
+    options.shareCookie ? `${GATE_SHARE_COOKIE}=${options.shareCookie}` : "",
+  ].filter((cookie) => cookie !== "");
+  if (cookies.length > 0) headers["Cookie"] = cookies.join("; ");
   if (options.ip) headers[GATE_IP_HEADER] = options.ip;
   if (body !== undefined) {
     headers["Content-Type"] = "application/x-www-form-urlencoded";
@@ -159,4 +167,15 @@ export async function recordCount(path: string, cookie?: string): Promise<number
   const response = await raw(path, cookie ? { cookie } : {});
   if (response.status !== 200) throw new Error(`${path}: ${response.status}`);
   return (JSON.parse(response.body) as unknown[]).length;
+}
+
+/** The URL path of a photo's private media file, as the gate serves it, from the pipeline output. */
+export function privateMediaPathOf(photoId: string): string {
+  for (const year of readdirSync(GATE_PRIVATE_MEDIA).sort()) {
+    const file = readdirSync(join(GATE_PRIVATE_MEDIA, year)).find(
+      (name) => name.startsWith(`${photoId}.w`) && name.endsWith(".avif"),
+    );
+    if (file !== undefined) return `/media/private/${year}/${file}`;
+  }
+  throw new Error(`the e2e content has no private media for ${photoId}`);
 }

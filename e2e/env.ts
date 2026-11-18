@@ -35,3 +35,14 @@ export const E2E_FULL_ENV = {
   CHRONICLE_CACHE_DIR: join(ROOT, "node_modules", ".astro-e2e-full"),
   CHRONICLE_LINK_MEDIA: "0",
 } as const;
+
+/**
+ * The share builds of the gate tests: the store and the builds in folders of their own, and an Astro
+ * cache of their own. `e2e/prepare.ts` makes them with the code `pnpm share` uses.
+ */
+export const E2E_SHARES_ENV = {
+  ...E2E_ENV,
+  CHRONICLE_SHARES_FILE: join(ROOT, ".chronicle-e2e", "shares", "shares.json"),
+  CHRONICLE_SHARES_DIST_DIR: join(ROOT, ".dist-e2e-shares"),
+  CHRONICLE_CACHE_DIR: join(ROOT, "node_modules", ".astro-e2e-shares"),
+} as const;

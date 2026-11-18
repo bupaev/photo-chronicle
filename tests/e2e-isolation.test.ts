@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { E2E_ENV, E2E_FULL_ENV, ROOT } from "../e2e/env";
+import { E2E_ENV, E2E_FULL_ENV, E2E_SHARES_ENV, ROOT } from "../e2e/env";
 
 /**
  * The end-to-end run must not read or write the owner's `.env`, `.chronicle/` or `dist/`. These
@@ -11,8 +11,8 @@ import { E2E_ENV, E2E_FULL_ENV, ROOT } from "../e2e/env";
 
 describe("e2e isolation", () => {
   it("keeps every folder of the run away from the owner's", () => {
-    for (const [name, value] of [...Object.entries(E2E_ENV), ...Object.entries(E2E_FULL_ENV)]) {
-      if (!name.endsWith("_DIR")) continue;
+    for (const [name, value] of [...Object.entries(E2E_ENV), ...Object.entries(E2E_FULL_ENV), ...Object.entries(E2E_SHARES_ENV)]) {
+      if (!name.endsWith("_DIR") && name !== "CHRONICLE_SHARES_FILE") continue;
       const path = relative(ROOT, value);
       expect(path.startsWith(".."), name).toBe(false);
       expect([".chronicle", "dist", ""].includes(path), name).toBe(false);

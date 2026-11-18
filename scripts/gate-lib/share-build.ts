@@ -8,7 +8,6 @@ import { execFile } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { chronicleIndexPath } from "../../src/lib/build/chronicle-paths.ts";
 import { chronicleIndexSchema } from "../../src/lib/schema.ts";
 import { SHARE_ID_PATTERN } from "../../src/lib/shares.ts";
 import type { ShareRecord } from "../../src/lib/shares.ts";
@@ -57,7 +56,8 @@ export async function buildShare(
   cwd = process.cwd(),
 ): Promise<Built> {
   const env = { ...process.env, ...extraEnv };
-  const indexPath = chronicleIndexPath(cwd);
+  // The index the build will read: the same folder, from the same environment.
+  const indexPath = join(resolve(cwd, env["CHRONICLE_OUT_DIR"]?.trim() || ".chronicle"), "index.json");
   const index = chronicleIndexSchema.parse(JSON.parse(await readFile(indexPath, "utf8")));
   // Before any build: the target must exist (the same function the build asks).
   const report = describeShare(index, record.kind, record.target);

@@ -537,6 +537,13 @@ export const openAlbum = must(albums.find((album) => album.folder === "open"), "
 /** A public story that uses a private photo. */
 export const notesStory = must(stories.find((entry) => entry.folder === "notes"), "notes story");
 
+/** Private photos that belong to no album: one is shared by a share link of the tests, the other must stay hidden from it. */
+export const sharedLoosePhoto = must(allPhotos.find((photo) => photo.folder === null && photo.privateKeyword === true), "private photo of no album");
+export const otherLoosePhoto = must(
+  allPhotos.find((photo) => photo.folder === null && visibilityOf(photo) === "private" && photo.id !== sharedLoosePhoto.id),
+  "second private photo of no album",
+);
+
 /** Photos of the café album share one coordinate pair; the cluster the map must keep apart. */
 export const clusterPhotos = (): FixturePhoto[] => photosIn("cafe");
 

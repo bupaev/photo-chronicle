@@ -3,7 +3,7 @@
  *
  *   1. prepares everything the other specs use too (`e2e/prepare.ts`: content, pipeline, the public
  *      build in `.dist-e2e/`, the full build in `.dist-e2e-full/`),
- *   2. writes a private folder for the gate in `.chronicle-e2e/gate/` (config, two test users, an empty
+ *   2. writes a private folder for the gate in `.chronicle-e2e/gate/` (config, the test users, an empty
  *      rate-limit state), with the code that `pnpm gate:config` and `pnpm users` use,
  *   3. starts `php -S` with `gate/dev-router.php` on port 4401 over the public build, and
  *   4. starts `astro preview` on port 4400 for the specs that need no gate. Playwright waits for
@@ -22,7 +22,7 @@ import {
   writeUsers,
 } from "../scripts/gate-lib/users-store.ts";
 import { renderConfig } from "../scripts/gate-lib/gate-config.ts";
-import { E2E_ENV, E2E_FULL_ENV, ROOT } from "./env.ts";
+import { E2E_ENV, E2E_FULL_ENV, E2E_SHARES_ENV, ROOT } from "./env.ts";
 import {
   GATE_COOKIE_SECURE,
   GATE_DIR,
@@ -54,6 +54,9 @@ await writePrivateFile(
       private_media_dir: GATE_PRIVATE_MEDIA,
       users_file: join(GATE_DIR, "users.json"),
       state_dir: join(GATE_DIR, "state"),
+      // The share links and their builds, made by e2e/prepare.ts.
+      shares_file: E2E_SHARES_ENV.CHRONICLE_SHARES_FILE,
+      shares_dir: E2E_SHARES_ENV.CHRONICLE_SHARES_DIST_DIR,
     },
   }),
 );

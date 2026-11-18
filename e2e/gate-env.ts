@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { E2E_ENV, ROOT } from "./env.ts";
+import { privateAlbum, sharedLoosePhoto, unlistedStory } from "./fixtures/content.ts";
 
 /**
  * The login gate under test: `php -S` with `gate/dev-router.php` over the e2e public build, the
@@ -39,6 +40,23 @@ export const GATE_IP_HEADER = "X-E2E-Client-IP";
  */
 export const GATE_COOKIE_SECURE = true;
 export const GATE_COOKIE = GATE_COOKIE_SECURE ? "__Host-pc_session" : "pc_session";
+export const GATE_SHARE_COOKIE = GATE_COOKIE_SECURE ? "__Host-pc_share" : "pc_share";
 
 /** The private media folder of the pipeline output, which the test server serves to signed-in visitors. */
 export const GATE_PRIVATE_MEDIA = join(E2E_ENV.CHRONICLE_OUT_DIR, "media-private");
+
+/**
+ * The share links of the test server: fictitious ids (22 characters of base64url, the canonical
+ * spelling), made by `e2e/prepare.ts` with the code of `pnpm share`. The expired one is built while
+ * it is active and its expiry is moved into the past afterwards (a build of an expired share fails).
+ * The shared photo is a private photo of no album, so it is shown without its album.
+ */
+export const GATE_SHARES = [
+  { name: "album", id: "k9NkWBaxXkC-T2hFfg81ag", kind: "album", target: privateAlbum.id },
+  { name: "photo", id: "GhKUtXjv5aChySZ3XKHu1w", kind: "photo", target: sharedLoosePhoto.id },
+  { name: "story", id: "SSn9AskP7XWv1tfGVR7yPg", kind: "story", target: unlistedStory.id },
+  { name: "expired", id: "bqYL4dGMMbiq_dx6KGOpiA", kind: "album", target: privateAlbum.id },
+] as const;
+
+/** The days a share of the test server lasts. */
+export const GATE_SHARE_DAYS = 14;
