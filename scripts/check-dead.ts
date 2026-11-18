@@ -58,10 +58,7 @@ function listFiles(): string[] {
   const files: string[] = [];
   for (const dir of SOURCE_DIRS) if (existsSync(join(ROOT, dir))) walk(dir, files);
   for (const entry of readdirSync(ROOT, { withFileTypes: true })) {
-    if (
-      entry.isFile() &&
-      EXTENSIONS.some((extension) => entry.name.endsWith(extension))
-    ) {
+    if (entry.isFile() && EXTENSIONS.some((extension) => entry.name.endsWith(extension))) {
       files.push(entry.name);
     }
   }
@@ -82,22 +79,15 @@ function astroCode(text: string): string {
 function resolveModule(from: string, specifier: string): string | null {
   let base: string;
   if (specifier.startsWith("@/")) base = `src/${specifier.slice(2)}`;
-  else if (specifier.startsWith("."))
-    base = relative(ROOT, resolve(ROOT, dirname(from), specifier));
+  else if (specifier.startsWith(".")) base = relative(ROOT, resolve(ROOT, dirname(from), specifier));
   else return null;
   const candidates = [
     base,
     ...EXTENSIONS.map((extension) => `${base}${extension}`),
     ...EXTENSIONS.map((extension) => `${base}/index${extension}`),
   ];
-  return (
-    candidates.find(
-      (candidate) =>
-        existsSync(join(ROOT, candidate)) &&
-        /\.\w+$/.test(candidate) &&
-        candidate !== base,
-    ) ?? (existsSync(join(ROOT, base)) && /\.\w+$/.test(base) ? base : null)
-  );
+  return candidates.find((candidate) => existsSync(join(ROOT, candidate)) && /\.\w+$/.test(candidate) && candidate !== base) ??
+    (existsSync(join(ROOT, base)) && /\.\w+$/.test(base) ? base : null);
 }
 
 function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
@@ -109,13 +99,7 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
 function parse(path: string): FileInfo {
   const text = readFileSync(join(ROOT, path), "utf8");
   const code = path.endsWith(".astro") ? astroCode(text) : text;
-  const sourceFile = ts.createSourceFile(
-    path,
-    code,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
+  const sourceFile = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const exportNames: string[] = [];
   const imports = new Map<string, Set<string>>();
   const identifierCounts = new Map<string, number>();
@@ -129,10 +113,7 @@ function parse(path: string): FileInfo {
   };
 
   for (const statement of sourceFile.statements) {
-    if (
-      ts.isImportDeclaration(statement) &&
-      ts.isStringLiteral(statement.moduleSpecifier)
-    ) {
+    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
       const specifier = statement.moduleSpecifier.text;
       const clause = statement.importClause;
       if (!clause) continue;
@@ -149,15 +130,12 @@ function parse(path: string): FileInfo {
       if (specifier && ts.isStringLiteral(specifier)) {
         const clause = statement.exportClause;
         if (!clause || ts.isNamespaceExport(clause)) use(specifier.text, "*");
-        else
-          for (const element of clause.elements)
-            use(specifier.text, (element.propertyName ?? element.name).text);
+        else for (const element of clause.elements) use(specifier.text, (element.propertyName ?? element.name).text);
         if (clause && ts.isNamedExports(clause)) {
           for (const element of clause.elements) exportNames.push(element.name.text);
         }
       } else if (statement.exportClause && ts.isNamedExports(statement.exportClause)) {
-        for (const element of statement.exportClause.elements)
-          exportNames.push(element.name.text);
+        for (const element of statement.exportClause.elements) exportNames.push(element.name.text);
       }
     } else if (ts.isExportAssignment(statement)) {
       exportNames.push("default");
@@ -175,9 +153,7 @@ function parse(path: string): FileInfo {
         statement.name
       ) {
         exportNames.push(
-          hasModifier(statement, ts.SyntaxKind.DefaultKeyword)
-            ? "default"
-            : statement.name.text,
+          hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? "default" : statement.name.text,
         );
       }
     }
@@ -242,9 +218,7 @@ function checkExports(files: FileInfo[], allowlist: Allowlist): string[] {
     names: new Set(entry.names),
   }));
   const isAllowed = (path: string, name: string): boolean =>
-    allowed.some(
-      (entry) => entry.file.test(path) && (entry.names.has("*") || entry.names.has(name)),
-    );
+    allowed.some((entry) => entry.file.test(path) && (entry.names.has("*") || entry.names.has(name)));
 
   const findings: string[] = [];
   for (const file of files) {
@@ -252,15 +226,11 @@ function checkExports(files: FileInfo[], allowlist: Allowlist): string[] {
       if (isAllowed(file.path, name)) continue;
       const direct = importers.get(`${file.path}\u0000${name}`);
       const namespace = wholeModule.get(file.path);
-      const production =
-        (direct?.production.size ?? 0) > 0 || namespace?.production === true;
+      const production = (direct?.production.size ?? 0) > 0 || namespace?.production === true;
       const test = (direct?.test.size ?? 0) > 0 || namespace?.test === true;
       // Exported for a unit test is a legitimate reason: tests count as importers.
       if (production || test) continue;
-      if (internalUses > 0)
-        findings.push(
-          `${file.path}: "${name}" is used only in its own file (drop the export)`,
-        );
+      if (internalUses > 0) findings.push(`${file.path}: "${name}" is used only in its own file (drop the export)`);
       else findings.push(`${file.path}: "${name}" is never used`);
     }
   }
@@ -271,25 +241,17 @@ function checkExports(files: FileInfo[], allowlist: Allowlist): string[] {
 
 function dictionaryPaths(): string[] {
   const text = readFileSync(join(ROOT, DICTIONARY_FILE), "utf8");
-  const sourceFile = ts.createSourceFile(
-    DICTIONARY_FILE,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-  );
+  const sourceFile = ts.createSourceFile(DICTIONARY_FILE, text, ts.ScriptTarget.Latest, true);
   const leaves: string[] = [];
   const walkObject = (node: ts.ObjectLiteralExpression, prefix: string): void => {
     for (const property of node.properties) {
       if (!ts.isPropertyAssignment(property)) continue;
-      const name =
-        ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)
-          ? property.name.text
-          : null;
+      const name = ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)
+        ? property.name.text
+        : null;
       if (name === null) continue;
       const path = prefix === "" ? name : `${prefix}.${name}`;
-      const value = ts.isAsExpression(property.initializer)
-        ? property.initializer.expression
-        : property.initializer;
+      const value = ts.isAsExpression(property.initializer) ? property.initializer.expression : property.initializer;
       if (ts.isObjectLiteralExpression(value)) walkObject(value, path);
       else leaves.push(path);
     }
@@ -306,10 +268,7 @@ function dictionaryPaths(): string[] {
 }
 
 /** Property chains rooted at `en` in code: `en.nav.search` gives `nav.search`. */
-function referencedChains(files: FileInfo[]): {
-  chains: Set<string>;
-  wholesale: Set<string>;
-} {
+function referencedChains(files: FileInfo[]): { chains: Set<string>; wholesale: Set<string> } {
   const chains = new Set<string>();
   // Prefixes whose children are reached some other way: `en.nav` assigned or indexed by a variable.
   const wholesale = new Set<string>();
@@ -317,9 +276,7 @@ function referencedChains(files: FileInfo[]): {
     if (file.path === DICTIONARY_FILE) continue;
     const original = readFileSync(join(ROOT, file.path), "utf8");
     // Whole file text: it covers the markup of `.astro` files and the code of `.ts` files alike.
-    for (const match of original.matchAll(
-      /(?<![\w$.])en((?:\.[A-Za-z_$][\w$]*)+)(\[)?/g,
-    )) {
+    for (const match of original.matchAll(/(?<![\w$.])en((?:\.[A-Za-z_$][\w$]*)+)(\[)?/g)) {
       const chain = (match[1] ?? "").slice(1);
       chains.add(chain);
       if (match[2] === "[") wholesale.add(chain);
@@ -334,28 +291,20 @@ function checkDictionary(files: FileInfo[], allowlist: Allowlist): string[] {
   const findings: string[] = [];
   for (const leaf of dictionaryPaths()) {
     if (allowed.has(leaf)) continue;
-    const used = [...chains].some(
-      (chain) => chain === leaf || leaf.startsWith(`${chain}.`),
-    );
+    const used = [...chains].some((chain) => chain === leaf || leaf.startsWith(`${chain}.`));
     const viaIndex = [...wholesale].some((prefix) => leaf.startsWith(`${prefix}.`));
-    if (!used && !viaIndex)
-      findings.push(`${DICTIONARY_FILE}: "${leaf}" is never referenced`);
+    if (!used && !viaIndex) findings.push(`${DICTIONARY_FILE}: "${leaf}" is never referenced`);
   }
   return findings;
 }
 
 const allowlist = loadAllowlist();
 const files = listFiles().map(parse);
-const findings = [
-  ...checkExports(files, allowlist),
-  ...checkDictionary(files, allowlist),
-];
+const findings = [...checkExports(files, allowlist), ...checkDictionary(files, allowlist)];
 
 if (findings.length > 0) {
   console.error(findings.join("\n"));
-  console.error(
-    `\n${findings.length} finding(s). Remove the code or add a reason to scripts/check-dead.allowlist.json.`,
-  );
+  console.error(`\n${findings.length} finding(s). Remove the code or add a reason to scripts/check-dead.allowlist.json.`);
   process.exit(1);
 }
 console.log(`check:dead: ${files.length} files, no dead exports or dictionary keys.`);

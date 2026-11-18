@@ -44,20 +44,12 @@ async function main(): Promise<number> {
 
   const raw = await readFile(join(out, "index.json"), "utf8").catch(() => null);
   if (raw === null) {
-    console.error(
-      `check:leaks: no index at ${join(out, "index.json")}; run "pnpm pipeline" first.`,
-    );
+    console.error(`check:leaks: no index at ${join(out, "index.json")}; run "pnpm pipeline" first.`);
     return 2;
   }
   const index = chronicleIndexSchema.parse(JSON.parse(raw));
-  const registry = content
-    ? await loadPeople(join(resolve(content), "people.yaml"))
-    : undefined;
-  const needles = buildNeedles(
-    index,
-    registry?.entries.map((entry) => entry.name),
-    dictionaryStrings(en),
-  );
+  const registry = content ? await loadPeople(join(resolve(content), "people.yaml")) : undefined;
+  const needles = buildNeedles(index, registry?.entries.map((entry) => entry.name), dictionaryStrings(en));
 
   const distFiles = await walk(dist).catch(() => null);
   if (distFiles === null) {
@@ -78,9 +70,7 @@ async function main(): Promise<number> {
   }
 
   // The media folder that gets uploaded: the pipeline's, and dist/media when it is a real folder.
-  leaks.push(
-    ...findMediaLeaks(await walk(join(out, "media")).catch(() => []), index, "media"),
-  );
+  leaks.push(...findMediaLeaks(await walk(join(out, "media")).catch(() => []), index, "media"));
   const distMedia = join(dist, "media");
   if ((await lstat(distMedia).catch(() => null))?.isDirectory()) {
     leaks.push(...findMediaLeaks(await walk(distMedia), index, "dist/media"));
@@ -93,9 +83,7 @@ async function main(): Promise<number> {
     );
     return 0;
   }
-  console.error(
-    `check:leaks: ${leaks.length} leak(s) in ${dist}${verbose ? "" : " (names and ids masked; --verbose shows them)"}`,
-  );
+  console.error(`check:leaks: ${leaks.length} leak(s) in ${dist}${verbose ? "" : " (names and ids masked; --verbose shows them)"}`);
   for (const leak of leaks) console.error(`  ${describe(leak, verbose)}`);
   return 1;
 }

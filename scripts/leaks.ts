@@ -65,20 +65,14 @@ const ACCESS_KEY = /visibilityReasons|(?<![\p{L}\p{N}_$])faces["']?\s*:/u;
 function nameForms(name: string): string[] {
   const nfc = name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
   const latin = transliterate(nfc);
-  const forms = new Set([
-    nfc,
-    latin,
-    latin.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""),
-  ]);
+  const forms = new Set([nfc, latin, latin.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")]);
   return [...forms].filter((form) => form.length >= 3);
 }
 
 /** The text with JSON `\uXXXX`, percent-encoded and HTML numeric escapes turned into characters. */
 function decoded(text: string): string {
   return text
-    .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) =>
-      String.fromCharCode(Number.parseInt(hex, 16)),
-    )
+    .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
     .replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
       try {
         return decodeURIComponent(run);
@@ -86,9 +80,7 @@ function decoded(text: string): string {
         return run;
       }
     })
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) =>
-      String.fromCodePoint(Number.parseInt(hex, 16)),
-    )
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
     .replace(/&nbsp;/gi, " ");
 }
@@ -143,9 +135,7 @@ export function buildNeedles(
     .filter((text) => [...names.keys()].some((form) => containsName(text, form)));
   return {
     siteText,
-    photoIds: new Map(
-      hidden.map((photo) => [photo.id.toLowerCase(), sectionOfPhoto(photo)]),
-    ),
+    photoIds: new Map(hidden.map((photo) => [photo.id.toLowerCase(), sectionOfPhoto(photo)])),
     hashes,
     names,
     personIds,
@@ -183,8 +173,7 @@ export function scanText(file: string, text: string, needles: Needles): Leak[] {
   const normalized = text.normalize("NFC");
   const own = sectionOf(file);
   // An unlisted photo may be named inside its own section, and nowhere else.
-  const allowedHere = (section: string | undefined) =>
-    section !== undefined && section === own;
+  const allowedHere = (section: string | undefined) => section !== undefined && section === own;
   for (const view of [normalized.toLowerCase(), decoded(normalized).toLowerCase()]) {
     for (const token of view.match(TOKEN) ?? []) {
       if (needles.photoIds.has(token) && !allowedHere(needles.photoIds.get(token))) {
@@ -195,10 +184,7 @@ export function scanText(file: string, text: string, needles: Needles): Leak[] {
       }
       if (needles.personIds.has(token)) add("person-id", token);
     }
-    const withoutCopy = needles.siteText.reduce(
-      (rest, copy) => rest.split(copy).join(" "),
-      view,
-    );
+    const withoutCopy = needles.siteText.reduce((rest, copy) => rest.split(copy).join(" "), view);
     for (const [form, owner] of needles.names) {
       if (containsName(withoutCopy, form)) add("person-name", owner);
     }
@@ -226,29 +212,19 @@ export function findMediaLeaks(
   const allowed = new Set(
     index.photos
       .filter((photo) => photo.visibility !== "private")
-      .flatMap((photo) =>
-        [...photo.variants.avif, photo.variants.jpeg].map((variant) => variant.path),
-      ),
+      .flatMap((photo) => [...photo.variants.avif, photo.variants.jpeg].map((variant) => variant.path)),
   );
   return files
     .filter((file) => !file.split("/").some((part) => part.startsWith(".")))
     .filter((file) => !allowed.has(file))
-    .map((file): Leak => ({
-      kind: "media-file",
-      file: `${where}/${file}`,
-      needle: file,
-    }));
+    .map((file): Leak => ({ kind: "media-file", file: `${where}/${file}`, needle: file }));
 }
 
 /** One line per leak; names, ids and slugs are masked unless `verbose`, so that a log never repeats them. */
 export function describe(leak: Leak, verbose: boolean): string {
-  const personal = ["person-name", "person-id", "photo-id", "unlisted-slug"].includes(
-    leak.kind,
-  );
+  const personal = ["person-name", "person-id", "photo-id", "unlisted-slug"].includes(leak.kind);
   const shown =
-    verbose || !personal
-      ? leak.needle
-      : `${leak.needle.slice(0, 2)}… (${leak.needle.length} characters)`;
+    verbose || !personal ? leak.needle : `${leak.needle.slice(0, 2)}… (${leak.needle.length} characters)`;
   return `${leak.file}: ${leak.kind}: ${shown}`;
 }
 

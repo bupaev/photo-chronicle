@@ -2,22 +2,34 @@
   "exports": [
     {
       "file": "*.config.*",
-      "names": ["default"],
+      "names": [
+        "default"
+      ],
       "reason": "Tool configuration files are loaded by their tools, not imported."
     },
     {
       "file": "src/content.config.ts",
-      "names": ["collections"],
+      "names": [
+        "collections"
+      ],
       "reason": "Astro reads the content collections from this file by convention."
     },
     {
       "file": "src/pages/**",
-      "names": ["GET", "getStaticPaths", "prerender"],
+      "names": [
+        "GET",
+        "getStaticPaths",
+        "prerender"
+      ],
       "reason": "Astro route exports."
     },
     {
       "file": "src/scripts/overlays/*.ts",
-      "names": ["prepare", "show", "close"],
+      "names": [
+        "prepare",
+        "show",
+        "close"
+      ],
       "reason": "Overlay modules are loaded with a dynamic import() by the overlay host, whose members are not tracked."
     }
   ],
