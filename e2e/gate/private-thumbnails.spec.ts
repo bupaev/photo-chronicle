@@ -46,6 +46,9 @@ async function filmstripOfAlbum(page: Page): Promise<void> {
   await expectLoaded(images);
 }
 
+/** The folder (`dir`) of a timeline tuple: `[id, width, height, hash8, color, takenAt, alt, dir, duration]` (src/lib/grid/tuples.ts). */
+const DIR = 7;
+
 test.describe("thumbnails of private photos built in the browser", () => {
   test("signed in: the album's filmstrip, the search results and the timeline data", async ({ page, context }, info) => {
     const cookie = await asSession(context, info.title);
@@ -59,7 +62,7 @@ test.describe("thumbnails of private photos built in the browser", () => {
 
     const year = closed[0]?.takenAt.slice(0, 4);
     const tuples = JSON.parse((await raw(`/data/timeline/${year}.json`, { cookie })).body) as string[][];
-    for (const tuple of tuples) expect(tuple.at(-1) === "private/", tuple[0]).toBe(privateIds.includes(tuple[0] ?? ""));
+    for (const tuple of tuples) expect(tuple[DIR] === "private/", tuple[0]).toBe(privateIds.includes(tuple[0] ?? ""));
   });
 
   test("a guest of a share: the shared album's filmstrip and its year data", async ({ page }) => {
@@ -67,9 +70,9 @@ test.describe("thumbnails of private photos built in the browser", () => {
     await filmstripOfAlbum(page);
     const year = closed[0]?.takenAt.slice(0, 4);
     const tuples = JSON.parse((await raw(`/data/timeline/${year}.json`, { shareCookie: albumShare?.id ?? "" })).body) as string[][];
-    for (const photo of closed) expect(tuples.find((tuple) => tuple[0] === photo.id)?.at(-1)).toBe("private/");
+    for (const photo of closed) expect(tuples.find((tuple) => tuple[0] === photo.id)?.[DIR]).toBe("private/");
     // The public photos of that year carry no folder.
-    expect(tuples.filter((tuple) => !closed.some((photo) => photo.id === tuple[0])).every((tuple) => tuple.at(-1) === "")).toBe(true);
+    expect(tuples.filter((tuple) => !closed.some((photo) => photo.id === tuple[0])).every((tuple) => tuple[DIR] === "")).toBe(true);
   });
 
   test("the public site's data names no private folder", async () => {
