@@ -70,10 +70,9 @@ const scales: { value: string; label: string; icon: IconName }[] = [
   :global([data-grid-scale="small"]) .scale-item[value="small"],
   :global([data-grid-scale="medium"]) .scale-item[value="medium"],
   :global([data-grid-scale="large"]) .scale-item[value="large"] {
-    color: var(--ink-on-accent);
-
+    // Soft gold fill, the lines stay in the text colour (as on the rail).
     :global(.icon-body) {
-      fill: var(--color-accent);
+      fill: color-mix(in srgb, var(--color-accent), transparent 65%);
     }
   }
 </style>
