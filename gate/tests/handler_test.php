@@ -295,6 +295,14 @@ gate_test('login: needs the right Origin (login CSRF)', function () {
         assert_same(403, $response['status'], $why);
         assert_same([], $response['cookies'], $why);
     }
+    // Origin "null" is what the browser sends from our own no-referrer pages: only with same-origin.
+    foreach (['same-site', 'cross-site', 'none', null] as $site) {
+        $response = gate_handle($gate['config'], make_request('POST', '/login', ['post' => $fields, 'origin' => 'null', 'sec_fetch_site' => $site]), NOW);
+        assert_same(403, $response['status'], 'Origin null, Sec-Fetch-Site ' . json_encode($site));
+    }
+    $fromOwnPage = gate_handle($gate['config'], make_request('POST', '/login', ['post' => $fields, 'origin' => 'null', 'sec_fetch_site' => 'same-origin']), NOW);
+    assert_same(303, $fromOwnPage['status'], 'a same-origin form of a no-referrer page');
+    assert_true(cookie_value($fromOwnPage) !== null);
     // Accepted: the configured origin, or no Origin but the browser says same-origin.
     assert_same(303, gate_handle($gate['config'], make_request('POST', '/login', ['post' => $fields, 'origin' => TEST_ORIGIN]), NOW)['status']);
     $viaFetch = gate_handle($gate['config'], make_request('POST', '/login', ['post' => $fields, 'origin' => null, 'sec_fetch_site' => 'same-origin']), NOW);

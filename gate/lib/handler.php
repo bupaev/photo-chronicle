@@ -89,16 +89,21 @@ function gate_handle(array $config, array $request, int $now): array
 
 /**
  * Whether a state-changing request really comes from this site. The browser sets `Origin` on every
- * POST and a page cannot forge it; it must be exactly the configured origin. A request without
- * `Origin` (some old browsers, some privacy settings) is accepted only if the browser says
- * `Sec-Fetch-Site: same-origin`. `Origin: null` (a sandboxed frame, a redirect across origins) and
- * everything else is refused. This is what stops login CSRF: a page elsewhere that signs the
- * visitor in as someone else.
+ * POST and a page cannot forge it; if it is there it must be exactly the configured origin.
+ *
+ * Two cases have no usable `Origin`, and then the browser's `Sec-Fetch-Site` decides, which only
+ * the browser can set: the header is missing (some older browsers), or it is the string "null".
+ * The second is not rare: a page served with `Referrer-Policy: no-referrer`, as every page of the
+ * gate is, makes the browser send `Origin: null` with its own same-origin forms (found by the end-
+ * to-end test of the Sign out button). The request is accepted only if `Sec-Fetch-Site` says
+ * `same-origin`; a sandboxed frame or a page on another site, which also send `Origin: null`, are
+ * `cross-site` and refused. This is what stops login CSRF: a page elsewhere that signs the visitor
+ * in as someone else.
  */
 function gate_origin_ok(array $config, array $request): bool
 {
     $origin = $request['origin'];
-    if ($origin !== null) {
+    if ($origin !== null && $origin !== 'null') {
         return hash_equals($config['site_origin'], $origin);
     }
     return $request['sec_fetch_site'] === 'same-origin';
