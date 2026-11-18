@@ -50,6 +50,7 @@ function photo(
 
 const index: ChronicleIndex = {
   version: 2,
+  accessPolicy: 2,
   photos: [
     photo("pub-one", "11111111", "public"),
     photo("secret-photo", "22222222", "private", undefined, {
@@ -227,6 +228,16 @@ describe("check:leaks", () => {
   it("does not take a public id that merely contains a private one for a leak", () => {
     write("dist", "l.html", "secret-photo-2 and mysecret-photo");
     expect(run().code).toBe(0);
+  });
+
+  it("refuses an index without the access-policy version or without an explicit visibility", () => {
+    write("out", "index.json", JSON.stringify({ ...index, accessPolicy: undefined }));
+    expect(run().code).toBe(2);
+
+    const noVisibility = structuredClone(index);
+    delete (noVisibility.photos[1] as Partial<Photo>).visibility;
+    write("out", "index.json", JSON.stringify(noVisibility));
+    expect(run().code).toBe(2);
   });
 
   it("fails clearly when there is nothing to scan", () => {

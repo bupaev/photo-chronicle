@@ -34,7 +34,7 @@ const header = (id: string, photoIds: string[], visibility: "public" | "unlisted
 });
 
 function index(partial: Partial<ChronicleIndex>): ChronicleIndex {
-  return { version: 2, photos: [], albums: [], stories: [], people: [], ...partial };
+  return { version: 2, accessPolicy: 2, photos: [], albums: [], stories: [], people: [], ...partial };
 }
 
 describe("auditCollections", () => {

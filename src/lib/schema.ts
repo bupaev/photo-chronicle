@@ -11,6 +11,15 @@ const mediaPath = z
 
 const visibilitySchema = z.enum(["public", "unlisted", "private"]);
 
+/**
+ * The version of the access-control policy an index was written under (docs/access-control.md).
+ * Bump it when the rules that decide `visibility` change in a way an older index cannot express.
+ * The site, the leak check and the publish plan refuse an index of another version, and every
+ * photo, album and story must say its `visibility` explicitly: an old or hand-edited index fails
+ * the build instead of being read as public.
+ */
+export const ACCESS_POLICY_VERSION = 2;
+
 const unlistedSlugSchema = z.string().regex(UNLISTED_SLUG_PATTERN);
 
 /** A person in the index (`people.yaml` plus the names found in photos). Never shipped to the site's output. */
@@ -81,7 +90,7 @@ export const photoMetadataSchema = z.object({
   location: locationSchema.optional(),
 });
 
-export const photoSchema = z.object({
+const photoSchema = z.object({
   /** Lowercased file name without extension. */
   id: z.string().min(1),
   /** Path relative to the content root, forward slashes. */
@@ -99,8 +108,8 @@ export const photoSchema = z.object({
   people: z.array(z.string().min(1)).default([]),
   /** Face regions (normalised), for a future people feature. */
   faces: z.array(faceSchema).optional(),
-  /** The strictest of the photo's own rule (keyword, people) and its album's or story's. */
-  visibility: visibilitySchema.default("public"),
+  /** The strictest of the photo's own rule (keyword, people) and its album's or story's. Always explicit. */
+  visibility: visibilitySchema,
   /** Why it is not public: `keyword`, `person:<id>`, `album:<id>`, `story:<id>`. */
   visibilityReasons: z.array(z.string().min(1)).default([]),
   /** Base64 ThumbHash placeholder. */
@@ -132,8 +141,8 @@ const collectionFields = {
   /** Ascending by takenAt. */
   photoIds: z.array(z.string().min(1)).min(1),
   coverId: z.string().min(1),
-  /** From the front matter; the audience filter keeps only what the visitor may see. */
-  visibility: visibilitySchema.default("public"),
+  /** From the front matter; the audience filter keeps only what the visitor may see. Always explicit. */
+  visibility: visibilitySchema,
   /** The secret path segment of an unlisted album or story (`/u/<slug>/`). */
   unlistedSlug: unlistedSlugSchema.optional(),
 };
@@ -182,6 +191,10 @@ const storySchema = z.object({
 export const chronicleIndexSchema = z
   .object({
     version: z.literal(2),
+    /** The access-control policy the pipeline applied; see `ACCESS_POLICY_VERSION`. */
+    accessPolicy: z.literal(ACCESS_POLICY_VERSION, {
+      error: `The index was not written under access policy ${ACCESS_POLICY_VERSION} (an older pipeline wrote it): run "pnpm pipeline" again.`,
+    }),
     /** Sorted by takenAt descending, then id. */
     photos: z.array(photoSchema),
     /** Sorted by date descending. */
@@ -289,6 +302,13 @@ export const chronicleIndexSchema = z
       }
     }
   });
+
+/**
+ * The photo record as the pipeline's own cache reads it: caches from before every photo carried an
+ * explicit `visibility` still parse (a cached record's visibility is never used, it is decided again
+ * from the facts on every run). The index and the site use `photoSchema`, which has no default.
+ */
+export const cachedPhotoSchema = photoSchema.extend({ visibility: visibilitySchema.default("public") });
 
 export type Photo = z.infer<typeof photoSchema>;
 export type PhotoMetadata = z.infer<typeof photoMetadataSchema>;

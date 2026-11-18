@@ -38,10 +38,14 @@ export type RawExif = {
   iptcKeywords?: RawValue;
   /** XMP-lr:WeightedFlatSubject, the flat keyword list Lightroom writes. */
   weightedFlatSubject?: RawValue;
+  /** XMP-lr:HierarchicalSubject: `Parent|Child|Leaf` paths, Lightroom's keyword tree. */
+  hierarchicalSubject?: RawValue;
   /** XMP-iptcExt:PersonInImage */
   personInImage?: RawValue;
   /** XMP-mwg-rs regions (RegionList of RegionInfo). */
   regions?: readonly RawRegion[];
+  /** `RegionInfo` was present but could not be read as a list of regions: the faces are unknown. */
+  regionsUnreadable?: boolean;
   dateTimeOriginal?: RawValue;
   createDate?: RawValue;
   offsetTimeOriginal?: RawValue;
@@ -75,7 +79,7 @@ export type RawExif = {
  * Bump when the tag-to-field mapping changes: cached photos are re-mapped (without
  * re-encoding) on the next run.
  */
-export const METADATA_MAPPING_VERSION = 2;
+export const METADATA_MAPPING_VERSION = 3;
 
 /**
  * What the tags say about who and what is in a photo and whether it may be shown
@@ -95,11 +99,17 @@ export const photoFactsSchema = z.object({
       h: z.number().min(0).max(1),
     }),
   ),
-  /** A face region without a name. */
-  /** The Lightroom keyword `private`. */
+  /** The keyword `private` in any keyword field or at any level of a keyword path (`keywords`). */
   privateKeyword: z.boolean(),
-  /** The keywords as listed (before person names and `private` are taken out). */
+  /**
+   * The normalised union of every keyword field (XMP Subject, IPTC Keywords, WeightedFlatSubject,
+   * HierarchicalSubject), before person names and `private` are taken out. One entry per distinct
+   * keyword, written as a path (`Parent|Child|Leaf`; a flat keyword is a path of one). The private
+   * check and the published tags both come from this one list, so they cannot disagree.
+   */
   keywords: z.array(z.string().min(1)),
+  /** RegionInfo was there but unreadable: faces may exist that nothing names (`needs-review`). */
+  regionsUnreadable: z.boolean().default(false),
 });
 
 export type PhotoFacts = z.infer<typeof photoFactsSchema>;
@@ -109,6 +119,7 @@ export const NO_FACTS: PhotoFacts = {
   faces: [],
   privateKeyword: false,
   keywords: [],
+  regionsUnreadable: false,
 };
 
 export type MappingResult = {
@@ -147,9 +158,62 @@ export function firstList(...candidates: RawValue[]): string[] {
 }
 
 const PRIVATE_KEYWORD = "private";
+/** The separator of a keyword path in XMP-lr:HierarchicalSubject. */
+const PATH_SEPARATOR = "|";
+
+/**
+ * The parents under which Lightroom (and others) file the names of people. A keyword below one of
+ * these is a person even when the photo has no PersonInImage or face region to say so.
+ */
+const PEOPLE_PARENTS: ReadonlySet<string> = new Set(["people", "person", "persons"]);
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 const round5 = (value: number): number => Math.round(value * 1e5) / 1e5;
+
+/** The levels of a keyword path, trimmed, empty ones dropped. A flat keyword is a path of one level. */
+export function keywordLevels(keyword: string): string[] {
+  return keyword
+    .split(PATH_SEPARATOR)
+    .map((level) => level.trim())
+    .filter((level) => level !== "");
+}
+
+/** The leaf of a keyword path: the keyword a person would read as the tag. */
+export function keywordLeaf(keyword: string): string {
+  return keywordLevels(keyword).at(-1) ?? "";
+}
+
+/** Whether `keyword` is, or has at some level, the keyword `private` (case and Unicode form ignored). */
+function isPrivateKeyword(keyword: string): boolean {
+  return keywordLevels(keyword).some((level) => normalizeName(level) === PRIVATE_KEYWORD);
+}
+
+/** The levels above the leaf are the people's parent (`People|Anna`): the leaf is a person. */
+export function isUnderPeopleParent(keyword: string): boolean {
+  return keywordLevels(keyword)
+    .slice(0, -1)
+    .some((level) => PEOPLE_PARENTS.has(normalizeName(level)));
+}
+
+/**
+ * The normalised union of every keyword field: each keyword once, as a path with trimmed levels,
+ * in the order the fields are listed. Two keywords are the same when their normalised paths are.
+ */
+function keywordUnion(raw: RawExif): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const field of [raw.xmpSubject, raw.iptcKeywords, raw.weightedFlatSubject, raw.hierarchicalSubject]) {
+    for (const keyword of toList(field)) {
+      const levels = keywordLevels(keyword);
+      if (levels.length === 0) continue;
+      const key = levels.map(normalizeName).join(PATH_SEPARATOR);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(levels.join(PATH_SEPARATOR));
+    }
+  }
+  return result;
+}
 
 /** Everything the tags say about people and privacy (see `photoFactsSchema`). */
 export function extractFacts(raw: RawExif): PhotoFacts {
@@ -177,24 +241,37 @@ export function extractFacts(raw: RawExif): PhotoFacts {
     });
   }
 
-  const keywords = firstList(raw.xmpSubject, raw.iptcKeywords);
-  const every = [
-    ...toList(raw.xmpSubject),
-    ...toList(raw.iptcKeywords),
-    ...toList(raw.weightedFlatSubject),
-  ];
+  const keywords = keywordUnion(raw);
   return {
     names,
     faces,
-    privateKeyword: every.some((keyword) => keyword.toLowerCase() === PRIVATE_KEYWORD),
+    privateKeyword: keywords.some(isPrivateKeyword),
     keywords,
+    regionsUnreadable: raw.regionsUnreadable === true,
   };
 }
 
-/** Tags without the keyword `private` and without any of `names` (case and Unicode form ignored). */
+/**
+ * The tags to publish: the leaf of every keyword of the union, once each, except a keyword that
+ * is `private` or has a person's name (any of `names`, case and Unicode form ignored) as its leaf
+ * or as any level of its path, and any keyword filed under a `People` parent. A hierarchy that
+ * names a person never leaks its other levels as tags.
+ */
 export function stripTags(keywords: readonly string[], names: readonly string[]): string[] {
   const hidden = new Set([PRIVATE_KEYWORD, ...names.map(normalizeName)]);
-  return keywords.filter((keyword) => !hidden.has(normalizeName(keyword)));
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  for (const keyword of keywords) {
+    const levels = keywordLevels(keyword);
+    const leaf = levels.at(-1);
+    if (leaf === undefined || isUnderPeopleParent(keyword)) continue;
+    if (levels.some((level) => hidden.has(normalizeName(level)))) continue;
+    const key = normalizeName(leaf);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(leaf);
+  }
+  return tags;
 }
 
 function toNumber(value: RawValue): number | undefined {

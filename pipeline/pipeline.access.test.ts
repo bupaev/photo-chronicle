@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { chronicleIndexSchema } from "../src/lib/schema.ts";
+import { ACCESS_POLICY_VERSION, chronicleIndexSchema } from "../src/lib/schema.ts";
 import type { ChronicleIndex } from "../src/lib/schema.ts";
 import { listFiles } from "./fs-utils.ts";
 import { defaultDeps, PipelineError, runPipeline } from "./pipeline.ts";
@@ -40,6 +40,20 @@ const RAW: Record<string, RawExif> = {
     dateTimeOriginal: "2026:01:05 10:00:00",
     regions: [{ type: "Face", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }],
   },
+  "20260108-hier-private.jpg": {
+    dateTimeOriginal: "2026:01:08 10:00:00",
+    xmpSubject: ["park"],
+    hierarchicalSubject: ["Status|Private"],
+  },
+  "20260109-people-parent.jpg": {
+    dateTimeOriginal: "2026:01:09 10:00:00",
+    hierarchicalSubject: ["People|Stranger Name"],
+  },
+  "20260110-keyword-person.jpg": {
+    dateTimeOriginal: "2026:01:10 10:00:00",
+    xmpSubject: [BORIS, "park"],
+  },
+  "20260111-bad-regions.jpg": { dateTimeOriginal: "2026:01:11 10:00:00", regionsUnreadable: true },
   "20260106-shared.jpg": { dateTimeOriginal: "2026:01:06 10:00:00" },
   "20260107-shared-private.jpg": { dateTimeOriginal: "2026:01:07 10:00:00", xmpSubject: ["private"] },
 };
@@ -90,7 +104,17 @@ describe("access control in the pipeline", () => {
     encoded = 0;
     root = await mkdtemp(join(tmpdir(), "chronicle-access-"));
     const content = join(root, "content");
-    for (const name of ["20260101-plain", "20260102-ada", "20260103-boris", "20260104-keyword", "20260105-unnamed"]) {
+    for (const name of [
+      "20260101-plain",
+      "20260102-ada",
+      "20260103-boris",
+      "20260104-keyword",
+      "20260105-unnamed",
+      "20260108-hier-private",
+      "20260109-people-parent",
+      "20260110-keyword-person",
+      "20260111-bad-regions",
+    ]) {
       await jpeg(join(content, `${name}.jpg`));
     }
     const trip = join(content, "20260106 - Secret Trip");
@@ -115,6 +139,20 @@ describe("access control in the pipeline", () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  it("classifies the ambiguous and hierarchical shapes and lists the photos held for review", async () => {
+    const result = await runPipeline(config, silent, deps());
+    const index = await readIndex();
+    const summary = (id: string) => {
+      const photo = photoOf(index, id);
+      return [photo.visibility, photo.visibilityReasons, photo.tags];
+    };
+    expect(summary("20260108-hier-private")).toEqual(["private", ["keyword"], ["park"]]);
+    expect(summary("20260109-people-parent")).toEqual(["private", ["needs-review"], []]);
+    expect(summary("20260110-keyword-person")).toEqual(["private", ["person:boris"], ["park"]]);
+    expect(summary("20260111-bad-regions")).toEqual(["private", ["needs-review"], []]);
+    expect(result.access.needsReview).toEqual(["20260109-people-parent.jpg", "20260111-bad-regions.jpg"]);
+  });
+
   it("classifies every photo and keeps person names out of the tags", async () => {
     const result = await runPipeline(config, silent, deps());
     const index = await readIndex();
@@ -137,7 +175,7 @@ describe("access control in the pipeline", () => {
       { id: "ada", name: ADA, public: true },
       { id: "boris", name: BORIS, public: false },
     ]);
-    expect(result.access.counts).toEqual({ public: 3, unlisted: 1, private: 3 });
+    expect(result.access.counts).toEqual({ public: 3, unlisted: 1, private: 7 });
     expect(result.access.unknownNames).toEqual([]);
     expect(result.warnings.join("\n")).toContain("non-public photo(s) left out: 20260107-shared-private");
   });
@@ -231,9 +269,43 @@ describe("access control in the pipeline", () => {
     await writeFile(path, JSON.stringify(cache));
     const result = await runPipeline(config, silent, deps());
     expect(result.processed).toBe(0);
-    expect(result.refreshed).toBe(7);
+    expect(result.refreshed).toBe(11);
     expect(encoded).toBe(encodedBefore);
-    expect(result.access.counts.private).toBe(3);
+    expect(result.access.counts.private).toBe(7);
+  });
+
+  it("still reads a cache whose photo records have no visibility, without re-encoding", async () => {
+    await runPipeline(config, silent, deps());
+    const encodedBefore = encoded;
+    const path = out("cache.json");
+    const cache = JSON.parse(await readFile(path, "utf8")) as {
+      entries: Record<string, { photo: Record<string, unknown> }>;
+    };
+    for (const entry of Object.values(cache.entries)) delete entry.photo["visibility"];
+    await writeFile(path, JSON.stringify(cache));
+    const result = await runPipeline(config, silent, deps());
+    expect(result.processed).toBe(0);
+    expect(encoded).toBe(encodedBefore);
+    // The index is written with every visibility explicit.
+    expect(await readIndex()).toBeDefined();
+  });
+
+  it("writes an index that the site refuses when it lacks the policy version or a visibility", async () => {
+    await runPipeline(config, silent, deps());
+    const raw = JSON.parse(await readFile(out("index.json"), "utf8")) as Record<string, unknown>;
+    expect(raw["accessPolicy"]).toBe(ACCESS_POLICY_VERSION);
+    expect(chronicleIndexSchema.safeParse(raw).success).toBe(true);
+
+    const noPolicy = { ...raw };
+    delete noPolicy["accessPolicy"];
+    expect(chronicleIndexSchema.safeParse(noPolicy).success).toBe(false);
+    expect(chronicleIndexSchema.safeParse({ ...raw, accessPolicy: ACCESS_POLICY_VERSION - 1 }).success).toBe(false);
+
+    for (const key of ["photos", "albums"] as const) {
+      const list = (raw[key] as Record<string, unknown>[]).map((entry) => ({ ...entry }));
+      delete list[0]?.["visibility"];
+      expect(chronicleIndexSchema.safeParse({ ...raw, [key]: list }).success, key).toBe(false);
+    }
   });
 
   it("fails clearly, without printing the secret, when a folder is unlisted and there is no secret", async () => {

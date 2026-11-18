@@ -317,6 +317,46 @@ describe("people and privacy facts", () => {
     expect(mapped?.facts.keywords).toEqual(["street", "ADA TESTOVA", "private", "berlin"]);
   });
 
+  it("reads the keyword private from the hierarchical subject too, at any level, in any case", () => {
+    expect(extractFacts({ hierarchicalSubject: ["Places|Berlin", "Status|Private"] }).privateKeyword).toBe(true);
+    expect(extractFacts({ hierarchicalSubject: ["PRIVATE|Family"] }).privateKeyword).toBe(true);
+    expect(extractFacts({ hierarchicalSubject: ["Places|Privateer"] }).privateKeyword).toBe(false);
+    expect(extractFacts({ hierarchicalSubject: ["Places| private "] }).privateKeyword).toBe(true);
+  });
+
+  it("builds the keywords from the normalised union of every keyword field", () => {
+    const facts = extractFacts({
+      xmpSubject: ["Street"],
+      iptcKeywords: ["street", "Park"],
+      weightedFlatSubject: ["PARK", "Berlin"],
+      hierarchicalSubject: ["Places|Europe|Berlin", "Places|europe|berlin", "People|Ada Testova"],
+    });
+    expect(facts.keywords).toEqual(["Street", "Park", "Berlin", "Places|Europe|Berlin", "People|Ada Testova"]);
+  });
+
+  it("publishes the leaf of each keyword and strips person and private keywords by leaf or by path", () => {
+    const keywords = ["street", "People|Ada Testova", "Who|ada  testova|Trip", "Status|Private", "Places|Europe|Berlin", "BERLIN"];
+    expect(stripTags(keywords, ["Ada Testova"])).toEqual(["street", "Berlin"]);
+  });
+
+  it("derives the private check and the published tags from the same set", () => {
+    const mapped = mapMetadata(
+      {
+        dateTimeOriginal: "2026:09:10 14:30:12",
+        xmpSubject: ["street"],
+        hierarchicalSubject: ["Status|Private", "People|Ada Testova", "Places|Berlin"],
+      },
+      FILE,
+    );
+    expect(mapped?.facts.privateKeyword).toBe(true);
+    expect(mapped?.metadata.tags).toEqual(["street", "Berlin"]);
+  });
+
+  it("flags a RegionInfo that could not be read", () => {
+    expect(extractFacts({ regionsUnreadable: true }).regionsUnreadable).toBe(true);
+    expect(extractFacts({}).regionsUnreadable).toBe(false);
+  });
+
   it("strips names in any Unicode form, and the registry's names too", () => {
     expect(stripTags(["Zoë", "park"], ["Zoë"])).toEqual(["park"]);
     expect(stripTags(["Цветана Пример", "park"], ["цветана  пример"])).toEqual(["park"]);

@@ -18,6 +18,20 @@ function toNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+/**
+ * Whether `RegionInfo` is there but cannot be read as a list of regions (a string, a list, a region
+ * that is not a record): the faces in the photo are then unknown, which the pipeline treats as
+ * "needs review" rather than "no people". An absent `RegionInfo` is simply no regions.
+ */
+export function regionsUnreadable(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (!isRecord(value)) return true;
+  const list: unknown = value["RegionList"];
+  if (list === undefined) return false;
+  const items = Array.isArray(list) ? list : [list];
+  return items.some((item) => !isRecord(item));
+}
+
 /** The MWG regions (`RegionInfo.RegionList`), whether ExifTool gives a list or a single one. */
 function toRegions(value: unknown): RawRegion[] {
   if (!isRecord(value)) return [];
@@ -58,8 +72,10 @@ function toRawExif(tags: TagRecord): RawExif {
     xmpSubject: get("Subject"),
     iptcKeywords: get("Keywords"),
     weightedFlatSubject: get("WeightedFlatSubject"),
+    hierarchicalSubject: get("HierarchicalSubject"),
     personInImage: get("PersonInImage"),
     regions: toRegions(tags["RegionInfo"]),
+    regionsUnreadable: regionsUnreadable(tags["RegionInfo"]),
     dateTimeOriginal: get("DateTimeOriginal"),
     createDate: get("CreateDate"),
     offsetTimeOriginal: get("OffsetTimeOriginal"),

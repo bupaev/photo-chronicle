@@ -14,7 +14,7 @@ import type { ExifReader } from "./exif-reader.ts";
 import { pruneMedia, writeFileAtomic } from "./fs-utils.ts";
 import { loadPeople, normalizeName, PeopleError } from "./people.ts";
 import type { PeopleRegistry } from "./people.ts";
-import { unlistedSlug } from "./visibility.ts";
+import { NEEDS_REVIEW, unlistedSlug } from "./visibility.ts";
 import { hashSource } from "./hash.ts";
 import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.ts";
 import { ENCODING_SETTINGS, hashSettings, serializeSettings } from "./photo-variants.ts";
@@ -62,7 +62,8 @@ type AccessReport = {
   counts: Record<Visibility, number>;
   /** Names found in photos that `people.yaml` does not list, so that they can be added. */
   unknownNames: string[];
-  /** Photos made private by a face region without a name. */
+  /** Source files held back as private because their metadata is ambiguous (`needs-review`). */
+  needsReview: string[];
 };
 
 export type PipelineResult = {
@@ -109,6 +110,10 @@ function accessReport(
   }
   return {
     counts,
+    needsReview: photos
+      .filter((photo) => photo.visibilityReasons.includes(NEEDS_REVIEW))
+      .map((photo) => photo.file)
+      .sort(),
     unknownNames: [...unknown.values()].sort((a, b) => a.localeCompare(b)),
   };
 }

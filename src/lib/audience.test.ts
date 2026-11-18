@@ -64,6 +64,7 @@ const story = (id: string, visibility: Visibility = "public"): Story => ({
 
 const index: ChronicleIndex = {
   version: 2,
+  accessPolicy: 2,
   photos: [
     photo("p1", "public", { albumId: "pub-album" }),
     photo("p2", "private", { albumId: "pub-album" }),

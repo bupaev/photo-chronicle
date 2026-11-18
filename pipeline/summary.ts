@@ -67,6 +67,12 @@ export function formatSummary(result: PipelineResult): string {
           `  people not in people.yaml (${result.access.unknownNames.length}); their photos are private until you add them:`,
           ...result.access.unknownNames.map((name) => `    - ${name}`),
         ]),
+    ...(result.access.needsReview.length === 0
+      ? []
+      : [
+          `  needs review (${result.access.needsReview.length}): ambiguous people metadata, held back as private until you fix it:`,
+          ...result.access.needsReview.map((file) => `    - ${file}`),
+        ]),
     `  media files: ${stats.reduce((sum, stat) => sum + stat.count, 0)} (${result.removedFiles} stale files deleted)`,
     "  variants:",
     ...stats.map(

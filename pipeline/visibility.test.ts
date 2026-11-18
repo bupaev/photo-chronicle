@@ -63,6 +63,43 @@ describe("resolveVisibility", () => {
   });
 });
 
+describe("resolveVisibility: people as keywords and held-back photos", () => {
+  it("counts a keyword equal to a registry name as that person, with the allowlist rule", () => {
+    expect(resolveVisibility(facts({ keywords: ["street", "BORIS  primerov"] }), registry, undefined)).toMatchObject({
+      visibility: "private",
+      reasons: ["person:boris"],
+      people: ["boris"],
+    });
+    expect(resolveVisibility(facts({ keywords: ["People|Ada Testova"] }), registry, undefined)).toMatchObject({
+      visibility: "public",
+      reasons: [],
+      people: ["ada"],
+    });
+  });
+
+  it("holds a photo for review when a keyword under a People parent names nobody it knows", () => {
+    const resolved = resolveVisibility(facts({ keywords: ["People|Stranger Name"] }), registry, undefined);
+    expect(resolved).toMatchObject({ visibility: "private", reasons: ["needs-review"] });
+    // The same keyword is not ambiguous when PersonInImage names the person (then the registry decides).
+    expect(
+      resolveVisibility(facts({ names: ["Stranger Name"], keywords: ["People|Stranger Name"] }), registry, undefined).reasons,
+    ).toEqual(["person:stranger-name"]);
+    // A keyword that is not under a people hierarchy is just a tag.
+    expect(resolveVisibility(facts({ keywords: ["Places|Berlin", "Stranger Name"] }), registry, undefined).visibility).toBe("public");
+  });
+
+  it("holds a photo for review when RegionInfo is present but unreadable", () => {
+    expect(resolveVisibility(facts({ regionsUnreadable: true }), registry, undefined)).toMatchObject({
+      visibility: "private",
+      reasons: ["needs-review"],
+    });
+  });
+
+  it("still makes the photo private for the hierarchical keyword private", () => {
+    expect(resolveVisibility(facts({ keywords: ["Status|Private"], privateKeyword: true }), registry, undefined).reasons).toEqual(["keyword"]);
+  });
+});
+
 describe("strictest", () => {
   it("orders private over unlisted over public", () => {
     expect(strictest("public", "unlisted")).toBe("unlisted");
