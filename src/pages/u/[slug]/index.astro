@@ -6,7 +6,7 @@ import { getUnlistedSections } from "@/lib/build/chronicle";
 
 /**
  * An unlisted album or story: a self-contained section under its secret slug. Not in any list,
- * the sitemap or the search data; `noindex`, and robots.txt disallows `/u/`.
+ * the sitemap or the search data; `noindex` (robots.txt does not name `/u/`: a crawler that may not fetch a page cannot see its noindex).
  */
 export const getStaticPaths = (async () => {
   const sections = await getUnlistedSections();

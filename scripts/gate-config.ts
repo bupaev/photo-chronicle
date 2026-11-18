@@ -7,12 +7,13 @@
  *   gate.php     the entry point for the public docroot, with the server path filled in
  *
  * From `.env`: CHRONICLE_SESSION_SECRET (hex, 64+ digits; `openssl rand -hex 32`; not the key of
- * the unlisted links), CHRONICLE_SITE_ORIGIN (https://photo.paulbu.com), CHRONICLE_GATE_PRIVATE_DIR
+ * the unlisted links), CHRONICLE_SITE_URL (the site's origin, https://photo.paulbu.com by default), CHRONICLE_GATE_PRIVATE_DIR
  * (the server path of the private folder), optionally CHRONICLE_GATE_CLIENT_IP_HEADER together with CHRONICLE_GATE_TRUSTED_PROXIES. The secret
  * is written to the file and never printed.
  */
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { siteUrl } from "../src/lib/build/site-env.ts";
 import { renderBootstrap, renderConfig } from "./gate-lib/gate-config.ts";
 import { writePrivateFile } from "./gate-lib/users-store.ts";
 
@@ -21,7 +22,7 @@ async function main(): Promise<void> {
   const staging = resolve(env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private");
   const config = renderConfig({
     sessionSecret: env["CHRONICLE_SESSION_SECRET"]?.trim(),
-    siteOrigin: env["CHRONICLE_SITE_ORIGIN"]?.trim(),
+    siteOrigin: siteUrl(),
     unlistedSecret: env["CHRONICLE_SECRET"]?.trim(),
     clientIpHeader: env["CHRONICLE_GATE_CLIENT_IP_HEADER"]?.trim(),
     trustedProxies: (env["CHRONICLE_GATE_TRUSTED_PROXIES"] ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== ""),

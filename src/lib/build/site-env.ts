@@ -42,19 +42,29 @@ export function parseNoindex(raw: string | undefined): boolean {
  * `chronicle-paths.ts` finds its own settings, so that `pnpm build` and `astro dev` agree with
  * `pnpm deploy` about the site. Only these two names are taken from the file.
  */
-function deploymentSetting(name: "CHRONICLE_SITE_URL" | "CHRONICLE_NOINDEX"): string | undefined {
-  const fromProcess = process.env[name];
-  if (fromProcess !== undefined) return fromProcess;
+function envFile(): Record<string, string | undefined> {
   try {
     const dir = process.env["CHRONICLE_ENV_DIR"]?.trim() || process.cwd();
-    return parseEnv(readFileSync(resolve(dir, ".env"), "utf8"))[name];
+    return parseEnv(readFileSync(resolve(dir, ".env"), "utf8"));
   } catch {
-    return undefined; // no .env file
+    return {}; // no .env file
   }
 }
 
-/** The build's site origin. */
+function deploymentSetting(name: "CHRONICLE_SITE_URL" | "CHRONICLE_NOINDEX"): string | undefined {
+  return process.env[name] ?? envFile()[name];
+}
+
+/**
+ * The site's origin, the ONE setting for it: the build (canonical URLs, sitemap), the gate's Origin check
+ * (`pnpm gate:config`), the links `pnpm share` prints and `pnpm deploy` all take it from here. The old
+ * `CHRONICLE_SITE_ORIGIN` is refused, in the environment or in the `.env`, so that a stale value never
+ * quietly goes on working next to the new one.
+ */
 export function siteUrl(): string {
+  if (process.env["CHRONICLE_SITE_ORIGIN"] !== undefined || envFile()["CHRONICLE_SITE_ORIGIN"] !== undefined) {
+    throw new Error("CHRONICLE_SITE_ORIGIN is no longer used; keep only CHRONICLE_SITE_URL.");
+  }
   return parseSiteUrl(deploymentSetting("CHRONICLE_SITE_URL"));
 }
 

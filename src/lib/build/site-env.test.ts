@@ -104,6 +104,17 @@ describe("siteUrl and noindexDeployment read .env", () => {
     expect(noindexDeployment()).toBe(false);
   });
 
+  it("refuses the retired CHRONICLE_SITE_ORIGIN, from the environment and from the file", () => {
+    delete process.env["CHRONICLE_SITE_URL"];
+    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_SITE_ORIGIN=https://photo.example.com\n");
+    expect(() => siteUrl()).toThrow("CHRONICLE_SITE_ORIGIN is no longer used; keep only CHRONICLE_SITE_URL");
+    process.env["CHRONICLE_ENV_DIR"] = envDir(null);
+    process.env["CHRONICLE_SITE_ORIGIN"] = "";
+    expect(() => siteUrl()).toThrow("no longer used");
+    delete process.env["CHRONICLE_SITE_ORIGIN"];
+    expect(siteUrl()).toBe(DEFAULT_SITE_URL);
+  });
+
   it("still rejects a bad value from the file", () => {
     delete process.env["CHRONICLE_NOINDEX"];
     process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_NOINDEX=true\n");

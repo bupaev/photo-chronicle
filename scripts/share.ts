@@ -14,6 +14,7 @@
  * A share id is printed by `add` and `list` and nowhere else; the build's own output is not shown.
  * Nothing changes on the server until `shares.json` (and a new build's folder) is uploaded.
  */
+import { siteUrl } from "../src/lib/build/site-env.ts";
 import { readFile } from "node:fs/promises";
 import { chronicleIndexPath } from "../src/lib/build/chronicle-paths.ts";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
@@ -27,11 +28,11 @@ import { addShare, extendShare, pruneShares, readShares, removeShare, updateShar
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/;
 
-/** The site's address as the guest sees it: `CHRONICLE_SITE_ORIGIN` (the gate's own setting), or the dev gate's. */
+/** The site's address as the guest sees it: `CHRONICLE_SITE_URL` (also the gate's origin), or the dev gate's. */
 function siteOrigin(dev: boolean): string {
-  const value = dev ? `http://127.0.0.1:${process.env["CHRONICLE_GATE_DEV_PORT"] ?? 4403}` : process.env["CHRONICLE_SITE_ORIGIN"]?.trim();
-  if (value === undefined || !ORIGIN.test(value)) {
-    throw new Error("CHRONICLE_SITE_ORIGIN must be set in .env, e.g. https://photo.example.com (scheme and host, no path).");
+  const value = dev ? `http://127.0.0.1:${process.env["CHRONICLE_GATE_DEV_PORT"] ?? 4403}` : siteUrl();
+  if (!ORIGIN.test(value)) {
+    throw new Error("CHRONICLE_SITE_URL must be an origin such as https://photo.example.com (scheme and host, no path).");
   }
   return value;
 }

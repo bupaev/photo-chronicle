@@ -11,7 +11,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parseNoindex, parseSiteUrl } from "../src/lib/build/site-env.ts";
+import { noindexDeployment, siteUrl as readSiteUrl } from "../src/lib/build/site-env.ts";
 import { isActive } from "../src/lib/shares.ts";
 import { indexFingerprint, sharePlaces, staleShareBuild } from "./gate-lib/share-build.ts";
 import { readShares } from "./gate-lib/shares-store.ts";
@@ -68,8 +68,8 @@ async function main(): Promise<number> {
   const config = parseDeployConfig(process.env);
   const offline = args.dryRun && !args.connect;
   const cwd = process.cwd();
-  const siteUrl = parseSiteUrl(process.env["CHRONICLE_SITE_URL"]);
-  const noindex = parseNoindex(process.env["CHRONICLE_NOINDEX"]);
+  const siteUrl = readSiteUrl();
+  const noindex = noindexDeployment();
 
   // Fail early, before a long build: the tool and the password must be there.
   let password = "";
@@ -99,7 +99,6 @@ async function main(): Promise<number> {
   const mismatch = checkBuildMatchesEnv({
     siteUrl,
     noindex,
-    siteOrigin: process.env["CHRONICLE_SITE_ORIGIN"],
     robots: await readIfExists(join(places.dist, "robots.txt")),
     indexHtml: (await readIfExists(join(places.dist, "index.html"))) ?? "",
   });

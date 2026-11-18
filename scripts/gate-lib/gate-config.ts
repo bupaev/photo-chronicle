@@ -66,7 +66,7 @@ export function renderConfig(input: GateConfigInput): string {
   }
   if (!siteOrigin || !ORIGIN.test(siteOrigin)) {
     throw new Error(
-      "CHRONICLE_SITE_ORIGIN must look like https://photo.example.com (lowercase, no path, no trailing slash).",
+      "CHRONICLE_SITE_URL must look like https://photo.example.com (lowercase, no path, no trailing slash).",
     );
   }
   const secure = input.cookieSecure ?? true;
@@ -75,7 +75,7 @@ export function renderConfig(input: GateConfigInput): string {
     !siteOrigin.startsWith("https://") &&
     !/^http:\/\/(?:127\.0\.0\.1|localhost)/.test(siteOrigin)
   ) {
-    throw new Error("CHRONICLE_SITE_ORIGIN must be https: the session cookie is Secure.");
+    throw new Error("CHRONICLE_SITE_URL must be https: the session cookie is Secure.");
   }
   const lines = [
     `  'session_secret' => ${php(sessionSecret)},`,

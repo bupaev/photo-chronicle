@@ -121,7 +121,7 @@ describe("renderConfig", () => {
       "https://PHOTO.test",
     ]) {
       expect(refusal({ sessionSecret: SECRET, siteOrigin: bad })).toMatch(
-        /CHRONICLE_SITE_ORIGIN/,
+        /CHRONICLE_SITE_URL/,
       );
     }
     expect(

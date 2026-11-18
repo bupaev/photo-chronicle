@@ -10,8 +10,6 @@ export type BuildFacts = {
   /** `CHRONICLE_SITE_URL`, parsed (the default when unset). */
   siteUrl: string;
   noindex: boolean;
-  /** `CHRONICLE_SITE_ORIGIN`, which the gate uses for its Origin check; undefined when unset. */
-  siteOrigin: string | undefined;
   /** The content of `dist/robots.txt` (null when absent) and `dist/index.html`. */
   robots: string | null;
   indexHtml: string;
@@ -20,12 +18,6 @@ export type BuildFacts = {
 /** The problems, empty when the build matches its environment. */
 export function checkBuildMatchesEnv(facts: BuildFacts): string[] {
   const problems: string[] = [];
-  const origin = facts.siteOrigin?.trim();
-  if (origin === undefined || origin === "") {
-    problems.push("CHRONICLE_SITE_ORIGIN is not set; the gate needs it, and it must equal CHRONICLE_SITE_URL.");
-  } else if (origin !== facts.siteUrl) {
-    problems.push(`CHRONICLE_SITE_URL (${facts.siteUrl}) and CHRONICLE_SITE_ORIGIN (${origin}) differ: the gate would refuse every login on the site, and share links would name the other host.`);
-  }
   if (facts.robots !== robotsTxt(facts.siteUrl, facts.noindex)) {
     problems.push(`dist/robots.txt is not the one a build with noindex ${facts.noindex ? "ON" : "off"} for ${facts.siteUrl} writes.`);
   }
