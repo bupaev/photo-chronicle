@@ -2,13 +2,16 @@
 #
 # Which requests go to PHP (gate.php, the login gate) and which Apache serves as plain files:
 #
-#   always the gate    POST /login, POST /logout (and GET, which just redirects), and everything
-#                      under /media/private/ (the private photos' files, which are not in the docroot)
+#   always the gate    POST /login, POST /logout (and GET, which just redirects), every share link
+#                      (/s/<id>: a GET that sets the share cookie, or says the link is not valid), and
+#                      everything under /media/private/ (the private photos' files, which are not in
+#                      the docroot)
 #   never the gate     public media (/media/ except /media/private/) and /favicon.svg: they are the
 #                      same for everybody and are the bulk of the traffic
-#   the gate if the    every other request that carries the session cookie: the gate checks it and
-#   cookie is there    serves the FULL site (private pages and data) at the same URL, or, if the
-#                      cookie is not valid, clears it and serves the public file
+#   the gate if a      every other request that carries the session cookie or the share cookie: the
+#   cookie is there    gate checks it and serves the FULL site (session) or the shared item's site
+#                      (share) at the same URL, or, if the cookie is not valid, clears it and serves
+#                      the public file
 #   Apache otherwise   everything else is a static file of the public site
 #
 # The RewriteRule and RewriteCond lines below are the ONE definition of that routing: the local test
@@ -62,15 +65,19 @@ RewriteRule (^|/)(state|site|dist-full|media-private|chronicle-private)(/|$) - [
 # The login form posts here; /login/ (with the slash) is the static page of the public site.
 RewriteRule ^(login|logout)$ gate.php [L,E=cache-control:no-cache]
 
+# Share links: /s/<id>. Always PHP, cookie or not: the link sets the cookie, and the gate checks the
+# id (strictly) and answers an invalid one with its own page. Nothing under /s/ is a static file.
+RewriteRule ^s/ gate.php [L,E=cache-control:no-cache]
+
 # Private photos: always PHP, which answers 404 to anyone without a valid session.
 RewriteRule ^media/private(/|$) gate.php [L,E=cache-control:no-cache]
 
 # Public media and the favicon: never PHP, signed in or not.
 RewriteRule ^(media/|favicon\.svg$) - [L]
 
-# Any other request with the session cookie (the name with the __Host- prefix on https, the plain
-# one only on the local http test server).
-RewriteCond %{HTTP_COOKIE} (^|;\s*)(__Host-)?pc_session=
+# Any other request with the session or the share cookie (the name with the __Host- prefix on https,
+# the plain one only on the local http test server).
+RewriteCond %{HTTP_COOKIE} (^|;\s*)(__Host-)?pc_(session|share)=
 RewriteRule ^ gate.php [L,E=cache-control:no-cache]
 </IfModule>
 

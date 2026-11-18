@@ -12,6 +12,7 @@ function route(string $method, string $path, ?string $cookie = null): string
 }
 
 const SESSION = '__Host-pc_session=abc.def';
+const SHARE = '__Host-pc_share=sA1B2c3D4e5F6g7H8i9J0A';
 
 gate_test('routing: login, logout and private media always go to the gate, cookie or not', function () {
     foreach ([null, SESSION, 'a=1'] as $cookie) {
@@ -25,6 +26,26 @@ gate_test('routing: login, logout and private media always go to the gate, cooki
     }
 });
 
+gate_test('routing: share links are always the gate, whatever the method and the cookie', function () {
+    foreach ([null, SESSION, SHARE, 'a=1'] as $cookie) {
+        foreach (['GET', 'HEAD', 'POST', 'PUT'] as $method) {
+            foreach (['/s/sA1B2c3D4e5F6g7H8i9J0A', '/s/', '/s/anything/at/all', '/s/sA1B2c3D4e5F6g7H8i9J0A/', '/s/sA1B2c3D4e5F6g7H8i9J0A?x=1'] as $path) {
+                assert_same('gate', route($method, $path, $cookie), "$method $path");
+            }
+        }
+    }
+    // Routed by the decoded path, so an encoded first segment does not get round it.
+    assert_same('gate', route('GET', '/%73/sA1B2c3D4e5F6g7H8i9J0A'));
+    assert_same('gate', route('GET', '/%73%2fsA1B2c3D4e5F6g7H8i9J0A'));
+    // Look-alikes are not share links: static without a cookie.
+    foreach (['/s', '/sx/abc', '/S/abc', '/ss/abc', '/a/s/abc', '/share/abc'] as $path) {
+        assert_same('static', route('GET', $path), $path);
+    }
+    // The deny rules still come first: a dotfile under /s/ is refused, not routed.
+    assert_same('forbidden', route('GET', '/s/.env'));
+    assert_same('forbidden', route('GET', '/s/x.php'));
+});
+
 gate_test('routing: private media is routed by the decoded path, so encoding does not get round it', function () {
     foreach (['/media/%70rivate/x.avif', '/%6dedia/private/x.avif', '/media%2Fprivate/x.avif', '/%6D%65%64%69%61/%70%72%69%76%61%74%65/x.avif'] as $path) {
         assert_same('gate', route('GET', $path), $path);
@@ -32,7 +53,7 @@ gate_test('routing: private media is routed by the decoded path, so encoding doe
 });
 
 gate_test('routing: public media and the favicon are never the gate', function () {
-    foreach ([null, SESSION] as $cookie) {
+    foreach ([null, SESSION, SHARE] as $cookie) {
         foreach (['/media/2026/a.avif', '/media/u/abcdefghijklmnopqrstuv/2026/a.avif', '/media/', '/favicon.svg'] as $path) {
             assert_same('static', route('GET', $path, $cookie), $path);
         }
@@ -44,19 +65,22 @@ gate_test('routing: public media and the favicon are never the gate', function (
     assert_same('static', route('GET', '/media/privateX/a.avif', SESSION), 'a different folder, a public one');
 });
 
-gate_test('routing: everything else is the gate only when the session cookie is there', function () {
+gate_test('routing: everything else is the gate only when the session or the share cookie is there', function () {
     foreach (['/', '/photo/abc/', '/albums/', '/data/search.json', '/_astro/x.js', '/u/abcdefghijklmnopqrstuv/', '/login/', '/search/?q=x', '/robots.txt'] as $path) {
         assert_same('static', route('GET', $path), "$path without a cookie");
         assert_same('static', route('GET', $path, 'theme=dark'), "$path with another cookie");
         assert_same('gate', route('GET', $path, SESSION), "$path with the session");
+        assert_same('gate', route('GET', $path, SHARE), "$path with the share cookie");
     }
 });
 
 gate_test('routing: recognises the session cookie among others, and nothing that only looks like it', function () {
-    foreach (['__Host-pc_session=x', 'pc_session=x', 'a=1; __Host-pc_session=x', 'a=1;__Host-pc_session=x', 'a=1;  pc_session=x; b=2', 'pc_session=', 'pc_session=x; a=1'] as $cookie) {
+    foreach (['__Host-pc_session=x', 'pc_session=x', 'a=1; __Host-pc_session=x', 'a=1;__Host-pc_session=x', 'a=1;  pc_session=x; b=2', 'pc_session=', 'pc_session=x; a=1',
+              '__Host-pc_share=x', 'pc_share=x', 'a=1; __Host-pc_share=x', 'a=1;__Host-pc_share=x', 'a=1;  pc_share=x; b=2', 'pc_share=', 'pc_share=x; a=1'] as $cookie) {
         assert_same('gate', route('GET', '/', $cookie), $cookie);
     }
-    foreach (['xpc_session=1', 'my_pc_session=1', 'a=pc_session=1', '__Host-pc_session', 'pc_sessions=1', 'PC_SESSION=1', '', 'a=1'] as $cookie) {
+    foreach (['xpc_session=1', 'my_pc_session=1', 'a=pc_session=1', '__Host-pc_session', 'pc_sessions=1', 'PC_SESSION=1', '', 'a=1',
+              'xpc_share=1', 'my_pc_share=1', 'a=pc_share=1', '__Host-pc_share', 'pc_shares=1', 'PC_SHARE=1', 'pc_shar=1', 'pc_=1'] as $cookie) {
         assert_same('static', route('GET', '/', $cookie), $cookie);
     }
 });
@@ -102,7 +126,7 @@ gate_test('routing: the interpreter refuses what it cannot evaluate', function (
 gate_test('routing: every rule that sends a request to the gate switches the host cache off for it (LiteSpeed)', function () {
     $text = (string) file_get_contents(__DIR__ . '/../htaccess');
     preg_match_all('/^RewriteRule\s+\S+\s+gate\.php\s+(\[[^\]]*\])\s*$/m', $text, $matches);
-    assert_same(3, count($matches[1]), 'login/logout, private media, the session cookie');
+    assert_same(4, count($matches[1]), 'login/logout, share links, private media, the session or share cookie');
     foreach ($matches[1] as $flags) {
         assert_true(str_contains($flags, 'E=cache-control:no-cache'), $flags);
     }
