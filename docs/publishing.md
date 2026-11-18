@@ -179,7 +179,7 @@ the content root, not the server, is the backup.
   file in `media/` that does not belong there.
 - The upload order does not change: `media/u/<slug>/` is new media (step 1), `dist/u/` is part of the
   detail pages (step 3).
-- `public/robots.txt` does **not** disallow `/u/`: a crawler that may not fetch a page cannot see its
+- `robots.txt` (the endpoint `src/pages/robots.txt.ts`) does **not** disallow `/u/`: a crawler that may not fetch a page cannot see its
   `noindex`. The pages carry `<meta name="robots" content="noindex, nofollow">`, and `gate/htaccess` adds
   `X-Robots-Tag: noindex, nofollow` to everything under `/u/` and `/media/u/` (pages and media), and
   `Cache-Control: no-cache` to the pages under `/u/` (untested against the live host, like the rest of
@@ -485,6 +485,23 @@ In a browser: open the link, look at the cookie (`__Host-pc_share`, expires with
 and its private photos, the line "Shared with you until …"; then revoke a test share, upload `shares.json`
 and reload: the public site, and the link says it is not valid. What only the live host can show: that the
 cookie reaches PHP and the `^s/` rule is honoured by LiteSpeed (they have not been run there).
+
+## Demo / staging deployment
+
+For any deployment that is not the real site (a demo on another host name), build with both variables
+set, so that the site names its own host and search engines stay away:
+
+```
+CHRONICLE_SITE_URL=https://demo.example.com CHRONICLE_NOINDEX=1 pnpm build
+```
+
+- `CHRONICLE_SITE_URL` is the demo's origin (https, no path); it goes into the canonical and `og:` URLs.
+  Unset, it is `https://photo.paulbu.com`: a demo built without it points search engines at the real site.
+- `CHRONICLE_NOINDEX=1` puts `<meta name="robots" content="noindex, nofollow">` on every page, writes no
+  sitemap, and makes `robots.txt` `User-agent: *` / `Disallow: /` with no `Sitemap:` line. Only `1` is
+  accepted; any other value fails the build.
+- Both are read from the shell environment of `astro build` (the full build and the share builds honour
+  them too). The login gate and `pnpm share` still take the origin from `CHRONICLE_SITE_ORIGIN`.
 
 ## Inode budget
 
