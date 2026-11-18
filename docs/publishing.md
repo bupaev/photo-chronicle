@@ -521,7 +521,7 @@ replaces the manual uploads above. **Nothing here has been run against the live 
 first and check the result with the curl lists of [the login gate](#checks-after-the-first-upload-and-after-any-change-of-the-gate).
 
 ```
-pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later]
+pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later] [--force-login] [--check]
 ```
 
 `pnpm deploy` on its own is a **built-in command of pnpm** (it deploys a workspace package), so the script needs
@@ -562,8 +562,42 @@ not** (`ssl:check-hostname no`): the host is addressed by its IP address, and it
 certificate; what it no longer proves is that the IP is the one in the certificate, which is the case for any
 address-based connection. If the host name ever becomes a `*.hstgr.io` name, remove that line. lftp runs with
 `--norc` and with its own logs off (`xfer:log`, history), so nothing about the transfers is written to your home
-folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA bundle in `LFTP_SETTINGS`
+folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA bundle in `lftpSettings`
 (`scripts/deploy-lib/lftp.ts`).
+
+### One session, one login
+
+The host's firewall counts logins and connections, so the deploy is gentle on both. The whole upload runs in
+**one lftp process with one login** (`startLftp` in `scripts/deploy-lib/lftp.ts`; the step list stays the pure
+function of `steps.ts`). Each step is sent as a group, `(a && b && c) && echo OK || echo FAIL`, and the runner reads
+the verdict from lftp's output (a marker line with a random token), so the progress is printed per step as it
+goes:
+
+- a step that is **tolerant** (`tolerateFailure`, such as the `chmod` of a folder the gate has not made yet) only
+  prints a warning, as long as the session is alive;
+- any other failed step stops the deploy and prints `step N failed`; the first failing command ends its step;
+- the one **login check** is the first thing the session does, before any step: `cd /` (the host logs in inside
+  the docroot, and every path is relative to the FTP root) and `cls -1 /`. Not reaching the root is always fatal.
+  If the check fails the deploy stops: nothing was uploaded, and nothing is retried;
+- `--dry-run --connect` is one session too; the share cleanup lists `chronicle-private/shares` inside the same session.
+
+The session is opened after the build and the plan, right before the first step, so it never sits idle during a
+build. A wrong password is therefore found after the build, which is the price of one login.
+
+**Connections and retries.** `mirror --parallel` and lftp's `net:connection-limit` both take
+`CHRONICLE_FTP_PARALLEL` (1 to 4, default 3; anything else is an error). The timeouts are modest
+(`net:timeout 20`, `net:reconnect-interval-base 10`). lftp **does not retry** (settings in `lftpSettings`; see
+`man lftp`): `net:max-retries 1` ("1 means no retries"; 0 would be unlimited; it counts logins and transfers
+together, so they cannot be told apart and neither is retried), `net:persist-retries 0`, and `ftp:retry-530` and
+`ftp:retry-530-anonymous` set to a pattern that matches nothing (lftp's default retries a `530` whose text says
+"too many" or "try later"). A failed deploy is safe to run again; a hammering one gets the IP blocked.
+
+**A refused login stops everything.** The deploy prints that the password in the Keychain item
+`photo-chronicle-ftp` is wrong, the exact command to fix it (`security add-generic-password -U -s photo-chronicle-ftp -a '<user>' -w`)
+and a warning that repeated failed logins can get your IP blocked by the host's firewall. It records the time in
+`last-auth-failure.json` of the deploy state (`.chronicle-deploy/<target>/`). **A deploy that starts within 15 minutes
+of that refuses to** (before it builds), unless you pass `--force-login`, which you do after you fixed the password.
+A successful login removes the record. A failure that is not a refused password (no network, a timeout) is not recorded.
 
 ### What a deploy does
 
@@ -594,7 +628,7 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
    With **no recorded manifest** the remote is treated as unknown: no privacy deletion can be computed, and
    stale files in public media are never deleted (media and `_astro/` are add-only in every case). The pages
    and data folders are still mirrored with deletion, but only inside the folders this build has.
-3. **Upload**, each step one lftp session with `mirror -R --parallel=8 --no-perms` (new or changed files only):
+3. **Upload**, every step in **one lftp session** (see [one session, one login](#one-session-one-login)), with `mirror -R --parallel=3 --no-perms` (new or changed files only; `CHRONICLE_FTP_PARALLEL`):
    1. Privacy deletions: first the **moves** of files that went from public to private (`mv` from
       `media/<year>/<file>` to `media-private/<year>/<file>`; the target year folder is created), then
       "delete now" from the docroot, which also lists those public paths, so a move that failed (the
@@ -631,8 +665,9 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
    before then are not pruned and moves from private to public are not detected), and the "delete later" paths
    are remembered in `deploy-later.json` there.
 
-A step that fails stops the run; nothing is recorded, and running the deploy again is safe (the steps are
-idempotent). `--verbose` shows what lftp reports.
+A step that fails stops the run with its number; nothing is recorded, and running the deploy again is safe (the
+steps are idempotent). `--verbose` shows what lftp reports. After a successful deploy, `--check` runs
+[the live check](#the-live-check).
 
 **Never uploaded**, enforced by a check on every step (`checkSteps` in `scripts/deploy-lib/steps.ts`, with tests):
 the content root, `.chronicle/` except `media/` (and `media-private/` into the private folder), `dist-full/`
@@ -662,6 +697,43 @@ in the private folder; nothing in `media/` is ever deleted by a mirror.
 
 The summary line of a deploy counts: moved (to private, to public), deleted now (privacy), deleted later
 (past the retention period) and waiting.
+
+### The live check
+
+`pnpm check:live` (also `pnpm run deploy --check`, after a successful deploy; it is not run by default) makes **at
+most six requests, one after the other with a second between them**, to `CHRONICLE_SITE_URL` from `.env.production`,
+with the user agent `photo-chronicle-check`, no redirects followed and no retries:
+
+| Request | Expected |
+|---|---|
+| `/` | 200, the `noindex` meta exactly when `CHRONICLE_NOINDEX=1`, canonical = the site URL, `X-Frame-Options`, HSTS |
+| `/robots.txt` | 200, the file the environment asks for |
+| `/login/` | 200 |
+| one private photo's page and one private media file, picked from `.chronicle/index.json` | 404 without a cookie (only the status is printed, never the path or the id; skipped when the index has no private photo) |
+| `/gate.php` | 404 |
+
+It prints a short PASS/FAIL table and exits 1 on a failure. It never asks for `.htaccess`, `chronicle-private`,
+cross-origin POSTs or anything else that looks like an attack: bursts of such probes by hand were one of the likely
+causes of a firewall block (see [if the host blocks your IP](#if-the-host-blocks-your-ip)); for anything more, use
+the curl lists of [the login gate](#checks-after-the-first-upload-and-after-any-change-of-the-gate), a few at a time.
+
+### If the host blocks your IP
+
+**Symptoms.** The site and FTP time out (no answer, not an error page) from one network, while it works from a
+VPN or mobile data, and an external checker such as [check-host.net](https://check-host.net/) sees the site up.
+Every site on the account is affected together. The likely causes are several failed FTP logins (a wrong password
+in the Keychain), many FTP connections (a login for each step, `mirror --parallel=8`) and bursts of HTTP requests
+to protected paths.
+
+**What to do.** Stop all attempts (each one can extend the block) and wait, or ask Hostinger support to unblock the
+IP. The Allow list of the hosting panel's IP Manager works at `.htaccess` level and **does not lift a firewall
+block**, and the deploy overwrites `.htaccess` anyway. Do not keep retrying the deploy or the checks to see
+whether it works; test from a VPN or mobile data instead.
+
+**How the deploy avoids it.** One FTP login per deploy, checked first and never retried; at most
+`CHRONICLE_FTP_PARALLEL` (3) connections; a refused password stops at once and the next deploy waits 15 minutes
+unless you pass `--force-login` ([one session, one login](#one-session-one-login)); and the live check is a
+fixed handful of ordinary requests, a second apart.
 
 ### After the first deploy
 
