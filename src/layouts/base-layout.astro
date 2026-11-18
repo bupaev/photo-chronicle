@@ -30,6 +30,8 @@ type Props = {
    * secret link goes nowhere by itself.
    */
   unlisted?: boolean;
+  /** Keep the page out of search engines without the other restrictions of an unlisted section (the login page). */
+  noindex?: boolean;
 };
 
 const {
@@ -42,6 +44,7 @@ const {
   imageAlt,
   ogType = "website",
   unlisted = false,
+  noindex = false,
 } = Astro.props;
 
 // `astro dev` with CHRONICLE_AUDIENCE=full shows private photos; say so on every page.
@@ -63,7 +66,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    {(unlisted || fullBuild) && <meta name="robots" content="noindex, nofollow" />}
+    {(unlisted || fullBuild || noindex) && <meta name="robots" content="noindex, nofollow" />}
     {unlisted ? (
       <meta name="referrer" content="no-referrer" />
     ) : (

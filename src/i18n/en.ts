@@ -40,6 +40,7 @@ export const en = {
       appearance: "Appearance",
       grid: "Grid",
       navigation: "Navigation",
+      account: "Account",
     },
     rows: {
       theme: "Theme",
@@ -51,7 +52,19 @@ export const en = {
       sidebarFull: "Full",
       sidebarCompact: "Compact",
       shortcuts: "Keyboard shortcuts",
+      signIn: "Sign in",
+      signedIn: "Signed in",
+      signOut: "Sign out",
     },
+  },
+  login: {
+    title: "Sign in",
+    description: "Sign in to see all photos.",
+    loginLabel: "Login",
+    passwordLabel: "Password",
+    submit: "Sign in",
+    /** Shown after a failed attempt; it does not say which of the two was wrong. */
+    error: "Wrong login or password.",
   },
   timeline: {
     title: "Timeline",

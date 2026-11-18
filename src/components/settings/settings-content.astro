@@ -1,5 +1,6 @@
 ---
 import { en } from "@/i18n/en";
+import { currentAudience, isFullBuild } from "@/lib/build/audience";
 import { shortcutKey } from "@/lib/shortcuts/registry";
 import GridScaleControl from "./grid-scale-control.astro";
 import SpacingControl from "./spacing-control.astro";
@@ -15,6 +16,11 @@ type Props = {
 const { idSuffix, showSidebar = true } = Astro.props;
 const id = (name: string): string => `settings-${name}-${idSuffix}`;
 const labels = en.settings.rows;
+
+// The public build offers "Sign in"; the full build (served only to a signed-in visitor, by the
+// gate) says so and offers "Sign out"; the local full preview of `astro dev` has no gate, so neither.
+const dev = import.meta.env.DEV;
+const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full" ? "none" : "sign-in";
 ---
 
 <div class="settings">
@@ -103,10 +109,33 @@ const labels = en.settings.rows;
       <kbd>{shortcutKey("help")}</kbd>
     </button>
   </section>
+
+  {account !== "none" && (
+    <section class="group" aria-labelledby={id("account")}>
+      <h3 class="group-title" id={id("account")}>
+        {en.settings.groups.account}
+      </h3>
+      {account === "sign-in" ? (
+        <a class="row row--link" href="/login/">
+          <span class="row-label">{labels.signIn}</span>
+        </a>
+      ) : (
+        // A plain form post, no script: the gate checks the request's Origin (and the cookie is
+        // SameSite=Lax), so a page on another site cannot sign the visitor out.
+        <form class="row" method="post" action="/logout">
+          <span class="row-label">{labels.signedIn}</span>
+          <button class="sign-out" type="submit">
+            {labels.signOut}
+          </button>
+        </form>
+      )}
+    </section>
+  )}
 </div>
 
 <style lang="scss">
   @use "../../styles/kbd";
+  @use "../../styles/text-button";
 
   .settings {
     display: grid;
@@ -164,8 +193,9 @@ const labels = en.settings.rows;
     min-width: 120px;
   }
 
-  // The "Keyboard shortcuts" row is a button that opens the dialog.
+  // The "Keyboard shortcuts" row is a button that opens the dialog; "Sign in" is a link.
   .row--link {
+    text-decoration: none;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 
@@ -179,6 +209,15 @@ const labels = en.settings.rows;
 
   kbd {
     @include kbd.kbd;
+  }
+
+  .sign-out {
+    min-height: 40px;
+    padding: 0 16px;
+    font-size: 0.875rem;
+
+    @include text-button.text-button;
+    @include text-button.accent;
   }
 
   // A native checkbox with the switch role: the box is invisible and covers the whole track.
