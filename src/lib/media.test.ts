@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { planVariants } from "../../pipeline/photo-variants";
-import { mediaBase, mediaUrl, thumbnailSize, thumbnailUrl, timelineVariants } from "./media";
+import {
+  mediaBase,
+  mediaUrl,
+  spriteUrl,
+  thumbnailSize,
+  thumbnailUrl,
+  timelineVariants,
+} from "./media";
 import { avifLongEdges, scaleToLongEdge, variantPath } from "./media-spec";
 import { thumbhashToHex } from "./build/thumbhash-color";
 
@@ -19,6 +26,25 @@ describe("media URLs", () => {
       "https://x.test/m/2026/a.avif",
     );
     expect(variantPath("2026", "a", 800, "abcd1234")).toBe("2026/a.w800.abcd1234.avif");
+  });
+});
+
+describe("spriteUrl", () => {
+  const item = { id: "clip-1", width: 1920, height: 1080, hash8: "abcd1234", takenAt: "2026-09-10T16:24" };
+
+  it("derives the sprite from id, capture year, hash8 and folder only", () => {
+    expect(spriteUrl(item, "/media")).toBe("/media/2026/clip-1.sprite.abcd1234.jpg");
+    expect(spriteUrl({ ...item, dir: "private/" }, "https://x.test/m")).toBe(
+      "https://x.test/m/private/2026/clip-1.sprite.abcd1234.jpg",
+    );
+    const slug = "Sx3_q-Zk0AbCdEfGhIjKlM";
+    expect(spriteUrl({ ...item, dir: `u/${slug}/` }, "/media")).toBe(
+      `/media/u/${slug}/2026/clip-1.sprite.abcd1234.jpg`,
+    );
+  });
+
+  it("does not depend on the size", () => {
+    expect(spriteUrl({ ...item, width: 1080, height: 1920 }, "/media")).toBe(spriteUrl(item, "/media"));
   });
 });
 

@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { ChronicleIndex } from "../src/lib/schema.ts";
+import {
+  ACCESS_POLICY_VERSION,
+  INDEX_FORMAT_VERSION,
+  type ChronicleIndex,
+} from "../src/lib/schema.ts";
 import { auditCollections } from "./audit.ts";
 
 const variant = { width: 1, height: 1, bytes: 1 };
 const photo = (id: string, visibility: "public" | "unlisted" | "private") => ({
+  kind: "photo" as const,
   id,
   file: `${id}.jpg`,
   albumId: null,
@@ -34,7 +39,7 @@ const header = (id: string, photoIds: string[], visibility: "public" | "unlisted
 });
 
 function index(partial: Partial<ChronicleIndex>): ChronicleIndex {
-  return { version: 2, accessPolicy: 2, photos: [], albums: [], stories: [], people: [], ...partial };
+  return { version: INDEX_FORMAT_VERSION, accessPolicy: ACCESS_POLICY_VERSION, photos: [], albums: [], stories: [], people: [], ...partial };
 }
 
 describe("auditCollections", () => {

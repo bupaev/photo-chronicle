@@ -146,8 +146,9 @@ the next pipeline run re-encodes everything and prunes the old files.
 ## Add a field to a wire format
 
 The grid tuple is shared by the timeline files, the search and the map records and the context files, so a field added to it
-reaches all of them. It ends with `dir`, the media folder of a private or unlisted photo (empty for a public one): a client-built
-thumbnail's URL needs it (`itemVariantUrl`, `thumbnailUrl`), so never build a media URL from the id alone.
+reaches all of them. Its last fields are `dir`, the media folder of a private or unlisted photo (empty for a public one): a client-built
+thumbnail's URL needs it (`itemVariantUrl`, `thumbnailUrl`), so never build a media URL from the id alone. `duration`
+follows it (0 for a photo); `decodeTuple` and the search and map decoders accept the length before `duration` existed.
 
 1. Add the field to `GridItem` (`src/lib/grid/item.ts`), fill it in `src/lib/build/photo-item.ts` (the build-side photo to item projection).
 2. `src/lib/grid/tuples.ts`: the `TimelineTuple` type, `TUPLE_FIELDS`, `encodeTuple`, `decodeTuple`
@@ -200,8 +201,9 @@ it in a later change once the index has it everywhere.
 ## Add a new media kind
 
 What video (or any non-photo kind) would touch. The photo-specific steps are named as such
-(`photo-*.ts`) so a new kind has an obvious place beside them; no `kind` discriminator exists in the
-schema today (see the non-goals in architecture.md).
+(`photo-*.ts`) so a new kind has an obvious place beside them; the schema's `kind` (`photo` | `video`)
+and `artifactsOf` (the file inventory of a record) are in place for video (see
+[video-plan.md](video-plan.md)).
 
 Pipeline:
 

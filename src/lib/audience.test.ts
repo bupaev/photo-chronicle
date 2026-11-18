@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { publicView, shareView, unlistedSections } from "./audience";
-import type { Album, ChronicleIndex, Photo, Story } from "./schema";
+import {
+  ACCESS_POLICY_VERSION,
+  INDEX_FORMAT_VERSION,
+  type Album,
+  type ChronicleIndex,
+  type Photo,
+  type PhotoRecord,
+  type Story,
+} from "./schema";
 
 const SLUG = "Sx3_q-Zk0AbCdEfGhIjKlM";
 
 type Visibility = "public" | "unlisted" | "private";
 
-function photo(id: string, visibility: Visibility, extra: Partial<Photo> = {}): Photo {
+function photo(id: string, visibility: Visibility, extra: Partial<PhotoRecord> = {}): PhotoRecord {
   const prefix = visibility === "private" ? "private/" : visibility === "unlisted" ? `u/${SLUG}/` : "";
   const variant = { width: 1, height: 1, bytes: 1 };
   return {
+    kind: "photo",
     id,
     file: `${id}.jpg`,
     albumId: null,
@@ -63,8 +72,8 @@ const story = (id: string, visibility: Visibility = "public"): Story => ({
 });
 
 const index: ChronicleIndex = {
-  version: 2,
-  accessPolicy: 2,
+  version: INDEX_FORMAT_VERSION,
+  accessPolicy: ACCESS_POLICY_VERSION,
   photos: [
     photo("p1", "public", { albumId: "pub-album" }),
     photo("p2", "private", { albumId: "pub-album" }),

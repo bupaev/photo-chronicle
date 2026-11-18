@@ -27,6 +27,7 @@ const q = (partial: Partial<SearchQuery>): SearchQuery => ({
 });
 
 const photo: Photo = {
+  kind: "photo",
   id: "20260910-dsc00454",
   file: "20260910 - Rain in Lisbon/20260910-DSC00454.jpg",
   albumId: null,
@@ -199,9 +200,9 @@ describe("search records", () => {
       "camera",
       "lens",
     ]);
-    expect(SEARCH_RECORD_LENGTH).toBe(15);
+    expect(SEARCH_RECORD_LENGTH).toBe(16);
     const record = toSearchRecord(photo, "Rain in Lisbon");
-    expect(record.slice(0, 8)).toEqual([
+    expect(record.slice(0, 9)).toEqual([
       "20260910-dsc00454",
       4096,
       2731,
@@ -210,8 +211,9 @@ describe("search records", () => {
       "2026-09-10T16:24",
       "Evening at the Café",
       "",
+      0,
     ]);
-    expect(record.slice(8)).toEqual([
+    expect(record.slice(9)).toEqual([
       searchText(photo, "Rain in Lisbon"),
       ["Bar", "evening"],
       "Evening at the Café",
@@ -222,9 +224,19 @@ describe("search records", () => {
     ]);
   });
 
+  it("still decodes a record of the previous release, whose tuple has no duration", () => {
+    const legacy = toSearchRecord(photo, undefined);
+    legacy.splice(8, 1);
+    expect(legacy).toHaveLength(15);
+    expect(decodeRecord(JSON.parse(JSON.stringify(legacy)))?.item).toEqual(
+      decodeRecord(toSearchRecord(photo, undefined))?.item,
+    );
+    expect(decodeRecord(legacy.slice(0, 14))).toBeNull();
+  });
+
   it("round-trips through the compact record", () => {
     const record = toSearchRecord(photo, undefined);
-    expect(record).toHaveLength(15);
+    expect(record).toHaveLength(16);
     const entry = decodeRecord(JSON.parse(JSON.stringify(record)));
     expect(entry?.item.id).toBe(photo.id);
     expect(entry?.item.takenAt).toBe("2026-09-10T16:24");
@@ -284,7 +296,7 @@ describe("filtering", () => {
     overrides: Partial<Photo> = {},
   ) => {
     const entry = decodeRecord(
-      toSearchRecord({ ...photo, id, tags, ...overrides }, undefined),
+      toSearchRecord({ ...photo, id, tags, ...overrides } as Photo, undefined),
     );
     if (!entry) throw new Error("bad record");
     return { ...entry, text: normalizeText(text) };

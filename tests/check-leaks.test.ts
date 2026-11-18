@@ -4,7 +4,12 @@ import sharp from "sharp";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ChronicleIndex, Photo } from "../src/lib/schema";
+import {
+  ACCESS_POLICY_VERSION,
+  INDEX_FORMAT_VERSION,
+  type ChronicleIndex,
+  type PhotoRecord,
+} from "../src/lib/schema";
 
 /**
  * `pnpm check:leaks` must catch each kind of leak. Each case plants one into a temporary dist (or
@@ -25,11 +30,12 @@ function photo(
   hash: string,
   visibility: "public" | "unlisted" | "private",
   slug?: string,
-  extra: Partial<Photo> = {},
-): Photo {
+  extra: Partial<PhotoRecord> = {},
+): PhotoRecord {
   const prefix = visibility === "private" ? "private/" : visibility === "unlisted" ? `u/${slug}/` : "";
   const variant = { width: 1, height: 1, bytes: 1 };
   return {
+    kind: "photo",
     id,
     file: `${id}.jpg`,
     albumId: null,
@@ -53,8 +59,8 @@ function photo(
 }
 
 const index: ChronicleIndex = {
-  version: 2,
-  accessPolicy: 2,
+  version: INDEX_FORMAT_VERSION,
+  accessPolicy: ACCESS_POLICY_VERSION,
   photos: [
     photo("pub-one", "11111111", "public"),
     photo("secret-photo", "22222222", "private", undefined, {
@@ -356,7 +362,7 @@ describe("check:leaks", () => {
     expect(run().code).toBe(2);
 
     const noVisibility = structuredClone(index);
-    delete (noVisibility.photos[1] as Partial<Photo>).visibility;
+    delete (noVisibility.photos[1] as Partial<PhotoRecord>).visibility;
     write("out", "index.json", JSON.stringify(noVisibility));
     expect(run().code).toBe(2);
   });

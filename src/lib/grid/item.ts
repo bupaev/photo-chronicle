@@ -19,6 +19,11 @@ export type GridItem = {
    * the eighth field of the wire tuple (an empty string when absent).
    */
   dir?: string;
+  /**
+   * Whole seconds of a video, rounded up, at least 1; absent for a photo. The ninth field of the wire
+   * tuple (0 when absent).
+   */
+  duration?: number;
   /** `alt`, else title, else description; empty when the photo has none of them. */
   alt: string;
 };

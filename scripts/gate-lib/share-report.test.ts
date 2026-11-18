@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { ChronicleIndex, Photo } from "../../src/lib/schema.ts";
+import {
+  ACCESS_POLICY_VERSION,
+  INDEX_FORMAT_VERSION,
+  type ChronicleIndex,
+  type PhotoRecord,
+} from "../../src/lib/schema.ts";
 import { describeReasons, describeShare } from "./share-report.ts";
 
 type Visibility = "public" | "unlisted" | "private";
 
-function photo(id: string, visibility: Visibility, reasons: string[] = [], extra: Partial<Photo> = {}): Photo {
+function photo(id: string, visibility: Visibility, reasons: string[] = [], extra: Partial<PhotoRecord> = {}): PhotoRecord {
   const prefix = visibility === "private" ? "private/" : visibility === "unlisted" ? `u/${"S".repeat(22)}/` : "";
   const v = { width: 1, height: 1, bytes: 1 };
   return {
-    id, file: `${id}.jpg`, albumId: null, width: 1, height: 1, aspectRatio: 1, takenAt: "2026-01-01T10:00:00", utcOffset: null,
+    kind: "photo", id, file: `${id}.jpg`, albumId: null, width: 1, height: 1, aspectRatio: 1, takenAt: "2026-01-01T10:00:00", utcOffset: null,
     tags: [], people: [], visibility, visibilityReasons: reasons, thumbhash: "AAAA", sourceHash: "0".repeat(64),
     variants: {
       avif: [{ ...v, path: `${prefix}2026/${id}.w400.abcd1234.avif` }, { ...v, path: `${prefix}2026/${id}.w800.abcd1234.avif` }],
@@ -23,8 +28,8 @@ const header = (id: string, photoIds: string[], visibility: Visibility) => ({
 });
 
 const index: ChronicleIndex = {
-  version: 2,
-  accessPolicy: 2,
+  version: INDEX_FORMAT_VERSION,
+  accessPolicy: ACCESS_POLICY_VERSION,
   photos: [
     photo("a1", "private", ["album:closed"]),
     photo("a2", "private", ["keyword", "album:closed"]),

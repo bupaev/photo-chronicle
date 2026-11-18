@@ -12,11 +12,11 @@ const record: ShareRecord = { id: ID, kind: "album", target: "a-1", path: shareP
 
 const variant = (name: string) => ({ width: 10, height: 10, bytes: 1, path: `private/2026/${name}` });
 const index = {
-  version: 2,
+  version: 3,
   accessPolicy: 2,
   photos: [
     {
-      id: "p1", file: "p1.jpg", albumId: "a-1", width: 10, height: 10, aspectRatio: 1, takenAt: "2026-01-01T10:00:00", utcOffset: null,
+      kind: "photo", id: "p1", file: "p1.jpg", albumId: "a-1", width: 10, height: 10, aspectRatio: 1, takenAt: "2026-01-01T10:00:00", utcOffset: null,
       tags: [], people: [], visibility: "private", visibilityReasons: ["album:a-1"], thumbhash: "AAAA", sourceHash: "0".repeat(64),
       variants: { avif: [variant("p1.w10.abcd1234.avif")], jpeg: variant("p1.w10.abcd1234.jpg") },
     },

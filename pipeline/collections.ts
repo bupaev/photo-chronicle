@@ -1,4 +1,4 @@
-import { ACCESS_POLICY_VERSION } from "../src/lib/schema.ts";
+import { ACCESS_POLICY_VERSION, INDEX_FORMAT_VERSION } from "../src/lib/schema.ts";
 import type { Album, ChronicleIndex, Person, Photo, Story } from "../src/lib/schema.ts";
 import type { Visibility } from "../src/lib/media-spec.ts";
 import { albumId, photoIdFromFileName } from "./ids.ts";
@@ -177,7 +177,7 @@ export function buildIndex(
   people: readonly Person[] = [],
 ): ChronicleIndex {
   return {
-    version: 2,
+    version: INDEX_FORMAT_VERSION,
     accessPolicy: ACCESS_POLICY_VERSION,
     photos: [...photos].sort(
       (a, b) => compareText(b.takenAt, a.takenAt) || compareText(a.id, b.id),

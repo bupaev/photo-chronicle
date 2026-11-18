@@ -100,6 +100,7 @@ function assemblePhoto(parts: PhotoParts): Photo {
     ...rectangle,
   }));
   return {
+    kind: "photo",
     id: source.id,
     file: source.file,
     albumId: placement.albumId,

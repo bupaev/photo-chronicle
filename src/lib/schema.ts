@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { mediaDirPrefix, pathWithoutPrefix, UNLISTED_SLUG_PATTERN } from "./media-spec.ts";
+import {
+  artifactsOf,
+  mediaDirPrefix,
+  pathWithoutPrefix,
+  UNLISTED_SLUG_PATTERN,
+} from "./media-spec.ts";
 
 const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -8,6 +13,15 @@ const utcOffset = z.string().regex(/^[+-]\d{2}:\d{2}$/);
 const mediaPath = z
   .string()
   .regex(/^(?:(?:u\/[A-Za-z0-9_-]{22}|private)\/)?\d{4}\/[^/]+\.w\d+\.[0-9a-f]{8}\.(avif|jpg)$/);
+
+/** `[u/<slug>/ | private/]<year>/<id>.video.<hash8>.mp4`, the rendition of a video. */
+const videoPath = z
+  .string()
+  .regex(/^(?:(?:u\/[A-Za-z0-9_-]{22}|private)\/)?\d{4}\/[^/]+\.video\.[0-9a-f]{8}\.mp4$/);
+/** `[u/<slug>/ | private/]<year>/<id>.sprite.<hash8>.jpg`, the hover-scrub sprite of a video. */
+const spritePath = z
+  .string()
+  .regex(/^(?:(?:u\/[A-Za-z0-9_-]{22}|private)\/)?\d{4}\/[^/]+\.sprite\.[0-9a-f]{8}\.jpg$/);
 
 const visibilitySchema = z.enum(["public", "unlisted", "private"]);
 
@@ -90,7 +104,48 @@ export const photoMetadataSchema = z.object({
   location: locationSchema.optional(),
 });
 
-const photoSchema = z.object({
+/** What a video adds to the shared record: the rendition(s), the scrub sprite and the facts the player needs. */
+const videoAttachmentSchema = z
+  .object({
+    /** Seconds. */
+    duration: z.number().min(0.1),
+    /** Best first. */
+    sources: z
+      .array(
+        z.object({
+          path: videoPath,
+          type: z.literal("video/mp4"),
+          codec: z.literal("avc1"),
+          width: z.number().int().positive(),
+          height: z.number().int().positive(),
+          bytes: z.number().int().positive(),
+        }),
+      )
+      .min(1),
+    sprite: z.object({
+      path: spritePath,
+      columns: z.literal(3),
+      rows: z.literal(3),
+      frames: z.literal(9),
+      cellWidth: z.number().int().positive(),
+      cellHeight: z.number().int().positive(),
+      /** Second of the video each frame was taken at. */
+      times: z.array(z.number().min(0)).length(9),
+    }),
+    hasAudio: z.boolean(),
+  })
+  .superRefine((video, ctx) => {
+    if (video.sprite.times.some((time) => time > video.duration)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sprite", "times"],
+        message: `Sprite times must lie within the duration (${video.duration} s)`,
+      });
+    }
+  });
+
+/** The fields every record has, photo or video. A video's poster frame fills `variants`, `thumbhash`. */
+const baseRecordSchema = z.object({
   /** Lowercased file name without extension. */
   id: z.string().min(1),
   /** Path relative to the content root, forward slashes. */
@@ -122,6 +177,14 @@ const photoSchema = z.object({
     jpeg: avifVariantSchema,
   }),
 });
+
+const photoRecordSchema = baseRecordSchema.extend({ kind: z.literal("photo") });
+const videoRecordSchema = baseRecordSchema.extend({
+  kind: z.literal("video"),
+  video: videoAttachmentSchema,
+});
+/** A record of `photos` (the name is kept): a photo, or a video whose poster frame acts as its photo. */
+const photoSchema = z.discriminatedUnion("kind", [photoRecordSchema, videoRecordSchema]);
 
 const coordinatesSchema = z.object({
   lat: z.number().min(-90).max(90),
@@ -188,9 +251,18 @@ const storySchema = z.object({
   blocks: z.array(storyBlockSchema),
 });
 
+/**
+ * The format of `index.json`. Bump it when a record's shape changes. 3: every record has a `kind`
+ * (`photo` | `video`) and a video carries `video`. The site and the publish tools refuse another
+ * version; the pipeline writes a new one on its next run.
+ */
+export const INDEX_FORMAT_VERSION = 3;
+
 export const chronicleIndexSchema = z
   .object({
-    version: z.literal(2),
+    version: z.literal(INDEX_FORMAT_VERSION, {
+      error: `The index is not of format ${INDEX_FORMAT_VERSION} (an older pipeline wrote it): run "pnpm pipeline" again.`,
+    }),
     /** The access-control policy the pipeline applied; see `ACCESS_POLICY_VERSION`. */
     accessPolicy: z.literal(ACCESS_POLICY_VERSION, {
       error: `The index was not written under access policy ${ACCESS_POLICY_VERSION} (an older pipeline wrote it): run "pnpm pipeline" again.`,
@@ -244,7 +316,7 @@ export const chronicleIndexSchema = z
       const prefix = photo.visibility === "unlisted" && slug === undefined
         ? undefined
         : mediaDirPrefix(photo.visibility, slug);
-      for (const { path } of [...photo.variants.avif, photo.variants.jpeg]) {
+      for (const { path } of artifactsOf(photo)) {
         if (!pathWithoutPrefix(path).startsWith(`${year}/`)) {
           ctx.addIssue({
             code: "custom",
@@ -308,9 +380,23 @@ export const chronicleIndexSchema = z
  * explicit `visibility` still parse (a cached record's visibility is never used, it is decided again
  * from the facts on every run). The index and the site use `photoSchema`, which has no default.
  */
-export const cachedPhotoSchema = photoSchema.extend({ visibility: visibilitySchema.default("public") });
+export const cachedPhotoSchema = z.preprocess(
+  // A cache written before `kind` existed holds photos only; keep it instead of encoding everything again.
+  (value) =>
+    typeof value === "object" && value !== null && !("kind" in value)
+      ? { ...value, kind: "photo" }
+      : value,
+  z.discriminatedUnion("kind", [
+    photoRecordSchema.extend({ visibility: visibilitySchema.default("public") }),
+    videoRecordSchema.extend({ visibility: visibilitySchema.default("public") }),
+  ]),
+);
 
+/** A record of the index: a photo or a video (`kind`). */
 export type Photo = z.infer<typeof photoSchema>;
+export type PhotoRecord = z.infer<typeof photoRecordSchema>;
+export type VideoRecord = z.infer<typeof videoRecordSchema>;
+export type VideoAttachment = z.infer<typeof videoAttachmentSchema>;
 export type PhotoMetadata = z.infer<typeof photoMetadataSchema>;
 export type Album = z.infer<typeof albumSchema>;
 export type Story = z.infer<typeof storySchema>;

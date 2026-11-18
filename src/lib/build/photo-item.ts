@@ -31,6 +31,7 @@ export function photoToItem(photo: Photo): GridItem {
     color: thumbhashToHex(photo.thumbhash),
     takenAt: photo.takenAt.slice(0, 16),
     alt: photo.alt ?? photo.title ?? photo.description ?? "",
+    ...(photo.kind === "video" ? { duration: Math.max(1, Math.ceil(photo.video.duration)) } : {}),
   };
   items.set(photo, item);
   return item;

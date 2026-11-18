@@ -115,6 +115,7 @@ describe("clusterPoints", () => {
 
 describe("map records", () => {
   const photo: Photo = {
+    kind: "photo",
     id: "p1",
     file: "x/P1.jpg",
     albumId: null,
@@ -141,11 +142,19 @@ describe("map records", () => {
   });
 
   it("keeps the wire order: the grid tuple, then latitude and longitude", () => {
-    expect(MAP_RECORD_LENGTH).toBe(10);
+    expect(MAP_RECORD_LENGTH).toBe(11);
     const record = toMapRecord(photo);
-    expect(record).toHaveLength(10);
+    expect(record).toHaveLength(11);
     expect(record?.slice(0, 2)).toEqual(["p1", 4096]);
-    expect(record?.slice(8)).toEqual([52.520824, 13.409406]);
+    expect(record?.slice(9)).toEqual([52.520824, 13.409406]);
+  });
+
+  it("still decodes a record of the previous release, whose tuple has no duration", () => {
+    const legacy = [...(toMapRecord(photo) ?? [])];
+    legacy.splice(8, 1);
+    expect(legacy).toHaveLength(10);
+    expect(decodeMapRecord(legacy)).toEqual(decodeMapRecord(toMapRecord(photo)));
+    expect(decodeMapRecord(legacy.slice(0, 9))).toBeNull();
   });
 
   it("round-trips with rounded coordinates", () => {

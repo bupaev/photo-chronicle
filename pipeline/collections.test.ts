@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Photo } from "../src/lib/schema.ts";
+import { chronicleIndexSchema, INDEX_FORMAT_VERSION, type Photo } from "../src/lib/schema.ts";
 import {
   buildCollections,
   buildIndex,
@@ -12,6 +12,7 @@ import type { AlbumFolder } from "./scan.ts";
 const variant = { width: 1, height: 1, path: "2026/x.w1.abcd1234.avif", bytes: 1 };
 
 const photo = (id: string, takenAt: string): Photo => ({
+  kind: "photo",
   id,
   file: `${id}.jpg`,
   albumId: null,
@@ -27,6 +28,28 @@ const photo = (id: string, takenAt: string): Photo => ({
   thumbhash: "AAAA",
   sourceHash: "0".repeat(64),
   variants: { avif: [variant], jpeg: { ...variant, path: "2026/x.w1.abcd1234.jpg" } },
+});
+
+/** A video record: its poster frame fills the variants like a photo's. */
+const video = (id: string, takenAt: string): Photo => ({
+  ...photo(id, takenAt),
+  kind: "video",
+  video: {
+    duration: 12.4,
+    sources: [
+      { path: `2026/${id}.video.abcd1234.mp4`, type: "video/mp4", codec: "avc1", width: 1, height: 1, bytes: 1 },
+    ],
+    sprite: {
+      path: `2026/${id}.sprite.abcd1234.jpg`,
+      columns: 3,
+      rows: 3,
+      frames: 9,
+      cellWidth: 480,
+      cellHeight: 480,
+      times: [0.7, 2, 3.4, 4.8, 6.2, 7.6, 9, 10.3, 11.7],
+    },
+    hasAudio: true,
+  },
 });
 
 const collection = (
@@ -144,6 +167,22 @@ describe("buildCollections", () => {
     expect(missing.warnings).toHaveLength(1);
   });
 
+  it("lets a video be the cover, by main-photos or as the first item, through its poster", () => {
+    const photos = new Map([
+      ["f", [video("clip", "2026-01-01T08:00:00"), photo("still", "2026-01-01T09:00:00")]],
+    ]);
+    const first = buildCollections([collection("f")], photos);
+    expect(first.albums[0]?.coverId).toBe("clip");
+    const chosen = buildCollections([collection("f", { mainPhotos: ["clip.mp4"] })], photos);
+    expect(chosen.albums[0]?.coverId).toBe("clip");
+    expect(chosen.warnings).toEqual([]);
+
+    // The index accepts it.
+    const index = chronicleIndexSchema.parse(buildIndex([...(photos.get("f") ?? [])], chosen.albums, []));
+    const cover = index.photos.find((entry) => entry.id === index.albums[0]?.coverId);
+    expect(cover?.kind).toBe("video");
+  });
+
   it("sorts by date descending, drops empty folders and renders descriptions", () => {
     const photos = new Map([
       ["old", [photo("o", "2026-01-01T00:00:00")]],
@@ -199,6 +238,6 @@ describe("buildIndex", () => {
       [],
     );
     expect(index.photos.map((p) => p.id)).toEqual(["c", "a", "b"]);
-    expect(index.version).toBe(2);
+    expect(index.version).toBe(INDEX_FORMAT_VERSION);
   });
 });

@@ -1,5 +1,5 @@
 import type { GridItem } from "@/lib/grid/item";
-import { decodeTuple, TUPLE_LENGTH, type TimelineTuple } from "@/lib/grid/tuples";
+import { decodeTuple, tupleLengthOf, TUPLE_LENGTH, type TimelineTuple } from "@/lib/grid/tuples";
 import { decodeList } from "@/lib/wire";
 import { tagKey } from "./normalize";
 
@@ -50,9 +50,11 @@ export type SearchEntry = {
 
 /** Validates one record fetched by the browser; null when it is malformed. */
 export function decodeRecord(value: unknown): SearchEntry | null {
-  if (!Array.isArray(value) || value.length !== SEARCH_RECORD_LENGTH) return null;
-  const item = decodeTuple(value.slice(0, TUPLE_LENGTH));
-  const [text, tags, title, country, city, camera, lens]: unknown[] = value.slice(TUPLE_LENGTH);
+  if (!Array.isArray(value)) return null;
+  const tupleLength = tupleLengthOf(value, SEARCH_FIELDS.length);
+  if (tupleLength === null) return null;
+  const item = decodeTuple(value.slice(0, tupleLength));
+  const [text, tags, title, country, city, camera, lens]: unknown[] = value.slice(tupleLength);
   if (!item || typeof text !== "string") return null;
   if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === "string")) return null;
   if (typeof title !== "string" || typeof country !== "string") return null;

@@ -9,7 +9,14 @@ import {
   stepScale,
 } from "./scale-gesture";
 import { sizesFor } from "./sizes";
-import { decodeTuple, decodeYear, encodeTuple, TUPLE_FIELDS, TUPLE_LENGTH } from "./tuples";
+import {
+  decodeTuple,
+  decodeYear,
+  encodeTuple,
+  LEGACY_TUPLE_LENGTH,
+  TUPLE_FIELDS,
+  TUPLE_LENGTH,
+} from "./tuples";
 
 const landscape: GridItem = {
   id: "20260910-dsc00454",
@@ -92,8 +99,10 @@ describe("tuples", () => {
       "takenAt",
       "alt",
       "dir",
+      "duration",
     ]);
-    expect(TUPLE_LENGTH).toBe(8);
+    expect(TUPLE_LENGTH).toBe(9);
+    expect(LEGACY_TUPLE_LENGTH).toBe(8);
     expect(encodeTuple(landscape)).toEqual([
       "20260910-dsc00454",
       4096,
@@ -103,6 +112,7 @@ describe("tuples", () => {
       "2026-09-10T16:24",
       "Friends laugh",
       "",
+      0,
     ]);
     expect(decodeTuple([...encodeTuple(landscape), "extra"])).toBeNull();
   });
@@ -118,19 +128,43 @@ describe("tuples", () => {
     const slug = "Sx3_q-Zk0AbCdEfGhIjKlM";
     for (const dir of ["private/", `u/${slug}/`]) {
       const item = { ...landscape, dir };
-      expect(encodeTuple(item).at(-1)).toBe(dir);
+      expect(encodeTuple(item)[7]).toBe(dir);
       expect(decodeTuple(JSON.parse(JSON.stringify(encodeTuple(item))))).toEqual(item);
     }
-    expect(encodeTuple(landscape).at(-1)).toBe("");
+    expect(encodeTuple(landscape)[7]).toBe("");
     expect(decodeTuple(encodeTuple(landscape))).not.toHaveProperty("dir");
     for (const dir of ["private", "/private/", "../", `u/short/`, "x/", 5, null]) {
+      expect(decodeTuple([...encodeTuple(landscape).slice(0, 7), dir, 0])).toBeNull();
       expect(decodeTuple([...encodeTuple(landscape).slice(0, 7), dir])).toBeNull();
     }
   });
 
+  it("carries the duration of a video, 0 for a photo", () => {
+    expect(encodeTuple(landscape).at(-1)).toBe(0);
+    expect(decodeTuple(encodeTuple(landscape))).not.toHaveProperty("duration");
+    const clip = { ...landscape, duration: 13 };
+    expect(encodeTuple(clip).at(-1)).toBe(13);
+    expect(decodeTuple(JSON.parse(JSON.stringify(encodeTuple(clip))))).toEqual(clip);
+    for (const duration of [-1, 1.5, "3", null, Number.NaN]) {
+      expect(decodeTuple([...encodeTuple(landscape).slice(0, 8), duration])).toBeNull();
+    }
+  });
+
+  it("still decodes the tuple of the previous release, without a duration", () => {
+    const legacy = encodeTuple(landscape).slice(0, LEGACY_TUPLE_LENGTH);
+    expect(legacy).toHaveLength(8);
+    expect(decodeTuple(legacy)).toEqual(landscape);
+    expect(decodeYear([legacy, encodeTuple({ ...portrait, duration: 4 })])).toEqual([
+      landscape,
+      { ...portrait, duration: 4 },
+    ]);
+    expect(decodeTuple([...legacy, 0, "extra"])).toBeNull();
+    expect(decodeTuple(legacy.slice(0, 7))).toBeNull();
+  });
+
   it("rejects malformed entries and keeps the valid ones", () => {
     expect(decodeTuple(["a"])).toBeNull();
-    expect(decodeTuple(["a", 1, 1, "zz", "a1b2c3", "2026-09-10T16:24", "", ""])).toBeNull();
+    expect(decodeTuple(["a", 1, 1, "zz", "a1b2c3", "2026-09-10T16:24", "", "", 0])).toBeNull();
     expect(decodeYear([encodeTuple(landscape), 5])).toEqual([landscape]);
   });
 

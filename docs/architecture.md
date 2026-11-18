@@ -301,8 +301,9 @@ registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declar
 
 ### 5.6 Wire formats
 
-- **Grid tuple** (`lib/grid/tuples.ts`): `[id, width, height, hash8, color, takenAt, alt, dir]` (`dir` is
-  the media folder prefix: `""`, `private/` or `u/<slug>/`); the
+- **Grid tuple** (`lib/grid/tuples.ts`): `[id, width, height, hash8, color, takenAt, alt, dir, duration]` (`dir` is
+  the media folder prefix: `""`, `private/` or `u/<slug>/`; `duration` is 0 for a photo, else the
+  seconds of a video rounded up, at least 1; the decoder also accepts the previous 8-field tuple); the
   compact form of a `GridItem` shipped in per-year files and as the head of other records.
   `decodeTuple` validates what the browser receives.
 - **Search record** (`lib/search/records.ts`): the tuple, then `text` (normalised searchable text),
@@ -548,8 +549,17 @@ turns it into the public site. The media paths carry the audience (`u/<slug>/`, 
 
 ### The index
 
-`index.json` (version 2) holds every field of every photo (about 2 KB per photo) plus the collections;
-the site never ships it to the browser whole (the timeline gets a compact per-year projection).
+`index.json` (format version 3, `INDEX_FORMAT_VERSION`; the access-policy version is separate) holds
+every field of every photo (about 2 KB per photo) plus the collections; the site never ships it to the
+browser whole (the timeline gets a compact per-year projection).
+
+- `photos[]` records have a `kind`: `photo`, or `video` with a `video` attachment (`duration`,
+  `sources[]`, the 3 by 3 `sprite`, `hasAudio`; [video-plan.md](video-plan.md#data-model)). A video's
+  poster frame fills `variants`, `thumbhash` and `color`, so covers, cards and the map treat it like a
+  photo. `artifactsOf(record)` in `media-spec.ts` lists every media file of a record with its media
+  root (photo: the AVIF variants and the JPEG; video: also `<id>.video.<hash8>.mp4` and
+  `<id>.sprite.<hash8>.jpg`). Consumers that list files by hand are to move to it.
+  An index of another format version is refused with "run `pnpm pipeline` again".
 
 - `albums[]`: `id`, `dirName`, `title`, `subtitle?`, `date`, `place?`, `coordinates?`, `photoIds`
   (ascending by time), `coverId`, `type` (`event` | `place`), `descriptionHtml?`.
@@ -627,9 +637,9 @@ the site never ships it to the browser whole (the timeline gets a compact per-ye
   collaborators tests replace as plain arguments (`PipelineDeps`); nothing else is injected.
 - **No CSS codegen.** Layout numbers needed in TypeScript are mirrored by hand and guarded by
   `tests/layout-constants.test.ts`.
-- **No schema field for a media `kind` yet.** Video is not built; adding a placeholder would be a
-  speculative schema change. See [development.md](development.md#add-a-new-media-kind) for what it
-  would touch.
+- **Video is in the data model only so far.** The record has a `kind` and a `video` attachment; the
+  pipeline does not produce videos yet and the UI does not show them
+  ([video-plan.md](video-plan.md); [development.md](development.md#add-a-new-media-kind) for what a new kind touches).
 - **No server, no database, no client-side router, no CDN.**
 
 ## 10. Status and roadmap

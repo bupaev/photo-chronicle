@@ -79,6 +79,32 @@ export function variantPath(
   return `${year}/${photoId}.w${longEdge}.${hash8}.${extension}`;
 }
 
+/** `<year>/<id>.video.<hash8>.mp4`: the rendition a video plays; a prefix goes in front of it. */
+export function videoRenditionPath(year: string, id: string, hash8: string): string {
+  return `${year}/${id}.video.${hash8}.mp4`;
+}
+
+/** `<year>/<id>.sprite.<hash8>.jpg`: the 3 by 3 sprite of a video's frames; a prefix goes in front of it. */
+export function spritePath(year: string, id: string, hash8: string): string {
+  return `${year}/${id}.sprite.${hash8}.jpg`;
+}
+
+/** Long edge of one sprite cell. */
+export const SPRITE_LONG_EDGE = 480;
+
+/**
+ * Size of one cell of a video's sprite: the long edge is `SPRITE_LONG_EDGE`, the short edge keeps the
+ * aspect ratio and is rounded to an even number (at least 2), as the encoder needs.
+ */
+export function spriteGeometry(
+  width: number,
+  height: number,
+): { cellWidth: number; cellHeight: number } {
+  const scaled = scaleToLongEdge(width, height, SPRITE_LONG_EDGE);
+  const even = (value: number): number => Math.max(2, 2 * Math.round(value / 2));
+  return { cellWidth: even(scaled.width), cellHeight: even(scaled.height) };
+}
+
 /** Who may see a photo (or an album, or a story). Strictest wins: private > unlisted > public. */
 export type Visibility = "public" | "unlisted" | "private";
 
@@ -122,4 +148,43 @@ export function mediaDiskPath(path: string): string {
   return path.startsWith(`${PRIVATE_MEDIA_DIR}/`)
     ? `media-private/${path.slice(PRIVATE_MEDIA_DIR.length + 1)}`
     : `media/${path}`;
+}
+
+/** The part of a record `artifactsOf` reads (the index record satisfies it). */
+type ArtifactRecord = {
+  variants: { avif: readonly { path: string }[]; jpeg: { path: string } };
+  video?: { sources: readonly { path: string }[]; sprite: { path: string } };
+};
+
+/** Which media root a file is on: `private` is never published (see `mediaDiskPath`), `public` is. */
+type MediaRoot = "public" | "private";
+
+/** What a file is: an AVIF variant, the JPEG, a video rendition or a video sprite. */
+type ArtifactRole = "avif" | "jpeg" | "video" | "sprite";
+
+/** One file of a record: its path in the index, the media root it is on, and what it is. */
+type Artifact = { path: string; root: MediaRoot; role: ArtifactRole };
+
+/** The media root a path (with its audience prefix) lives on. */
+export function mediaRootOf(path: string): MediaRoot {
+  return path.startsWith(`${PRIVATE_MEDIA_DIR}/`) ? "private" : "public";
+}
+
+/**
+ * Every media file of a record, with its media root: the AVIF variants (ascending) and the JPEG, then,
+ * for a video, its renditions (best first) and its sprite. The single inventory that prune, the share
+ * allowlist, the leak check, the deploy and the publish plan must use instead of listing files by hand.
+ */
+export function artifactsOf(record: ArtifactRecord): Artifact[] {
+  const entries: { path: string; role: ArtifactRole }[] = [
+    ...record.variants.avif.map((variant) => ({ path: variant.path, role: "avif" as const })),
+    { path: record.variants.jpeg.path, role: "jpeg" },
+    ...(record.video === undefined
+      ? []
+      : [
+          ...record.video.sources.map((source) => ({ path: source.path, role: "video" as const })),
+          { path: record.video.sprite.path, role: "sprite" as const },
+        ]),
+  ];
+  return entries.map((entry) => ({ ...entry, root: mediaRootOf(entry.path) }));
 }

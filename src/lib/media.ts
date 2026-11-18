@@ -1,5 +1,11 @@
 import type { GridItem } from "@/lib/grid/item";
-import { gridEdges, scaleToLongEdge, THUMBNAIL_EDGE, variantPath } from "@/lib/media-spec";
+import {
+  gridEdges,
+  scaleToLongEdge,
+  spritePath,
+  THUMBNAIL_EDGE,
+  variantPath,
+} from "@/lib/media-spec";
 
 const DEFAULT_MEDIA_BASE = "/media";
 
@@ -25,6 +31,11 @@ export function itemVariantUrl(
 ): string {
   const path = variantPath(item.takenAt.slice(0, 4), item.id, longEdge, item.hash8);
   return mediaUrl(`${item.dir ?? ""}${path}`, base);
+}
+
+/** URL of a video's sprite, from the grid item alone: the sprite shares the poster's `hash8`. */
+export function spriteUrl(item: MediaItem, base: string = mediaBase()): string {
+  return mediaUrl(`${item.dir ?? ""}${spritePath(item.takenAt.slice(0, 4), item.id, item.hash8)}`, base);
 }
 
 /** The smallest variant of a photo (its own size when it is below the standard ones). */
