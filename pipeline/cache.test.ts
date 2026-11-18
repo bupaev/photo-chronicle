@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { decideCache, loadCache, trustedSourceHash } from "./cache.ts";
 import type { CacheEntry } from "./cache.ts";
 
-const entry = { sourceHash: "a", settingsHash: "s", mappingVersion: 1 } as CacheEntry;
+const facts = { names: [], faces: [], privateKeyword: false, keywords: [], regionsUnreadable: false };
+const entry = { sourceHash: "a", settingsHash: "s", mappingVersion: 1, facts } as unknown as CacheEntry;
 const base = {
   entry,
   sourceHash: "a",
@@ -18,6 +19,10 @@ const base = {
 describe("decideCache", () => {
   it("reuses an unchanged photo", () => {
     expect(decideCache(base)).toEqual({ action: "reuse" });
+  });
+
+  it("refreshes, and does not reuse, an entry without its facts", () => {
+    expect(decideCache({ ...base, entry: { ...entry, facts: undefined } })).toEqual({ action: "refresh-metadata" });
   });
 
   it("processes new photos", () => {

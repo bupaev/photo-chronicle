@@ -89,7 +89,9 @@ export function decideCache(input: CacheDecisionInput): CacheDecision {
     return { action: "process", reason: "settings-changed" };
   }
   if (!input.mediaPresent) return { action: "process", reason: "media-missing" };
-  if (input.entry.mappingVersion !== input.mappingVersion) {
+  // An entry without its facts (one written before they were kept) cannot be reused: with no facts a photo
+  // would resolve as public. Its metadata is read again; nothing is re-encoded.
+  if (input.entry.mappingVersion !== input.mappingVersion || input.entry.facts === undefined) {
     return { action: "refresh-metadata" };
   }
   return { action: "reuse" };
