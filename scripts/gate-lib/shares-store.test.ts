@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EMPTY_SHARES, SHARE_ID_PATTERN, parseShares } from "../../src/lib/shares.ts";
-import { addShare, extendShare, newShareId, pruneShares, readShares, removeShare, writeShares } from "./shares-store.ts";
+import { addShare, extendShare, newShareId, pruneShares, readShares, removeShare, updateShares, writeShares } from "./shares-store.ts";
 
 const NOW = 1_800_000_000;
 const DAY = 86_400;
@@ -108,5 +108,30 @@ describe("the file", () => {
     const { writeFileSync } = await import("node:fs");
     writeFileSync(path, '{"version":9,"shares":[]}');
     await expect(readShares(path)).rejects.toThrow(/unknown format/);
+  });
+});
+
+describe("updateShares", () => {
+  it("applies the change to the file as it is now, not to an earlier snapshot", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "chronicle-shares-"));
+    const path = join(dir, "shares.json");
+    const first = add();
+    await writeShares(path, first.file);
+    const snapshot = await readShares(path);
+    // Another change lands while a (slow) build is running.
+    const second = add(first.file, { target: "other" });
+    await writeShares(path, second.file);
+    await updateShares(path, (file) => ({ file: addShare(file, { kind: "story", target: "late", now: NOW }).file, result: null }));
+    const now = await readShares(path);
+    expect(now.shares.map((s) => s.target)).toEqual(["summer-2025-06-14", "other", "late"]);
+    expect(snapshot.shares).toHaveLength(1);
+  });
+
+  it("changes nothing when the change throws", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "chronicle-shares-"));
+    const path = join(dir, "shares.json");
+    await writeShares(path, add().file);
+    await expect(updateShares(path, (file) => ({ file: removeShare(file, newShareId()).file, result: null }))).rejects.toThrow(/no such share/);
+    expect((await readShares(path)).shares).toHaveLength(1);
   });
 });

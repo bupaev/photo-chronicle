@@ -5,11 +5,11 @@
  * kept back and shown only when it fails, with the id taken out: a build log must not hold one.
  */
 import { execFile } from "node:child_process";
-import { readFile, rm } from "node:fs/promises";
+import { readFile, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { chronicleIndexSchema } from "../../src/lib/schema.ts";
-import { SHARE_ID_PATTERN } from "../../src/lib/shares.ts";
+import { SHARE_ID_PATTERN, serializeShares } from "../../src/lib/shares.ts";
 import type { ShareRecord } from "../../src/lib/shares.ts";
 import { describeShare } from "./share-report.ts";
 import { writePrivateFile } from "./users-store.ts";
@@ -40,7 +40,8 @@ function shareFolder(distRoot: string, id: string): string {
 
 /** Removes the build of a share (its whole folder). */
 export async function removeShareBuild(distRoot: string, id: string): Promise<void> {
-  await rm(shareFolder(distRoot, id), { recursive: true, force: true });
+  const folder = shareFolder(distRoot, id);
+  for (const path of [folder, `${folder}.staging`, `${folder}.old`]) await rm(path, { recursive: true, force: true });
 }
 
 type Built = ReturnType<typeof describeShare>;
@@ -62,9 +63,15 @@ export async function buildShare(
   // Before any build: the target must exist (the same function the build asks).
   const report = describeShare(index, record.kind, record.target);
 
+  // Built into a staging folder, from a one-record store of its own, and swapped in only when everything
+  // worked: a failed build (or a failed `extend`) leaves the share's current build, and the real store, as
+  // they were. The record is not in `shares.json` yet when `add` builds, which is why the build gets its own.
   const folder = shareFolder(places.distRoot, record.id);
-  await rm(folder, { recursive: true, force: true });
-  const outDir = join(folder, "site");
+  const staging = `${folder}.staging`;
+  const old = `${folder}.old`;
+  const stagingStore = `${folder}.staging.json`;
+  await rm(staging, { recursive: true, force: true });
+  await writePrivateFile(stagingStore, serializeShares({ version: 1, shares: [record] }));
   try {
     await run("pnpm", ["exec", "astro", "build"], {
       cwd,
@@ -72,21 +79,30 @@ export async function buildShare(
         ...env,
         CHRONICLE_AUDIENCE: "share",
         CHRONICLE_SHARE_ID: record.id,
-        CHRONICLE_SHARES_FILE: places.sharesFile,
+        CHRONICLE_SHARES_FILE: stagingStore,
         CHRONICLE_SHARES_DIST_DIR: places.distRoot,
-        CHRONICLE_DIST_DIR: outDir,
+        CHRONICLE_DIST_DIR: join(staging, "site"),
         CHRONICLE_CACHE_DIR: env["CHRONICLE_CACHE_DIR"] || join(cwd, "node_modules", ".astro-shares"),
         // Private media is the gate's to serve; nothing is linked into a share.
         CHRONICLE_LINK_MEDIA: "0",
       },
       maxBuffer: 64 * 1024 * 1024,
     });
+    await writePrivateFile(join(staging, "media.json"), `${JSON.stringify({ version: 1, files: report.privateMedia }, null, 2)}\n`);
   } catch (error) {
-    await rm(folder, { recursive: true, force: true });
+    await rm(staging, { recursive: true, force: true });
     const output = error instanceof Error && "stdout" in error && "stderr" in error ? `${String(error.stdout)}\n${String(error.stderr)}` : String(error);
     const lines = output.split(record.id).join("<id>").trim().split("\n").slice(-25).join("\n");
-    throw new Error(`The share's build failed:\n${lines}`);
+    throw new Error(`The share's build failed (the previous build, if any, is unchanged):\n${lines}`);
+  } finally {
+    await rm(stagingStore, { force: true });
   }
-  await writePrivateFile(join(folder, "media.json"), `${JSON.stringify({ version: 1, files: report.privateMedia }, null, 2)}\n`);
+  // The swap: the old build aside, the new one in, the old one gone.
+  await rm(old, { recursive: true, force: true });
+  await rename(folder, old).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  await rename(staging, folder);
+  await rm(old, { recursive: true, force: true });
   return report;
 }

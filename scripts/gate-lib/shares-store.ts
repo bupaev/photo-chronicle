@@ -97,3 +97,15 @@ export async function readShares(path: string): Promise<SharesFile> {
 export async function writeShares(path: string, file: SharesFile): Promise<void> {
   await writePrivateFile(path, serializeShares(file));
 }
+
+/**
+ * Reads the file NOW, applies one change to it and writes it: never a snapshot taken earlier (a build can
+ * take a while, and the file may have changed), so only this command's change is made. There is no lock
+ * across processes: one owner runs the CLI, and two `pnpm share` at the same moment can lose one change
+ * (accepted, docs/access-control.md).
+ */
+export async function updateShares<T>(path: string, change: (file: SharesFile) => { file: SharesFile; result: T }): Promise<T> {
+  const { file, result } = change(await readShares(path));
+  await writeShares(path, file);
+  return result;
+}

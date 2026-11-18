@@ -101,7 +101,7 @@ export function assertFullBuildOutDir(outDir: string | undefined, options: FullB
 }
 
 /**
- * Node-only. Whether a share build may write into `outDir`: exactly `<shares root>/<share id>/site`
+ * Node-only. Whether a share build may write into `outDir`: exactly `<shares root>/<share id>/site` (or `<share id>.staging/site`, which `pnpm share` swaps in)
  * (default `dist-shares/`), under the same isolation rules as the full build. A share build holds
  * private photos' pages for one guest; it must never land in the public site or in another share's
  * folder. The messages never contain the id.
@@ -110,7 +110,7 @@ export function assertShareBuildOutDir(outDir: string | undefined, options: Full
   const cwd = options.cwd ?? process.cwd();
   const refuse = (reason: string): never => {
     throw new Error(
-      `CHRONICLE_AUDIENCE=share builds one shared item with its private photos, so it may only write into dist-shares/<share id>/site (pnpm share): ${reason}.`,
+      `CHRONICLE_AUDIENCE=share builds one shared item with its private photos, so it may only write into dist-shares/<share id>/site, or its .staging twin (pnpm share): ${reason}.`,
     );
   };
   const id = options.shareId ?? process.env["CHRONICLE_SHARE_ID"]?.trim();
@@ -120,11 +120,13 @@ export function assertShareBuildOutDir(outDir: string | undefined, options: Full
   }
   const root = resolve(cwd, options.sharesRoot ?? (process.env["CHRONICLE_SHARES_DIST_DIR"]?.trim() || DEFAULT_SHARES_ROOT));
   const target = resolve(cwd, outDir ?? "");
+  // The CLI builds into `<id>.staging/site` and swaps the folder in when the build worked.
+  const staging = resolve(root, `${id ?? ""}.staging`, "site");
   assertIsolated({
     cwd,
     target,
     root,
-    expected: resolve(root, id ?? "", "site"),
+    expected: target === staging ? staging : resolve(root, id ?? "", "site"),
     publicMediaDir: options.publicMediaDir,
     refuse,
     mismatch: `the output folder is not <${basename(root)}>/<share id>/site`,

@@ -23,7 +23,7 @@ import { parseShareArgs } from "./gate-lib/share-args.ts";
 import { buildShare, removeShareBuild, sharePlaces } from "./gate-lib/share-build.ts";
 import type { SharePlaces } from "./gate-lib/share-build.ts";
 import { describeReasons, describeShare } from "./gate-lib/share-report.ts";
-import { addShare, extendShare, pruneShares, readShares, removeShare, writeShares } from "./gate-lib/shares-store.ts";
+import { addShare, extendShare, pruneShares, readShares, removeShare, updateShares } from "./gate-lib/shares-store.ts";
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/;
 
@@ -71,17 +71,12 @@ async function add(command: Extract<ReturnType<typeof parseShareArgs>["command"]
   const origin = siteOrigin(dev);
   const index = await readIndex();
   const report = describeShare(index, command.kind, command.target);
-  const store = await readShares(places.sharesFile);
   const now = Math.floor(Date.now() / 1000);
-  const { file, share } = addShare(store, { kind: command.kind, target: command.target, days: command.days, note: command.note, now });
-  // The build reads the record from the store, so it is written first and taken back if the build fails.
-  await writeShares(places.sharesFile, file);
-  try {
-    await buildShare(share, places);
-  } catch (error) {
-    await writeShares(places.sharesFile, store);
-    throw error;
-  }
+  const { share } = addShare(await readShares(places.sharesFile), { kind: command.kind, target: command.target, days: command.days, note: command.note, now });
+  // Built first, from a store of its own: a failed build leaves nothing behind. Then the record is added
+  // to the file as it is NOW (not as it was before the build).
+  await buildShare(share, places);
+  await updateShares(places.sharesFile, (file) => ({ file: addShare(file, { kind: share.kind, target: share.target, note: command.note, now, id: share.id, days: command.days }).file, result: null }));
   console.log(`Shared the ${command.kind} until ${when(share.expires)}.`);
   console.log(`Link: ${origin}/s/${share.id}`);
   printReport(report, command.kind);
@@ -104,37 +99,38 @@ function list(store: { shares: ShareRecord[] }): void {
 async function main(): Promise<void> {
   const { dev, command } = parseShareArgs(process.argv.slice(2));
   const places = sharePlaces(dev);
-  const store = await readShares(places.sharesFile);
   const now = Math.floor(Date.now() / 1000);
 
   if (command.name === "add") return add(command, dev, places);
-  if (command.name === "list") return list(store);
+  if (command.name === "list") return list(await readShares(places.sharesFile));
 
   if (command.name === "extend") {
-    const { file, share, capped } = extendShare(store, command.id, command.days, now);
-    await writeShares(places.sharesFile, file);
-    // The notice on the shared page names the date, so the build is made again.
+    const { share, capped } = extendShare(await readShares(places.sharesFile), command.id, command.days, now);
+    // The notice on the shared page names the date, so the build is made again, with the new expiry. Only when
+    // it worked is the record changed: a failed `extend` leaves the old expiry and the old build.
     await buildShare(share, places);
+    await updateShares(places.sharesFile, (file) => ({ file: extendShare(file, command.id, command.days, now).file, result: null }));
     console.log(`Now shared until ${when(share.expires)}${capped ? ` (capped at ${SHARE_MAX_DAYS} days from now)` : ""}.`);
-    console.log(dev ? "Dev store: nothing to upload." : `Upload ${places.sharesFile} and this share's rebuilt folder from dist-shares/.`);
+    console.log(dev ? "Dev store: nothing to upload." : `Upload ${places.sharesFile} and this share's rebuilt folder from dist-shares/ (replace the whole folder on the host).`);
     return;
   }
 
   if (command.name === "revoke") {
-    const { file } = removeShare(store, command.id);
-    await writeShares(places.sharesFile, file);
+    await updateShares(places.sharesFile, (file) => ({ file: removeShare(file, command.id).file, result: null }));
     await removeShareBuild(places.distRoot, command.id);
     console.log("Revoked: the record and the local build are removed.");
     console.log(dev ? "Dev store: nothing to upload." : `On the host: upload ${places.sharesFile} (the link stops working then), and delete chronicle-private/shares/<id>/ (the id you passed).`);
     return;
   }
 
-  const { file, removed } = pruneShares(store, now);
+  const removed = await updateShares(places.sharesFile, (file) => {
+    const pruned = pruneShares(file, now);
+    return { file: pruned.file, result: pruned.removed };
+  });
   if (removed.length === 0) {
     console.log("No expired shares.");
     return;
   }
-  await writeShares(places.sharesFile, file);
   for (const share of removed) await removeShareBuild(places.distRoot, share.id);
   console.log(`Removed ${removed.length} expired share${removed.length === 1 ? "" : "s"} and their builds.`);
   console.log(dev ? "Dev store: nothing to upload." : `Upload ${places.sharesFile}; on the host, delete the folders of chronicle-private/shares/ that dist-shares/ no longer has.`);

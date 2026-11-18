@@ -122,6 +122,14 @@ describe("share builds", () => {
     }
   });
 
+  it("also takes the staging twin of the share's folder that pnpm share swaps in, and no other id's", () => {
+    const cwd = project();
+    expect(() => assertShareBuildOutDir(`dist-shares/${ID}.staging/site`, options(cwd))).not.toThrow();
+    for (const outDir of [`dist-shares/${OTHER}.staging/site`, `dist-shares/${ID}.staging`, `dist-shares/${ID}.old/site`, `dist-shares/${ID}.staging/site/x`]) {
+      expect(() => assertShareBuildOutDir(outDir, options(cwd)), outDir).toThrow(/CHRONICLE_AUDIENCE=share/);
+    }
+  });
+
   it("refuses a missing or malformed share id, however the folder looks", () => {
     const cwd = project();
     for (const shareId of [undefined, "", "short", ID.slice(0, 21) + "B", `${ID}x`]) {
