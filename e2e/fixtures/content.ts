@@ -28,9 +28,37 @@ export type FixturePhoto = {
   city?: string;
   country?: string;
   camera: FixtureCamera;
+  /** People the photo shows (PersonInImage, a named face region and a keyword each). */
+  people?: readonly string[];
+  /** A face region without a name. */
+  unnamedFace?: boolean;
+  /** The Lightroom keyword `private`. */
+  privateKeyword?: boolean;
 };
 
-export type FolderKey = "berlin" | "evening" | "cafe" | "lisbon" | "untitled";
+export type Visibility = "public" | "unlisted" | "private";
+
+/** Fictitious people only. */
+export const PEOPLE = {
+  ada: "Ada Testova",
+  boris: "Boris Primerov",
+  tsvetana: "Цветана Пример",
+} as const;
+
+/** The allowlist of the generated `people.yaml`: a photo of Ada stays public, the others make a photo private. */
+export const ALLOWED_PEOPLE: readonly string[] = [PEOPLE.ada];
+
+export type FolderKey =
+  | "berlin"
+  | "evening"
+  | "cafe"
+  | "lisbon"
+  | "untitled"
+  | "closed"
+  | "hidden"
+  | "quiet"
+  | "open"
+  | "notes";
 
 export type FixtureFolder = {
   /** Directory name in the content root. */
@@ -38,7 +66,14 @@ export type FixtureFolder = {
   /** Markdown file under `e2e/fixtures/markdown`; null for a folder without markdown. */
   markdown: string | null;
   /** What the pipeline makes of the folder; null for a folder that stays unpublished. */
-  collection: { kind: "album" | "story"; type: "event" | "place" | "story"; id: string; title: string } | null;
+  collection: {
+    kind: "album" | "story";
+    type: "event" | "place" | "story";
+    id: string;
+    title: string;
+    /** The front matter `visibility`; public when absent. */
+    visibility?: Visibility;
+  } | null;
 };
 
 /** Photos generated from their number; `EXTRA_PHOTOS` come on top of them. */
@@ -66,6 +101,33 @@ export const folders: Record<FolderKey, FixtureFolder> = {
     collection: { kind: "story", type: "story", id: "day-in-lisbon-2025-03-01", title: "Day in Lisbon" },
   },
   untitled: { dirName: "20240101 - Untitled Folder", markdown: null, collection: null },
+  // Access control: a private album, an unlisted album (one of its photos is private), an
+  // unlisted story, a public album whose cover is private and a public story with a private photo.
+  closed: {
+    dirName: "20250720 - Closed Circle",
+    markdown: "closed-album.md",
+    collection: { kind: "album", type: "event", id: "closed-circle-2025-07-20", title: "Closed Circle", visibility: "private" },
+  },
+  hidden: {
+    dirName: "20250810 - Hidden Weekend",
+    markdown: "hidden-album.md",
+    collection: { kind: "album", type: "event", id: "hidden-weekend-2025-08-10", title: "Hidden Weekend", visibility: "unlisted" },
+  },
+  quiet: {
+    dirName: "20250905 - Quiet Walk",
+    markdown: "quiet-story.md",
+    collection: { kind: "story", type: "story", id: "quiet-walk-2025-09-05", title: "Quiet Walk", visibility: "unlisted" },
+  },
+  open: {
+    dirName: "20250901 - Open Gallery",
+    markdown: "open-album.md",
+    collection: { kind: "album", type: "event", id: "open-gallery-2025-09-01", title: "Open Gallery" },
+  },
+  notes: {
+    dirName: "20250920 - Park Notes",
+    markdown: "notes-story.md",
+    collection: { kind: "story", type: "story", id: "park-notes-2025-09-20", title: "Park Notes" },
+  },
 };
 
 /** Photo numbers (inclusive) per folder; the rest are loose photos in the content root. */
@@ -150,6 +212,12 @@ function dateOf(n: number, folder: FolderKey | null): [number, number, number] {
       return [2025, 3, 1 + ((n - 29) % 2)];
     case "untitled":
       return [2024, 1, 1 + ((n - 41) % 3)];
+    case "closed":
+    case "hidden":
+    case "quiet":
+    case "open":
+    case "notes":
+      throw new Error(`photo ${n} is written out by hand`);
     case null: {
       let index = n - 46;
       for (const [year, month, count] of LOOSE_MONTHS) {
@@ -173,6 +241,11 @@ function titleOf(n: number, folder: FolderKey | null): string | undefined {
     case "lisbon":
       return `Lisbon tram ${k}`;
     case "untitled":
+    case "closed":
+    case "hidden":
+    case "quiet":
+    case "open":
+    case "notes":
       return undefined;
     case null:
       if (n % 11 === 0) return `Зелёный сквер ${k}`;
@@ -199,6 +272,11 @@ function placeOf(
     case "lisbon":
       return { gps: jitter(LISBON), city: "Lisbon", country: "Portugal" };
     case "untitled":
+    case "closed":
+    case "hidden":
+    case "quiet":
+    case "open":
+    case "notes":
       return {};
     case null:
       // A few loose photos carry coordinates but no place name.
@@ -308,12 +386,83 @@ const TIED: readonly FixturePhoto[] = [
   camera: must(CAMERAS[1], "camera"),
 }));
 
-export const photos: readonly FixturePhoto[] = [
+/**
+ * Photos for access control, written out by hand (numbers from 110). Fictitious people, the
+ * keyword `private`, a face without a name, and folders with a visibility of their own.
+ */
+function access(
+  n: number,
+  folder: FolderKey | null,
+  takenAt: string,
+  extra: Partial<FixturePhoto> = {},
+): FixturePhoto {
+  const k = String(n).padStart(3, "0");
+  return {
+    n,
+    id: `fx-${k}`,
+    file: `fx-${k}.jpg`,
+    folder,
+    takenAt,
+    width: 1280,
+    height: 853,
+    title: `Access photo ${k}`,
+    tags: ["access"],
+    camera: must(CAMERAS[0], "camera"),
+    ...extra,
+  };
+}
+
+const ACCESS_PHOTOS: readonly FixturePhoto[] = [
+  access(110, "closed", "2025-07-20T10:00:00"),
+  access(111, "closed", "2025-07-20T11:00:00"),
+  access(112, "hidden", "2025-08-10T10:00:00"),
+  access(113, "hidden", "2025-08-10T11:00:00"),
+  access(114, "hidden", "2025-08-10T12:00:00"),
+  access(115, "hidden", "2025-08-10T13:00:00", { privateKeyword: true }),
+  access(116, "quiet", "2025-09-05T10:00:00"),
+  access(117, "quiet", "2025-09-05T11:00:00"),
+  access(118, "quiet", "2025-09-05T12:00:00"),
+  // The cover of the public album is private: the album falls back to its first public photo.
+  access(119, "open", "2025-09-01T09:00:00", { privateKeyword: true }),
+  access(120, "open", "2025-09-01T10:00:00"),
+  access(121, "open", "2025-09-01T11:00:00"),
+  access(122, "open", "2025-09-01T12:00:00"),
+  access(123, "notes", "2025-09-20T10:00:00"),
+  access(124, "notes", "2025-09-20T11:00:00", { people: [PEOPLE.boris] }),
+  access(125, "notes", "2025-09-20T12:00:00"),
+  access(126, null, "2025-10-20T10:00:00", { people: [PEOPLE.ada] }),
+  access(127, null, "2025-10-21T10:00:00", { people: [PEOPLE.boris] }),
+  access(128, null, "2025-10-22T10:00:00", { unnamedFace: true }),
+  access(129, null, "2025-10-23T10:00:00", { privateKeyword: true }),
+  access(130, null, "2025-10-24T10:00:00", { people: [PEOPLE.tsvetana] }),
+  access(131, null, "2025-10-25T10:00:00", { people: [PEOPLE.ada, PEOPLE.boris] }),
+];
+
+/** Every generated photo, whoever may see it. */
+export const allPhotos: readonly FixturePhoto[] = [
   ...buildPhotos(),
   ...EXTRA_PHOTOS,
   ...BIG_CLUSTER,
   ...TIED,
+  ...ACCESS_PHOTOS,
 ];
+
+/** Who may see a photo: the strictest of its own rule (keyword, people) and its folder's. */
+export function visibilityOf(photo: FixturePhoto): Visibility {
+  const own =
+    photo.privateKeyword === true ||
+    photo.unnamedFace === true ||
+    (photo.people ?? []).some((name) => !ALLOWED_PEOPLE.includes(name));
+  if (own) return "private";
+  const folder = photo.folder === null ? undefined : folders[photo.folder].collection?.visibility;
+  return folder ?? "public";
+}
+
+/** The photos the public site shows (everything the specs of the public site are about). */
+export const photos: readonly FixturePhoto[] = allPhotos.filter((photo) => visibilityOf(photo) === "public");
+
+/** Photos that are not on the public site: unlisted and private ones. */
+export const hiddenPhotos: readonly FixturePhoto[] = allPhotos.filter((photo) => visibilityOf(photo) !== "public");
 
 /** The photos of the big cluster, oldest first. */
 export const bigClusterPhotos = (): FixturePhoto[] => [...BIG_CLUSTER];
@@ -323,7 +472,7 @@ export const PHOTO_COUNT = photos.length;
 /** The photo whose file name says 2025 and whose capture time says 2024. */
 export const YEAR_MISMATCH: FixturePhoto = must(EXTRA_PHOTOS[0], "year mismatch photo");
 
-const byId = new Map(photos.map((photo) => [photo.id, photo]));
+const byId = new Map(allPhotos.map((photo) => [photo.id, photo]));
 
 export function photoById(id: string): FixturePhoto {
   const photo = byId.get(id);
@@ -331,11 +480,19 @@ export function photoById(id: string): FixturePhoto {
   return photo;
 }
 
-/** Photos in a folder, oldest first (the order of an album page). */
+const oldestFirst = (a: FixturePhoto, b: FixturePhoto) =>
+  a.takenAt.localeCompare(b.takenAt) || a.id.localeCompare(b.id);
+
+/** The public photos of a folder, oldest first (the order of its album page on the public site). */
 export function photosIn(folder: FolderKey): FixturePhoto[] {
-  return photos
-    .filter((photo) => photo.folder === folder)
-    .sort((a, b) => a.takenAt.localeCompare(b.takenAt) || a.id.localeCompare(b.id));
+  return photos.filter((photo) => photo.folder === folder).sort(oldestFirst);
+}
+
+/** The photos of an unlisted folder's section: everything in it that is not private, oldest first. */
+export function sectionPhotosIn(folder: FolderKey): FixturePhoto[] {
+  return allPhotos
+    .filter((photo) => photo.folder === folder && visibilityOf(photo) !== "private")
+    .sort(oldestFirst);
 }
 
 /** Every photo, newest first: the order of the timeline. */
@@ -345,9 +502,9 @@ export function timelineOrder(): FixturePhoto[] {
 
 type Collection = NonNullable<FixtureFolder["collection"]> & { folder: FolderKey; photoCount: number };
 
-function collectionsOf(kind: "album" | "story"): Collection[] {
+function collectionsOf(kind: "album" | "story", visibility: Visibility = "public"): Collection[] {
   return (Object.entries(folders) as [FolderKey, FixtureFolder][]).flatMap(([folder, entry]) =>
-    entry.collection?.kind === kind
+    entry.collection?.kind === kind && (entry.collection.visibility ?? "public") === visibility
       ? [{ ...entry.collection, folder, photoCount: photosIn(folder).length }]
       : [],
   );
@@ -371,6 +528,15 @@ export const cyrillicAlbum = must(albums.find((album) => album.folder === "eveni
 export const placeAlbum = must(albums.find((album) => album.type === "place"), "place album");
 export const eventAlbum = must(albums.find((album) => album.folder === "berlin"), "event album");
 export const story = must(stories[0], "story");
+
+/** The albums and stories of the access-control fixture. */
+export const privateAlbum = must(collectionsOf("album", "private")[0], "private album");
+export const unlistedAlbum = must(collectionsOf("album", "unlisted")[0], "unlisted album");
+export const unlistedStory = must(collectionsOf("story", "unlisted")[0], "unlisted story");
+/** A public album whose cover (the first of its photos) is private. */
+export const openAlbum = must(albums.find((album) => album.folder === "open"), "open album");
+/** A public story that uses a private photo. */
+export const notesStory = must(stories.find((entry) => entry.folder === "notes"), "notes story");
 
 /** Photos of the café album share one coordinate pair; the cluster the map must keep apart. */
 export const clusterPhotos = (): FixturePhoto[] => photosIn("cafe");

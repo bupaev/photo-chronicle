@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ExifTool } from "exiftool-vendored";
 import sharp from "sharp";
-import { folders, photos } from "./content.ts";
+import { ALLOWED_PEOPLE, PEOPLE, allPhotos, folders } from "./content.ts";
 import type { FixturePhoto } from "./content.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -114,6 +114,21 @@ function exifArgs(photo: FixturePhoto): string[] {
       `-GPSLongitudeRef=${lon >= 0 ? "E" : "W"}`,
     );
   }
+  // People as Lightroom writes them: PersonInImage, a named face region and a keyword each.
+  const people = photo.people ?? [];
+  for (const name of people) {
+    args.push(`-XMP-iptcExt:PersonInImage+=${name}`, `-XMP-dc:Subject+=${name}`, `-IPTC:Keywords+=${name}`);
+  }
+  if (photo.privateKeyword) args.push("-XMP-dc:Subject+=private", "-IPTC:Keywords+=private");
+  if (people.length > 0 || photo.unnamedFace) {
+    const regions = [
+      ...people.map((name, index) => `{Area={X=${0.3 + index * 0.3},Y=0.4,W=0.1,H=0.15,Unit=normalized},Name=${name},Type=Face}`),
+      ...(photo.unnamedFace ? ["{Area={X=0.5,Y=0.5,W=0.12,H=0.2,Unit=normalized},Type=Face}"] : []),
+    ];
+    args.push(
+      `-XMP-mwg-rs:RegionInfo={AppliedToDimensions={W=${photo.width},H=${photo.height},Unit=pixel},RegionList=[${regions.join(",")}]}`,
+    );
+  }
   if (photo.city) args.push(`-XMP-photoshop:City=${photo.city}`);
   if (photo.country) args.push(`-XMP-photoshop:Country=${photo.country}`);
   return args;
@@ -127,10 +142,22 @@ async function generate(directory: string): Promise<void> {
       await copyFile(join(HERE, "markdown", folder.markdown), join(directory, folder.dirName, "album.md"));
     }
   }
+  // The people registry: one person on the allowlist, one listed without it, one not listed at all.
+  await writeFile(
+    join(directory, "people.yaml"),
+    [
+      `- name: ${PEOPLE.ada}`,
+      `  public: ${ALLOWED_PEOPLE.includes(PEOPLE.ada)}`,
+      `- name: ${PEOPLE.boris}`,
+      "  id: boris",
+      "  public: false",
+      "",
+    ].join("\n"),
+  );
   const exiftool = new ExifTool({ maxProcs: 4 });
   try {
     await Promise.all(
-      photos.map(async (photo) => {
+      allPhotos.map(async (photo) => {
         const path = join(folderPath(directory, photo), photo.file);
         await sharp(Buffer.from(artwork(photo))).jpeg({ quality: 85 }).toFile(path);
         await exiftool.write(path, {}, { writeArgs: exifArgs(photo) });
@@ -162,7 +189,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rebuilt = await ensureContent(process.argv.includes("--force"));
   console.log(
     rebuilt
-      ? `Generated ${photos.length} photos in ${((Date.now() - started) / 1000).toFixed(1)} s: ${TARGET}`
+      ? `Generated ${allPhotos.length} photos in ${((Date.now() - started) / 1000).toFixed(1)} s: ${TARGET}`
       : `Synthetic content is current: ${TARGET}`,
   );
 }

@@ -1,4 +1,6 @@
+import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import { E2E_ENV } from "./env.ts";
 import {
   BERLIN_QUERY,
   eventAlbum,
@@ -155,4 +157,16 @@ export async function expectFixedStrip(page: Page, total: number, capacity: numb
   }
   // The pass ended on the first photo again: slot 0 of the first page.
   expect((await stripState(page)).slot).toBe(0);
+}
+
+/**
+ * The path segment of an unlisted section, computed from the documented formula
+ * (`base64url(HMAC-SHA256(secret, "unlisted:" + id))`, 22 characters), independently of the
+ * pipeline's code.
+ */
+export function unlistedSlugOf(collectionId: string): string {
+  return createHmac("sha256", E2E_ENV.CHRONICLE_SECRET)
+    .update(`unlisted:${collectionId}`)
+    .digest("base64url")
+    .slice(0, 22);
 }

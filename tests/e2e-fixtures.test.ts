@@ -42,7 +42,7 @@ describe("e2e fixture description", () => {
       expect(text, dirName).toContain(`title: ${collection.title}`);
       expect(albumId(collection.title, parsed.date), dirName).toBe(collection.id);
     }
-    expect(albums.length + stories.length).toBe(4);
+    expect(albums.length + stories.length).toBe(6);
   });
 
   it("has every markdown file", () => {
