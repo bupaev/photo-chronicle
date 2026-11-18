@@ -29,6 +29,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      # The pipeline's video tests encode synthetic clips; they skip themselves without ffmpeg, which
+      # must not go unnoticed here, so install it and print what it can do.
+      - name: ffmpeg for the video tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+          ffmpeg -hide_banner -encoders | grep -E " (libx264|aac) "
       - run: pnpm test
       # `astro check` needs a pipeline output (the content collection reads `index.json`), and a
       # plain `pnpm build` needs one too: use the synthetic content of the end-to-end tests. The
