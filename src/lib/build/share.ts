@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { formatDate } from "@/lib/dates";
 import { SHARE_ID_PATTERN, isActive, parseShares } from "@/lib/shares";
 import type { ShareRecord } from "@/lib/shares";
+import { isShareBuild } from "./audience";
 
 /**
  * The share a build is made for (`pnpm share`): `CHRONICLE_AUDIENCE=share` names it by
@@ -32,4 +34,22 @@ let cached: ShareRecord | undefined;
 export function currentShare(): ShareRecord {
   cached ??= loadShare(process.env, Math.floor(Date.now() / 1000));
   return cached;
+}
+
+/** The notice of the shared item's own page: until when it is shared. Nothing on any other page, or in any other build. */
+export function shareNoticeFor(pathname: string, dev: boolean): { until: string } | undefined {
+  if (!isShareBuild(dev)) return undefined;
+  const share = currentShare();
+  const same = (a: string, b: string): boolean => {
+    try {
+      return decodeURIComponent(a) === decodeURIComponent(b);
+    } catch {
+      return a === b;
+    }
+  };
+  if (!same(pathname, share.path)) return undefined;
+  const expires = new Date(share.expires * 1000);
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  // The owner's calendar day (the build's time zone), the way every other date of the site is formatted.
+  return { until: formatDate(`${expires.getFullYear()}-${pad(expires.getMonth() + 1)}-${pad(expires.getDate())}T00:00`) };
 }

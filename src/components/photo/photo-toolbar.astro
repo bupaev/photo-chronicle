@@ -1,5 +1,6 @@
 ---
 import Icon from "@/components/icon/icon.astro";
+import ShareNotice from "@/components/share-notice/share-notice.astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { stepLabel } from "@/lib/photo/neighbours";
@@ -63,6 +64,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     <Icon name="search" />
   </a>
   <span class="context" data-context-label data-lights-ui></span>
+  <ShareNotice inline />
   <button
     class="icon-btn tool settings"
     type="button"

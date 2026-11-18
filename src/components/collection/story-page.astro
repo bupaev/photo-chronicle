@@ -1,6 +1,7 @@
 ---
 import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
+import ShareNotice from "@/components/share-notice/share-notice.astro";
 import StoryBody from "@/components/story/story-body.astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
@@ -72,6 +73,7 @@ const description =
               <CopyLink url={canonical} />
             </div>
           </div>
+          <ShareNotice />
           {story.subtitle && <p class="subtitle">{story.subtitle}</p>}
         </div>
       </div>
@@ -240,6 +242,11 @@ const description =
     @include mixins.mobile {
       font-size: 1.75rem;
     }
+  }
+
+  // The share notice (a share build only) sits between the heading and the subtitle.
+  .band-inner :global(.share-notice) {
+    margin: 12px 0 0;
   }
 
   .subtitle {

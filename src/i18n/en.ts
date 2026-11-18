@@ -60,6 +60,10 @@ export const en = {
       signOut: "Sign out",
     },
   },
+  share: {
+    /** A quiet line on the page of a shared album, story or photo; `{date}` is the day the link stops working. */
+    until: "Shared with you until {date}",
+  },
   login: {
     title: "Sign in",
     description: "Sign in to see all photos.",

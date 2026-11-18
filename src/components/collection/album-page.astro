@@ -3,6 +3,7 @@ import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
+import ShareNotice from "@/components/share-notice/share-notice.astro";
 import AppLayout from "@/layouts/app-layout.astro";
 import { contextQuery } from "@/lib/photo/context";
 import { photoJpeg } from "@/lib/photo/image";
@@ -77,6 +78,7 @@ const description =
         <h1 class="heading">{formatHeading(album)}</h1>
         <CopyLink url={canonical} />
       </div>
+      <ShareNotice />
       {album.subtitle && <p class="subtitle">{album.subtitle}</p>}
       {album.descriptionHtml && (
         <div class="content description" set:html={album.descriptionHtml} />
