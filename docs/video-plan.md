@@ -117,6 +117,26 @@ and also `cat2017usa`.
 - **Opening the catalogues:** each catalogue is opened once per pipeline run, only when a video needs it,
   read-only, with its schema checked.
 
+**The reader (`pipeline/lightroom-catalog.ts`, standalone, not wired into the pipeline yet).**
+- `catalogs.yaml` is a map of year to the `.lrcat` path, e.g. `"2017": /Users/me/Pictures/CATALOGs/cat2017/cat2017.lrcat`;
+  it replaces the discovered catalogues that cover only that year.
+- `node:sqlite` is built in and unflagged on every Node in `engines` (22.23+, 24, 26); Node 22 and 24 print
+  an `ExperimentalWarning` once. The file is opened with `immutable=1`, so nothing is written and no
+  `-wal`/`-shm` appears. **Immutable ignores a `-wal` file**: edits Lightroom has not checkpointed yet
+  (keywords just typed, Lightroom still open) are not seen, and the reader logs a warning when a non-empty
+  `-wal` exists. Close Lightroom before a pipeline run that publishes videos.
+- Match: base name (the export name with and without the `YYYYMMDD-` prefix, case-insensitive) plus
+  extension, only `fileFormat = 'VIDEO'`. Lookup goes through three groups (covering the year, the year
+  ±1, the rest); the first group with a match decides; two catalogues matching in it, or several rows in
+  one catalogue that the time cannot separate, is `ambiguous`.
+- **Capture time never accepts a match, it only breaks a tie.** Lightroom's `captureTime` is wall time
+  without a zone; the file's QuickTime date is UTC. A row qualifies when its wall time, read as UTC,
+  differs from the file's instant by a multiple of 15 minutes (any real zone offset) within 2 s, and
+  exactly one row must qualify.
+- It returns the decoded XMP string, the flat and the hierarchical (`People|Name`) keywords, the IPTC
+  caption and the XMP title. `mapMetadata` works on ExifTool's tag object, not on an XMP string, so
+  turning the XMP into that mapping is a later step.
+
 **0.2, the ffmpeg recipe on the real clips (2026-11-18).** ffmpeg 9.0.2 (Homebrew), on the four
 "Original" exports. The recipe in [Pipeline](#pipeline) passed on all of them:
 
