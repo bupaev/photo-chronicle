@@ -31,7 +31,7 @@ const PNPM_COMMANDS = new Set(["install", "exec", "add", "dlx", "run", "update",
 /** Generated, gitignored paths the docs may name. */
 const GENERATED = new Set(["e2e/.content"]);
 
-const PATH_PREFIX = /^(?:src|pipeline|e2e|docs|tests|scripts|integrations)\//;
+const PATH_PREFIX = /^(?:src|pipeline|e2e|docs|tests|scripts|integrations|gate)\//;
 
 function read(file: string): string {
   return readFileSync(join(ROOT, file), "utf8");

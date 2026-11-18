@@ -13,6 +13,7 @@ procedure a person follows, written for a shared host that takes FTP or rsync, w
 - [Cache headers](#cache-headers)
 - [Rollback](#rollback)
 - [Unlisted sections and private media](#unlisted-sections-and-private-media)
+- [The login gate](#the-login-gate)
 - [Inode budget](#inode-budget)
 - [Recovery assumptions of the pipeline](#recovery-assumptions-of-the-pipeline)
 - [Before publishing: the checklist](#before-publishing-the-checklist)
@@ -147,9 +148,10 @@ the content root, not the server, is the backup.
 
 ## Unlisted sections and private media
 
-- **Never upload `media-private/`** (`.chronicle/media-private/`): it holds the files of private photos
-  and has no place on the host in this phase. Upload `.chronicle/media/` only, which includes the
-  unlisted photos under `media/u/<slug>/`. Run `pnpm check:leaks` on the build first; it also lists any
+- **Never upload `media-private/`** (`.chronicle/media-private/`) into the docroot or next to
+  `media/`: it holds the files of private photos. Upload `.chronicle/media/` there, which includes the
+  unlisted photos under `media/u/<slug>/`. The private files have exactly one place on the host, the
+  folder outside the docroot that the login gate reads ([below](#the-login-gate)). Run `pnpm check:leaks` on the build first; it also lists any
   file in `media/` that does not belong there.
 - The upload order does not change: `media/u/<slug>/` is new media (step 1), `dist/u/` is part of the
   detail pages (step 3).
@@ -165,6 +167,144 @@ the content root, not the server, is the backup.
   ```
 - Rotating `CHRONICLE_SECRET` renames every unlisted section: the old `u/` folders become unreferenced
   and are deleted by the usual rule (late), which is also when the old links stop working.
+
+## The login gate
+
+The owner and family see the private photos at the same URLs as everybody else sees the public site,
+by signing in ([how it works and what it does not protect against](access-control.md#the-login-gate-phase-2)).
+This needs a second copy of the site (the full build), the private media, a small PHP gate and an
+`.htaccess`. Nothing here has been run against the live host: the host-specific steps are marked,
+and the checks at the end are how you find out.
+
+### What goes where
+
+```
+/home/<user>/                           the hosting account's home; NOT served by the web server
+├── chronicle-private/                  outside every docroot
+│   ├── config.php                      secret and site origin, mode 600     (pnpm gate:config)
+│   ├── users.json                      logins and password hashes, mode 600 (pnpm users)
+│   ├── site/                           the full build   (dist-full/)
+│   ├── media-private/                  private photos' files (.chronicle/media-private/)
+│   ├── gate/lib/*.php                  the gate's code  (gate/lib/)
+│   └── state/                          rate-limit files; the gate creates it, mode 700
+└── domains/photo.paulbu.com/public_html/    the docroot (the path in hPanel may differ)
+    ├── index.html, photo/, _astro/ ... the public build (dist/)
+    ├── media/                          public and unlisted media (.chronicle/media/), as before
+    ├── gate.php                        the entry point (.chronicle-private/gate.php)
+    └── .htaccess                       the routing and headers (gate/htaccess)
+```
+
+`public_html` holds **one** PHP file, `gate.php`, which only loads the code from `chronicle-private/`.
+That keeps the gate's code, the users and the secret out of anything the web server can serve, and
+lets you update the gate without touching the docroot. (One file in the docroot would be simpler to
+upload, but then every line of it is web-reachable, and a PHP failure that printed source would print
+all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles, `gate/`,
+`users.json` and `config.php` if one is uploaded there by mistake.
+
+### One-time setup
+
+1. **PHP and HTTPS in hPanel.** Websites, Manage, Advanced, **PHP Configuration**: choose PHP 8.1 or
+   newer (the code uses nothing newer than 8.1) and check that `sodium` (or Argon2 in the password
+   hashing) is enabled. Under **SSL**, turn on **Force HTTPS**: the session cookie is `Secure`, and a
+   plain-http login would never stay signed in. Open `https://photo.paulbu.com/` and check the padlock.
+2. **Secrets and settings in the local `.env`** ([.env.example](../.env.example)):
+   `CHRONICLE_SESSION_SECRET` (`openssl rand -hex 32`, not the unlisted key `CHRONICLE_SECRET`),
+   `CHRONICLE_SITE_ORIGIN=https://photo.paulbu.com` and `CHRONICLE_GATE_PRIVATE_DIR` (the absolute
+   path of `chronicle-private/` on the server; File Manager or SSH shows the home path). Do not commit `.env`.
+3. **Make the two files that belong to this installation:** `pnpm gate:config` writes
+   `.chronicle-private/config.php` (mode 600) and `.chronicle-private/gate.php`. It never prints the
+   secret.
+4. **Make the first user:** `pnpm users add <login>` asks for a password twice without showing it (at
+   least 12 characters) and writes `.chronicle-private/users.json`. Use a password manager.
+5. **Create the private folder** on the server (SSH or File Manager): `chronicle-private/` with
+   permission 700 (`chmod 700 ~/chronicle-private`), outside `domains/`.
+6. **Upload the private files** (`rsync -av` over SSH where the plan has it, SFTP otherwise; `HOST` is
+   your SSH target):
+
+   ```
+   rsync -av gate/lib/ HOST:chronicle-private/gate/lib/
+   rsync -av .chronicle-private/config.php .chronicle-private/users.json HOST:chronicle-private/
+   ssh HOST 'chmod 600 ~/chronicle-private/config.php ~/chronicle-private/users.json'
+   ```
+7. **Upload the docroot files:** the public site as in [the upload order](#the-upload-order), plus
+   `.chronicle-private/gate.php` as `public_html/gate.php` and `gate/htaccess` as
+   `public_html/.htaccess`. The `.htaccess` includes the cache rules of [Cache headers](#cache-headers)
+   for pages and data; keep the small `media/.htaccess` and `_astro/.htaccess` files of that section.
+8. **Build and upload the full site and the private media** (below), then run the checks.
+
+### Each release
+
+The public build and the media go as before. In addition, with the same pipeline output:
+
+```
+pnpm pipeline
+pnpm build && pnpm check:leaks          # the public site: nothing private, no gate code
+pnpm build:full                         # dist-full/: everything, noindex, no sitemap
+```
+
+1. **Private media** `.chronicle/media-private/` to `chronicle-private/media-private/`: add only, and
+   delete late by the same rule as [the public media](#deleting-last-and-late). The names are
+   immutable (`hash8`) just like the public ones.
+2. **The full site** `dist-full/` to `chronicle-private/site/`, in the same order as the public one:
+   `_astro/` first, then detail pages, then data, then the index pages; delete late. A signed-in
+   visitor whose page still names an older `_astro` file is served the public build's copy of it if the
+   full one is gone, so the order is forgiving, but keep it.
+3. **The public build** to the docroot as in [the upload order](#the-upload-order).
+
+Both builds come from the same index in one sitting; never publish one without the other (a private
+photo that appears in the full site's data needs its files in `media-private/` already).
+
+### Users and sessions
+
+| Task | How |
+|---|---|
+| Add a user | `pnpm users add <login>`, then upload `.chronicle-private/users.json` |
+| List users | `pnpm users list` (logins only) |
+| Change a password | `pnpm users remove <login>`, `pnpm users add <login>`, upload. The old sessions end with the removal |
+| End one user's sessions (a lost phone, a shared computer) | `pnpm users revoke <login>`, upload `users.json`. Cookies issued before stop working at the next request; the user signs in again |
+| Remove a user | `pnpm users remove <login>`, upload |
+| Sign everybody out | change `CHRONICLE_SESSION_SECRET`, `pnpm gate:config`, upload `config.php` |
+
+`users.json` is the only thing that changes for users: nothing is in a database, and nothing
+happens until you upload it. Keep a dated copy outside the repository if you like; it contains
+hashes, not passwords.
+
+### Checks after the first upload and after any change of the gate
+
+Replace the host. Each expected answer is a statement about the gate; a different one is a finding.
+
+```
+curl -sI https://photo.paulbu.com/ | head                       # 200, Cache-Control: no-cache, Vary: Cookie
+curl -si https://photo.paulbu.com/media/private/2025/x.avif      # 404, body "Not found" (PHP answered)
+curl -sI https://photo.paulbu.com/gate/lib/handler.php           # 403 or 404, never source
+curl -sI https://photo.paulbu.com/.htaccess                      # 403
+curl -sI https://photo.paulbu.com/users.json                     # 403 or 404
+curl -si -X POST https://photo.paulbu.com/login -d login=x -d password=y \
+     -H 'Origin: https://evil.example'                           # 403
+curl -si -X POST https://photo.paulbu.com/login -d login=x -d password=y \
+     -H 'Origin: https://photo.paulbu.com'                       # 303 to /login/?error=1, no Set-Cookie
+curl -si -H 'Cookie: __Host-pc_session=garbage' https://photo.paulbu.com/data/search.json
+                                                                 # 200 with the PUBLIC data; a Set-Cookie that clears it
+```
+
+Then in a browser: sign in; look at the cookie in the developer tools (`__Host-pc_session`, Secure,
+HttpOnly, SameSite Lax, about 30 days); open a private photo at its normal URL; reload the timeline
+(the private photos are in it); open the settings (Signed in, Sign out); sign out and check that the
+photo's URL is a 404 again. In the files of the account, look at the PHP error log for lines
+starting `[chronicle-gate]`. What only these steps can show, because it depends on the host and has
+never been run there: LiteSpeed's treatment of the rewrite rules (the cookie condition and the
+`media/private` rule), that the `Origin` header and the cookie reach PHP, the `__Host-` cookie on the
+real domain, the PHP version and Argon2 support, and the file permissions.
+
+### Rollback
+
+- **The gate misbehaves:** put back the previous `.htaccess` (the one without the gate rules). Without
+  the rewrite rules nothing reaches PHP: the public site is served as before and nobody can reach the
+  private photos (signed-in visitors see the public site until it is fixed). `gate.php` and the
+  private folder can stay.
+- **A bad full build:** upload the archived previous `dist-full/` to `chronicle-private/site/` in the
+  usual order; the private media is immutable and still there under the retention rule.
+- **Never** "fix" an incident by copying `dist-full/` or `media-private/` into the docroot.
 
 ## Inode budget
 
@@ -217,7 +357,8 @@ What `pnpm pipeline` assumes, and what that means when something is wrong
 - [ ] **`pnpm check:leaks` passes** on that build, and `people.yaml` lists the people you allow. The
       pipeline's "people not in people.yaml" list is reviewed. A face without a name does not make a
       photo private, so photos with unnamed faces need your own look.
-- [ ] `.chronicle/media-private/` is **not** among what you upload.
+- [ ] `.chronicle/media-private/` is **not** among what goes into the docroot (it goes to
+      `~/chronicle-private/media-private/`, [the login gate](#the-login-gate), or nowhere).
 - [ ] `pnpm preview:local`: open the timeline, a photo, an album, a story, the map and a search with
       the media linked in.
 - [ ] **Location privacy decided.** Coordinates are published: the photo page shows them to four

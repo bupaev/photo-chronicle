@@ -148,7 +148,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `chronicle-paths.ts` | Where `index.json` and `media/` are (`CHRONICLE_OUT_DIR`, `.env`) |
 | `index-loader.ts` | Astro content loader that reads `index.json` as one entry; a bad file fails the build; reloads in dev |
 | `chronicle.ts` | `getPhotos`, `getAlbums`, `getStories`, `getUnlistedSections` over the content collection, **after the audience filter**; the only reader of the index |
-| `audience.ts` | Which audience this run builds for (`CHRONICLE_AUDIENCE`; `full` only in `astro dev`) |
+| `audience.ts` | Which audience this run builds for (`CHRONICLE_AUDIENCE`; `full` only in `astro dev` and in `pnpm build:full`, which may not write into `dist/`) |
 | `placeholder.ts`, `thumbhash-color.ts` | ThumbHash to a data URL and to an average colour (`thumbhash-color` uses `Buffer`) |
 | `photo-item.ts` | The photo to `GridItem` projection (decodes a ThumbHash), memoised per photo object; `photoAlt` |
 | `search-record.ts`, `map-record.ts` | A `Photo` to its row of `/data/search.json` / `/data/map.json`. Only the encoding side lives here; the formats and the browser decoders are in `lib/search/records.ts` and `lib/map/records.ts` |

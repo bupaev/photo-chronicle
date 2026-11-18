@@ -26,7 +26,9 @@ pnpm dev                    # http://localhost:4321, media served at /media
 ```
 
 `pnpm build` writes the static site to `dist/` (without media); `pnpm preview:local` builds and links the
-media folder so a production build can be checked locally.
+media folder so a production build can be checked locally. Private photos are shown to signed-in
+visitors by a small PHP login gate in front of a second, full build (`pnpm build:full`):
+[docs/access-control.md](docs/access-control.md), [docs/publishing.md](docs/publishing.md#the-login-gate).
 
 ## Scripts
 
@@ -36,13 +38,18 @@ media folder so a production build can be checked locally.
 | `pnpm pipeline` | Process the content root into `.chronicle/` (`--force`, `--verbose`, `--concurrency N`) |
 | `pnpm pipeline:test-metadata` | Owner's local fixtures: write test metadata into the development photos |
 | `pnpm build` | Static build to `dist/` |
+| `pnpm build:full` | The full build (private and unlisted photos, `noindex`) to `dist-full/`, for the login gate only |
 | `pnpm preview` | Preview the built site |
 | `pnpm preview:local` | Build with media linked into `dist/`, then preview |
 | `pnpm check` | Astro and TypeScript checks, then `pnpm check:dead` |
 | `pnpm check:dead` | Unused exports and dictionary keys |
 | `pnpm lint` | ESLint (with import boundaries) and Stylelint |
 | `pnpm format` | Prettier |
-| `pnpm test` | Vitest: unit and drift tests |
+| `pnpm test` | Vitest: unit and drift tests, and the PHP tests of the login gate |
+| `pnpm test:php` | Only the PHP tests of the login gate (`php` 8.1 or newer) |
+| `pnpm users add\|remove\|list\|revoke <login>` | The login gate's users (`.chronicle-private/users.json`) |
+| `pnpm gate:config` | Write the gate's `config.php` and `gate.php` from `.env` |
+| `pnpm gate:dev` | The site with its login gate on this machine (`php -S`, port 4403) |
 | `pnpm test:e2e` | Playwright end-to-end tests (Chromium, touch) against generated synthetic content (first run: `pnpm exec playwright install chromium`) |
 | `pnpm test:e2e:webkit` | WebKit smoke run of the dialog, focus, preference, bfcache and zoom specs (`pnpm exec playwright install webkit`) |
 | `pnpm test:e2e:ui` | The same in Playwright's UI mode |

@@ -257,7 +257,9 @@ Concepts and rules: [access-control.md](access-control.md).
   `getPhotos()` and friends and nothing else. A new place that shows photos needs no policy of its own.
 - Run `pnpm check:leaks` after `pnpm build` (the end-to-end preparation and CI do). Run it on the real
   content before publishing.
-- Local look at everything: `CHRONICLE_AUDIENCE=full pnpm dev` (never a build).
+- Local look at everything: `CHRONICLE_AUDIENCE=full pnpm dev`. A full *build* (`pnpm build:full`,
+  into `dist-full/`) is for the login gate and is refused anywhere else; see
+  [Run the login gate locally](#run-the-login-gate-locally).
 
 ## Run and debug the pipeline
 
@@ -296,11 +298,53 @@ Entries that are used in ways it cannot see (Astro route exports, overlay module
 `import()`, tool configs) are in `scripts/check-dead.allowlist.json` with a reason. Treat a clean
 run as "no obviously dead exports", not as proof.
 
+## Run the login gate locally
+
+The gate is PHP (`gate/`, 8.1 or newer; the live host's version is the target), tested with PHP
+installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Composer.
+
+- `pnpm users add <login>` (once; password asked without echo, 12+ characters) writes
+  `.chronicle-private/users.json`. `pnpm gate:config` is for the live host (it needs the `.env` values
+  in [publishing.md](publishing.md#the-login-gate)); `gate:dev` makes its own config.
+- `pnpm gate:dev` builds the public site and the full site into `.gate-dev/` (not `dist/`), and serves
+  them with `php -S 127.0.0.1:4403 -t .gate-dev/public gate/dev-router.php`: the same gate code as on
+  the host, the same routing, with the real content from `.env`. Sign in at `/login/` with the user you
+  made. It uses the session secret of `.env` or a random one for the run. Chromium and Firefox keep
+  the Secure cookie on `127.0.0.1`; Safari does not. Stop with Ctrl-C.
+- **The routing is `gate/htaccess` and nothing else.** `gate/dev-router.php` reads that file with
+  `gate/dev/rewrite.php`, a small interpreter that throws on any directive it does not know, so
+  local routing cannot silently differ from what Apache does. Add a rule there and a row to
+  `gate/tests/routing_test.php` together. What it cannot show is the host's Apache or LiteSpeed.
+- **Where things are:** `gate/lib/*.php` (the code, one concern per file: `token`, `next`, `paths`,
+  `users`, `config`, `ratelimit`, `http`, `handler`), `gate/gate.php` (the entry point written by
+  `gate:config`), `gate/htaccess`, `gate/dev/` and `gate/dev-router.php` (local only, never
+  deployed), `gate/tests/` (the PHP tests), `scripts/users.ts`, `scripts/gate-config.ts`,
+  `scripts/gate-dev.ts` with `scripts/gate-lib/`, `src/lib/safe-next.ts` and `src/pages/login/`.
+- **Tests.** `pnpm test:php` runs `gate/tests/run.php`, a tiny harness (no PHPUnit: nothing to
+  install, a hundred lines, a failing warning is a failing test). `pnpm test` runs it too through
+  `tests/gate-php.test.ts`, which also fails if `php` is missing, lints every file, and rejects
+  features newer than PHP 8.1. A hostile-input table lives in each of `paths_test.php`,
+  `next_test.php` (shared with `tests/safe-next.test.ts` through `gate/tests/next-cases.json`),
+  `token_test.php`, `handler_test.php` and `routing_test.php`. The Node side, including that the
+  hashes `pnpm users` makes are accepted by PHP's `password_verify` (asked of the local `php`), is
+  in `scripts/gate-lib/*.test.ts`.
+- **E2E.** `pnpm test:e2e` also starts `php -S` on port 4401 with the dev router over the e2e public
+  build, with the e2e full build as the private site and a private folder made for the run in
+  `.chronicle-e2e/gate/` (`e2e/gate-server.ts`), and runs `e2e/gate/*.spec.ts` in the `gate` project
+  (Chromium). The tests run in parallel from one address, so the test server takes the client address
+  from the `X-E2E-Client-IP` header (the gate's `client_ip_header` option) and each test sends its own;
+  the default of `REMOTE_ADDR` is covered by the PHP tests. Raw requests use node's `http`, which
+  sends paths verbatim (`%2e%2e`, `%00`), and the specs make their own tokens from the documented
+  format. The `.htaccess` headers and LiteSpeed are not exercised.
+- **Adding a gate rule or a hostile case:** put the case in the table of the file that owns the
+  decision, make it fail, then change the code. Every security decision in `gate/lib/` has a comment
+  that says why.
+
 ## Run the tests
 
 | Command | What it runs |
 |---|---|
-| `pnpm test` | All Vitest tests: unit tests next to the code, drift and source-scan tests in `tests/` |
+| `pnpm test` | All Vitest tests: unit tests next to the code, drift and source-scan tests in `tests/`, and the PHP tests of the login gate (`pnpm test:php` alone) |
 | `pnpm test:e2e` | Playwright against the synthetic content (below) |
 | `pnpm test:e2e:ui` | The same in Playwright's UI mode |
 | `pnpm check` | `astro check`, `tsc --noEmit`, `check:dead` |
@@ -308,7 +352,7 @@ run as "no obviously dead exports", not as proof.
 
 - **Drift tests** (`tests/`) read the source: `hotkeys-drift` (shortcut registry vs the `onShortcut`
   ids found in the source), `layout-constants` (mirrored TypeScript and SCSS constants, not computed
-  layout), `page-kinds`, `e2e-fixtures`, `e2e-isolation`, `fonts`, `docs` (the `pnpm` scripts, repo
+  layout), `page-kinds`, `e2e-fixtures`, `e2e-isolation`, `gate-ignored`, `fonts`, `docs` (the `pnpm` scripts, repo
   paths, relative links and heading anchors named in the docs exist; not that what they say is
   true). They show that two copies agree, no more. When one fails, fix the side that is wrong, not
   the test.

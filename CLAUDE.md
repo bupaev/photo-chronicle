@@ -20,13 +20,15 @@ original brief (historical).
 - `pnpm preview` — preview `dist/`; `pnpm preview:local` — build with `dist/media` linked to the media folder, then preview
 - `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys, export-level only; allowlist `scripts/check-dead.allowlist.json`). `astro check` needs a pipeline output: `.chronicle/`, or `node e2e/prepare.ts` and `CHRONICLE_OUT_DIR=.chronicle-e2e`
 - `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, private files in the public media folder. Run it before publishing; the e2e preparation and CI run it
+- `pnpm test:php` — the PHP tests of the login gate (`gate/tests/`; `pnpm test` runs them too; needs `php`)
+- `pnpm users add|remove|list|revoke <login>` — the gate's users in `.chronicle-private/users.json`; `pnpm gate:config` writes `config.php` and `gate.php` from `.env`; `pnpm gate:dev` runs the whole site behind the gate on port 4403 ([docs/development.md](docs/development.md#run-the-login-gate-locally))
 - `pnpm lint` — ESLint (incl. import boundaries) and Stylelint
 - `pnpm format` — Prettier
 - `pnpm test` — Vitest (unit tests, drift tests in `tests/`)
 - `pnpm test:e2e` — Playwright (Chromium and a 375 px touch project) against a synthetic content set it
   generates, builds and serves itself (port 4400). It does not touch `.chronicle/`, `dist/` or the content
   root, reads no repository `.env` (Astro's env folder is an empty one), and fails a test on any request to
-  a non-local origin; shell variables are inherited. `pnpm test:e2e:webkit` is a smoke run in WebKit;
+  a non-local origin; shell variables are inherited. It also starts a `php -S` test server (port 4401, `gate/dev-router.php`) for the login gate's specs (`e2e/gate/`; needs `php`). `pnpm test:e2e:webkit` is a smoke run in WebKit;
   `pnpm test:e2e:ui` is UI mode. Install browsers once with `pnpm exec playwright install chromium webkit`.
 
 Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR` (private photos, never modify
@@ -62,6 +64,10 @@ a build refuses it unless the output folder is its own, never `dist/`.
   `unlistedSlug` anywhere else (`tests/audience-choke-point.test.ts`).
 - Private photos' files live in `media-private/` and are never uploaded. People's names, ids and private
   paths must not reach `dist/`: run `pnpm check:leaks` after every `pnpm build`.
+- **The login gate** (`gate/`, PHP 8.1 target, no dependencies) serves the full build to signed-in visitors
+  ([docs/access-control.md](docs/access-control.md#the-login-gate-phase-2)). It is security code: small and
+  explicit, every decision commented with its reason, every hostile case in a test table. `gate/htaccess` is
+  the single definition of routing. Never commit `users.json`, `config.php`, `.chronicle-private/` or `dist-full/`.
 - No real names or real photos' ids in the repository, tests, fixtures or logs: the fixtures use fictitious people.
 
 ## Conventions
