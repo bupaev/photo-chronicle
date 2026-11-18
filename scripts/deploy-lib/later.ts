@@ -6,6 +6,8 @@
  * Pure; `scripts/deploy.ts` reads and writes the file (`.chronicle/deploy-later.json`).
  */
 import { MEDIA_FILE_TAIL } from "../../src/lib/media-spec.ts";
+import type { ChronicleIndex } from "../../src/lib/schema.ts";
+import { isSupersededAsset } from "../publish-lib/plan.ts";
 import type { Manifest } from "../publish-lib/plan.ts";
 
 type LaterState = {
@@ -62,4 +64,18 @@ export function dueLater(state: LaterState, tree: Manifest, now: Date): string[]
 export function withoutPaths(state: LaterState, removed: readonly string[]): LaterState {
   const gone = new Set(removed);
   return { version: 1, entries: Object.fromEntries(Object.entries(state.entries).filter(([path]) => !gone.has(path))) };
+}
+
+/**
+ * The waiting queue against the CURRENT index, on every deploy: a queued public file (`media/...`) whose
+ * record is no longer published in that place (private, unlisted elsewhere, removed) must not wait out
+ * the retention period; it is returned as a privacy deletion (`now`, sorted) and dropped from the queue.
+ * Records are matched by the id in the file name. Files of records that are still public, `_astro/*` and
+ * private media (never public) keep waiting. A path that is in the tree to be published is left alone.
+ */
+export function reclassifyLater(state: LaterState, index: ChronicleIndex, tree: Manifest): { now: string[]; state: LaterState } {
+  const now = Object.keys(state.entries)
+    .filter((path) => path.startsWith("media/") && !(path in tree.files) && !isSupersededAsset(path, index))
+    .sort();
+  return { now, state: withoutPaths(state, now) };
 }

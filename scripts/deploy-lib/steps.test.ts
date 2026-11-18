@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DeployConfig } from "./config.ts";
+import type { ChronicleIndex } from "../../src/lib/schema.ts";
+import { emptyLater, mergeLater, reclassifyLater } from "./later.ts";
 import { buildSteps, checkSteps, pruneShareOps } from "./steps.ts";
 import type { DeployInput, Op, Step } from "./steps.ts";
 
@@ -313,5 +315,26 @@ describe("pruneShareOps", () => {
   it("produces operations that pass the rules", () => {
     const resolved = pruneShareOps(config, [B, `${B}.new`], []);
     expect(checkSteps([{ id: "p", title: "p", ops: resolved }], config)).toEqual([]);
+  });
+});
+
+describe("buildSteps: a waiting file whose record went private", () => {
+  const photo = (id: string, visibility: "public" | "private") => ({
+    id,
+    visibility,
+    variants: { avif: [{ width: 1, height: 1, bytes: 1, path: `2026/${id}.w1.bbbbbbbb.avif` }], jpeg: { width: 1, height: 1, bytes: 1, path: `2026/${id}.w1.bbbbbbbb.jpg` } },
+  });
+  const index = { photos: [photo("still-public", "public"), photo("went-private", "private")] } as unknown as ChronicleIndex;
+  const empty = { version: 1 as const, recordedAt: "x", files: {} };
+
+  it("lands in the privacy-deletions step, the one of a public record keeps waiting", () => {
+    const queued = mergeLater(emptyLater(), ["media/2026/went-private.w1.aaaaaaaa.avif", "media/2026/still-public.w1.aaaaaaaa.avif", "_astro/old.js"], empty, new Date(0));
+    const { now, state } = reclassifyLater(queued, index, empty);
+    expect(now).toEqual(["media/2026/went-private.w1.aaaaaaaa.avif"]);
+    expect(Object.keys(state.entries).sort()).toEqual(["_astro/old.js", "media/2026/still-public.w1.aaaaaaaa.avif"]);
+    const steps = buildSteps({ ...input, deleteNow: now, deleteLater: [] });
+    expect(steps[0]?.id).toBe("delete-now");
+    expect(steps[0]?.ops).toContainEqual({ op: "rm", remote: "public_html/media/2026/went-private.w1.aaaaaaaa.avif", recursive: false });
+    expect(ops(steps.slice(1)).some((op) => op.op === "rm" && op.remote.includes("went-private"))).toBe(false);
   });
 });

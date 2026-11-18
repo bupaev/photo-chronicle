@@ -59,8 +59,10 @@ const MEDIA_FILE = new RegExp(String.raw`^media\/(?:u\/([A-Za-z0-9_-]{22})\/)?\d
 /**
  * Whether a removed path is only a superseded immutable asset: `_astro/*`, or a media file of a
  * photo that the new index still publishes in the same place (a re-encode under a new hash).
+ * Also asked about the files that already wait in the delete-later queue (`reclassifyLater`): a
+ * waiting file whose record has since gone private no longer qualifies.
  */
-function isSupersededAsset(path: string, index: ChronicleIndex): boolean {
+export function isSupersededAsset(path: string, index: ChronicleIndex): boolean {
   if (path.startsWith("_astro/")) return true;
   const match = MEDIA_FILE.exec(path);
   if (!match) return false;

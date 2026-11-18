@@ -21,7 +21,7 @@ import type { DeployArgs } from "./deploy-lib/args.ts";
 import { parseDeployConfig } from "./deploy-lib/config.ts";
 import type { DeployConfig } from "./deploy-lib/config.ts";
 import { readFtpPassword } from "./deploy-lib/keychain.ts";
-import { RETENTION_DAYS, dueLater, emptyLater, mergeLater, parseLater, withoutPaths } from "./deploy-lib/later.ts";
+import { RETENTION_DAYS, dueLater, emptyLater, mergeLater, parseLater, reclassifyLater, withoutPaths } from "./deploy-lib/later.ts";
 import { describeOp, localPlaces, parseListing, redact, renderOp, startLftp } from "./deploy-lib/lftp.ts";
 import type { LftpSession, LocalPlaces } from "./deploy-lib/lftp.ts";
 import { AUTH_FAILURE_FILE, authFailureMessage, authFailureRecord, cooldownMessage, parseAuthFailure } from "./deploy-lib/auth-guard.ts";
@@ -178,7 +178,10 @@ async function main(): Promise<number> {
   // A path that is in use again (or still local) never goes.
   const laterPath = join(publish.stateDir, "deploy-later.json");
   const laterText = await readIfExists(laterPath); // only a missing file is "nothing waiting"
-  const laterState = laterText === null ? emptyLater() : parseLater(laterText);
+  const queued = laterText === null ? emptyLater() : parseLater(laterText);
+  // Every run re-checks the waiting public files against the current index: one whose record went private (or
+  // was removed) since it was queued is a privacy deletion now, not in a week.
+  const { now: reclassified, state: laterState } = reclassifyLater(queued, index, tree);
   const inUse = { ...tree, files: { ...tree.files, ...Object.fromEntries(privateNow.map((rel) => [`media-private/${rel}`, "1"])) } };
   const stateNow = mergeLater(laterState, [...plan.deleteLater, ...changes.privateLater], inUse, now);
   const deleteLater = args.keepLater ? [] : dueLater(stateNow, inUse, now);
@@ -196,7 +199,7 @@ async function main(): Promise<number> {
     mediaPrivate: await isDirectory(places.mediaPrivate),
     shareIds: live.map((share) => share.id),
     privateFiles,
-    deleteNow: plan.deleteNow,
+    deleteNow: [...plan.deleteNow, ...reclassified],
     deleteLater,
     moves: { toPrivate: changes.toPrivate, toPublic: changes.toPublic },
     removedRoutes,
@@ -206,7 +209,12 @@ async function main(): Promise<number> {
   const shareIds = live.map((share) => share.id);
   const show = (text: string) => console.log(redact(text, { password, ...(args.verbose ? {} : { shareIds }) }));
   console.log(`\nplan: ${plan.upload.length} new or changed public file(s), ${live.length} live share(s), ${steps.length} steps`);
-  console.log(`plan: moved ${changes.toPrivate.length + changes.toPublic.length} (${changes.toPrivate.length} to private, ${changes.toPublic.length} to public), deleted now ${plan.deleteNow.length}, deleted later (past retention) ${deleteLater.length}${args.keepLater ? " (skipped: --keep-later)" : ""}, waiting ${Object.keys(waiting.entries).length}`);
+  console.log(`plan: moved ${changes.toPrivate.length + changes.toPublic.length} (${changes.toPrivate.length} to private, ${changes.toPublic.length} to public), deleted now ${plan.deleteNow.length + reclassified.length}, deleted later (past retention) ${deleteLater.length}${args.keepLater ? " (skipped: --keep-later)" : ""}, waiting ${Object.keys(waiting.entries).length}`);
+  if (reclassified.length > 0) {
+    console.log(`plan: ${reclassified.length} waiting public file(s) belong to records that are no longer public; they are deleted NOW (privacy deletions).`);
+    console.log("deploy: PURGE THE CDN CACHE for these paths after the deploy (hPanel -> CDN -> purge), a cached copy outlives the deletion:");
+    for (const path of reclassified) console.log(`  /${path}`);
+  }
   if (!recorded) console.log("plan: no recorded manifest, so the remote is treated as unknown: nothing can be computed as a privacy deletion, and stale files in public media are never deleted. Pages and data are mirrored with deletion inside their own folders.");
   if (privateBefore === null) console.log("plan: no record of the private media yet: it is recorded by this deploy, and files that left it can be pruned from the next one on.");
 
