@@ -29,7 +29,11 @@ type LeakKind =
   | "media-file"
   | "private-root"
   | "gate-code"
-  | "secret";
+  | "secret"
+  | "symlink"
+  | "file-type"
+  | "unexpected-file"
+  | "media-metadata";
 
 export type Leak = {
   kind: LeakKind;
@@ -259,6 +263,30 @@ export function describe(leak: Leak, verbose: boolean): string {
   const shown =
     verbose || !personal ? leak.needle : `${leak.needle.slice(0, 2)}… (${leak.needle.length} characters)`;
   return `${leak.file}: ${leak.kind}: ${shown}`;
+}
+
+/**
+ * The ExifTool groups (`-G1`) that hold EXIF, XMP, IPTC, GPS and maker data. A published media file
+ * must carry none of them: the encoder strips everything, and this proves that it did (a camera's
+ * serial number, a location or a person's name in a thumbnail's metadata).
+ */
+const METADATA_GROUP =
+  /^(?:IFD\d*|ExifIFD|GPS|InteropIFD|SubIFD\d*|ThumbnailIFD|XMP(?:-.+)?|IPTC|Photoshop|MakerNotes|MPF\d*|Adobe|Canon|Nikon|Sony|Olympus|Panasonic|Pentax|Fuji(?:Film)?|Samsung|Apple|Leica|Ricoh|Sigma|Minolta|Casio|Kodak|Google|DJI)$/;
+
+/** The metadata tags (`Group:Tag`) in an ExifTool `-G1` record. */
+export function metadataTags(record: Readonly<Record<string, unknown>>): string[] {
+  return Object.keys(record).filter((key) => {
+    const colon = key.indexOf(":");
+    return colon > 0 && METADATA_GROUP.test(key.slice(0, colon));
+  });
+}
+
+/** The extensions a public build contains; anything else is not part of this site. */
+const DIST_EXTENSIONS = /\.(?:html?|json|xml|js|mjs|css|txt|svg|woff2?|avif|jpe?g|webp|png|ico|webmanifest|map)$/i;
+
+/** Whether a file of dist has an extension the site produces. */
+export function isExpectedDistFile(file: string): boolean {
+  return DIST_EXTENSIONS.test(file);
 }
 
 /** Whether a path inside dist is a file the scanner reads as text. */

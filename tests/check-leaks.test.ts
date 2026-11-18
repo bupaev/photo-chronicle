@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import sharp from "sharp";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -94,7 +95,7 @@ const index: ChronicleIndex = {
 
 let root: string;
 
-function write(base: "dist" | "out", file: string, text: string): void {
+function write(base: "dist" | "out", file: string, text: string | Buffer): void {
   const path = join(root, base, file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
@@ -228,6 +229,45 @@ describe("check:leaks", () => {
   it("does not take a public id that merely contains a private one for a leak", () => {
     write("dist", "l.html", "secret-photo-2 and mysecret-photo");
     expect(run().code).toBe(0);
+  });
+
+  it("rejects a symlink and a special file in dist, and a file the site never produces", () => {
+    writeFileSync(join(root, "target.html"), "x");
+    symlinkSync(join(root, "target.html"), join(root, "dist", "linked.html"));
+    expect(run().output).toMatch(/dist\/linked\.html: symlink/);
+
+    rmSync(join(root, "dist", "linked.html"));
+    execFileSync("mkfifo", [join(root, "dist", "pipe.html")]);
+    expect(run().output).toMatch(/dist\/pipe\.html: file-type/);
+    rmSync(join(root, "dist", "pipe.html"));
+
+    write("dist", "dump.sql", "select 1");
+    expect(run().output).toMatch(/dump\.sql: unexpected-file/);
+  });
+
+  it("rejects a symlink in the public media folder, and allows the one preview:local makes", () => {
+    writeFileSync(join(root, "elsewhere.avif"), "x");
+    symlinkSync(join(root, "elsewhere.avif"), join(root, "out", "media", "2026", "l.avif"));
+    expect(run().output).toMatch(/media\/2026\/l\.avif: symlink/);
+    rmSync(join(root, "out", "media", "2026", "l.avif"));
+
+    symlinkSync(join(root, "out", "media"), join(root, "dist", "media"), "dir");
+    expect(run().code).toBe(0);
+    rmSync(join(root, "dist", "media"));
+    mkdirSync(join(root, "other"));
+    symlinkSync(join(root, "other"), join(root, "dist", "media"), "dir");
+    expect(run().output).toMatch(/dist\/media: symlink/);
+  });
+
+  it("finds EXIF in a public media file, and passes one without metadata", async () => {
+    const plain = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#888" } }).jpeg().toBuffer();
+    write("out", "media/2026/pub-one.w1.11111111.jpg", plain);
+    expect(run().code).toBe(0);
+    const tagged = await sharp(plain).withExif({ IFD0: { Artist: "Somebody" } }).jpeg().toBuffer();
+    write("out", "media/2026/pub-one.w1.11111111.jpg", tagged);
+    const { code, output } = run();
+    expect(code).toBe(1);
+    expect(output).toMatch(/media\/2026\/pub-one\.w1\.11111111\.jpg: media-metadata: IFD0:/);
   });
 
   it("refuses an index without the access-policy version or without an explicit visibility", () => {
