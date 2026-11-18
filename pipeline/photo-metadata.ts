@@ -79,7 +79,7 @@ export type RawExif = {
  * Bump when the tag-to-field mapping changes: cached photos are re-mapped (without
  * re-encoding) on the next run.
  */
-export const METADATA_MAPPING_VERSION = 3;
+export const METADATA_MAPPING_VERSION = 4;
 
 /**
  * What the tags say about who and what is in a photo and whether it may be shown
@@ -241,7 +241,14 @@ export function extractFacts(raw: RawExif): PhotoFacts {
     });
   }
 
+  // A person named only by a hierarchical keyword (`People|Anna`) is a person like one named in
+  // `PersonInImage`: the leaf is the name, so it decides visibility, is listed in the people index and is
+  // searched for by `pnpm check:leaks`.
   const keywords = keywordUnion(raw);
+  for (const keyword of keywords) {
+    const leaf = keywordLeaf(keyword);
+    if (leaf !== "" && isUnderPeopleParent(keyword)) addName(leaf);
+  }
   return {
     names,
     faces,

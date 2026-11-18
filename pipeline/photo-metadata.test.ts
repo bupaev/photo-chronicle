@@ -334,6 +334,15 @@ describe("people and privacy facts", () => {
     expect(facts.keywords).toEqual(["Street", "Park", "Berlin", "Places|Europe|Berlin", "People|Ada Testova"]);
   });
 
+  it("counts a person named only by a People keyword, like PersonInImage", () => {
+    const facts = extractFacts({
+      personInImage: ["Ada Testova"],
+      hierarchicalSubject: ["People|Boris Primerov", "people|ada  testova", "Places|Europe|Berlin"],
+    });
+    expect(facts.names).toEqual(["Ada Testova", "Boris Primerov"]);
+    expect(extractFacts({ hierarchicalSubject: ["Places|Berlin", "People"] }).names).toEqual([]);
+  });
+
   it("publishes the leaf of each keyword and strips person and private keywords by leaf or by path", () => {
     const keywords = ["street", "People|Ada Testova", "Who|ada  testova|Trip", "Status|Private", "Places|Europe|Berlin", "BERLIN"];
     expect(stripTags(keywords, ["Ada Testova"])).toEqual(["street", "Berlin"]);

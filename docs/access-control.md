@@ -94,8 +94,8 @@ reasons in `visibilityReasons`. The strictest of these wins (private, then unlis
 | Source | Result | Reason |
 |---|---|---|
 | Keyword `private` (any case) in any keyword field (XMP Subject, IPTC Keywords, `WeightedFlatSubject`, `HierarchicalSubject`, at any level of a path) | private | `keyword` |
-| A recognised person who is not on the allowlist: `PersonInImage`, a named face region, or a keyword (at any level of its path) equal to a name of `people.yaml` | private | `person:<id>` |
-| Ambiguous people metadata: `RegionInfo` present but unreadable, or a keyword under a `People` parent that names nobody the photo or the registry knows | private | `needs-review` |
+| A recognised person who is not on the allowlist: `PersonInImage`, a named face region, a keyword (at any level of its path) equal to a name of `people.yaml`, or the leaf of a keyword under a `People` parent (`People\|Anna`: Anna is a person even if the registry does not know her) | private | `person:<id>` |
+| Ambiguous people metadata: `RegionInfo` present but unreadable | private | `needs-review` |
 | The photo's folder has `visibility: private` | private | `album:<id>` / `story:<id>` |
 | The photo's folder has `visibility: unlisted` | unlisted | `album:<id>` / `story:<id>` |
 | Nothing of the above | public | |

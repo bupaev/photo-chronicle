@@ -147,10 +147,11 @@ describe("access control in the pipeline", () => {
       return [photo.visibility, photo.visibilityReasons, photo.tags];
     };
     expect(summary("20260108-hier-private")).toEqual(["private", ["keyword"], ["park"]]);
-    expect(summary("20260109-people-parent")).toEqual(["private", ["needs-review"], []]);
+    // A person named only by a `People|` keyword is a person: private for the person, not held for review.
+    expect(summary("20260109-people-parent")).toEqual(["private", ["person:stranger-name"], []]);
     expect(summary("20260110-keyword-person")).toEqual(["private", ["person:boris"], ["park"]]);
     expect(summary("20260111-bad-regions")).toEqual(["private", ["needs-review"], []]);
-    expect(result.access.needsReview).toEqual(["20260109-people-parent.jpg", "20260111-bad-regions.jpg"]);
+    expect(result.access.needsReview).toEqual(["20260111-bad-regions.jpg"]);
   });
 
   it("classifies every photo and keeps person names out of the tags", async () => {
@@ -174,16 +175,17 @@ describe("access control in the pipeline", () => {
     expect(index.people).toEqual([
       { id: "ada", name: ADA, public: true },
       { id: "boris", name: BORIS, public: false },
+      { id: "stranger-name", name: "Stranger Name", public: false },
     ]);
     expect(result.access.counts).toEqual({ public: 3, unlisted: 1, private: 7 });
-    expect(result.access.unknownNames).toEqual([]);
+    expect(result.access.unknownNames).toEqual(["Stranger Name"]);
     expect(result.warnings.join("\n")).toContain("non-public photo(s) left out: 20260107-shared-private");
   });
 
   it("reports names the registry does not list", async () => {
     await writePeople(`- name: ${ADA}\n  public: true\n`);
     const result = await runPipeline(config, silent, deps());
-    expect(result.access.unknownNames).toEqual([BORIS]);
+    expect(result.access.unknownNames).toEqual([BORIS, "Stranger Name"]);
     expect(photoOf(await readIndex(), "20260103-boris").people).toEqual(["boris-primerov"]);
   });
 
