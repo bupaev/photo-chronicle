@@ -14,7 +14,7 @@ import { publicAuthorAttributions } from "../src/i18n/en.ts";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
 import { loadPeople } from "../pipeline/people.ts";
 import { ExifTool } from "exiftool-vendored";
-import { describe, buildNeedles, findMediaLeaks, isExpectedDistFile, isGateFile, isShareBuildPath, isTextFile, metadataTags, redactShareIds, scanGate, scanShareIds, scanText, SHARE_BUILD_MARKER, shareIdsIn } from "./leaks.ts";
+import { describe, buildNeedles, findMediaLeaks, isExpectedDistFile, isGateFile, isShareBuildPath, isTextFile, metadataTags, redactShareIds, videoMetadataProblems, scanGate, scanShareIds, scanText, SHARE_BUILD_MARKER, shareIdsIn } from "./leaks.ts";
 import type { Leak } from "./leaks.ts";
 import { sharePlaces } from "./gate-lib/share-build.ts";
 import { scanShareBuilds } from "./gate-lib/share-scan.ts";
@@ -73,7 +73,7 @@ async function readShareRecords(): Promise<ShareRecord[]> {
   return records;
 }
 
-/** The ExifTool metadata groups of public media files: none may be there (see `metadataTags`). */
+/** The ExifTool metadata of public media files: none may be there (see `metadataTags`; MP4s: `videoMetadataProblems`). */
 async function findMetadata(root: string, files: readonly string[], label: string): Promise<Leak[]> {
   if (files.length === 0) return [];
   const exiftool = new ExifTool({ taskTimeoutMillis: 60_000 });
@@ -81,9 +81,10 @@ async function findMetadata(root: string, files: readonly string[], label: strin
   try {
     for (let from = 0; from < files.length; from += 32) {
       const batch = files.slice(from, from + 32);
-      const records = await Promise.all(batch.map((file) => exiftool.readRaw(join(root, file), ["-G1", "-s", "-a"])));
+      // `-ee` reads timed metadata too (a GPS track of an MP4); every group, duplicates included.
+      const records = await Promise.all(batch.map((file) => exiftool.readRaw(join(root, file), ["-G1", "-s", "-a", "-ee"])));
       records.forEach((record, index) => {
-        const tags = metadataTags({ ...record });
+        const tags = batch[index]?.endsWith(".mp4") ? videoMetadataProblems({ ...record }) : metadataTags({ ...record });
         const file = batch[index];
         if (tags.length > 0 && file !== undefined) {
           leaks.push({ kind: "media-metadata", file: `${label}/${file}`, needle: tags.slice(0, 3).join(", ") });

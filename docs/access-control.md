@@ -210,7 +210,12 @@ It reads every HTML, JSON, XML, JS, CSS and text file of `dist/` and fails, with
   socket, pipe or device anywhere in `dist/` or the media folder, and a file in `dist/` whose type the
   site never produces;
 - any file in the public media folder that carries EXIF, XMP, IPTC, GPS or maker metadata (every file is
-  read with `exiftool-vendored`; `--skip-metadata` skips this slow step for a quick local run).
+  read with `exiftool-vendored`; `--skip-metadata` skips this slow step for a quick local run). A public
+  MP4 is read with all groups (`-a -G1 -ee`) and fails on a location of any spelling (`GPS*`, `©xyz`, ISO
+  6709), any non-zero date, XMP or other metadata groups, any `Keys`, `UserData` or `ItemList` item except
+  the encoder's name, and a handler name that is not a generic one; generic handlers, colour information and
+  zero timestamps are structural and allowed. The needles and the hash exceptions cover every file
+  `artifactsOf` lists for a non-public record, a video's rendition and sprite included.
 
 Names, ids and slugs are masked in the report (`--verbose` shows them). The one exception to the
 name scan is the author attribution: exactly the strings of `publicAuthorAttributions`
@@ -467,7 +472,7 @@ interface as a signed-in visitor, and nothing else private.
   `dist-shares/<id>.staging/site/`, which `pnpm share` swaps in whole when everything worked (`assertShareBuildOutDir`: the same isolation rules as the full build, no links,
   never `dist/`, `public/` or the media folder), has `noindex, nofollow` on every page and no sitemap.
   Next to `site/`, **outside what the gate serves**, `dist-shares/<id>/media.json` lists the private
-  media files this share may load (paths relative to the private media root). The build never prints an
+  media files this share may load (paths relative to the private media root: the poster variants and, for a video, its `.video.<hash8>.mp4` rendition and `.sprite.<hash8>.jpg` sprite, all from `artifactsOf`). The build never prints an
   id; `pnpm share` prints it only in `add` and `list`.
 - **The store.** `shares.json` (`{ "version": 1, "shares": [ { id, kind, target, path, created, expires,
   note? } ] }`), written like `users.json` (a random temporary file, mode 600, one atomic rename).
@@ -494,7 +499,7 @@ interface as a signed-in visitor, and nothing else private.
   alone). Otherwise a valid, active share serves pages, data and assets from `shares/<id>/site/` by the
   same rules as the full site (including the fallback of `_astro` files to the public build).
   `/media/private/<file>` is served only if `<file>` is in that share's `media.json`, else 404; the path
-  rules of [serving files](#serving-files) apply on top. An invalid or expired share cookie is cleared
+  rules of [serving files](#serving-files) apply on top. The gate accepts exactly three name shapes in `media.json` (poster variant, video rendition, sprite); anything else makes the whole file invalid. An invalid or expired share cookie is cleared
   and the visitor gets the public site.
 - **Where PHP is reached.** The host may answer some links itself, before PHP: an encoded slash (`%2F`) is a plain
   404 from Apache unless `AllowEncodedSlashes` is on, dot segments and `.json` names are 403 from the `.htaccess`.

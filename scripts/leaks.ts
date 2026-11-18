@@ -20,6 +20,7 @@
  * Pure over the data it is given (`scanText`, `findMediaLeaks`); `check-leaks.ts` reads the files.
  */
 import { transliterate } from "../pipeline/ids.ts";
+import { artifactsOf } from "../src/lib/media-spec.ts";
 import type { ChronicleIndex } from "../src/lib/schema.ts";
 
 type LeakKind =
@@ -104,7 +105,8 @@ function decoded(text: string): string {
     .replace(/&nbsp;/gi, " ");
 }
 
-const hashOf = (path: string) => /\.([0-9a-f]{8})\.(?:avif|jpg)$/.exec(path)?.[1];
+/** The `hash8` of a media file name: poster variants, JPEG, video rendition (`.mp4`) and sprite. */
+const hashOf = (path: string) => /\.([0-9a-f]{8})\.(?:avif|jpg|mp4)$/.exec(path)?.[1];
 
 /** What to look for, from the index (every photo, person and unlisted collection) and the registry's names. */
 export function buildNeedles(
@@ -112,10 +114,8 @@ export function buildNeedles(
   registryNames: readonly string[] = [],
   siteCopy: readonly string[] = [],
 ): Needles {
-  const variantsOf = (photo: ChronicleIndex["photos"][number]) => [
-    ...photo.variants.avif,
-    photo.variants.jpeg,
-  ];
+  // Every file of a record (`artifactsOf`), whatever its kind: the hash of a video's rendition is a hash too.
+  const variantsOf = (photo: ChronicleIndex["photos"][number]) => artifactsOf(photo);
   const publicHashes = new Set<string>();
   for (const photo of index.photos) {
     if (photo.visibility !== "public") continue;
@@ -126,7 +126,7 @@ export function buildNeedles(
   }
   const hidden = index.photos.filter((photo) => photo.visibility !== "public");
   const sectionOfPhoto = (photo: ChronicleIndex["photos"][number]) =>
-    photo.visibility === "unlisted" ? sectionOf(photo.variants.jpeg.path) : undefined;
+    photo.visibility === "unlisted" ? sectionOf(artifactsOf(photo).find((artifact) => artifact.role === "jpeg")?.path ?? "") : undefined;
   const hashes = new Map<string, Set<string | undefined>>();
   for (const photo of hidden) {
     for (const variant of variantsOf(photo)) {
@@ -296,7 +296,7 @@ export function scanText(file: string, text: string, needles: Needles): Leak[] {
  */
 export function shareNeedles(needles: Needles, shown: ChronicleIndex["photos"]): Needles {
   const ids = new Set(shown.map((photo) => photo.id.toLowerCase()));
-  const hashes = new Set(shown.flatMap((photo) => [...photo.variants.avif, photo.variants.jpeg].flatMap((variant) => hashOf(variant.path) ?? [])));
+  const hashes = new Set(shown.flatMap((photo) => artifactsOf(photo).flatMap((artifact) => hashOf(artifact.path) ?? [])));
   return {
     ...needles,
     photoIds: new Map([...needles.photoIds].filter(([id]) => !ids.has(id))),
@@ -324,7 +324,7 @@ export function findMediaLeaks(
   const allowed = new Set(
     index.photos
       .filter((photo) => photo.visibility !== "private")
-      .flatMap((photo) => [...photo.variants.avif, photo.variants.jpeg].map((variant) => variant.path)),
+      .flatMap((photo) => artifactsOf(photo).map((artifact) => artifact.path)),
   );
   return files
     .filter((file) => !file.split("/").some((part) => part.startsWith(".")))
@@ -356,8 +356,44 @@ export function metadataTags(record: Readonly<Record<string, unknown>>): string[
   });
 }
 
+/** Groups (`-G1`) that carry ExifTool's own bookkeeping or the file system, not the file's metadata. */
+const BOOKKEEPING_GROUP = /^(?:ExifTool|System|File|Composite)$/;
+/** Metadata containers of an MP4: nothing may be in them except the encoder's name. */
+const FREE_FORM_GROUP = /^(?:Keys|UserData|ItemList|Meta|UserData\d*|Doc\d+)$/;
+/** Handler names a plain encoder writes; anything else is a custom name (a camera, a person, an app). */
+const GENERIC_HANDLER = /^(?:VideoHandler|SoundHandler|DataHandler|SubtitleHandler|Core Media (?:Video|Audio|Data)|Apple (?:Video|Sound|Alias Data) Media Handler|ISO Media file produced by .+)?$/;
+/** A date or time that is only zeros: a stripped timestamp. */
+const ZERO_DATE = /^[0:.\s+-]*(?:s|UTC)?$/;
+
+/**
+ * Why a public MP4 may not be published, from its ExifTool `-G1 -a -ee` record: a location of any
+ * kind (the `GPS` composites, `©xyz`, an ISO 6709 string, a `LocationInformation` item), any date that
+ * is not zero, XMP, any other metadata group (EXIF, IPTC, maker notes), any free-form item
+ * (`Keys`, `UserData`, `ItemList`) other than the encoder's name, and a handler with a custom name.
+ * Structural fields (generic handlers, colour information, zero timestamps) are fine.
+ */
+export function videoMetadataProblems(record: Readonly<Record<string, unknown>>): string[] {
+  const problems = new Set<string>();
+  const text = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value) ?? "");
+  for (const [key, value] of Object.entries(record)) {
+    const colon = key.indexOf(":");
+    if (colon <= 0) continue;
+    const group = key.slice(0, colon);
+    const tag = key.slice(colon + 1);
+    const shown = text(value);
+    if (/GPS|Location|xyz|Latitude|Longitude/i.test(tag) || /^[+-]\d{2,}(?:\.\d+)?[+-]\d{3,}/.test(shown)) problems.add(`location (${key})`);
+    if (BOOKKEEPING_GROUP.test(group) && group !== "Composite") continue;
+    if (/^XMP/.test(group)) problems.add(`XMP (${key})`);
+    else if (metadataTags({ [key]: value }).length > 0) problems.add(`metadata (${key})`);
+    if (/Date|DateTime/.test(tag) && !ZERO_DATE.test(shown) && group !== "Composite") problems.add(`date (${key})`);
+    if (FREE_FORM_GROUP.test(group) && tag !== "Encoder" && !/Date/.test(tag)) problems.add(`item (${key})`);
+    if (tag === "HandlerDescription" && !GENERIC_HANDLER.test(shown)) problems.add(`custom handler name (${key})`);
+  }
+  return [...problems].sort();
+}
+
 /** The extensions a public build contains; anything else is not part of this site. */
-const DIST_EXTENSIONS = /\.(?:html?|json|xml|js|mjs|css|txt|svg|woff2?|avif|jpe?g|webp|png|ico|webmanifest|map)$/i;
+const DIST_EXTENSIONS = /\.(?:html?|json|xml|js|mjs|css|txt|svg|woff2?|avif|jpe?g|mp4|webp|png|ico|webmanifest|map)$/i;
 
 /** Whether a file of dist has an extension the site produces. */
 export function isExpectedDistFile(file: string): boolean {
