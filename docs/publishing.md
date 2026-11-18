@@ -74,7 +74,15 @@ kinds, and `pnpm publish:plan` sorts them for you:
   immediately; the old content is otherwise still public at its old address.
 - **May be deleted later**: ordinary superseded immutable assets: `_astro/*` files no page uses any
   more and the older encodings of a photo that is still published in the same place. Their old pages
-  and tabs may still name them, so keep them for about seven days.
+  and tabs may still name them, so keep them for about seven days. The same goes for the files of
+  `media-private/` that are no longer local (a deleted photo, a re-export under a new hash): deleting
+  from the private folder is never a privacy matter, the seven days are only so that a signed-in
+  visitor's open page does not lose an image. `pnpm run deploy` removes both kinds by itself once they
+  are past the period ([delete later](#delete-later)).
+- **A photo that changes side** (public to private, or back) keeps its file names, so `pnpm run deploy`
+  *moves* the files on the server instead of uploading them again. Public to private is the privacy
+  deletion of the public copy: the move is attempted first, and the public path is removed in the same
+  step either way, so a failed move never leaves the public file ([deploying](#what-a-deploy-does)).
 
 ### The publish plan
 
@@ -496,7 +504,7 @@ replaces the manual uploads above. **Nothing here has been run against the live 
 first and check the result with the curl lists of [the login gate](#checks-after-the-first-upload-and-after-any-change-of-the-gate).
 
 ```
-pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--delete-later]
+pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later]
 ```
 
 `pnpm deploy` on its own is a **built-in command of pnpm** (it deploys a workspace package), so the script needs
@@ -552,10 +560,16 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
    stale files in public media are never deleted (media and `_astro/` are add-only in every case). The pages
    and data folders are still mirrored with deletion, but only inside the folders this build has.
 3. **Upload**, each step one lftp session with `mirror -R --parallel=8 --no-perms` (new or changed files only):
-   1. Privacy deletions: "delete now" from the docroot, and the folders of **revoked and expired shares**
+   1. Privacy deletions: first the **moves** of files that went from public to private (`mv` from
+      `media/<year>/<file>` to `media-private/<year>/<file>`; the target year folder is created), then
+      "delete now" from the docroot, which also lists those public paths, so a move that failed (the
+      file was not on the server) still leaves no public copy and the file comes with the normal upload.
+      Then the folders of **revoked and expired shares**
       (those of `chronicle-private/shares/` that `shares.json` does not list as live; without a local
       `shares.json` nothing is removed, and a listing that fails for any reason but a missing folder aborts the deploy).
-   2. The private side: `media-private/` (add only), the full site to `chronicle-private/site/` (mirror with
+   2. The private side: files that went from private to public are **moved** into `media/` (no retention for the
+      private copy; a failed move falls back to the upload and the private copy is removed anyway), then
+      `media-private/` (add only), the full site to `chronicle-private/site/` (mirror with
       deletion), each live share to `chronicle-private/shares/<id>.new`, then the old folder is removed and
       `.new` renamed ([a share is deployed as a whole folder](#a-share-is-deployed-as-a-whole-folder): every deploy
       replaces every live share, and a share is invalid for the moment between the removal and the rename), `gate/lib/`, then
@@ -569,7 +583,10 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
    4. Permissions: 700 on `chronicle-private`, its `media-private` and, if the gate has made it, `state`; 600 on
       `config.php`, `users.json` and `shares.json`; 644 on `gate.php`.
 4. **Record** (only after every step went through): the tree becomes the published manifest, as with
-   `pnpm publish:plan --record`, and the "delete later" paths are remembered in `.chronicle/deploy-later.json`.
+   `pnpm publish:plan --record`, the private media is recorded in `.chronicle/published-private.json` (what
+   `media-private/` held; the first deploy after this was added has no such record, so files that left it
+   before then are not pruned and moves from private to public are not detected), and the "delete later" paths
+   are remembered in `.chronicle/deploy-later.json`.
 
 A step that fails stops the run; nothing is recorded, and running the deploy again is safe (the steps are
 idempotent). `--verbose` shows what lftp reports.
@@ -577,7 +594,9 @@ idempotent). `--verbose` shows what lftp reports.
 **Never uploaded**, enforced by a check on every step (`checkSteps` in `scripts/deploy-lib/steps.ts`, with tests):
 the content root, `.chronicle/` except `media/` (and `media-private/` into the private folder), `dist-full/`
 anywhere but `chronicle-private/site/`, `media-private/` anywhere but `chronicle-private/media-private/`, a share's
-build anywhere but its own folder, and any deletion inside `media/`, `_astro/` or the root of the docroot.
+build anywhere but its own folder, and any deletion inside `media/`, `_astro/` or the root of the docroot, any `mv` of media except one media file with an
+identical `<year>/<file>` path between `media/` and `media-private/`, and any removal in the private folder except single
+media files of `media-private/` (and a share's whole folder).
 `dist/` holding a private name at its top level (`dist-full`, `shares`, `users.json`, a `.php` file ...) aborts the deploy.
 
 ### Dry run
@@ -588,11 +607,18 @@ mirror would transfer or delete; other operations (removals, renames, permission
 
 ### Delete later
 
-Superseded assets (`_astro/*` that no page uses, older encodings of a published photo) stay on the server for
-**seven days**, because old pages and open tabs name them. Each deploy remembers them in
-`.chronicle/deploy-later.json`. `pnpm run deploy --delete-later` also removes those that are at least seven days old and still
-unused, and forgets them; without the flag they stay. There is no other way they are deleted, and nothing in
-`media/` is ever deleted by a mirror.
+Superseded files stay on the server for **seven days**, because old pages and open tabs name them: `_astro/*`
+that no page uses, older encodings of a published photo, and files of `media-private/` that are no longer in the
+local `.chronicle/media-private/` and were not moved. Each deploy remembers them in
+`.chronicle/deploy-later.json` with the day it first saw them. **Every deploy removes** those that are at least
+seven days old and still unused, public and private alike, without a flag; a file that is back in the tree (or
+still local) is dropped from the list instead. `--keep-later` skips the removal for one run. (`--delete-later`
+is still accepted and does nothing: it was the opt-in for what now always happens.) The only removals from
+`media-private/` are single media files (`<year>/<name>.w<edge>.<hash8>.avif|jpg`), never folders or anything else
+in the private folder; nothing in `media/` is ever deleted by a mirror.
+
+The summary line of a deploy counts: moved (to private, to public), deleted now (privacy), deleted later
+(past the retention period) and waiting.
 
 ### After the first deploy
 
