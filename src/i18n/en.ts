@@ -2,6 +2,8 @@ export const en = {
   lang: "en",
   locale: "en_US",
   siteName: "Photo Chronicle",
+  /** The bar shown on every page of the local preview that includes private photos. */
+  privatePreview: "PRIVATE PREVIEW: this shows private photos, visitors do not see it",
   siteDescription: "A personal photo chronicle by Paul Buramensky.",
   nav: {
     skipToContent: "Skip to content",

@@ -1,0 +1,35 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import PhotoPage from "@/components/photo/photo-page.astro";
+import { getAlbums, getPhotos, getStories } from "@/lib/build/chronicle";
+import { collectionOf } from "@/lib/collection/membership";
+import { neighboursAt } from "@/lib/photo/neighbours";
+import { STRIP_CAPACITY, STRIP_CAPACITY_MOBILE, stripWindow } from "@/lib/photo/strip";
+
+export const getStaticPaths = (async () => {
+  const [photos, albums, stories] = await Promise.all([
+    getPhotos(),
+    getAlbums(),
+    getStories(),
+  ]);
+  const albumTitles = new Map(albums.map((album) => [album.id, album.title]));
+  const storyTitles = new Map(stories.map((story) => [story.id, story.title]));
+  return photos.map((photo, index) => ({
+    params: { id: photo.id },
+    props: {
+      photo,
+      collection: collectionOf(photo, albumTitles, storyTitles),
+      ...neighboursAt(photos, index),
+      strip: {
+        desktop: stripWindow(photos, index, STRIP_CAPACITY),
+        mobile: stripWindow(photos, index, STRIP_CAPACITY_MOBILE),
+      },
+    },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const props = Astro.props;
+---
+
+<PhotoPage {...props} />

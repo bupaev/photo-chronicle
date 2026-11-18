@@ -1,5 +1,6 @@
 import type { Photo } from "@/lib/schema";
 import { resolveAlt, type GridItem } from "@/lib/grid/item";
+import { pathPrefix } from "@/lib/media-spec";
 import { thumbhashToHex } from "./thumbhash-color";
 
 /** `<year>/<id>.w<edge>.<hash8>.avif` → hash8. */
@@ -20,7 +21,9 @@ const items = new WeakMap<Photo, GridItem>();
 export function photoToItem(photo: Photo): GridItem {
   const known = items.get(photo);
   if (known) return known;
+  const dir = pathPrefix(photo.variants.avif[0]?.path ?? "");
   const item: GridItem = {
+    ...(dir === "" ? {} : { dir }),
     id: photo.id,
     width: photo.width,
     height: photo.height,

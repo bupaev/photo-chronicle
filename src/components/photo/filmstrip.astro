@@ -5,9 +5,11 @@ import { renderStripLists, stripStyle, type Strips } from "@/lib/photo/strip";
 type Props = {
   /** The timeline's filmstrip pages as rendered by the build; the browser replaces them for other contexts. */
   strips: Strips;
+  /** The section the thumbnails link within (`/u/<slug>`); empty on the public site. */
+  hrefBase?: string;
 };
 
-const { strips } = Astro.props;
+const { strips, hrefBase = "" } = Astro.props;
 ---
 
 <nav
@@ -16,7 +18,7 @@ const { strips } = Astro.props;
   style={stripStyle(strips)}
   data-filmstrip
   data-lights-ui
-  set:html={renderStripLists(strips, "")}
+  set:html={renderStripLists(strips, "", undefined, hrefBase)}
 />
 
 <style lang="scss">

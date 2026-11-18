@@ -24,6 +24,8 @@ type ItemOptions = {
   base?: string;
   /** Appended to the photo link so that the photo page knows where it was opened from. */
   contextQuery?: string;
+  /** The section the photo links stay in (`/u/<slug>`); empty on the public site. */
+  hrefBase?: string;
 };
 
 /** `srcset` of the grid variants with their real pixel widths. */
@@ -49,11 +51,12 @@ export function renderItem(item: GridItem, options: ItemOptions = {}): string {
     eager = false,
     base = mediaBase(),
     contextQuery = "",
+    hrefBase = "",
   } = options;
   const ratio = aspectRatio(item);
   const loading = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
   return (
-    `<a class="tl-item" href="${escapeHtml(photoHref(item.id, contextQuery))}" data-id="${escapeHtml(item.id)}" ` +
+    `<a class="tl-item" href="${escapeHtml(photoHref(item.id, contextQuery, hrefBase))}" data-id="${escapeHtml(item.id)}" ` +
     `style="--ar:${ratio.toFixed(4)};--bg:#${item.color}">` +
     `<img src="${escapeHtml(srcFor(item, base))}" srcset="${escapeHtml(srcsetFor(item, base))}" ` +
     `sizes="${escapeHtml(sizesFor(scale, ratio, gap, rail))}" width="${item.width}" height="${item.height}" ` +

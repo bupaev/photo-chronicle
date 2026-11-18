@@ -1,0 +1,37 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import AlbumPage from "@/components/collection/album-page.astro";
+import StoryPage from "@/components/collection/story-page.astro";
+import { getUnlistedSections } from "@/lib/build/chronicle";
+
+/**
+ * An unlisted album or story: a self-contained section under its secret slug. Not in any list,
+ * the sitemap or the search data; `noindex`, and robots.txt disallows `/u/`.
+ */
+export const getStaticPaths = (async () => {
+  const sections = await getUnlistedSections();
+  return sections.flatMap((section) => {
+    const cover = section.photos.find((photo) => photo.id === section.collection.coverId);
+    if (!cover) return [];
+    return [
+      {
+        params: { slug: section.slug },
+        props:
+          section.kind === "album"
+            ? { kind: "album" as const, album: section.collection, photos: section.photos }
+            : { kind: "story" as const, story: section.collection, photos: section.photos, cover },
+      },
+    ];
+  });
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const props = Astro.props;
+const { slug } = Astro.params;
+---
+
+{props.kind === "album" ? (
+  <AlbumPage album={props.album} photos={props.photos} section={{ slug }} />
+) : (
+  <StoryPage story={props.story} cover={props.cover} photos={props.photos} section={{ slug }} />
+)}

@@ -1,0 +1,48 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import PhotoPage from "@/components/photo/photo-page.astro";
+import { getUnlistedSections } from "@/lib/build/chronicle";
+import { sectionBase } from "@/lib/collection/href";
+import { storyPhotoOrder } from "@/lib/collection/story-order";
+import { neighboursAt } from "@/lib/photo/neighbours";
+import { STRIP_CAPACITY, STRIP_CAPACITY_MOBILE, stripWindow } from "@/lib/photo/strip";
+
+/**
+ * The photo pages of an unlisted section. The sequence (previous, next, filmstrip) is the
+ * section's own photos in the order of its page; nothing here links to the public site's lists.
+ */
+export const getStaticPaths = (async () => {
+  const sections = await getUnlistedSections();
+  return sections.flatMap((section) => {
+    const byId = new Map(section.photos.map((photo) => [photo.id, photo]));
+    const order =
+      section.kind === "story"
+        ? [...new Set([...storyPhotoOrder(section.collection.blocks), ...section.collection.photoIds])]
+        : section.collection.photoIds;
+    const sequence = order.flatMap((id) => byId.get(id) ?? []);
+    const collection = {
+      kind: section.kind,
+      title: section.collection.title,
+      href: `${sectionBase(section.slug)}/`,
+    };
+    return sequence.map((photo, index) => ({
+      params: { slug: section.slug, id: photo.id },
+      props: {
+        photo,
+        collection,
+        ...neighboursAt(sequence, index),
+        strip: {
+          desktop: stripWindow(sequence, index, STRIP_CAPACITY),
+          mobile: stripWindow(sequence, index, STRIP_CAPACITY_MOBILE),
+        },
+      },
+    }));
+  });
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const props = Astro.props;
+const { slug } = Astro.params;
+---
+
+<PhotoPage {...props} section={{ slug }} />

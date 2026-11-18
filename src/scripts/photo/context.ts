@@ -116,6 +116,8 @@ function apply(
 
 /** Applies the context of the URL; always lifts the "pending" state, success or not. */
 export async function applyContext(): Promise<void> {
+  // An unlisted section steps through its own photos only; it never reaches for public contexts.
+  if (document.documentElement.hasAttribute("data-section")) return;
   const context = parseContext(location.search);
   if (context.kind === "timeline") return;
   const id = document.querySelector<HTMLElement>("[data-photo-id]")?.dataset["photoId"];

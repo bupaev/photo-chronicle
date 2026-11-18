@@ -15,10 +15,14 @@ type Props = {
   storyId: string;
   blocks: StoryBlock[];
   photoById: ReadonlyMap<string, Photo>;
+  /** An unlisted story: photo links stay in the section, with no `?in=` and no links to the public timeline or map. */
+  section?: { base: string };
 };
 
-const { storyId, blocks, photoById } = Astro.props;
-const photoContext = contextQuery({ kind: "story", id: storyId });
+const { storyId, blocks, photoById, section } = Astro.props;
+// In a section the caption's links to the public timeline and map would lead nowhere: plain text.
+const CaptionLink = section ? "span" : "a";
+const photoContext = section ? "" : contextQuery({ kind: "story", id: storyId });
 
 /** The caption above a block's text comes from the first photo of the block; the links lead there. */
 function captionOf(block: StoryBlock & { kind: "layout" }) {
@@ -46,25 +50,33 @@ function captionOf(block: StoryBlock & { kind: "layout" }) {
                   {caption && (caption.time !== "" || caption.coordinates !== "") && (
                     <p class="caption">
                       {caption.time !== "" && (
-                        <a
+                        <CaptionLink
                           class="caption-link"
-                          href={timelineAtHref(caption.id)}
-                          aria-label={fill(en.story.showInTimeline, { time: caption.time })}
+                          {...(section
+                            ? {}
+                            : {
+                                href: timelineAtHref(caption.id),
+                                "aria-label": fill(en.story.showInTimeline, { time: caption.time }),
+                              })}
                         >
                           {caption.time}
-                        </a>
+                        </CaptionLink>
                       )}
                       {caption.time !== "" && caption.coordinates !== "" && " / "}
                       {caption.coordinates !== "" && (
-                        <a
+                        <CaptionLink
                           class="caption-link"
-                          href={mapHref(caption.id)}
-                          aria-label={fill(en.story.showOnMap, {
-                            coordinates: caption.coordinates,
-                          })}
+                          {...(section
+                            ? {}
+                            : {
+                                href: mapHref(caption.id),
+                                "aria-label": fill(en.story.showOnMap, {
+                                  coordinates: caption.coordinates,
+                                }),
+                              })}
                         >
                           {caption.coordinates}
-                        </a>
+                        </CaptionLink>
                       )}
                     </p>
                   )}
@@ -78,7 +90,7 @@ function captionOf(block: StoryBlock & { kind: "layout" }) {
             return (
               <a
                 class="cell photo"
-                href={photoHref(photo.id, photoContext)}
+                href={photoHref(photo.id, photoContext, section?.base ?? "")}
                 style={`--w:${cell.widthPercent};--ar:${(photo.width / photo.height).toFixed(4)};--bg:${image.background}`}
               >
                 <img

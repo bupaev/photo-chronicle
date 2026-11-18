@@ -45,7 +45,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    photo an `.tl-item`, all produced by `renderMonth` / `renderItem` in `src/lib/timeline/markup.ts`
    and `src/lib/grid/markup.ts`), `import "@/styles/timeline.scss"`, and a script that calls
    `setUpGridSizes()` (`src/scripts/grid-sizes.ts`) so the `sizes` attributes follow the grid
-   preferences (see `src/pages/album/[id].astro` and `src/scripts/search.ts`).
+   preferences (see `src/components/collection/album-page.astro` and `src/scripts/search.ts`).
 9. **A page whose photos open the photo page** (or the photo page's own kind) also needs its path in
    the view-transition script: `GRID_PATH` in `src/lib/view-transition-script.ts`, a regular
    expression of the routes whose thumbnails morph into the photo. It is a list because the new
@@ -221,7 +221,7 @@ Schema and site:
    `chronicleIndexSchema`.
 7. `src/lib/grid/item.ts`, `src/lib/build/photo-item.ts`, `src/lib/grid/tuples.ts` (the wire format needs the kind), item markup in
    `src/lib/grid/markup.ts`.
-8. Photo page: `src/pages/photo/[id].astro`, `src/components/photo/photo-image.astro`,
+8. Photo page: `src/components/photo/photo-page.astro` (routes in `src/pages/photo/[id].astro`), `src/components/photo/photo-image.astro`,
    `info-panel.astro`, zoom (`src/lib/photo/zoom.ts`, `src/scripts/photo/zoom.ts`) and the keys.
 9. Search and map records, palette items, story cells, if the kind appears there.
 10. `integrations/chronicle-media.ts`: add the content type for the new extension.

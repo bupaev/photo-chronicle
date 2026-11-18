@@ -22,9 +22,11 @@ import type { PhotoCollection } from "@/lib/collection/href";
 type Props = {
   photo: Photo;
   collection: PhotoCollection | undefined;
+  /** False in an unlisted section: no links out to the public map. */
+  linkOut?: boolean;
 };
 
-const { photo, collection } = Astro.props;
+const { photo, collection, linkOut = true } = Astro.props;
 const labels = en.photo.labels;
 
 const place = formatLocation(photo.location);
@@ -101,7 +103,7 @@ const exposure = formatExposure(photo.exposure);
               </a>
             </dd>
           )}
-          {photo.gps && (
+          {photo.gps && linkOut && (
             <dd>
               <a href={mapHref(photo.id)}>{en.photo.showOnMap}</a>
             </dd>

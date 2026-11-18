@@ -1,0 +1,23 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import AlbumPage from "@/components/collection/album-page.astro";
+import { getAlbums, getPhotos } from "@/lib/build/chronicle";
+
+export const getStaticPaths = (async () => {
+  const [albums, photos] = await Promise.all([getAlbums(), getPhotos()]);
+  const photoById = new Map(photos.map((photo) => [photo.id, photo]));
+  return albums.map((album) => ({
+    params: { id: album.id },
+    props: {
+      album,
+      // Oldest first, as the pipeline ordered them.
+      photos: album.photoIds.flatMap((id) => photoById.get(id) ?? []),
+    },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { album, photos } = Astro.props;
+---
+
+<AlbumPage album={album} photos={photos} />

@@ -27,7 +27,7 @@ const numbers = (text: string, pattern: RegExp): number[] =>
 const variables = read("styles/variables.scss");
 const tokens = read("styles/tokens.scss");
 const timeline = read("styles/timeline.scss");
-const photoPage = read("pages/photo/[id].astro");
+const photoPage = read("components/photo/photo-page.astro");
 const toolbar = read("components/photo/photo-toolbar.astro");
 
 /** The declarations of the first rule that starts with `selector`. */
@@ -62,7 +62,7 @@ describe("rail and content widths", () => {
   });
 
   it("has the story column of the story page", () => {
-    expect(numbers(read("pages/story/[id].astro"), /max-width:\s*(\d+)px/g)).toContain(
+    expect(numbers(read("components/collection/story-page.astro"), /max-width:\s*(\d+)px/g)).toContain(
       STORY_MAX_WIDTH,
     );
   });

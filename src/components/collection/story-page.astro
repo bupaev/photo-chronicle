@@ -1,40 +1,31 @@
 ---
-import type { GetStaticPaths } from "astro";
 import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
 import StoryBody from "@/components/story/story-body.astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import AppLayout from "@/layouts/app-layout.astro";
-import { getPhotos, getStories } from "@/lib/build/chronicle";
 import { largeImage } from "@/lib/build/cover";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Photo, Story } from "@/lib/schema";
 import { formatHeading } from "@/lib/collection/headings";
-import { collectionHref } from "@/lib/collection/href";
+import { collectionHref, sectionBase } from "@/lib/collection/href";
 
-export const getStaticPaths = (async () => {
-  const [stories, photos] = await Promise.all([getStories(), getPhotos()]);
-  const photoById = new Map(photos.map((photo) => [photo.id, photo]));
-  return stories.flatMap((story) => {
-    const cover = photoById.get(story.coverId);
-    if (!cover) return [];
-    const used = new Set(story.photoIds);
-    return [
-      {
-        params: { id: story.id },
-        props: { story, cover, photos: photos.filter((photo) => used.has(photo.id)) },
-      },
-    ];
-  });
-}) satisfies GetStaticPaths;
+type Props = {
+  story: Story;
+  cover: Photo;
+  photos: Photo[];
+  /** Set for an unlisted story: its page is `/u/<slug>/` and everything stays inside that section. */
+  section?: { slug: string };
+};
 
-type Props = { story: Story; cover: Photo; photos: Photo[] };
-
-const { story, cover, photos } = Astro.props;
+const { story, cover, photos, section } = Astro.props;
 const photoById = new Map(photos.map((photo) => [photo.id, photo]));
 const heading = formatHeading(story);
-const canonical = new URL(collectionHref("story", story.id), Astro.site).toString();
+const canonical = new URL(
+  section ? `${sectionBase(section.slug)}/` : collectionHref("story", story.id),
+  Astro.site,
+).toString();
 const hero = largeImage(cover);
 const jpeg = photoJpeg(cover);
 const description =
@@ -43,7 +34,7 @@ const description =
 
 <AppLayout
   page="story"
-  current="stories"
+  {...(section ? { unlisted: true } : { current: "stories" as const })}
   title={fill(en.stories.pageTitle, { title: story.title })}
   description={description}
   image={jpeg.url}
@@ -67,11 +58,13 @@ const description =
       <div class="band">
         <div class="band-inner">
           <div class="back">
-            <BackLink
-              href="/stories/"
-              label={en.stories.title}
-              ariaLabel={en.stories.backLabel}
-            />
+            {!section && (
+              <BackLink
+                href="/stories/"
+                label={en.stories.title}
+                ariaLabel={en.stories.backLabel}
+              />
+            )}
           </div>
           <div class="title">
             <h1 class="heading">{heading}</h1>
@@ -84,7 +77,12 @@ const description =
       </div>
     </header>
     <div class="body">
-      <StoryBody storyId={story.id} blocks={story.blocks} photoById={photoById} />
+      <StoryBody
+        storyId={story.id}
+        blocks={story.blocks}
+        photoById={photoById}
+        {...(section ? { section: { base: sectionBase(section.slug) } } : {})}
+      />
     </div>
   </article>
 </AppLayout>

@@ -20,12 +20,26 @@ function pageFiles(dir: string): string[] {
   });
 }
 
-/** `page="…"` on the layout tag of each page, by file. */
+const LAYOUT_TAG = /<(?:App|Base)Layout\b[^>]*?\bpage="([^"]+)"/s;
+
+/**
+ * `page="…"` on the layout tag of each page, by file. A page that only supplies the routes (a
+ * `getStaticPaths`) and renders a `components/**\/*-page.astro` component, the way the album, story
+ * and photo pages are shared by the public site and the unlisted sections, declares its kind there.
+ */
 function declaredKinds(): Map<string, string> {
   const kinds = new Map<string, string>();
   for (const file of pageFiles(PAGES)) {
-    const match = /<(?:App|Base)Layout\b[^>]*?\bpage="([^"]+)"/s.exec(readFileSync(file, "utf8"));
-    if (match?.[1]) kinds.set(file, match[1]);
+    const source = readFileSync(file, "utf8");
+    const own = LAYOUT_TAG.exec(source)?.[1];
+    if (own) {
+      kinds.set(file, own);
+      continue;
+    }
+    const shared = /from "@\/components\/([^"]*-page\.astro)"/.exec(source)?.[1];
+    if (!shared) continue;
+    const kind = LAYOUT_TAG.exec(readFileSync(join(PAGES, "../components", shared), "utf8"))?.[1];
+    if (kind) kinds.set(file, kind);
   }
   return kinds;
 }

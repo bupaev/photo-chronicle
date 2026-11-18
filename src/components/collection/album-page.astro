@@ -1,11 +1,9 @@
 ---
-import type { GetStaticPaths } from "astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
 import AppLayout from "@/layouts/app-layout.astro";
-import { getAlbums, getPhotos } from "@/lib/build/chronicle";
 import { contextQuery } from "@/lib/photo/context";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Album, Photo } from "@/lib/schema";
@@ -16,42 +14,40 @@ import "@/styles/timeline.scss";
 import { plainText } from "@/lib/html";
 import { truncate } from "@/lib/text";
 import { formatHeading } from "@/lib/collection/headings";
-import { collectionHref } from "@/lib/collection/href";
+import { collectionHref, sectionBase } from "@/lib/collection/href";
 
-export const getStaticPaths = (async () => {
-  const [albums, photos] = await Promise.all([getAlbums(), getPhotos()]);
-  const photoById = new Map(photos.map((photo) => [photo.id, photo]));
-  return albums.map((album) => ({
-    params: { id: album.id },
-    props: {
-      album,
-      // Oldest first, as the pipeline ordered them.
-      photos: album.photoIds.flatMap((id) => photoById.get(id) ?? []),
-    },
-  }));
-}) satisfies GetStaticPaths;
+type Props = {
+  album: Album;
+  photos: Photo[];
+  /** Set for an unlisted album: its page is `/u/<slug>/` and everything stays inside that section. */
+  section?: { slug: string };
+};
 
-type Props = { album: Album; photos: Photo[] };
-
-const { album, photos } = Astro.props;
+const { album, photos, section } = Astro.props;
+const base = section ? sectionBase(section.slug) : "";
 
 /** Photos loaded eagerly: about the first row. */
 const EAGER_COUNT = 6;
 
 const cover = photos.find((photo) => photo.id === album.coverId) ?? photos[0];
 const jpeg = cover ? photoJpeg(cover) : undefined;
-const photoContext = contextQuery({ kind: "album", id: album.id });
+// A section steps through its own photos: no `?in=` context.
+const photoContext = section ? "" : contextQuery({ kind: "album", id: album.id });
 const gridHtml = renderGrid(
   photos
     .map((photo, index) =>
       renderItem(photoToItem(photo), {
         eager: index < EAGER_COUNT,
         contextQuery: photoContext,
+        hrefBase: base,
       }),
     )
     .join(""),
 );
-const canonical = new URL(collectionHref("album", album.id), Astro.site).toString();
+const canonical = new URL(
+  section ? `${base}/` : collectionHref("album", album.id),
+  Astro.site,
+).toString();
 const description =
   album.subtitle ??
   (album.descriptionHtml
@@ -64,7 +60,7 @@ const description =
 
 <AppLayout
   page="album"
-  current="albums"
+  {...(section ? { unlisted: true } : { current: "albums" as const })}
   title={fill(en.albums.pageTitle, { title: album.title })}
   description={description}
   image={jpeg?.url}
@@ -74,7 +70,9 @@ const description =
 >
   <div class="tl-page">
     <header class="head">
-      <BackLink href="/albums/" label={en.albums.title} ariaLabel={en.albums.backLabel} />
+      {!section && (
+        <BackLink href="/albums/" label={en.albums.title} ariaLabel={en.albums.backLabel} />
+      )}
       <div class="title">
         <h1 class="heading">{formatHeading(album)}</h1>
         <CopyLink url={canonical} />

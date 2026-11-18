@@ -14,6 +14,11 @@ export type GridItem = {
   color: string;
   /** Local wall-clock time to the minute, `2026-09-10T14:31`. */
   takenAt: string;
+  /**
+   * Folder prefix of the media (`u/<slug>/` in an unlisted section); absent on the public site,
+   * and not part of the wire format.
+   */
+  dir?: string;
   /** `alt`, else title, else description; empty when the photo has none of them. */
   alt: string;
 };

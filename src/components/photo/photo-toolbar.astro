@@ -16,9 +16,23 @@ type Props = {
   wrapsNext: boolean;
   /** The link that "copy link" puts on the clipboard. */
   canonical: string;
+  /** The section the links stay in (`/u/<slug>`); empty on the public site. */
+  hrefBase?: string;
+  /** Where Back leads when it is not the timeline (an unlisted section's album or story), and its name. */
+  backHref?: string;
+  backLabel?: string;
 };
 
-const { previous, next, wrapsPrevious, wrapsNext, canonical } = Astro.props;
+const {
+  previous,
+  next,
+  wrapsPrevious,
+  wrapsNext,
+  canonical,
+  hrefBase = "",
+  backHref = "/",
+  backLabel = en.photo.backLabel,
+} = Astro.props;
 
 const settingsLabel = fill(en.photo.settings, {
   key: shortcutText(shortcutById("settings"), false),
@@ -35,7 +49,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
   mobile: previous, info, copy, next.
 -->
 <header class="toolbar">
-  <a class="back" href="/" data-back data-lights-ui aria-label={en.photo.backLabel}>
+  <a class="back" href={backHref} data-back data-lights-ui aria-label={backLabel}>
     <Icon name="arrowLeft" />
     <span>{en.photo.back}</span>
   </a>
@@ -73,7 +87,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     <a
       class="zone prev"
       data-lights-ui
-      href={previous ? photoHref(previous.id) : undefined}
+      href={previous ? photoHref(previous.id, "", hrefBase) : undefined}
       rel="prev"
       aria-label={stepLabel("previous", wrapsPrevious)}
       data-astro-prefetch={previous ? "load" : undefined}
@@ -124,7 +138,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     <a
       class="zone next"
       data-lights-ui
-      href={next ? photoHref(next.id) : undefined}
+      href={next ? photoHref(next.id, "", hrefBase) : undefined}
       rel="next"
       aria-label={stepLabel("next", wrapsNext)}
       data-astro-prefetch={next ? "load" : undefined}

@@ -5,6 +5,7 @@ import SettingsPanel from "@/components/settings/settings-panel.astro";
 import ShortcutsDialog from "@/components/shortcuts-dialog/shortcuts-dialog.astro";
 import { en } from "@/i18n/en";
 import { bootScript } from "@/lib/boot-script";
+import { currentAudience } from "@/lib/build/audience";
 import type { PageKind } from "@/lib/shortcuts/registry";
 import { viewTransitionScript } from "@/lib/view-transition-script";
 
@@ -24,6 +25,11 @@ type Props = {
   imageAlt?: string | undefined;
   /** `og:type`; pages default to `website`. */
   ogType?: string;
+  /**
+   * An unlisted section (`/u/<slug>/`): not indexed, no canonical URL, no referrer sent, so the
+   * secret link goes nowhere by itself.
+   */
+  unlisted?: boolean;
 };
 
 const {
@@ -35,14 +41,18 @@ const {
   imageHeight,
   imageAlt,
   ogType = "website",
+  unlisted = false,
 } = Astro.props;
+
+// `astro dev` with CHRONICLE_AUDIENCE=full shows private photos; say so on every page.
+const privatePreview = currentAudience(import.meta.env.DEV) === "full";
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
 const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
 ---
 
 <!doctype html>
-<html lang={en.lang} data-page={page}>
+<html lang={en.lang} data-page={page} data-section={unlisted ? "unlisted" : undefined}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -51,14 +61,21 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" href={canonicalUrl} />
+    {unlisted ? (
+      <>
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="referrer" content="no-referrer" />
+      </>
+    ) : (
+      <link rel="canonical" href={canonicalUrl} />
+    )}
     <link rel="preload" href={nunitoLatin400} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={nunitoLatin700} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={dosisLatin400} as="font" type="font/woff2" crossorigin />
 
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={en.siteName} />
-    <meta property="og:url" content={canonicalUrl} />
+    {!unlisted && <meta property="og:url" content={canonicalUrl} />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:locale" content={en.locale} />
@@ -79,6 +96,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <script is:inline set:html={viewTransitionScript()} />
   </head>
   <body>
+    {privatePreview && <div class="private-preview" role="note">{en.privatePreview}</div>}
     <slot />
     <CommandPalette />
     <ShortcutsDialog />
@@ -88,3 +106,20 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     </script>
   </body>
 </html>
+
+<style lang="scss">
+  // Local preview of everything: a bar on every page that cannot be mistaken for the public site.
+  .private-preview {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 100000;
+    padding: 4px 12px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #fff;
+    text-align: center;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+    background: #b3261e;
+  }
+</style>

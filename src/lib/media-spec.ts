@@ -104,6 +104,11 @@ export function mediaDirPrefix(visibility: Visibility, unlistedSlug?: string): s
 
 const PREFIX = /^(?:u\/[A-Za-z0-9_-]{22}\/|private\/)/;
 
+/** The audience prefix of a media path (`""`, `u/<slug>/` or `private/`). */
+export function pathPrefix(path: string): string {
+  return PREFIX.exec(path)?.[0] ?? "";
+}
+
 /** The path without its audience prefix: `<year>/<id>.w<edge>.<hash8>.<ext>`. */
 export function pathWithoutPrefix(path: string): string {
   return path.replace(PREFIX, "");

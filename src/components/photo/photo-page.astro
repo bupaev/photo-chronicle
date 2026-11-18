@@ -1,5 +1,4 @@
 ---
-import type { GetStaticPaths } from "astro";
 import Filmstrip from "@/components/photo/filmstrip.astro";
 import Icon from "@/components/icon/icon.astro";
 import InfoPanel from "@/components/photo/info-panel.astro";
@@ -8,39 +7,14 @@ import PhotoToolbar from "@/components/photo/photo-toolbar.astro";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import BaseLayout from "@/layouts/base-layout.astro";
-import { getAlbums, getPhotos, getStories } from "@/lib/build/chronicle";
-import { collectionOf } from "@/lib/collection/membership";
 import { formatLocation, resolveTitle } from "@/lib/photo/format";
 import { photoJpeg } from "@/lib/photo/image";
-import { neighboursAt } from "@/lib/photo/neighbours";
-import { STRIP_CAPACITY, STRIP_CAPACITY_MOBILE, stripWindow } from "@/lib/photo/strip";
 import type { Photo } from "@/lib/schema";
 import { formatDate } from "@/lib/dates";
 import { photoAlt, photoToItem } from "@/lib/build/photo-item";
 import { photoHref } from "@/lib/photo/href";
-import type { PhotoCollection } from "@/lib/collection/href";
-
-export const getStaticPaths = (async () => {
-  const [photos, albums, stories] = await Promise.all([
-    getPhotos(),
-    getAlbums(),
-    getStories(),
-  ]);
-  const albumTitles = new Map(albums.map((album) => [album.id, album.title]));
-  const storyTitles = new Map(stories.map((story) => [story.id, story.title]));
-  return photos.map((photo, index) => ({
-    params: { id: photo.id },
-    props: {
-      photo,
-      collection: collectionOf(photo, albumTitles, storyTitles),
-      ...neighboursAt(photos, index),
-      strip: {
-        desktop: stripWindow(photos, index, STRIP_CAPACITY),
-        mobile: stripWindow(photos, index, STRIP_CAPACITY_MOBILE),
-      },
-    },
-  }));
-}) satisfies GetStaticPaths;
+import { sectionBase, type PhotoCollection } from "@/lib/collection/href";
+import { fill as fillText } from "@/i18n/format";
 
 type Props = {
   photo: Photo;
@@ -50,10 +24,16 @@ type Props = {
   wrapsPrevious: boolean;
   wrapsNext: boolean;
   strip: Record<"desktop" | "mobile", { item: Photo; current: boolean }[]>;
+  /**
+   * Set on the page of an unlisted section (`/u/<slug>/photo/<id>/`): previous, next, the
+   * filmstrip and Back stay inside it, and nothing points at a public URL.
+   */
+  section?: { slug: string };
 };
 
-const { photo, collection, previous, next, wrapsPrevious, wrapsNext, strip } =
+const { photo, collection, previous, next, wrapsPrevious, wrapsNext, strip, section } =
   Astro.props;
+const base = section ? sectionBase(section.slug) : "";
 
 const title = resolveTitle(photo);
 const date = formatDate(photo.takenAt);
@@ -64,7 +44,15 @@ const description =
     ? fill(en.photo.descriptionFallback, { date })
     : fill(en.photo.descriptionFallbackWithPlace, { date, place }));
 const jpeg = photoJpeg(photo);
-const canonical = new URL(photoHref(photo.id), Astro.site).toString();
+const canonical = new URL(photoHref(photo.id, "", base), Astro.site).toString();
+const back = section && collection
+  ? {
+      href: collection.href,
+      label: fillText(collection.kind === "album" ? en.photo.backToAlbum : en.photo.backToStory, {
+        title: collection.title,
+      }),
+    }
+  : undefined;
 ---
 
 <BaseLayout
@@ -76,8 +64,9 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
   imageHeight={jpeg.height}
   imageAlt={photoAlt(photo)}
   ogType="article"
+  unlisted={section !== undefined}
 >
-  <script is:inline>
+  {!section && <script is:inline>
     // `?in=` (album, story or search) replaces the timeline neighbours once the context has been
     // fetched; until then they stay hidden so that they never flash. Fallback: show them after 2 s.
     if (/[?&]in=(album|story|search)(%3A|:)/.test(location.search)) {
@@ -87,7 +76,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
         root.removeAttribute("data-context-pending");
       }, 2000);
     }
-  </script>
+  </script>}
 
   <div
     class="page"
@@ -101,6 +90,8 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
         wrapsPrevious={wrapsPrevious}
         wrapsNext={wrapsNext}
         canonical={canonical}
+        hrefBase={base}
+        {...(back ? { backHref: back.href, backLabel: back.label } : {})}
       />
 
       <main class="stage" id="main">
@@ -121,6 +112,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
       </button>
 
       <Filmstrip
+        hrefBase={base}
         strips={{
           desktop: strip.desktop.map(({ item, current }) => ({
             item: photoToItem(item),
@@ -134,7 +126,7 @@ const canonical = new URL(photoHref(photo.id), Astro.site).toString();
       />
     </div>
 
-    <InfoPanel photo={photo} collection={collection} />
+    <InfoPanel photo={photo} collection={collection} linkOut={section === undefined} />
   </div>
 </BaseLayout>
 

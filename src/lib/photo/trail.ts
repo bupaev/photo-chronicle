@@ -15,7 +15,7 @@ export type Trail = {
 };
 
 function isPhotoPage(url: URL): boolean {
-  return url.pathname.startsWith("/photo/");
+  return /^(?:\/u\/[^/]+)?\/photo\//.test(url.pathname);
 }
 
 /**

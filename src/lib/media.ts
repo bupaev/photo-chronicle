@@ -4,7 +4,7 @@ import { gridEdges, scaleToLongEdge, THUMBNAIL_EDGE, variantPath } from "@/lib/m
 const DEFAULT_MEDIA_BASE = "/media";
 
 /** The fields of a photo that name its media files. */
-type MediaItem = Pick<GridItem, "id" | "width" | "height" | "hash8" | "takenAt">;
+type MediaItem = Pick<GridItem, "id" | "width" | "height" | "hash8" | "takenAt" | "dir">;
 
 /** Base URL of the media folder without a trailing slash (`PUBLIC_MEDIA_BASE`, default `/media`). */
 export function mediaBase(raw: unknown = import.meta.env["PUBLIC_MEDIA_BASE"]): string {
@@ -23,7 +23,8 @@ export function itemVariantUrl(
   longEdge: number,
   base: string = mediaBase(),
 ): string {
-  return mediaUrl(variantPath(item.takenAt.slice(0, 4), item.id, longEdge, item.hash8), base);
+  const path = variantPath(item.takenAt.slice(0, 4), item.id, longEdge, item.hash8);
+  return mediaUrl(`${item.dir ?? ""}${path}`, base);
 }
 
 /** The smallest variant of a photo (its own size when it is below the standard ones). */

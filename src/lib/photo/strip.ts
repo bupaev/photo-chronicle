@@ -121,6 +121,7 @@ export function renderStripItems(
   entries: readonly StripEntry[],
   contextQuery: string,
   base: string = mediaBase(),
+  hrefBase = "",
 ): string {
   return entries
     .map(({ item, current }) => {
@@ -130,7 +131,7 @@ export function renderStripItems(
         `alt="${escapeHtml(resolveAlt(item))}" loading="lazy" decoding="async" fetchpriority="low">`;
       const thumbnail = current
         ? `<span class="thumb current" aria-current="page">${image}</span>`
-        : `<a class="thumb" href="${escapeHtml(photoHref(item.id, contextQuery))}">${image}</a>`;
+        : `<a class="thumb" href="${escapeHtml(photoHref(item.id, contextQuery, hrefBase))}">${image}</a>`;
       return `<li>${thumbnail}</li>`;
     })
     .join("");
@@ -144,9 +145,10 @@ export function renderStripLists(
   strips: Strips,
   contextQuery: string,
   base: string = mediaBase(),
+  hrefBase = "",
 ): string {
   return (
-    `<ul data-strip="desktop">${renderStripItems(strips.desktop, contextQuery, base)}</ul>` +
-    `<ul data-strip="mobile">${renderStripItems(strips.mobile, contextQuery, base)}</ul>`
+    `<ul data-strip="desktop">${renderStripItems(strips.desktop, contextQuery, base, hrefBase)}</ul>` +
+    `<ul data-strip="mobile">${renderStripItems(strips.mobile, contextQuery, base, hrefBase)}</ul>`
   );
 }
