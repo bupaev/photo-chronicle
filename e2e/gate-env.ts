@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { E2E_ENV, ROOT } from "./env.ts";
-import { privateAlbum, sharedLoosePhoto, unlistedStory } from "./fixtures/content.ts";
+import { notesStory, privateAlbum, sharedLoosePhoto } from "./fixtures/content.ts";
 
 /**
  * The login gate under test: `php -S` with `gate/dev-router.php` over the e2e public build, the
@@ -54,7 +54,7 @@ export const GATE_PRIVATE_MEDIA = join(E2E_ENV.CHRONICLE_OUT_DIR, "media-private
 export const GATE_SHARES = [
   { name: "album", id: "k9NkWBaxXkC-T2hFfg81ag", kind: "album", target: privateAlbum.id },
   { name: "photo", id: "GhKUtXjv5aChySZ3XKHu1w", kind: "photo", target: sharedLoosePhoto.id },
-  { name: "story", id: "SSn9AskP7XWv1tfGVR7yPg", kind: "story", target: unlistedStory.id },
+  { name: "story", id: "SSn9AskP7XWv1tfGVR7yPg", kind: "story", target: notesStory.id },
   { name: "expired", id: "bqYL4dGMMbiq_dx6KGOpiA", kind: "album", target: privateAlbum.id },
 ] as const;
 

@@ -180,10 +180,35 @@ describe("shareView", () => {
     expect(view.albums.filter((a) => a.id === "pub-album")).toHaveLength(1);
   });
 
-  it("shares an unlisted album as an ordinary one, without the section", () => {
-    const view = shareView(index, { kind: "album", id: "unl-album" });
-    expect(ids(view.photos)).toEqual(["loose", "p1", "p3", "u1", "u2"]);
-    expect(view.albums.map((a) => a.id)).toContain("unl-album");
+  it("refuses to share an unlisted album, story or photo: it has its unlisted link already", () => {
+    for (const target of [
+      { kind: "album", id: "unl-album" },
+      { kind: "story", id: "unl-story" },
+      { kind: "photo", id: "u1" },
+    ] as const) {
+      expect(() => shareView(index, target), target.id).toThrow(/already has its unlisted link/);
+    }
+  });
+
+  it("leaves out the photos whose media is in an unlisted section, and never carries the slug", () => {
+    const mixed: ChronicleIndex = {
+      ...index,
+      albums: [...index.albums, album("mixed", ["x1", "u1", "p2"], "u1", "private")],
+      stories: [
+        ...index.stories,
+        { ...header("mixed-story", ["x1", "u1"], "u1", "private"), blocks: [{ kind: "layout", rows: [{ cells: [cell("u1"), cell("x1")] }, { cells: [cell("u1"), text("<p>t</p>")] }] }] },
+      ],
+    };
+    const view = shareView(mixed, { kind: "album", id: "mixed" });
+    expect(view.albums.find((a) => a.id === "mixed")).toMatchObject({ photoIds: ["x1", "p2"], coverId: "x1" });
+    expect(ids(view.photos)).not.toContain("u1");
+    const story = shareView(mixed, { kind: "story", id: "mixed-story" });
+    expect(story.stories.find((s) => s.id === "mixed-story")?.photoIds).toEqual(["x1"]);
+    expect(JSON.stringify(story.stories.find((s) => s.id === "mixed-story")?.blocks)).not.toContain("u1");
+    for (const v of [view, story]) expect(JSON.stringify(v)).not.toContain(SLUG);
+    // An album of nothing but unlisted photos has nothing to share.
+    const only: ChronicleIndex = { ...index, albums: [album("only-unlisted", ["u1"], "u1", "private")] };
+    expect(() => shareView(only, { kind: "album", id: "only-unlisted" })).toThrow(/no photos/);
   });
 
   it("adds a shared story with its private photos and keeps all its cells", () => {
@@ -192,12 +217,6 @@ describe("shareView", () => {
     const shared = view.stories.find((s) => s.id === "pub-story");
     expect(shared?.photoIds).toEqual(["p1", "p2", "p3"]);
     expect(JSON.stringify(shared?.blocks)).toContain("p2");
-  });
-
-  it("shares an unlisted story", () => {
-    const view = shareView(index, { kind: "story", id: "unl-story" });
-    expect(ids(view.photos)).toEqual(["loose", "p1", "p3", "s1"]);
-    expect(view.stories.map((s) => s.id).sort()).toEqual(["pub-story", "unl-story"]);
   });
 
   it("adds just the photo for a shared photo, and no album for it", () => {

@@ -45,10 +45,18 @@ const index: ChronicleIndex = {
 describe("describeShare", () => {
   it("counts the private photos of a shared album by reason, with no names", () => {
     const report = describeShare(index, "album", "closed");
-    expect(report).toMatchObject({ sharedPhotos: 5, privatePhotos: 3, alreadyPublic: false });
+    expect(report).toMatchObject({ sharedPhotos: 4, privatePhotos: 3, alreadyPublic: false });
     // a photo with two reasons counts once for each, and a person's id never appears
     expect(report.byReason).toEqual({ album: 2, keyword: 1, person: 1 });
     expect(JSON.stringify(report.byReason)).not.toMatch(/boris|ada/);
+  });
+
+  it("leaves out photos that have an unlisted link, counts them, and refuses an unlisted target", () => {
+    const report = describeShare(index, "album", "closed");
+    expect(report).toMatchObject({ leftOutUnlisted: 1, sharedPhotos: 4 });
+    expect(report.privateMedia.join()).not.toContain("a5");
+    expect(() => describeShare({ ...index, albums: index.albums.map((a) => (a.id === "closed" ? { ...a, visibility: "unlisted", unlistedSlug: "S".repeat(22) } : a)) }, "album", "closed")).toThrow(/already has its unlisted link/);
+    expect(() => describeShare(index, "photo", "a5")).toThrow(/already has its unlisted link/);
   });
 
   it("lists the private media of the whole share view, relative to the private root, and nothing else", () => {

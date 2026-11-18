@@ -8,7 +8,7 @@ import {
   privateAlbum,
   sharedLoosePhoto,
   unlistedAlbum,
-  unlistedStory,
+  notesStory,
   visibilityOf,
 } from "../fixtures/content.ts";
 import { E2E_SHARES_ENV } from "../env.ts";
@@ -46,7 +46,8 @@ const dateOf = (unix: number): string =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(unix * 1000));
 
 const closedPhotos = allPhotos.filter((photo) => photo.folder === privateAlbum.folder);
-const storyPhotos = allPhotos.filter((photo) => photo.folder === unlistedStory.folder);
+const storyPhotos = allPhotos.filter((photo) => photo.folder === notesStory.folder);
+const storyHidden = storyPhotos.filter((photo) => visibilityOf(photo) !== "public");
 const NOTICE = /Shared with you until/;
 
 /** The records of a data file, as the ids they mention (a record is a tuple or an object; the id is text in it). */
@@ -145,15 +146,16 @@ test.describe("a share link, in the browser", () => {
     expect((await raw(`/album/${privateAlbum.id}/`, { shareCookie: photoShare.id })).status).toBe(404);
   });
 
-  test("a shared unlisted story opens on the story page with the notice and all its photos", async ({ page }) => {
+  test("a shared story opens on the story page with the notice and all its photos, a private one included", async ({ page }) => {
     await page.goto(`/s/${storyShare.id}`);
-    await expect(page).toHaveURL(new RegExp(`/story/${unlistedStory.id}/$`));
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(unlistedStory.title);
+    await expect(page).toHaveURL(new RegExp(`/story/${notesStory.id}/$`));
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(notesStory.title);
     await expect(page.locator(".share-notice")).toBeVisible();
     await expect(page.locator(".share-notice")).toHaveText(`Shared with you until ${dateOf(expiryOf(storyShare.id))}`);
     const body = await search(storyShare.id);
     for (const photo of storyPhotos) expect(body).toContain(photo.id);
-    expect(recordsIn(body)).toBe(photos.length + storyPhotos.length);
+    expect(storyHidden.length).toBeGreaterThan(0);
+    expect(recordsIn(body)).toBe(photos.length + storyHidden.length);
   });
 
   test("an expired link shows the not-valid page, and leaves the guest with the public site", async ({ page, context }) => {

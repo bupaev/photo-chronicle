@@ -1,7 +1,10 @@
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
 import { assertFullBuildOutDir, assertShareBuildOutDir, currentAudience, fullAudienceHost } from "../src/lib/build/audience.ts";
-import { loadShare } from "../src/lib/build/share.ts";
+import { readFileSync } from "node:fs";
+import { chronicleIndexPath } from "../src/lib/build/chronicle-paths.ts";
+import { assertNoUnlistedSlugs, loadShare, unlistedSlugsOf } from "../src/lib/build/share.ts";
+import { chronicleIndexSchema } from "../src/lib/schema.ts";
 
 /**
  * The guard of the "see everything" modes. `CHRONICLE_AUDIENCE=full` lets `astro dev` show private
@@ -15,6 +18,12 @@ export function chronicleAudience(): AstroIntegration {
   return {
     name: "chronicle-audience",
     hooks: {
+      // A share build must not carry the address of an unlisted section (a link that outlives the share).
+      "astro:build:done": async ({ dir }) => {
+        if (currentAudience(false) !== "share") return;
+        const index = chronicleIndexSchema.parse(JSON.parse(readFileSync(chronicleIndexPath(), "utf8")));
+        await assertNoUnlistedSlugs(fileURLToPath(dir), unlistedSlugsOf(index));
+      },
       "astro:config:setup": ({ command, config, logger, updateConfig }) => {
         const dev = command === "dev";
         const audience = currentAudience(dev);

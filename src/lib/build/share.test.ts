@@ -1,10 +1,11 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SHARES, serializeShares, sharePath } from "@/lib/shares";
 import { formatDate } from "@/lib/dates";
-import { loadShare, shareNoticeFor } from "./share";
+import { assertNoUnlistedSlugs, loadShare, shareNoticeFor, unlistedSlugsOf } from "./share";
+import type { ChronicleIndex } from "@/lib/schema";
 
 const ID = "Zm9vYmFyYmF6cXV4MTIzNA".slice(0, 21) + "A";
 const NOW = 1_800_000_000;
@@ -77,5 +78,39 @@ describe("shareNoticeFor", () => {
     expect(shareNoticeFor("/album/a-1/", true)).toBeUndefined();
     vi.stubEnv("CHRONICLE_AUDIENCE", "public");
     expect(shareNoticeFor("/album/a-1/", false)).toBeUndefined();
+  });
+});
+
+describe("assertNoUnlistedSlugs", () => {
+  const SLUG = "Sx3_q-Zk0AbCdEfGhIjKlM";
+  const build = (files: Record<string, string>): string => {
+    const dir = mkdtempSync(join(tmpdir(), "chronicle-share-site-"));
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(join(dir, name, ".."), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    }
+    return dir;
+  };
+
+  it("passes a build without an unlisted address, and fails on one in a page, a data file or a name, without naming it", async () => {
+    await expect(assertNoUnlistedSlugs(build({ "index.html": "<p>x</p>", "data/search.json": "[]" }), [SLUG])).resolves.toBeUndefined();
+    for (const files of [
+      { "album/x/index.html": `<img src="/media/u/${SLUG}/2026/a.avif">` },
+      { "data/timeline/2026.json": `[["a","u/${SLUG}/"]]` },
+      { [`u/${SLUG}/index.html`]: "x" },
+    ]) {
+      const error = await assertNoUnlistedSlugs(build(files), [SLUG]).catch((e: unknown) => String(e));
+      expect(error).toMatch(/address of an unlisted section in 1 file/);
+      expect(error).not.toContain(SLUG);
+    }
+  });
+
+  it("knows the slugs of the sections and of the photos' media", () => {
+    const index = {
+      albums: [{ unlistedSlug: SLUG }],
+      stories: [],
+      photos: [{ variants: { jpeg: { path: `u/${"T".repeat(22)}/2026/a.w1.abcd1234.jpg` } } }, { variants: { jpeg: { path: "2026/b.w1.abcd1234.jpg" } } }],
+    } as unknown as ChronicleIndex;
+    expect(unlistedSlugsOf(index).sort()).toEqual([SLUG, "T".repeat(22)].sort());
   });
 });

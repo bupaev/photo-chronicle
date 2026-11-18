@@ -355,7 +355,7 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
   sends paths verbatim (`%2e%2e`, `%00`), and the specs make their own tokens from the documented
   format. The `.htaccess` headers and LiteSpeed are not exercised. `e2e/prepare.ts` also makes the
   share links of `e2e/gate/shares.spec.ts` (fictitious ids from `e2e/gate-env.ts`: a private album, a
-  private photo, an unlisted story and an expired share) with the code `pnpm share` uses, into
+  private photo, a public story with a private photo and an expired share) with the code `pnpm share` uses, into
   `.chronicle-e2e/shares/` and `.dist-e2e-shares/`.
 - **Adding a gate rule or a hostile case:** put the case in the table of the file that owns the
   decision, make it fail, then change the code. Every security decision in `gate/lib/` has a comment

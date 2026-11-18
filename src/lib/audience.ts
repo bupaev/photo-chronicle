@@ -137,26 +137,36 @@ function withShared<T extends { id: string }>(own: readonly T[], shared: readonl
 }
 
 /**
- * What a share link shows: `publicView` plus the target. An album or story brings ALL its photos,
+ * What a share link shows: `publicView` plus the target. An album or story brings all its photos,
  * private ones included (the owner shares it deliberately); a photo brings just itself. People data
  * is stripped like everywhere else. The unlisted sections are not part of it (they are a separate
- * list, `unlistedSections`, which a share build leaves empty). A target that is not in the index, or
- * an album or story with no photo, is an error: a share must not silently show nothing.
+ * list, `unlistedSections`, which a share build leaves empty).
+ *
+ * **A share never carries an unlisted address.** A photo whose media lives in an unlisted section
+ * (`u/<slug>/`) is left out of a shared album or story, and an unlisted album, story or photo cannot
+ * be shared at all: it has its unlisted link already, and a share (which expires) would disclose that
+ * permanent address in its pages and data. A target that is not in the index, or an album or story with
+ * no photo left, is an error: a share must not silently show nothing.
  */
 export function shareView(index: ChronicleIndex, target: ShareTarget): AudienceView {
   const view = publicView(index);
   const photosById = new Map(index.photos.map((photo) => [photo.id, photo]));
-  const anyPhoto = () => true;
+  const sharable = (photo: Photo) => photo.visibility !== "unlisted";
   const missing = (): never => {
     throw new Error(`The share's ${target.kind} does not exist in the photo index, or has no photos.`);
   };
+  const unlisted = (): never => {
+    throw new Error(`The ${target.kind} is unlisted: it already has its unlisted link, and a share would disclose that address.`);
+  };
   if (target.kind === "photo") {
     const photo = photosById.get(target.id) ?? missing();
+    if (photo.visibility === "unlisted") unlisted();
     return { ...view, photos: withShared(view.photos, [sanitize(photo)]) };
   }
   if (target.kind === "album") {
     const album = index.albums.find((entry) => entry.id === target.id) ?? missing();
-    const result = restrictAlbum(album, photosById, anyPhoto) ?? missing();
+    if (album.visibility === "unlisted") unlisted();
+    const result = restrictAlbum(album, photosById, sharable) ?? missing();
     return {
       ...view,
       photos: withShared(view.photos, result.photos),
@@ -164,7 +174,8 @@ export function shareView(index: ChronicleIndex, target: ShareTarget): AudienceV
     };
   }
   const story = index.stories.find((entry) => entry.id === target.id) ?? missing();
-  const result = restrictStory(story, photosById, anyPhoto) ?? missing();
+  if (story.visibility === "unlisted") unlisted();
+  const result = restrictStory(story, photosById, sharable) ?? missing();
   return {
     ...view,
     photos: withShared(view.photos, result.photos),

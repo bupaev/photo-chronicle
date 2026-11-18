@@ -12,6 +12,8 @@ import type { ShareKind } from "../../src/lib/shares.ts";
 type ShareReport = {
   /** The photos the guest gets beyond the public site: the shared item's own. */
   sharedPhotos: number;
+  /** Photos of the item left out because their media is in an unlisted section: a share must not carry that address. */
+  leftOutUnlisted: number;
   /** How many of them are private, and how many of those for each reason (a photo can have several). */
   privatePhotos: number;
   byReason: Record<string, number>;
@@ -34,6 +36,7 @@ export function describeShare(index: ChronicleIndex, kind: ShareKind, target: st
     kind === "photo"
       ? [target]
       : ((kind === "album" ? index.albums : index.stories).find((entry) => entry.id === target)?.photoIds ?? []);
+  const leftOutUnlisted = ownIds.filter((id) => raw.get(id)?.visibility === "unlisted").length;
   const ownPrivate = ownIds.flatMap((id) => {
     const photo = raw.get(id);
     return photo?.visibility === "private" ? [photo] : [];
@@ -54,7 +57,8 @@ export function describeShare(index: ChronicleIndex, kind: ShareKind, target: st
     }
   }
   return {
-    sharedPhotos: ownIds.length,
+    sharedPhotos: ownIds.length - leftOutUnlisted,
+    leftOutUnlisted,
     privatePhotos: ownPrivate.length,
     byReason,
     alreadyPublic: entry?.visibility === "public",

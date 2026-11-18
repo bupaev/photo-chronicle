@@ -51,6 +51,10 @@ async function readIndex() {
 
 /** What to tell the owner about the photos a share brings: how many are private, and why (counts only). */
 function printReport(report: ReturnType<typeof describeShare>, label: string): void {
+  if (report.leftOutUnlisted > 0) {
+    const n = report.leftOutUnlisted;
+    console.log(`Left out: ${n} photo${n === 1 ? "" : "s"} with ${n === 1 ? "its" : "their"} own unlisted link (a share must not carry that address).`);
+  }
   if (report.alreadyPublic) {
     console.log(`Note: this ${label} is already public, so anyone can see it without the link.`);
   }
