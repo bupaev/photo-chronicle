@@ -85,7 +85,7 @@ export const METADATA_MAPPING_VERSION = 2;
 export const photoFactsSchema = z.object({
   /** People recognised in the photo: PersonInImage and the names of face regions, de-duplicated. */
   names: z.array(z.string().min(1)),
-  /** Face regions; `name` is absent for an unidentified face. Normalised, top-left corner. */
+  /** Face regions; `name` is absent for a face without a name (it does not affect visibility). Normalised, top-left corner. */
   faces: z.array(
     z.object({
       name: z.string().min(1).optional(),
@@ -96,7 +96,6 @@ export const photoFactsSchema = z.object({
     }),
   ),
   /** A face region without a name. */
-  unnamedFace: z.boolean(),
   /** The Lightroom keyword `private`. */
   privateKeyword: z.boolean(),
   /** The keywords as listed (before person names and `private` are taken out). */
@@ -108,7 +107,6 @@ export type PhotoFacts = z.infer<typeof photoFactsSchema>;
 export const NO_FACTS: PhotoFacts = {
   names: [],
   faces: [],
-  unnamedFace: false,
   privateKeyword: false,
   keywords: [],
 };
@@ -162,13 +160,12 @@ export function extractFacts(raw: RawExif): PhotoFacts {
   for (const name of toList(raw.personInImage)) addName(name);
 
   const faces: PhotoFacts["faces"] = [];
-  let unnamedFace = false;
   for (const region of raw.regions ?? []) {
-    // A region without a type is treated as a face: when in doubt, keep the photo private.
+    // A region without a type is kept as a face. A face without a name does not affect visibility:
+    // it is stored (for the future People section) but only named people decide privacy.
     if (region.type !== undefined && region.type.trim().toLowerCase() !== "face") continue;
     const name = region.name?.trim();
-    if (name === undefined || name === "") unnamedFace = true;
-    else addName(name);
+    if (name !== undefined && name !== "") addName(name);
     const { x, y, w, h } = region;
     if (x === undefined || y === undefined || w === undefined || h === undefined) continue;
     faces.push({
@@ -189,7 +186,6 @@ export function extractFacts(raw: RawExif): PhotoFacts {
   return {
     names,
     faces,
-    unnamedFace,
     privateKeyword: every.some((keyword) => keyword.toLowerCase() === PRIVATE_KEYWORD),
     keywords,
   };

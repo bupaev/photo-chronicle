@@ -451,7 +451,6 @@ export const allPhotos: readonly FixturePhoto[] = [
 export function visibilityOf(photo: FixturePhoto): Visibility {
   const own =
     photo.privateKeyword === true ||
-    photo.unnamedFace === true ||
     (photo.people ?? []).some((name) => !ALLOWED_PEOPLE.includes(name));
   if (own) return "private";
   const folder = photo.folder === null ? undefined : folders[photo.folder].collection?.visibility;

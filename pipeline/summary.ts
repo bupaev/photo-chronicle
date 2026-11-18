@@ -67,12 +67,6 @@ export function formatSummary(result: PipelineResult): string {
           `  people not in people.yaml (${result.access.unknownNames.length}); their photos are private until you add them:`,
           ...result.access.unknownNames.map((name) => `    - ${name}`),
         ]),
-    ...(result.access.unidentifiedFacePhotos.length === 0
-      ? []
-      : [
-          `  private because of a face without a name (${result.access.unidentifiedFacePhotos.length}):`,
-          ...result.access.unidentifiedFacePhotos.map((id) => `    - ${id}`),
-        ]),
     `  media files: ${stats.reduce((sum, stat) => sum + stat.count, 0)} (${result.removedFiles} stale files deleted)`,
     "  variants:",
     ...stats.map(

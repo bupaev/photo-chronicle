@@ -34,8 +34,9 @@ tags, not the media files.
   or indexed (`noindex`, `robots.txt`, no sitemap, `no-referrer`), but there is no login and no
   expiry. Revoking one link means changing the album's `visibility`; revoking all means rotating the
   secret.
-- **Face recognition has limits.** A person Lightroom did not recognise, on a photo with no face
-  region, leaves the photo public. The owner must review photos before exporting; the keyword
+- **Face recognition has limits.** A person Lightroom did not recognise, or a face it found but
+  that has no name, leaves the photo public (by the owner's decision, unnamed faces do not affect
+  visibility). The owner must review photos before exporting; the keyword
   `private` is the manual override.
 - **Text the owner writes.** A name in a caption, title, alt text or an album description is
   published as written. The leak check finds names it knows (below), but it cannot find a name it
@@ -54,10 +55,12 @@ reasons in `visibilityReasons`. The strictest of these wins (private, then unlis
 |---|---|---|
 | Lightroom keyword `private` (any case) | private | `keyword` |
 | A recognised person who is not on the allowlist | private | `person:<id>` |
-| A face region without a name (an unidentified face) | private | `unidentified-face` |
 | The photo's folder has `visibility: private` | private | `album:<id>` / `story:<id>` |
 | The photo's folder has `visibility: unlisted` | unlisted | `album:<id>` / `story:<id>` |
 | Nothing of the above | public | |
+
+A face region **without a name** does not affect visibility: only named people do. Such regions
+are kept in the index (for the future People section) and nothing else.
 
 `visibility: public | unlisted | private` is a key of the front matter of an album or story
 (default `public`). A wrong value, or a misspelt key such as `visbility`, is an error, not a

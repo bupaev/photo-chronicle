@@ -49,7 +49,7 @@ than a typical "web" export.
 ## Private photos and people
 
 - **Keyword `private`** (any case) makes a photo private. A photo of a person who is not on the
-  allowlist in `people.yaml` is private too, and so is a photo with a face region that has no name.
+  allowlist in `people.yaml` is private too. A face region without a name does not make a photo private.
   Name the faces in Lightroom (People view) before you export, and review the export: a person
   Lightroom did not detect leaves the photo public.
 - **A folder** is private or unlisted with `visibility: private` / `unlisted` in the markdown front

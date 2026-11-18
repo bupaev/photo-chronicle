@@ -46,7 +46,6 @@ export function resolveVisibility(
     const reason = `person:${id}`;
     if (!registry.isAllowed(name) && !reasons.includes(reason)) reasons.push(reason);
   }
-  if (facts.unnamedFace) reasons.push("unidentified-face");
 
   let visibility: Visibility = reasons.length > 0 ? "private" : "public";
   if (container && container.visibility !== "public") {

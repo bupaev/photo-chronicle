@@ -126,7 +126,7 @@ describe("access control in the pipeline", () => {
     expect(summary("20260102-ada")).toEqual(["public", [], ["ada"], ["street"]]);
     expect(summary("20260103-boris")).toEqual(["private", ["person:boris"], ["boris"], ["park"]]);
     expect(summary("20260104-keyword")).toEqual(["private", ["keyword"], [], ["park"]]);
-    expect(summary("20260105-unnamed")).toEqual(["private", ["unidentified-face"], [], []]);
+    expect(summary("20260105-unnamed")).toEqual(["public", [], [], []]);
     expect(photoOf(index, "20260105-unnamed").faces).toEqual([{ x: 0.45, y: 0.45, w: 0.1, h: 0.1 }]);
     expect(photoOf(index, "20260102-ada").faces).toEqual([
       { personId: "ada", x: 0.4, y: 0.4, w: 0.2, h: 0.2 },
@@ -137,9 +137,8 @@ describe("access control in the pipeline", () => {
       { id: "ada", name: ADA, public: true },
       { id: "boris", name: BORIS, public: false },
     ]);
-    expect(result.access.counts).toEqual({ public: 2, unlisted: 1, private: 4 });
+    expect(result.access.counts).toEqual({ public: 3, unlisted: 1, private: 3 });
     expect(result.access.unknownNames).toEqual([]);
-    expect(result.access.unidentifiedFacePhotos).toEqual(["20260105-unnamed"]);
     expect(result.warnings.join("\n")).toContain("non-public photo(s) left out: 20260107-shared-private");
   });
 
@@ -234,7 +233,7 @@ describe("access control in the pipeline", () => {
     expect(result.processed).toBe(0);
     expect(result.refreshed).toBe(7);
     expect(encoded).toBe(encodedBefore);
-    expect(result.access.counts.private).toBe(4);
+    expect(result.access.counts.private).toBe(3);
   });
 
   it("fails clearly, without printing the secret, when a folder is unlisted and there is no secret", async () => {

@@ -215,8 +215,8 @@ What `pnpm pipeline` assumes, and what that means when something is wrong
       in a story, invalid coordinates). A second run reports `0 processed`.
 - [ ] `pnpm lint && pnpm check && pnpm test` pass, and `pnpm build` succeeds.
 - [ ] **`pnpm check:leaks` passes** on that build, and `people.yaml` lists the people you allow. The
-      pipeline's "people not in people.yaml" list is reviewed, and so are the photos it made private
-      by an unidentified face.
+      pipeline's "people not in people.yaml" list is reviewed. A face without a name does not make a
+      photo private, so photos with unnamed faces need your own look.
 - [ ] `.chronicle/media-private/` is **not** among what you upload.
 - [ ] `pnpm preview:local`: open the timeline, a photo, an album, a story, the map and a search with
       the media linked in.

@@ -63,7 +63,6 @@ type AccessReport = {
   /** Names found in photos that `people.yaml` does not list, so that they can be added. */
   unknownNames: string[];
   /** Photos made private by a face region without a name. */
-  unidentifiedFacePhotos: string[];
 };
 
 export type PipelineResult = {
@@ -111,9 +110,6 @@ function accessReport(
   return {
     counts,
     unknownNames: [...unknown.values()].sort((a, b) => a.localeCompare(b)),
-    unidentifiedFacePhotos: photos
-      .filter((photo) => photo.visibilityReasons.includes("unidentified-face"))
-      .map((photo) => photo.id),
   };
 }
 

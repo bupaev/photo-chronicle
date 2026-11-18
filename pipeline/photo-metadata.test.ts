@@ -277,7 +277,6 @@ describe("people and privacy facts", () => {
       ],
     });
     expect(facts.names).toEqual([ADA, "Boris Primerov"]);
-    expect(facts.unnamedFace).toBe(false);
   });
 
   it("converts the MWG centre point to the top-left corner", () => {
@@ -289,11 +288,12 @@ describe("people and privacy facts", () => {
     expect(edge.faces[0]).toEqual({ x: 0, y: 0.89, w: 0.2, h: 0.2 });
   });
 
-  it("flags a face region without a name, and a region without a type, as an unnamed face", () => {
-    expect(extractFacts({ regions: [{ type: "Face", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] }).unnamedFace).toBe(true);
-    expect(extractFacts({ regions: [{ name: "  ", type: "Face" }] }).unnamedFace).toBe(true);
-    expect(extractFacts({ regions: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] }).unnamedFace).toBe(true);
-    expect(extractFacts({ regions: [{ type: "Focus", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] }).unnamedFace).toBe(false);
+  it("keeps a face region without a name as a face but adds no person", () => {
+    const facts = extractFacts({ regions: [{ type: "Face", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] });
+    expect(facts.names).toEqual([]);
+    expect(facts.faces).toEqual([{ x: 0.45, y: 0.45, w: 0.1, h: 0.1 }]);
+    expect(extractFacts({ regions: [{ name: "  ", type: "Face" }] }).names).toEqual([]);
+    expect(extractFacts({ regions: [{ type: "Focus", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] }).faces).toEqual([]);
   });
 
   it("finds the keyword private in any keyword list, ignoring case", () => {

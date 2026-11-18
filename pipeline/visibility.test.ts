@@ -25,7 +25,7 @@ describe("resolveVisibility", () => {
     expect(resolved.people).toEqual(["ada"]);
   });
 
-  it("makes a photo private for the keyword, a person who is not allowed or an unnamed face", () => {
+  it("makes a photo private for the keyword or a person who is not allowed", () => {
     expect(resolveVisibility(facts({ privateKeyword: true }), registry, undefined)).toMatchObject({
       visibility: "private",
       reasons: ["keyword"],
@@ -37,10 +37,10 @@ describe("resolveVisibility", () => {
       visibility: "private",
       reasons: ["person:stranger-name"],
     });
-    expect(resolveVisibility(facts({ unnamedFace: true }), registry, undefined)).toMatchObject({
-      visibility: "private",
-      reasons: ["unidentified-face"],
-    });
+    // A face without a name does not decide anything: only named people do.
+    expect(
+      resolveVisibility(facts({ faces: [{ x: 0.4, y: 0.4, w: 0.1, h: 0.1 }] }), registry, undefined),
+    ).toMatchObject({ visibility: "public", reasons: [] });
   });
 
   it("takes the strictest of its own rule and its folder's", () => {

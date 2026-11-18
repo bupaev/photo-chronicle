@@ -101,7 +101,7 @@ export const photoSchema = z.object({
   faces: z.array(faceSchema).optional(),
   /** The strictest of the photo's own rule (keyword, people) and its album's or story's. */
   visibility: visibilitySchema.default("public"),
-  /** Why it is not public: `keyword`, `person:<id>`, `unidentified-face`, `album:<id>`, `story:<id>`. */
+  /** Why it is not public: `keyword`, `person:<id>`, `album:<id>`, `story:<id>`. */
   visibilityReasons: z.array(z.string().min(1)).default([]),
   /** Base64 ThumbHash placeholder. */
   thumbhash: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
