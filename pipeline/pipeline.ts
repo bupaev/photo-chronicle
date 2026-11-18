@@ -21,6 +21,7 @@ import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.t
 import { ENCODING_SETTINGS, hashSettings, serializeSettings } from "./photo-variants.ts";
 import type { EncodingSettings } from "./photo-variants.ts";
 import { NO_PLACEMENT, processPhoto } from "./photo-step.ts";
+import { applyMoves } from "./photo-step.ts";
 import type { PhotoContext, PhotoDeps, PhotoOutcome, Placement } from "./photo-step.ts";
 import { mapPool } from "./pool.ts";
 import { findDuplicateAlbumIds, findDuplicateIds, scanContentRoot } from "./scan.ts";
@@ -308,11 +309,24 @@ export async function runPipeline(
     outcome.kind === "ok" ? [outcome] : [],
   );
 
-  // Written even when photos failed, so that the successful work is not redone.
+  // Written even when photos failed, so that the successful work is not redone. A photo whose files still
+  // have to be renamed (its visibility or year changed) keeps its previous cache entry when the run fails:
+  // the files have not moved, and the entry must keep describing where they are.
+  const failed = failures.length > 0;
   const newCache: Cache = {
     version: 1,
-    entries: Object.fromEntries(successes.map((s) => [s.photo.id, s.entry])),
+    entries: Object.fromEntries(
+      successes.flatMap((s) => {
+        if (!failed || s.moves.length === 0) return [[s.photo.id, s.entry] as const];
+        const before = cache.entries[s.photo.id];
+        return before === undefined ? [] : [[s.photo.id, before] as const];
+      }),
+    ),
   };
+  if (!failed) {
+    // Every photo succeeded: only now are the files that changed side or year moved, right before the index.
+    for (const success of successes) await applyMoves(config.outDir, success.moves);
+  }
   await writeFileAtomic(cachePath, `${JSON.stringify(newCache)}\n`, { mode: 0o600 });
 
   if (failures.length > 0) {

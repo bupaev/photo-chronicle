@@ -257,6 +257,34 @@ describe("access control in the pipeline", () => {
     expect(encoded).toBe(encodedBefore);
   });
 
+  it("leaves the media folders as they are when another photo of the run fails, and moves the files in the run that succeeds", async () => {
+    await runPipeline(config, silent, deps());
+    const indexBefore = await readFile(out("index.json"), "utf8");
+    const encodedBefore = encoded;
+
+    // Boris becomes public (a move), but a new source that cannot be read fails the run.
+    await writePeople(`- name: ${ADA}\n  public: true\n- name: ${BORIS}\n  public: true\n`);
+    const broken = join(config.contentDir, "20260112-broken.jpg");
+    await writeFile(broken, "not an image");
+    await expect(runPipeline(config, silent, deps())).rejects.toBeInstanceOf(PipelineError);
+    expect(await readFile(out("index.json"), "utf8")).toBe(indexBefore);
+    const names = (await readIndex()).photos.find((photo) => photo.id === "20260103-boris")?.variants.avif.map((variant) => variant.path.replace(/^private\//, "")) ?? [];
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      expect(await exists(out("media-private", name))).toBe(true);
+      expect(await exists(out("media", name))).toBe(false);
+    }
+
+    await rm(broken);
+    await runPipeline(config, silent, deps());
+    for (const name of names) {
+      expect(await exists(out("media", name))).toBe(true);
+      expect(await exists(out("media-private", name))).toBe(false);
+    }
+    expect(encoded).toBe(encodedBefore);
+    expect(photoOf(await readIndex(), "20260103-boris").visibility).toBe("public");
+  });
+
   it("migrates a cache written before access control by refreshing, not re-encoding", async () => {
     await runPipeline(config, silent, deps());
     const encodedBefore = encoded;

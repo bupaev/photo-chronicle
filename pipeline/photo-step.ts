@@ -59,12 +59,21 @@ export type PhotoContext = {
   deps: PhotoDeps;
 };
 
+/** Disk paths relative to the output folder. */
+export type MediaMove = { from: string; to: string };
+
 export type PhotoOutcome =
   | {
       kind: "ok";
       photo: Photo;
       entry: CacheEntry;
       mode: "processed" | "reused" | "refreshed";
+      /**
+       * Renames of already encoded files that this photo's record assumes (`media/` to `media-private/`, another
+       * year ...). Not done yet: the run does them when every photo has succeeded, right before the index is
+       * written, so that a failed run leaves the media folders as the last good index describes them.
+       */
+      moves: MediaMove[];
     }
   | { kind: "failed"; file: string; message: string };
 
@@ -192,25 +201,27 @@ async function encodeAndWrite(
  * (the separate root `media-private/` on disk) private, so that a private file is never in the
  * folder that gets published. A refresh or a reuse keeps the encoded files but the capture time,
  * the album's visibility or the people registry may have changed where they belong; they are
- * then renamed (no re-encoding). If this is interrupted the cached paths no longer all exist and
- * the next run encodes the photo again.
+ * then renamed (no re-encoding), by `applyMoves`, once every photo of the run has succeeded. If that
+ * is interrupted the cached paths no longer all exist and the next run encodes the photo again.
  */
-async function relocateVariants(
+function relocateVariants(
   variants: Photo["variants"],
   target: Target,
-  outDir: string,
-): Promise<Photo["variants"]> {
-  const move = async <T extends Variant>(variant: T): Promise<T> => {
+): { variants: Photo["variants"]; moves: MediaMove[] } {
+  const moves: MediaMove[] = [];
+  const move = <T extends Variant>(variant: T): T => {
     const file = pathWithoutPrefix(variant.path).slice(5);
     const path = `${target.prefix}${target.year}/${file}`;
     if (path === variant.path) return variant;
-    await moveFile(outDir, mediaDiskPath(variant.path), mediaDiskPath(path));
+    moves.push({ from: mediaDiskPath(variant.path), to: mediaDiskPath(path) });
     return { ...variant, path };
   };
-  return {
-    avif: await Promise.all(variants.avif.map(move)),
-    jpeg: await move(variants.jpeg),
-  };
+  return { variants: { avif: variants.avif.map(move), jpeg: move(variants.jpeg) }, moves };
+}
+
+/** Does the renames `relocateVariants` planned (no re-encoding). */
+export async function applyMoves(outDir: string, moves: readonly MediaMove[]): Promise<void> {
+  for (const { from, to } of moves) await moveFile(outDir, from, to);
 }
 
 /** Encodes every variant and the placeholder of a photo and assembles its record. */
@@ -292,16 +303,13 @@ export async function processPhoto(
       const kept = cachedParts(entry.photo);
       const facts = entry.facts ?? NO_FACTS;
       const resolved = resolveVisibility(facts, context.people, placement.container);
+      const relocated = relocateVariants(kept.variants, targetOf(resolved, kept.metadata.takenAt));
       const photo = assemblePhoto({
         source,
         placement,
         sourceHash,
         ...kept,
-        variants: await relocateVariants(
-          kept.variants,
-          targetOf(resolved, kept.metadata.takenAt),
-          context.outDir,
-        ),
+        variants: relocated.variants,
         facts,
         resolved,
         people: context.people,
@@ -311,6 +319,7 @@ export async function processPhoto(
         photo,
         entry: { ...entry, ...common, facts, photo },
         mode: "reused",
+        moves: relocated.moves,
       };
     }
 
@@ -318,16 +327,13 @@ export async function processPhoto(
     const resolved = resolveVisibility(mapped.facts, context.people, placement.container);
     if (decision.action === "refresh-metadata" && entry) {
       const kept = cachedParts(entry.photo);
+      const relocated = relocateVariants(kept.variants, targetOf(resolved, mapped.metadata.takenAt));
       const photo = assemblePhoto({
         source,
         placement,
         sourceHash,
         ...kept,
-        variants: await relocateVariants(
-          kept.variants,
-          targetOf(resolved, mapped.metadata.takenAt),
-          context.outDir,
-        ),
+        variants: relocated.variants,
         metadata: mapped.metadata,
         facts: mapped.facts,
         resolved,
@@ -338,6 +344,7 @@ export async function processPhoto(
         photo,
         entry: { ...common, facts: mapped.facts, photo, warnings: mapped.warnings },
         mode: "refreshed",
+        moves: relocated.moves,
       };
     }
 
@@ -356,6 +363,7 @@ export async function processPhoto(
         warnings: mapped.warnings,
       },
       mode: "processed",
+      moves: [],
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
