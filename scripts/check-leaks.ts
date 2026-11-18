@@ -8,13 +8,14 @@
  * `CHRONICLE_CONTENT_DIR` (for `people.yaml`) and `CHRONICLE_DIST_DIR` (default `dist`).
  * Exit code 1 when something leaks, 2 when it cannot run.
  */
+import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { publicAuthorAttributions } from "../src/i18n/en.ts";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
 import { loadPeople } from "../pipeline/people.ts";
 import { ExifTool } from "exiftool-vendored";
-import { describe, buildNeedles, findMediaLeaks, isExpectedDistFile, isGateFile, isTextFile, metadataTags, scanGate, scanText } from "./leaks.ts";
+import { describe, buildNeedles, findMediaLeaks, isExpectedDistFile, isGateFile, isShareBuildPath, isTextFile, metadataTags, scanGate, scanShareIds, scanText, shareIdsIn } from "./leaks.ts";
 import type { Leak } from "./leaks.ts";
 
 const verbose = process.argv.includes("--verbose");
@@ -47,6 +48,35 @@ async function walk(root: string, label: string, allowedLink?: (relative: string
     }
   }
   return result;
+}
+
+/** The share ids of the stores a share can be in: the live one, and the dev gate's. */
+async function readShareIds(): Promise<string[]> {
+  const stores = [
+    join(process.env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private", "shares.json"),
+    join(".chronicle-private-dev", "shares.json"),
+  ];
+  const texts = await Promise.all(stores.map((store) => readFile(resolve(store), "utf8").catch(() => "")));
+  return [...new Set(texts.flatMap(shareIdsIn))];
+}
+
+/**
+ * The fingerprints (SHA-256) of every page of every share build. A page of a share build carries
+ * `noindex` and, usually, the shared item's own content, so it is never byte for byte a page of the
+ * public build: one of them in `dist/` came from `dist-shares/`.
+ */
+async function sharePageHashes(root: string): Promise<Set<string>> {
+  const hashes = new Set<string>();
+  const folders = await readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const folder of folders) {
+    if (!folder.isDirectory()) continue;
+    const site = join(root, folder.name, "site");
+    const walked = await walk(site, "share").catch(() => ({ files: [] as string[], problems: [] }));
+    for (const file of walked.files.filter((name) => name.endsWith(".html"))) {
+      hashes.add(createHash("sha256").update(await readFile(join(site, file))).digest("hex"));
+    }
+  }
+  return hashes;
 }
 
 /** The ExifTool metadata groups of public media files: none may be there (see `metadataTags`). */
@@ -102,9 +132,18 @@ async function main(): Promise<number> {
     value?.trim() ? [value.trim()] : [],
   );
 
+  // Share links: the ids of the real and the dev store, and the pages of the share builds.
+  const shareIds = await readShareIds();
+  const sharePages = await sharePageHashes(resolve(process.env["CHRONICLE_SHARES_DIST_DIR"]?.trim() || "dist-shares"));
+
   const leaks: Leak[] = [...walkedDist.problems];
   let scanned = 0;
   for (const file of distFiles) {
+    if (isShareBuildPath(file)) leaks.push({ kind: "share-build", file, needle: file });
+    leaks.push(...scanShareIds(file, undefined, shareIds));
+    if (file.endsWith(".html") && sharePages.has(createHash("sha256").update(await readFile(join(dist, file))).digest("hex"))) {
+      leaks.push({ kind: "share-build", file, needle: "a page of a share build" });
+    }
     if (file.split("/").includes("media-private")) {
       leaks.push({ kind: "private-root", file, needle: "media-private" });
       continue;
@@ -120,7 +159,7 @@ async function main(): Promise<number> {
     if (!isTextFile(file)) continue;
     scanned += 1;
     const text = await readFile(join(dist, file), "utf8");
-    leaks.push(...scanText(file, text, needles), ...scanGate(file, text, secrets));
+    leaks.push(...scanText(file, text, needles), ...scanGate(file, text, secrets), ...scanShareIds(file, text, shareIds));
   }
 
   // The media folder that gets uploaded: the pipeline's, and dist/media when it is a real folder.
@@ -137,7 +176,7 @@ async function main(): Promise<number> {
   const hidden = index.photos.filter((photo) => photo.visibility !== "public").length;
   if (leaks.length === 0) {
     console.log(
-      `check:leaks: ${scanned} files scanned for ${hidden} non-public photos, ${index.people.length} people and ${needles.slugs.size} unlisted sections: nothing leaks.`,
+      `check:leaks: ${scanned} files scanned for ${hidden} non-public photos, ${index.people.length} people, ${needles.slugs.size} unlisted sections and ${shareIds.length} share link${shareIds.length === 1 ? "" : "s"}: nothing leaks.`,
     );
     return 0;
   }

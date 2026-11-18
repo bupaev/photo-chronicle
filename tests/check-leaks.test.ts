@@ -16,6 +16,9 @@ const SCRIPT = join(import.meta.dirname, "../scripts/check-leaks.ts");
 const SLUG_A = "AAAAAAAAAAAAAAAAAAAAAA";
 const SLUG_B = "BBBBBBBBBBBBBBBBBBBBBB";
 const CYRILLIC = "Цветана Пример";
+/** Fictitious share ids (canonical spelling): one in the live store, one in the dev store. */
+const SHARE_LIVE = "k9NkWBaxXkC-T2hFfg81ag";
+const SHARE_DEV = "GhKUtXjv5aChySZ3XKHu1w";
 
 function photo(
   id: string,
@@ -109,6 +112,8 @@ function run(): { code: number; output: string } {
         CHRONICLE_OUT_DIR: join(root, "out"),
         CHRONICLE_DIST_DIR: join(root, "dist"),
       },
+      // The stores of the share links are looked for relative to the folder it runs in: the test's own.
+      cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -186,6 +191,63 @@ describe("check:leaks", () => {
     const { code, output } = run();
     expect(output).toMatch(expected);
     expect(code).toBe(1);
+  });
+
+  describe("share links", () => {
+    const store = (...ids: string[]): string =>
+      JSON.stringify({ version: 1, shares: ids.map((id) => ({ id, kind: "album", target: "x", path: "/album/x/", created: 1, expires: 2 })) });
+    beforeEach(() => {
+      mkdirSync(join(root, ".chronicle-private"), { recursive: true });
+      mkdirSync(join(root, ".chronicle-private-dev"), { recursive: true });
+      writeFileSync(join(root, ".chronicle-private", "shares.json"), store(SHARE_LIVE));
+      writeFileSync(join(root, ".chronicle-private-dev", "shares.json"), store(SHARE_DEV));
+    });
+
+    it("passes a clean build with stores of shares next to it", () => {
+      expect(run()).toMatchObject({ code: 0 });
+    });
+
+    const shareCases: [string, () => void, RegExp][] = [
+      ["a live share id in a page", () => write("dist", "k.html", `<a href="/s/${SHARE_LIVE}">`), /k\.html: share-id/],
+      ["a dev share id in a data file", () => write("dist", "data/k.json", `["${SHARE_DEV}"]`), /k\.json: share-id/],
+      ["a share id in a file name", () => write("dist", `s/${SHARE_LIVE}/index.html`, "x"), /share-id/],
+      ["a share id in the name of a media file", () => write("dist", `media/2026/${SHARE_DEV}.avif`, "x"), /share-id/],
+      ["a share id in a script", () => write("dist", "_astro/a.js", `var s="${SHARE_LIVE}"`), /a\.js: share-id/],
+      ["the shares store", () => write("dist", "shares.json", store(SHARE_LIVE)), /shares\.json: gate-code/],
+      ["the allowlist of a share", () => write("dist", "media.json", '{"version":1,"files":[]}'), /media\.json: gate-code/],
+      ["the folder of the share builds", () => write("dist", "dist-shares/x/site/index.html", "x"), /share-build/],
+      ["a mention of the share builds' folder", () => write("dist", "n.txt", "see dist-shares/"), /n\.txt: gate-code/],
+      ["the share cookie's name", () => write("dist", "o.js", 'document.cookie="__Host-pc_share=x"'), /o\.js: gate-code/],
+    ];
+    it.each(shareCases)("fails on %s", (_name, plant, expected) => {
+      plant();
+      const { code, output } = run();
+      expect(output).toMatch(expected);
+      expect(code).toBe(1);
+    });
+
+    it("finds an id in a store that is not valid JSON any more", () => {
+      writeFileSync(join(root, ".chronicle-private", "shares.json"), `{ "shares": [ {"id": "${SHARE_LIVE}", `);
+      write("dist", "k.html", SHARE_LIVE);
+      expect(run().output).toMatch(/k\.html: share-id/);
+    });
+
+    it("never prints the id unless asked", () => {
+      write("dist", "k.html", SHARE_LIVE);
+      expect(run().output).not.toContain(SHARE_LIVE);
+    });
+
+    it("fails on a page of a share build copied into dist, and passes a different page at the same address", () => {
+      const page = '<!doctype html><meta name="robots" content="noindex, nofollow"><h1>Shared album</h1>';
+      mkdirSync(join(root, "dist-shares", SHARE_LIVE, "site", "album", "x"), { recursive: true });
+      writeFileSync(join(root, "dist-shares", SHARE_LIVE, "site", "album", "x", "index.html"), page);
+      write("dist", "album/x/index.html", "<!doctype html><h1>Public album</h1>");
+      expect(run().code).toBe(0);
+      write("dist", "album/x/index.html", page);
+      const { code, output } = run();
+      expect(output).toMatch(/album\/x\/index\.html: share-build/);
+      expect(code).toBe(1);
+    });
   });
 
   it("passes the public login page, which names /login and nothing of the gate's code", () => {

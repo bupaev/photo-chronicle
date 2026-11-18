@@ -7,6 +7,10 @@
  * `/u/<slug>/` pages; and, in the public media folder, any file that does not belong to a public
  * or an unlisted photo. An unlisted photo's id and hash may appear inside its own section.
  *
+ * A share link's id (`pnpm share`, `shares.json`) must appear nowhere in the public site, in a file or in
+ * a file name, and nothing of a share's build (`dist-shares/`) may be in it: not a page of one, not its
+ * folder, not its `media.json`.
+ *
  * It also checks that the public build is only the public site: no PHP and no code or markup of the
  * login gate (the full build's sign-out form, `pc_session`, the users file, the gate's folders), and
  * none of the secrets of this installation (the unlisted-links key, the session secret).
@@ -33,7 +37,9 @@ type LeakKind =
   | "symlink"
   | "file-type"
   | "unexpected-file"
-  | "media-metadata";
+  | "media-metadata"
+  | "share-id"
+  | "share-build";
 
 export type Leak = {
   kind: LeakKind;
@@ -178,12 +184,46 @@ function containsName(haystack: string, form: string): boolean {
  * only, which is not matched.
  */
 const GATE_CODE =
-  /<\?php|password_verify|password_hash|sodium_crypto|hash_hmac|\$argon2id\$|session_secret|pc_session|users\.json|chronicle-private|dist-full|action=["']?\/logout/;
+  /<\?php|password_verify|password_hash|sodium_crypto|hash_hmac|\$argon2id\$|session_secret|pc_session|pc_share|users\.json|shares\.json|chronicle-private|dist-full|dist-shares|action=["']?\/logout/;
 
 /** A file that has no place in the public site whatever it contains: PHP, `.htaccess`, the users file. */
 export function isGateFile(file: string): boolean {
   const name = file.split("/").at(-1) ?? file;
-  return /\.(?:php\d*|phtml|phar|inc)$/i.test(name) || name.startsWith(".ht") || name === "users.json";
+  return (
+    /\.(?:php\d*|phtml|phar|inc)$/i.test(name) ||
+    name.startsWith(".ht") ||
+    name === "users.json" ||
+    name === "shares.json" ||
+    name === "media.json"
+  );
+}
+
+/** A folder of the share builds' root (`dist-shares`) inside the public site: the whole build was copied there. */
+export function isShareBuildPath(file: string): boolean {
+  return file.split("/").some((part) => part === "dist-shares" || part === ".dist-e2e-shares");
+}
+
+/**
+ * The ids of the shares in the text of a `shares.json`. A file that is not valid still gives its ids
+ * (every `"id": "..."`), because this runs against files that someone may have edited by hand.
+ */
+export function shareIdsIn(text: string): string[] {
+  try {
+    const data: unknown = JSON.parse(text);
+    const shares = typeof data === "object" && data !== null && "shares" in data && Array.isArray(data.shares) ? data.shares : [];
+    return shares.flatMap((share: unknown) =>
+      typeof share === "object" && share !== null && "id" in share && typeof share.id === "string" ? [share.id] : [],
+    );
+  } catch {
+    return [...text.matchAll(/"id"\s*:\s*"([^"]+)"/g)].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
+  }
+}
+
+/** A share id in a published file's text, or, when `text` is undefined, in its name (an id is a capability: it must never be published). */
+export function scanShareIds(file: string, text: string | undefined, ids: readonly string[]): Leak[] {
+  return ids.flatMap((id) =>
+    id.length >= 16 && (text === undefined ? file : text).includes(id) ? [{ kind: "share-id" as const, file, needle: id }] : [],
+  );
 }
 
 /** Leaks of the gate and of secrets in the text of one published file. */
@@ -259,7 +299,7 @@ export function findMediaLeaks(
 
 /** One line per leak; names, ids and slugs are masked unless `verbose`, so that a log never repeats them. */
 export function describe(leak: Leak, verbose: boolean): string {
-  const personal = ["person-name", "person-id", "photo-id", "unlisted-slug"].includes(leak.kind);
+  const personal = ["person-name", "person-id", "photo-id", "unlisted-slug", "share-id"].includes(leak.kind);
   const shown =
     verbose || !personal ? leak.needle : `${leak.needle.slice(0, 2)}… (${leak.needle.length} characters)`;
   return `${leak.file}: ${leak.kind}: ${shown}`;
