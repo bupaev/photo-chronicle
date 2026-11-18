@@ -25,6 +25,7 @@ import { FTP_ROOT_FAILED, describeOp, localPlaces, parseListing, redact, renderO
 import type { LocalPlaces } from "./deploy-lib/lftp.ts";
 import { buildSteps, checkSteps, pruneShareOps } from "./deploy-lib/steps.ts";
 import type { Op, PrivateFile, Step } from "./deploy-lib/steps.ts";
+import { checkBuildMatchesEnv } from "./deploy-lib/build-check.ts";
 import { planMedia } from "./deploy-lib/media.ts";
 import { planPublish } from "./publish-lib/plan.ts";
 import { readIfExists } from "./publish-lib/tree.ts";
@@ -89,6 +90,18 @@ async function main(): Promise<number> {
   if (await migrateLegacyState(publish)) console.log(`deploy: moved the earlier deploy state from ${publish.legacyDir} to ${publish.stateDir} (it is kept per target now).`);
   const shares = sharePlaces(false);
   const places = localPlaces(cwd, { dist: publish.dist, out: publish.out, distShares: shares.distRoot, staging: resolve(cwd, process.env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private") });
+
+  // The build must be the one the environment asks for, also when it was made earlier (--skip-build).
+  const mismatch = checkBuildMatchesEnv({
+    siteUrl,
+    noindex,
+    siteOrigin: process.env["CHRONICLE_SITE_ORIGIN"],
+    robots: await readIfExists(join(places.dist, "robots.txt")),
+    indexHtml: (await readIfExists(join(places.dist, "index.html"))) ?? "",
+  });
+  if (mismatch.length > 0) {
+    throw new Error(`dist/ does not match the settings of this deploy (rebuild with "pnpm run deploy" without --skip-build):\n  ${mismatch.join("\n  ")}`);
+  }
 
   // The plan: what to delete NOW (privacy) and later, from the last recorded manifest.
   const index = await readIndex(publish);
