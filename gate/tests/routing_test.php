@@ -66,12 +66,18 @@ gate_test('routing: dotfiles, php of any case, the gate sources and the secrets 
         '/.env', '/.git/config', '/.htaccess', '/a/.hidden', '/.ssh/id_rsa', '/%2eenv', '/%2e%2e/x',
         '/shell.php', '/a/b/shell.php', '/SHELL.PHP', '/x.Php', '/x.php5', '/x.php8', '/x.phtml', '/x.phar', '/x.inc', '/x.pht', '/x.phps',
         '/gate/lib/handler.php', '/gate/anything', '/users.json', '/data/users.json', '/config.php', '/a/config.php',
+        // json outside data/, editor and backup leftovers, and the private folders if they were uploaded here
+        '/notes.json', '/a/b/composer.json', '/index.html~', '/index.html.bak', '/a.swp', '/x.orig', '/x.BAK',
+        '/state/rl-ip-x.json', '/site/index.html', '/dist-full/index.html', '/media-private/2026/x.avif', '/chronicle-private/users.json', '/a/state/x',
     ] as $path) {
         foreach ([null, SESSION] as $cookie) {
             assert_same('forbidden', route('GET', $path, $cookie), $path);
         }
     }
     assert_same('static', route('GET', '/.well-known/acme-challenge/token'), 'certificate validation still works');
+    foreach (['/data/search.json', '/data/context/album/x.json', '/media/2026/a.avif', '/photo/site-x/', '/sitemap.xml', '/stately/'] as $path) {
+        assert_same('static', route('GET', $path), $path . ' is not caught by the deny rules');
+    }
     assert_same('static', route('GET', '/gate.php'), 'the gate itself is left alone (no rewrite loop)');
     assert_same('static', route('GET', '/gate.php', SESSION));
 });
@@ -113,5 +119,9 @@ gate_test('routing: the htaccess sets the headers the plan needs', function () {
     assert_true(str_contains($text, 'Header merge Vary "Cookie"'));
     assert_true(str_contains($text, 'Header set X-Robots-Tag "noindex, nofollow"'));
     assert_true(str_contains($text, 'DirectoryIndex index.html'));
-    assert_true(preg_match('/^\s*Options\b/m', $text) !== 1, 'Options needs AllowOverride Options: a 500 on hosts that deny it');
+    // No directory listing and no content negotiation, and the deny rules do not depend on mod_rewrite.
+    assert_true(preg_match('/^Options -Indexes -MultiViews$/m', $text) === 1);
+    $before = substr($text, 0, (int) strpos($text, '<IfModule mod_rewrite.c>'));
+    assert_true(str_contains($before, 'Require all denied'), 'FilesMatch/If deny rules sit outside mod_rewrite');
+    assert_true(str_contains($before, 'Options -Indexes -MultiViews'), 'Options is not inside an IfModule');
 });

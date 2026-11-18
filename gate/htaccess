@@ -19,6 +19,27 @@
 
 DirectoryIndex index.html
 
+# No directory listing and no content negotiation (MultiViews would serve "x.html" for "/x" and
+# can reveal that a file exists). Outside any IfModule on purpose: they must not silently vanish.
+# If the host answers 500 to this line (AllowOverride without Options), remove it and check the
+# listing by hand (docs/publishing.md); the deny rules below do not depend on it.
+Options -Indexes -MultiViews
+
+# Deny rules that work WITHOUT mod_rewrite (Apache 2.4 / LiteSpeed): backup and editor leftovers,
+# and, below, the paths of the private folders and json outside data/. The RewriteRule lines in the
+# next block say the same again as a second layer.
+<FilesMatch "(~|\.(bak|swp|orig))$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_authz_core.c>
+  <If "%{REQUEST_URI} =~ m#(^|/)(state|site|dist-full|media-private|chronicle-private)(/|$)#">
+    Require all denied
+  </If>
+  <If "%{REQUEST_URI} =~ m#^/(?!data/)[^?]*\.json$#i">
+    Require all denied
+  </If>
+</IfModule>
+
 <IfModule mod_rewrite.c>
 RewriteEngine On
 
@@ -33,6 +54,10 @@ RewriteRule (^|/)\.(?!well-known/) - [F,L]
 RewriteRule \.(php[0-9]*|phps|pht|phtml|phar|inc)$ - [F,L,NC]
 RewriteRule ^gate/ - [F,L]
 RewriteRule (^|/)(users\.json|config\.php)$ - [F,L]
+# Editor and backup leftovers, json outside data/, and the private folders' names.
+RewriteRule (~|\.(bak|swp|orig))$ - [F,L,NC]
+RewriteRule ^(?!data/).*\.json$ - [F,L,NC]
+RewriteRule (^|/)(state|site|dist-full|media-private|chronicle-private)(/|$) - [F,L]
 
 # The login form posts here; /login/ (with the slash) is the static page of the public site.
 RewriteRule ^(login|logout)$ gate.php [L,E=cache-control:no-cache]

@@ -17,7 +17,9 @@ declare(strict_types=1);
  *      the users file by name (its place is outside every root; this is for the day someone uploads it into one)
  *   4. the extension must be on the allowlist (so .php, .htaccess, .map, .bak ... are never served)
  *   5. realpath() of the file must be inside realpath() of the root (a symlink pointing out of the
- *      root is therefore refused), it must be a regular file, and its real name must be allowed too
+ *      root is therefore refused), it must be a regular file, and its real name must be allowed too:
+ *      the rules of steps 3 and 4 are applied again to the RESOLVED path, so a link inside the root
+ *      cannot reach a dotfile, a file in a dot folder or the users file
  */
 
 const GATE_MAX_PATH_LENGTH = 1024;
@@ -117,6 +119,16 @@ function gate_confine(string $rootReal, string $relative, array $types): ?array
     // Prefix test WITH the trailing separator, so '/srv/site-evil' is not inside '/srv/site'.
     $prefix = $rootReal . DIRECTORY_SEPARATOR;
     if (strncmp($real, $prefix, strlen($prefix)) !== 0 || !is_file($real)) {
+        return null;
+    }
+    // Step 3 again, on what the path really is: no dot segment, never the users file.
+    $resolvedRelative = substr($real, strlen($prefix));
+    foreach (explode('/', $resolvedRelative) as $segment) {
+        if ($segment === '' || $segment[0] === '.') {
+            return null;
+        }
+    }
+    if (strtolower(basename($real)) === 'users.json') {
         return null;
     }
     $extension = strtolower(pathinfo($real, PATHINFO_EXTENSION));

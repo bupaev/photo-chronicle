@@ -34,6 +34,11 @@ function paths_fixture(): array
     symlink($evil, $site . '/sibling');                                  // leaves the root into a folder with the same prefix
     symlink($site . '/photo/abc/index.html', $site . '/inside-link.html'); // a link that stays inside is fine
     symlink($site . '/shell.php', $site . '/disguised.html');            // inside, but its real name is not allowed
+    file_put_contents($site . '/.hidden.html', 'DOTFILE PAGE');
+    file_put_contents($site . '/.git/page.html', 'IN A DOT FOLDER');
+    symlink($site . '/.hidden.html', $site . '/to-dotfile.html');        // inside the root, but its real name is a dotfile
+    symlink($site . '/.git/page.html', $site . '/to-dotdir.html');       // ... or sits in a dot folder
+    symlink($site . '/data/Users.JSON', $site . '/to-users.json');       // ... or is the users file under another name
     mkdir($site . '/empty-dir');
     return ['root' => $site, 'outside' => $outside];
 }
@@ -106,7 +111,7 @@ gate_test('paths: hostile requests are all not found, and never reach a file out
         '/shell.php', '/page.html.php', '/UPPER.PHP', '/archive.bak', '/noextension', '/gate.php', '/config.php', '/users.json.php',
         '/users.json', '/data/Users.JSON', '/data/users.json?x=1', '/shell.php/', '/shell.php/x', '/shell.php%00.html', '/index.html.php', '/index.html.',
         // links out of the root (file, folder, same-prefix sibling), and a link whose real name is not allowed
-        '/link-out.html', '/linkdir/secret.html', '/sibling/leak.html', '/disguised.html',
+        '/link-out.html', '/linkdir/secret.html', '/sibling/leak.html', '/disguised.html', '/to-dotfile.html', '/to-dotdir.html', '/to-users.json',
         // not a path
         '', 'index.html', 'http://evil.example/index.html', '*',
         // too long

@@ -304,6 +304,9 @@ curl -sI https://photo.paulbu.com/ | head                       # 200, Cache-Con
 curl -si https://photo.paulbu.com/media/private/2025/x.avif      # 404, body "Not found" (PHP answered)
 curl -sI https://photo.paulbu.com/gate/lib/handler.php           # 403 or 404, never source
 curl -sI https://photo.paulbu.com/.htaccess                      # 403
+curl -s https://photo.paulbu.com/_astro/ | head -c 200            # 403 or 404, never a directory listing
+curl -sI https://photo.paulbu.com/data/                           # 403 or 404, never a listing
+curl -sI https://photo.paulbu.com/notes.json                      # 403 (json outside data/ is refused)
 curl -sI https://photo.paulbu.com/users.json                     # 403 or 404
 curl -si -X POST https://photo.paulbu.com/login -d login=x -d password=y \
      -H 'Origin: https://evil.example'                           # 403
