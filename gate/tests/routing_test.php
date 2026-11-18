@@ -140,7 +140,7 @@ gate_test('routing: every rule that sends a request to the gate switches the hos
 gate_test('routing: videos are typed, and the .in.* temporary name of a transfer is never served', function () {
     $text = (string) file_get_contents(__DIR__ . '/../htaccess');
     assert_true(preg_match('/^AddType video\/mp4 \.mp4$/m', $text) === 1, 'AddType for mp4');
-    // The dotfile rule hides `.in.<name>` (lftp xfer:temp-file-name), also inside media/.
+    // The dotfile rule hides `.in.<name>` (the host Pure-FTPd temporary upload name), also inside media/.
     foreach (['/media/2026/.in.clip-1.video.abcd1234.mp4', '/media/.in.x.sprite.abcd1234.jpg', '/.in.x'] as $path) {
         assert_same('forbidden', route('GET', $path), $path);
     }

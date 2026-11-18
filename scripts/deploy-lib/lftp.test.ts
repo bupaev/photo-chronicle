@@ -1,5 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
-import { closeSync, openSync, writeSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -35,9 +34,8 @@ describe("the settings", () => {
     expect(settings.find((line) => line.startsWith("set net:timeout"))).toBe("set net:timeout 20");
   });
 
-  it("upload through a temporary name, so a partial file never has its real name", () => {
-    expect(settings).toContain("set xfer:use-temp-file yes");
-    expect(settings).toContain("set xfer:temp-file-name .in.*");
+  it("leave temporary upload names to the server (its Pure-FTPd has its own; a second scheme collided)", () => {
+    expect(settings.some((line) => line.startsWith("set xfer:use-temp-file") || line.startsWith("set xfer:temp-file-name"))).toBe(false);
   });
 
   it("opens with the password taken from the environment, not from the script", () => {
@@ -311,9 +309,7 @@ describe.skipIf(!hasLftp)("the lftp session", () => {
     await mkdir(join(remote, "media"), { recursive: true });
     const lftp = start(remote);
     expect(await lftp.login()).toEqual({ ok: true });
-    // `lftpSettings` is what the deploy sends first, so the temporary-name rule is the one in force.
-    const settings = lftpSettings(3);
-    const mirrored = await lftp.run([...settings.filter((line) => line.startsWith("set xfer:")), `mirror -R --parallel=2 --no-perms --ignore-time "${source}" "media"`]);
+    const mirrored = await lftp.run([`mirror -R --parallel=2 --no-perms --ignore-time "${source}" "media"`]);
     expect(mirrored.ok).toBe(true);
     expect(await lftp.close()).toBe(0);
     const names: string[] = [];
@@ -322,54 +318,26 @@ describe.skipIf(!hasLftp)("the lftp session", () => {
     expect((await readFile(join(remote, "media", name))).equals(bytes)).toBe(true);
   });
 
-  it("never shows a partial upload under its real name, and the next deploy completes it and sweeps the leftover", async () => {
-    // The source is a FIFO that delivers some bytes and then stalls, so lftp is in the middle of the transfer when it is killed.
-    const fifoDir = join(root, "fifo");
-    await mkdir(fifoDir, { recursive: true });
-    const fifo = join(fifoDir, "clip-1.video.abcd1234.mp4");
-    execFileSync("mkfifo", [fifo]);
+  it("sweeps the leftovers of interrupted uploads (only `.in.*` names in the year folders), then the mirror completes", async () => {
+    // An upload that the host's Pure-FTPd did not finish stays as `.in.<name>.`; nothing re-uploads that name.
     const remote = join(root, "interrupted");
     const year = join(remote, "media/2026");
     await mkdir(year, { recursive: true });
-    const writer = openSync(fifo, "r+"); // read-write: opening a FIFO this way does not wait for a reader
-    const script = [...lftpSettings(3).filter((line) => line.startsWith("set xfer:")), `open file:${remote}`, `put "${fifo}" -o "media/2026/clip-1.video.abcd1234.mp4"`].join("; ");
-    const child = spawn("lftp", ["--norc", "-c", script], { stdio: "ignore" });
-    const closed = new Promise<void>((done) => child.on("close", () => done()));
-    try {
-      writeSync(writer, Buffer.alloc(200_000, 1));
-      // Wait until the temporary file has the bytes (polling, no fixed wait).
-      const deadline = Date.now() + 10_000;
-      let partial = 0;
-      while (partial === 0 && Date.now() < deadline) {
-        partial = await stat(join(year, ".in.clip-1.video.abcd1234.mp4")).then((info) => info.size, () => 0);
-        if (partial === 0) await new Promise((resume) => setTimeout(resume, 20));
-      }
-      expect(partial).toBeGreaterThan(0);
-      expect(await readdir(year)).toEqual([".in.clip-1.video.abcd1234.mp4"]); // never the real name while the transfer runs
-      child.kill("SIGKILL"); // the interruption
-      await closed;
-    } finally {
-      closeSync(writer);
-      child.kill("SIGKILL");
-    }
-    expect(await readdir(year)).toEqual([".in.clip-1.video.abcd1234.mp4"]); // still no real name after the interruption
-
-    // The next deploy: the cleanup removes the leftover (and only `.in.*` names), then the mirror brings the whole file.
+    await writeFile(join(year, ".in.clip-1.video.abcd1234.mp4."), Buffer.alloc(200_000, 1));
     const source = join(root, "src2");
     const bytes = Buffer.alloc(300_000, 9);
     await mkdir(join(source, "2026"), { recursive: true });
     await writeFile(join(source, "2026/clip-1.video.abcd1234.mp4"), bytes);
     await mkdir(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026"), { recursive: true });
-    await writeFile(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026/.in.other.mp4"), "x");
+    await writeFile(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026/.in.other.mp4."), "x");
     await writeFile(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026/keep.mp4"), "x");
     await writeFile(join(year, "in.not-a-temp"), "x");
     await writeFile(join(year, "plain.mp4"), "x");
     await writeFile(join(remote, "media/.in.top-level"), "x"); // not in a year folder: outside the cleanup
     const lftp = start(remote);
     expect(await lftp.login()).toEqual({ ok: true });
-    const settings = lftpSettings(3).filter((line) => line.startsWith("set xfer:"));
     const sweep = renderOp({ op: "rm-temp", remote: "media" }, places, { dryRun: false, verbose: false, parallel: 2 });
-    const swept = await lftp.run([...settings, sweep, `mirror -R --parallel=2 --no-perms --ignore-time "${source}" "media"`]);
+    const swept = await lftp.run([sweep, `mirror -R --parallel=2 --no-perms --ignore-time "${source}" "media"`]);
     expect(swept.ok).toBe(true);
     // Nothing left to sweep is fine too (the second run of the same step).
     const again = await lftp.run([sweep]);

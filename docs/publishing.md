@@ -693,15 +693,14 @@ or its name pattern (`MEDIA_FILE_TAIL`), so a video's files are treated exactly 
 immutable, a re-encode puts the old files in **delete later**, and a file that is no longer public is **delete
 now** (a public video that becomes private is moved on the server like a photo).
 
-Uploads go through a temporary name: lftp runs with `xfer:use-temp-file yes` and `xfer:temp-file-name .in.*`, so a
-partial upload (a large MP4 over a bad line) never appears under its real name and an interrupted transfer
-leaves only `.in.<name>` next to where the file goes. The docroot's dotfile rule (`gate/htaccess`) answers 403 for
-such a name, so a leftover is never served. `scripts/deploy-lib/lftp.test.ts` proves it with lftp's own `file:`
-protocol: the source is a FIFO that delivers some bytes and stalls, lftp is killed in the middle of the transfer,
-and the target holds only the `.in.*` name, never the real one.
+A partial upload never appears under its real name, but not because of lftp: the host's FTP server
+(Pure-FTPd) writes every upload to `.in.<name>.` and renames it when the transfer is complete. lftp's own
+`xfer:use-temp-file` is **off**: its temporary name collided with the server's ("Temporary hidden file
+... already exists", seen on the first video deploy on 2026-11-18). The docroot's dotfile rule
+(`gate/htaccess`) answers 403 for such a name, so a leftover is never served. This cannot be tested
+locally (lftp's `file:` protocol has no such server); `lftp.test.ts` tests the sweep below.
 
-The media mirrors keep `--ignore-time` (the names are immutable). The same name uploaded again reuses the
-temporary name and is renamed when complete. A leftover for a name that is never uploaded again would stay for
+The media mirrors keep `--ignore-time` (the names are immutable). A leftover for a name that is never uploaded again would stay for
 good, so the media step of every deploy **sweeps** first: `glob -f rm -f` of `media/*/.in.*` and
 `media/u/*/*/.in.*` (and the same under `media-private/`), that is, only names that start with `.in.` inside the year
 folders. Nothing else matches (a real file, a name that merely contains `in.`, anything outside those folders); a

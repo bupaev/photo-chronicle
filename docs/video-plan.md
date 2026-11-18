@@ -456,8 +456,8 @@ during a run is detected (hash before and after) and that item is skipped.
   version of a queued file's item is no longer public, the old copy is deleted now, and the deploy says
   to clear the CDN cache for it.
 - **FTPS:**
-  - `xfer:use-temp-file yes` and `xfer:temp-file-name .in.*`, so a partial upload is never visible
-    under its real name;
+  - no partial upload under its real name: the host's Pure-FTPd uploads to `.in.<name>.` and renames
+    (lftp's own `xfer:use-temp-file` collided with it and is off); leftovers are swept;
   - an interrupted transfer is tested;
   - the media mirrors keep `--ignore-time` (names are immutable) and check sizes.
 - **Budget** (publishing.md):

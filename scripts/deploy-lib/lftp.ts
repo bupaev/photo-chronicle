@@ -92,11 +92,9 @@ export function lftpSettings(parallel: number): string[] {
     "set net:reconnect-interval-base 10",
     `set net:connection-limit ${parallel}`,
     "set mirror:require-source true",
-    // An upload goes to `.in.<name>` and is renamed when it is complete, so a partial file is never visible
-    // under its real name (immutable media names would otherwise serve a truncated video). The docroot's
-    // dotfile rule (gate/htaccess) answers 403 to a name with a leading dot while it is there.
-    "set xfer:use-temp-file yes",
-    "set xfer:temp-file-name .in.*",
+    // No `xfer:use-temp-file`: the host's Pure-FTPd already uploads to `.in.<name>.` and renames when the file is
+    // complete, and a temporary name of lftp's own collided with it ("Temporary hidden file ... already exists",
+    // 2026-11-18). A leftover of an interrupted upload is swept by the `rm-temp` operation.
     "set xfer:log no",
     "set cmd:save-cwd-history no",
     "set cmd:save-rl-history no",
