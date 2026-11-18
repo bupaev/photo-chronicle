@@ -6,6 +6,7 @@ import ShortcutsDialog from "@/components/shortcuts-dialog/shortcuts-dialog.astr
 import { en } from "@/i18n/en";
 import { bootScript } from "@/lib/boot-script";
 import { currentAudience, isFullBuild, isShareBuild } from "@/lib/build/audience";
+import { noindexDeployment } from "@/lib/build/site-env";
 import type { PageKind } from "@/lib/shortcuts/registry";
 import { viewTransitionScript } from "@/lib/view-transition-script";
 
@@ -52,6 +53,8 @@ const privatePreview = import.meta.env.DEV && currentAudience(true) === "full";
 // The full build (`pnpm build:full`) and a share build (`pnpm share`) are served only behind the
 // login gate: never indexed.
 const gatedBuild = isFullBuild(import.meta.env.DEV) || isShareBuild(import.meta.env.DEV);
+// A demo or staging deployment (`CHRONICLE_NOINDEX=1`): every page of every audience is kept out of search engines.
+const noindexBuild = noindexDeployment();
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
 const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
@@ -68,7 +71,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {isShareBuild(import.meta.env.DEV) && <meta name="chronicle-build" content="share" />}
-    {(unlisted || gatedBuild || noindex) && <meta name="robots" content="noindex, nofollow" />}
+    {(unlisted || gatedBuild || noindex || noindexBuild) && <meta name="robots" content="noindex, nofollow" />}
     {unlisted ? (
       <meta name="referrer" content="no-referrer" />
     ) : (

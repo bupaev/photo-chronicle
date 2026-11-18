@@ -148,6 +148,10 @@ test.describe("the public site", () => {
     // /u/ is NOT disallowed: a crawler that may not fetch a page cannot see its noindex. The pages say
     // noindex themselves (meta robots, asserted below) and the host adds X-Robots-Tag.
     expect(await text(request, "/robots.txt")).not.toMatch(/Disallow:\s*\/u/);
+    // The normal build: the sitemap line, no blanket Disallow, no noindex meta (that is CHRONICLE_NOINDEX).
+    expect(await text(request, "/robots.txt")).toBe(
+      "User-agent: *\n\nSitemap: https://photo.paulbu.com/sitemap-index.xml\n",
+    );
     expect(await text(request, "/sitemap-0.xml")).not.toContain("/u/");
   });
 
