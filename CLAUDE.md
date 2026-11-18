@@ -18,6 +18,7 @@ original brief (historical).
 - `pnpm build` — static build to `dist/` (no media)
 - `pnpm preview` — preview `dist/`; `pnpm preview:local` — build with `dist/media` linked to the media folder, then preview
 - `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys, export-level only; allowlist `scripts/check-dead.allowlist.json`). `astro check` needs a pipeline output: `.chronicle/`, or `node e2e/prepare.ts` and `CHRONICLE_OUT_DIR=.chronicle-e2e`
+- `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, private files in the public media folder. Run it before publishing; the e2e preparation and CI run it
 - `pnpm lint` — ESLint (incl. import boundaries) and Stylelint
 - `pnpm format` — Prettier
 - `pnpm test` — Vitest (unit tests, drift tests in `tests/`)
@@ -28,7 +29,9 @@ original brief (historical).
   `pnpm test:e2e:ui` is UI mode. Install browsers once with `pnpm exec playwright install chromium webkit`.
 
 Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR` (private photos, never modify
-anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`.
+anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`, `CHRONICLE_SECRET` (key of the unlisted links; required
+when a folder is unlisted). `CHRONICLE_AUDIENCE=full` is for `pnpm dev` only (shows private photos locally);
+a build refuses it.
 
 ## Layers (import boundaries and globals enforced by `pnpm lint`)
 
@@ -49,6 +52,16 @@ anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`.
 - Layout numbers mirrored in SCSS: `src/lib/layout.ts` (two copies; `tests/layout-constants.test.ts` compares the constants, not the layout).
 - Page kind: declared once as the `page` prop of the layout (`data-page` on `<html>`).
 - UI strings: `src/i18n/en.ts`, never inline in components (Leaflet's own zoom control and attribution are third-party text).
+
+## Access control (privacy-critical; [docs/access-control.md](docs/access-control.md))
+
+- **All data access goes through the audience filter.** Pages, components, layouts, endpoints and scripts take
+  photos, albums and stories only from `src/lib/build/chronicle.ts` (`getPhotos()` …), which applies
+  `src/lib/audience.ts`. Never read the content collection or filter on `visibility`, `people`, `faces` or
+  `unlistedSlug` anywhere else (`tests/audience-choke-point.test.ts`).
+- Private photos' files live in `media-private/` and are never uploaded. People's names, ids and private
+  paths must not reach `dist/`: run `pnpm check:leaks` after every `pnpm build`.
+- No real names or real photos' ids in the repository, tests, fixtures or logs: the fixtures use fictitious people.
 
 ## Conventions
 

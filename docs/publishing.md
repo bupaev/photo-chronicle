@@ -12,6 +12,7 @@ procedure a person follows, written for a shared host that takes FTP or rsync, w
 - [Deleting: last, and late](#deleting-last-and-late)
 - [Cache headers](#cache-headers)
 - [Rollback](#rollback)
+- [Unlisted sections and private media](#unlisted-sections-and-private-media)
 - [Inode budget](#inode-budget)
 - [Recovery assumptions of the pipeline](#recovery-assumptions-of-the-pipeline)
 - [Before publishing: the checklist](#before-publishing-the-checklist)
@@ -144,6 +145,27 @@ that state from the content it came from (`pnpm pipeline` and `pnpm build`, the 
 reproducible for the same source bytes and settings) and publish it as a new state. This is why
 the content root, not the server, is the backup.
 
+## Unlisted sections and private media
+
+- **Never upload `media-private/`** (`.chronicle/media-private/`): it holds the files of private photos
+  and has no place on the host in this phase. Upload `.chronicle/media/` only, which includes the
+  unlisted photos under `media/u/<slug>/`. Run `pnpm check:leaks` on the build first; it also lists any
+  file in `media/` that does not belong there.
+- The upload order does not change: `media/u/<slug>/` is new media (step 1), `dist/u/` is part of the
+  detail pages (step 3).
+- `public/robots.txt` disallows `/u/`. Also tell the host not to index them, in the site root `.htaccess`
+  (untested against the live host, like the rest of this file):
+
+  ```apache
+  <IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/(u|media/u)/#">
+      Header set X-Robots-Tag "noindex, nofollow"
+    </If>
+  </IfModule>
+  ```
+- Rotating `CHRONICLE_SECRET` renames every unlisted section: the old `u/` folders become unreferenced
+  and are deleted by the usual rule (late), which is also when the old links stop working.
+
 ## Inode budget
 
 The host allows about 200,000 inodes (files and directories) and 50 GB; the inodes bind first.
@@ -192,6 +214,10 @@ What `pnpm pipeline` assumes, and what that means when something is wrong
 - [ ] `pnpm pipeline`: no failures, and every warning read (unsupported files, unknown photo names
       in a story, invalid coordinates). A second run reports `0 processed`.
 - [ ] `pnpm lint && pnpm check && pnpm test` pass, and `pnpm build` succeeds.
+- [ ] **`pnpm check:leaks` passes** on that build, and `people.yaml` lists the people you allow. The
+      pipeline's "people not in people.yaml" list is reviewed, and so are the photos it made private
+      by an unidentified face.
+- [ ] `.chronicle/media-private/` is **not** among what you upload.
 - [ ] `pnpm preview:local`: open the timeline, a photo, an album, a story, the map and a search with
       the media linked in.
 - [ ] **Location privacy decided.** Coordinates are published: the photo page shows them to four
@@ -205,7 +231,7 @@ What `pnpm pipeline` assumes, and what that means when something is wrong
 - [ ] Alt texts and titles of the new photos are what you want public (the descriptions, titles and
       tags are searchable and published in `data/search.json`).
 - [ ] The media set is complete: the number of files in `.chronicle/media/` matches the index
-      (`jq '[.photos[] | (.variants.avif | length) + 1] | add' index.json`).
+      (`jq '[.photos[] | select(.visibility != "private") | (.variants.avif | length) + 1] | add' index.json`).
 - [ ] The previous `dist/` and `index.json` are archived, and the deletable set (see above) is listed.
 - [ ] Upload in the order above; open one new and one old page and one image from each state;
       check the headers with `curl -I`.

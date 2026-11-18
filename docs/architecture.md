@@ -44,8 +44,10 @@ pipeline/  (Node CLI, local)                 scan → markdown → EXIF → vari
         ▼
 .chronicle/  (CHRONICLE_OUT_DIR, gitignored)
   ├── index.json                             photos, albums, stories; validated by Zod
-  ├── cache.json                             per photo: hashes, size, mtime, finished Photo record
-  └── media/<year>/<id>.w<edge>.<hash8>.<ext>
+  ├── cache.json                             per photo: hashes, size, mtime, finished Photo record, people facts
+  ├── media/<year>/<id>.w<edge>.<hash8>.<ext>             public photos
+  ├── media/u/<slug>/<year>/…                              unlisted photos (served under /u/<slug>/)
+  └── media-private/<year>/…                               private photos, never uploaded
         │
         ▼
 Astro build (src/content.config.ts)  ──►  dist/   HTML, CSS, JS, JSON endpoints (no media)
@@ -122,6 +124,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 |---|---|
 | `schema.ts` | Zod schema of `index.json` and the `Photo`, `Album`, `Story` types. Shared with the pipeline |
 | `media-spec.ts` | Variant sizes, their roles, `variantPath`, scaling. Shared with the pipeline |
+| `audience.ts` | **The audience filter**: `publicView` and `unlistedSections` (see [access-control.md](access-control.md)). The only thing that decides what is visible |
 | `media.ts` | Turns variant paths into URLs (`PUBLIC_MEDIA_BASE`), thumbnail URLs and sizes |
 | `preferences-config.ts` | **Single source of truth** for the view preferences (attribute, storage key, values, fallback) |
 | `boot-script.ts` | Source of the inline head script that restores preferences and theme before first paint (generated from the config) |
@@ -144,7 +147,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 |---|---|
 | `chronicle-paths.ts` | Where `index.json` and `media/` are (`CHRONICLE_OUT_DIR`, `.env`) |
 | `index-loader.ts` | Astro content loader that reads `index.json` as one entry; a bad file fails the build; reloads in dev |
-| `chronicle.ts` | `getPhotos`, `getAlbums`, `getStories` over the content collection, sorted |
+| `chronicle.ts` | `getPhotos`, `getAlbums`, `getStories`, `getUnlistedSections` over the content collection, **after the audience filter**; the only reader of the index |
+| `audience.ts` | Which audience this run builds for (`CHRONICLE_AUDIENCE`; `full` only in `astro dev`) |
 | `placeholder.ts`, `thumbhash-color.ts` | ThumbHash to a data URL and to an average colour (`thumbhash-color` uses `Buffer`) |
 | `photo-item.ts` | The photo to `GridItem` projection (decodes a ThumbHash), memoised per photo object; `photoAlt` |
 | `search-record.ts`, `map-record.ts` | A `Photo` to its row of `/data/search.json` / `/data/map.json`. Only the encoding side lives here; the formats and the browser decoders are in `lib/search/records.ts` and `lib/map/records.ts` |
@@ -195,7 +199,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `cache.ts` | Cache schema, the reuse decision, the hash fast path |
 | `scan.ts`, `folder-name.ts`, `ids.ts` | Content root scan, folder name parsing, ids and slugs |
 | `markdown/`, `collections.ts` | Front matter, story layout syntax, rendering; albums, stories and the index |
-| `photo-metadata.ts`, `exif-reader.ts` | EXIF/XMP to index fields; the ExifTool wrapper |
+| `photo-metadata.ts`, `exif-reader.ts` | EXIF/XMP to index fields, people and the `private` keyword; the ExifTool wrapper |
+| `people.ts`, `visibility.ts`, `audit.ts` | The people registry, the visibility rules and the unlisted slug, warnings about what the filter leaves out |
 | `photo-encode.ts`, `photo-variants.ts` | sharp encoding, ThumbHash; encoding settings and variant planning |
 | `hash.ts`, `fs-utils.ts`, `pool.ts` | Source hashing, atomic writes and pruning, bounded concurrency |
 | `fixtures/` | The owner's local test content; only `apply-test-metadata.test.ts` uses its script (see development.md) |
@@ -205,6 +210,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | Path | Responsibility |
 |---|---|
 | `integrations/chronicle-media.ts` | Astro integration: serves `.chronicle/media` at `/media` in dev; links it into `dist/` for `preview:local` |
+| `scripts/check-leaks.ts`, `scripts/leaks.ts` | `pnpm check:leaks`: scans a build for anything private ([access-control.md](access-control.md#the-leak-check)) |
 | `scripts/check-dead.ts` | `pnpm check:dead`: unused exports and dictionary keys (a shallow check; its limits are in its header and in development.md) |
 | `.github/workflows/ci.yml` | The gate on a server: lint, tests, types, end-to-end (Chromium, touch), WebKit smoke. The repository has no remote yet |
 | `tests/` | Source-scan and drift tests (section 8) |
@@ -521,6 +527,16 @@ YAML front matter (validated with Zod; unknown keys are ignored with a warning),
 `takenAt` is local wall-clock time (`2026-09-10T14:31:53`); the timeline sorts by it, newest first;
 `utcOffset` is kept separately. Bump `METADATA_MAPPING_VERSION` (`photo-metadata.ts`) when the mapping
 changes: cached photos are re-mapped without re-encoding.
+
+### Access control in the data model
+
+Each photo also has `people` (ids), `faces` (normalised rectangles), `visibility` and
+`visibilityReasons`; albums and stories have `visibility` and, when unlisted, `unlistedSlug`; the
+index has `people: {id, name, public}[]`. All are optional with defaults, so an older cache or index
+migrates (the metadata mapping version went up: cached photos are refreshed, not re-encoded). The
+index is the **full** truth and stays local; the audience filter (`src/lib/audience.ts`) is what
+turns it into the public site. The media paths carry the audience (`u/<slug>/`, `private/`). See
+[access-control.md](access-control.md).
 
 ### The index
 

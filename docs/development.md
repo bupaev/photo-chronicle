@@ -16,6 +16,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 - [Add a photo field shown in the info panel and searchable](#add-a-photo-field-shown-in-the-info-panel-and-searchable)
 - [Add a new media kind](#add-a-new-media-kind)
 - [Add an album or a story](#add-an-album-or-a-story)
+- [Add a person or change who can see what](#add-a-person-or-change-who-can-see-what)
 - [Run and debug the pipeline](#run-and-debug-the-pipeline)
 - [Run the tests](#run-the-tests)
 - [The owner's local fixtures](#the-owners-local-fixtures)
@@ -240,6 +241,23 @@ For the content author; export rules, naming and metadata are in [photo-export.m
    `![[photo.jpg | 30%]] [[]]` followed by a `>` quote.
 4. Run `pnpm pipeline`; read the warnings (unknown photo names, unsupported files, invalid
    coordinates). A folder without markdown stays unpublished: its photos are in the timeline only.
+
+## Add a person or change who can see what
+
+Concepts and rules: [access-control.md](access-control.md).
+
+- **Allow a person in public photos:** add them to `people.yaml` in the content root (format:
+  `docs/people.example.yaml`) with `public: true`, and run `pnpm pipeline`. Photos move between the
+  media roots by rename, nothing is encoded again. The end of the pipeline run lists the names it
+  found that the file does not.
+- **Make a photo private:** the Lightroom keyword `private`. **An album or story:**
+  `visibility: private` or `unlisted` in its front matter (unlisted needs `CHRONICLE_SECRET`).
+- **Never filter in a page, component or script.** Data comes from `src/lib/build/chronicle.ts`,
+  which applies the audience filter (`src/lib/audience.ts`); a new page or endpoint uses
+  `getPhotos()` and friends and nothing else. A new place that shows photos needs no policy of its own.
+- Run `pnpm check:leaks` after `pnpm build` (the end-to-end preparation and CI do). Run it on the real
+  content before publishing.
+- Local look at everything: `CHRONICLE_AUDIENCE=full pnpm dev` (never a build).
 
 ## Run and debug the pipeline
 

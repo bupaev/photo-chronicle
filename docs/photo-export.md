@@ -19,6 +19,7 @@ than a typical "web" export.
 | Output sharpening | Screen, Standard | The pipeline sharpens downscaled variants itself |
 | Metadata | All Metadata | The info panel is built from it |
 | Remove Location Info | Off | Coordinates are needed for the map and captions |
+| **Remove Person Info** | **Off** (unchecked) | The face names are how the pipeline finds people ([access-control.md](access-control.md)); with it checked, a photo of a private person would look public |
 | Watermark | None | |
 
 ## File and folder naming
@@ -44,6 +45,17 @@ than a typical "web" export.
 | Optional | Alt Text | `alt` attribute (falls back to title, then caption, then a text with the date) |
 | Optional | Sublocation, City, State, Country | Human-readable place instead of raw coordinates |
 | Ignored | Rating, colour label, custom fields | — |
+
+## Private photos and people
+
+- **Keyword `private`** (any case) makes a photo private. A photo of a person who is not on the
+  allowlist in `people.yaml` is private too, and so is a photo with a face region that has no name.
+  Name the faces in Lightroom (People view) before you export, and review the export: a person
+  Lightroom did not detect leaves the photo public.
+- **A folder** is private or unlisted with `visibility: private` / `unlisted` in the markdown front
+  matter; all its photos follow.
+- The names and the keyword `private` are never published as tags. Full rules:
+  [access-control.md](access-control.md).
 
 ## Things to watch
 

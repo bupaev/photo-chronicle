@@ -1,0 +1,15 @@
+# people.yaml: the people registry. The real file lives in the CONTENT ROOT (next to the album
+# folders), never in this repository: it is personal data. This example uses fictitious names.
+#
+# A list of people as Lightroom's face recognition names them:
+#   name:   exactly as in Lightroom (compared ignoring case and Unicode form)
+#   id:     optional; a short slug, defaults to the transliterated name
+#   public: true puts the person on the allowlist: a photo of them may be public.
+#           false (the default) makes every photo they are in private.
+#
+# A person who is in a photo but not in this file is treated as not allowed.
+- name: Ada Testova
+  public: true
+- name: Boris Primerov
+  id: boris
+  public: false
