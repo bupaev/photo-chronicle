@@ -132,7 +132,7 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
     for (const [path, text] of [
       [join(local.dist, "index.html"), "new index"], [join(local.dist, "photo/a/index.html"), "a"], [join(local.dist, "data/search.json"), "[]"],
       [join(local.dist, "_astro/app.1.js"), "js"], [join(local.dist, "sitemap-index.xml"), "s"],
-      [join(local.media, "2026/a.w1.aaaaaaaa.avif"), "m"], [join(local.mediaPrivate, "private/2026/p.avif"), "p"],
+      [join(local.media, "2026/a.w1.aaaaaaaa.avif"), "m"], [join(local.mediaPrivate, "2026/p.avif"), "p"],
       [join(local.distFull, "index.html"), "full"], [join(local.distFull, "photo/p/index.html"), "private page"],
       [join(local.distShares, A, "site/index.html"), "share a"], [join(local.distShares, A, "media.json"), "{}"],
       [join(local.staging, "config.php"), "<?php"], [join(local.staging, "gate.php"), "<?php gate"], [join(local.staging, "users.json"), "{}"], [join(local.staging, "shares.json"), "{}"],
@@ -142,7 +142,7 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
       [join(remote, "public_html/_astro/old.js"), "old"], [join(remote, "public_html/.well-known/keep"), "keep"], [join(remote, "public_html/notes.txt"), "hosts own file"],
       [join(remote, "public_html/photo/hidden/index.html"), "was public"],
       [join(remote, `chronicle-private/shares/${B}/site/index.html`), "revoked share"], [join(remote, `chronicle-private/shares/${A}/site/old.html`), "old page of a live share"],
-      [join(remote, "chronicle-private/shares/notes/readme"), "not ours"], [join(remote, "chronicle-private/media-private/private/2026/keep.avif"), "keep"],
+      [join(remote, "chronicle-private/shares/notes/readme"), "not ours"], [join(remote, "chronicle-private/media-private/2026/keep.avif"), "keep"],
       [join(remote, "chronicle-private/site/stale.html"), "stale"],
     ]) await write(path as string, text as string);
   });
@@ -172,8 +172,8 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
     expect(files).toEqual([
       "chronicle-private/config.php",
       "chronicle-private/gate/lib/handler.php",
-      "chronicle-private/media-private/private/2026/keep.avif",
-      "chronicle-private/media-private/private/2026/p.avif",
+      "chronicle-private/media-private/2026/keep.avif",
+      "chronicle-private/media-private/2026/p.avif",
       "chronicle-private/shares.json",
       `chronicle-private/shares/${A}/media.json`,
       `chronicle-private/shares/${A}/site/index.html`,
