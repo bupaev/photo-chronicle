@@ -28,7 +28,10 @@ type GateConfigInput = {
   trustedProxies?: readonly string[] | undefined;
   /** Where the gate looks for its folders when they are not next to config.php (the end-to-end test server). */
   paths?: Partial<
-    Record<"site_dir" | "private_media_dir" | "users_file" | "state_dir", string>
+    Record<
+      "site_dir" | "private_media_dir" | "users_file" | "state_dir" | "shares_file" | "shares_dir",
+      string
+    >
   >;
 };
 

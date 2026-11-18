@@ -67,6 +67,26 @@ describe("renderConfig", () => {
     expect(text).toContain("'site_dir' => '/tmp/site'");
   });
 
+  it("names the places of the share links, which the gate loads", () => {
+    const dir = mkdtempSync(join(tmpdir(), "chronicle-config-"));
+    writeFileSync(
+      join(dir, "config.php"),
+      renderConfig({
+        sessionSecret: SECRET,
+        siteOrigin: ORIGIN,
+        paths: { shares_file: "/srv/p/shares.json", shares_dir: "/srv/p/shares" },
+      }),
+    );
+    const code = `
+      declare(strict_types=1);
+      require $argv[1] . "/config.php";
+      $config = gate_load_config($argv[2], "/pub");
+      echo json_encode([$config["shares_file"], $config["shares_dir"], $config["share_cookie_name"]]);`;
+    const out = execFileSync("php", ["-r", code, "--", join(GATE, "lib"), dir], { encoding: "utf8" });
+    expect(JSON.parse(out)).toEqual(["/srv/p/shares.json", "/srv/p/shares", "__Host-pc_share"]);
+    expect(() => renderConfig({ sessionSecret: SECRET, siteOrigin: ORIGIN, paths: { shares_dir: "shares" } })).toThrow(/absolute/);
+  });
+
   it("refuses a missing, short, non-hex or placeholder secret, without ever echoing it", () => {
     for (const bad of [
       undefined,

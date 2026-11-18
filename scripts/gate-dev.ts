@@ -16,6 +16,7 @@ import { join, resolve } from "node:path";
 import { chroniclePrivateMediaDir } from "../src/lib/build/chronicle-paths.ts";
 import { renderConfig } from "./gate-lib/gate-config.ts";
 import { resolveDevSecret } from "./gate-lib/dev-secret.ts";
+import { sharePlaces } from "./gate-lib/share-build.ts";
 import { writePrivateFile } from "./gate-lib/users-store.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -45,6 +46,14 @@ for (const [label, env] of [
   execFileSync("pnpm", ["exec", "astro", "build"], { cwd: root, env, stdio: "inherit" });
 }
 
+// The share links of the dev store (`pnpm share --dev`), built again so that they match the index of
+// this run; the gate serves them from the dev store and its builds (dist-shares/), never the live ones.
+const shares = sharePlaces(true);
+if (existsSync(shares.sharesFile)) {
+  console.log("[gate:dev] shares (dev store)");
+  execFileSync(process.execPath, ["scripts/build-shares.ts", "--dev"], { cwd: root, env: base, stdio: "inherit" });
+}
+
 const secretFile = join(staging, "session-secret");
 const { secret, fresh } = resolveDevSecret(
   process.env["CHRONICLE_DEV_SESSION_SECRET"],
@@ -63,6 +72,8 @@ await writePrivateFile(
       private_media_dir: chroniclePrivateMediaDir(),
       users_file: usersFile,
       state_dir: join(work, "private", "state"),
+      shares_file: shares.sharesFile,
+      shares_dir: shares.distRoot,
     },
   }),
 );

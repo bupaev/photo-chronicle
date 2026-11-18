@@ -37,6 +37,10 @@ async function main(): Promise<void> {
   console.log(
     "config.php goes to the private folder, gate.php to the public docroot; the secret is not shown.",
   );
+  // The gate finds the share links next to config.php by default; nothing to configure for them.
+  console.log(
+    "Share links (pnpm share) live in the same private folder: shares.json and shares/<id>/ (docs/publishing.md).",
+  );
 }
 
 await main().catch((error: unknown) => {
