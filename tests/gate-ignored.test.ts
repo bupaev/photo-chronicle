@@ -13,6 +13,8 @@ const MUST_BE_IGNORED = [
   ".chronicle-private/users.json",
   ".chronicle-private/config.php",
   ".chronicle-private/state/rl-ip-x.json",
+  ".chronicle-private-dev/users.json",
+  ".chronicle-private-dev/session-secret",
   ".gate-dev/full/index.html",
   ".gate-dev/private/config.php",
 ];

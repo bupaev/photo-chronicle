@@ -50,9 +50,9 @@ function make_gate(array $configOverrides = []): array
     file_put_contents($public . '/gate.php', '<?php echo "x";');
     file_put_contents($public . '/.htaccess', 'RewriteEngine On');
 
-    $users = ['version' => 1, 'users' => [
-        'alice' => ['hash' => $aliceHash, 'epoch' => 1, 'created' => '2026-01-01T00:00:00Z'],
-        'bob' => ['hash' => $bobHash, 'epoch' => 4, 'created' => '2026-01-01T00:00:00Z'],
+    $users = ['version' => 2, 'users' => [
+        'alice' => ['hash' => $aliceHash, 'epoch' => ep(1), 'created' => '2026-01-01T00:00:00Z'],
+        'bob' => ['hash' => $bobHash, 'epoch' => ep(4), 'created' => '2026-01-01T00:00:00Z'],
     ]];
     file_put_contents($private . '/users.json', json_encode($users));
     file_put_contents($private . '/config.php', '<?php return ' . var_export([
@@ -95,9 +95,15 @@ function cookie_value(array $response, string $name = '__Host-pc_session'): ?str
     return null;
 }
 
-function token_for(array $config, string $login, int $epoch, int $now, int $lifetime = 3600): string
+/** A generation id as the CLI writes them (32 hex digits); the tests use small numbers to tell them apart. */
+function ep(int $n): string
 {
-    return gate_token_issue($login, $epoch, $now + $lifetime, $config['secret']);
+    return str_pad(dechex($n), 32, '0', STR_PAD_LEFT);
+}
+
+function token_for(array $config, string $login, int|string $epoch, int $now, int $lifetime = 3600): string
+{
+    return gate_token_issue($login, is_int($epoch) ? ep($epoch) : $epoch, $now + $lifetime, $config['secret']);
 }
 
 /** The body of a response, reading the file if it is one. */

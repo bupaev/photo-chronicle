@@ -33,19 +33,23 @@ gate_test('users: loads what the CLI writes and refuses anything else', function
         file_put_contents($dir . '/u.json', $json);
         return $dir . '/u.json';
     };
-    $users = gate_load_users($write('{"version":1,"users":{"alice":{"hash":"h","epoch":2,"created":"x"}}}'));
-    assert_same(['alice' => ['hash' => 'h', 'epoch' => 2]], $users);
-    assert_same([], gate_load_users($write('{"version":1,"users":{}}')));
+    $e2 = ep(2);
+    $e1 = ep(1);
+    $users = gate_load_users($write('{"version":2,"users":{"alice":{"hash":"h","epoch":"' . $e2 . '","created":"x"}}}'));
+    assert_same(['alice' => ['hash' => 'h', 'epoch' => $e2]], $users);
+    assert_same([], gate_load_users($write('{"version":2,"users":{}}')));
 
     $bad = [
-        'not json', '[]', '{"version":2,"users":{}}', '{"version":1}', '{"version":1,"users":["x"]}', '{"version":1,"users":"x"}',
-        '{"version":1,"users":{"Alice":{"hash":"h","epoch":1}}}',
-        '{"version":1,"users":{"a b":{"hash":"h","epoch":1}}}',
-        '{"version":1,"users":{"alice":{"hash":"","epoch":1}}}',
-        '{"version":1,"users":{"alice":{"hash":"h","epoch":0}}}',
-        '{"version":1,"users":{"alice":{"hash":"h","epoch":"1"}}}',
-        '{"version":1,"users":{"alice":{"epoch":1}}}',
-        '{"version":1,"users":{"alice":"x"}}',
+        'not json', '[]', '{"version":1,"users":{}}', '{"version":3,"users":{}}', '{"version":2}', '{"version":2,"users":["x"]}', '{"version":2,"users":"x"}',
+        '{"version":2,"users":{"Alice":{"hash":"h","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"a b":{"hash":"h","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"","epoch":"' . $e1 . '"}}}',
+        // The epoch is a 128-bit generation id (32 lowercase hex digits): never a number, never another text.
+        '{"version":2,"users":{"alice":{"hash":"h","epoch":1}}}',
+        '{"version":2,"users":{"alice":{"hash":"h","epoch":"1"}}}',
+        '{"version":2,"users":{"alice":{"hash":"h","epoch":"' . strtoupper(ep(255)) . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"h"}}}',
+        '{"version":2,"users":{"alice":"x"}}',
     ];
     foreach ($bad as $json) {
         $threw = false;

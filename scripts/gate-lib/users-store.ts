@@ -11,7 +11,7 @@
  * numbers; a test keeps them equal.
  */
 import { argon2Sync, randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export const ARGON2 = {
@@ -30,10 +30,22 @@ const MAX_PASSWORD_LENGTH = 1024;
 /** Lowercase ASCII, so there is nothing to normalise: the same pattern as gate/lib/token.php. */
 const LOGIN_PATTERN = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 
-type User = { hash: string; epoch: number; created: string };
-type UsersFile = { version: 1; users: Record<string, User> };
+/**
+ * `epoch` is a random 128-bit generation id (32 lowercase hex digits), new for every user and every
+ * revocation: not a counter and not a time, so nothing can predict it and a recreated login never
+ * gets an old one back. Restoring an OLD users.json restores its old ids and so revives the tokens
+ * issued under them: never restore one after a revocation (docs/publishing.md).
+ */
+type User = { hash: string; epoch: string; created: string };
+type UsersFile = { version: 2; users: Record<string, User> };
 
-export const EMPTY_USERS: UsersFile = { version: 1, users: {} };
+export const EMPTY_USERS: UsersFile = { version: 2, users: {} };
+
+const EPOCH_PATTERN = /^[0-9a-f]{32}$/;
+
+function newEpoch(): string {
+  return randomBytes(16).toString("hex");
+}
 
 /** The standard base64 of the encoded hash has no padding. */
 function unpadded(buffer: Buffer): string {
@@ -79,10 +91,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Reads what `serializeUsers` writes; anything else is an error (the gate would refuse it too). */
+/**
+ * Reads what `serializeUsers` writes; anything else is an error (the gate would refuse it too).
+ * A version 1 file (counted epochs) is upgraded in memory with fresh random ids, which ends every
+ * session of every user once the new file is uploaded: the safe way to migrate.
+ */
 export function parseUsers(text: string): UsersFile {
   const data: unknown = JSON.parse(text);
-  if (!isRecord(data) || data["version"] !== 1 || !isRecord(data["users"])) {
+  const legacy = isRecord(data) && data["version"] === 1;
+  if (!isRecord(data) || (data["version"] !== 2 && !legacy) || !isRecord(data["users"])) {
     throw new Error("users.json has an unknown format.");
   }
   const users: Record<string, User> = {};
@@ -92,23 +109,24 @@ export function parseUsers(text: string): UsersFile {
       !isRecord(user) ||
       typeof user["hash"] !== "string" ||
       !user["hash"].startsWith("$argon2id$") ||
-      typeof user["epoch"] !== "number" ||
-      !Number.isSafeInteger(user["epoch"]) ||
-      user["epoch"] < 1 ||
       typeof user["created"] !== "string"
     ) {
       throw new Error(`users.json: invalid entry for "${login}".`);
     }
-    users[login] = { hash: user["hash"], epoch: user["epoch"], created: user["created"] };
+    const epoch = legacy ? newEpoch() : user["epoch"];
+    if (typeof epoch !== "string" || !EPOCH_PATTERN.test(epoch)) {
+      throw new Error(`users.json: invalid entry for "${login}".`);
+    }
+    users[login] = { hash: user["hash"], epoch, created: user["created"] };
   }
-  return { version: 1, users };
+  return { version: 2, users };
 }
 
 export function serializeUsers(file: UsersFile): string {
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 
-/** A new user. The epoch is the creation time in seconds, so a removed and re-added login never returns to an old epoch (its old sessions stay dead). */
+/** A new user, with a new random generation id (a removed and re-added login never returns to an old one). */
 export function addUser(
   file: UsersFile,
   login: string,
@@ -124,28 +142,23 @@ export function addUser(
   }
   const user: User = {
     hash: hashPassword(password),
-    epoch: Math.floor(now.getTime() / 1000),
+    epoch: newEpoch(),
     created: now.toISOString(),
   };
-  return { version: 1, users: { ...file.users, [login]: user } };
+  return { version: 2, users: { ...file.users, [login]: user } };
 }
 
 export function removeUser(file: UsersFile, login: string): UsersFile {
   if (!Object.hasOwn(file.users, login)) throw new Error(`There is no user "${login}".`);
   const rest = Object.entries(file.users).filter(([name]) => name !== login);
-  return { version: 1, users: Object.fromEntries(rest) };
+  return { version: 2, users: Object.fromEntries(rest) };
 }
 
-/** Bumps the epoch: every session cookie issued before this is dead once the file is uploaded. */
-export function revokeUser(
-  file: UsersFile,
-  login: string,
-  now: Date = new Date(),
-): UsersFile {
+/** A new generation id: every session cookie issued before this is dead once the file is uploaded. */
+export function revokeUser(file: UsersFile, login: string): UsersFile {
   const user = Object.hasOwn(file.users, login) ? file.users[login] : undefined;
   if (!user) throw new Error(`There is no user "${login}".`);
-  const epoch = Math.max(user.epoch + 1, Math.floor(now.getTime() / 1000));
-  return { version: 1, users: { ...file.users, [login]: { ...user, epoch } } };
+  return { version: 2, users: { ...file.users, [login]: { ...user, epoch: newEpoch() } } };
 }
 
 export function listLogins(file: UsersFile): string[] {
@@ -161,13 +174,21 @@ export async function readUsers(path: string): Promise<UsersFile> {
   return text === null ? EMPTY_USERS : parseUsers(text);
 }
 
-/** Writes `text` to `path` readable by the owner only, replacing the file in one step. */
+/**
+ * Writes `text` to `path` readable by the owner only (mode 600, its folder 700), replacing the file
+ * in one step: a temporary sibling with a random name, created exclusively (`wx`, so an existing file
+ * or a planted link is never written through), then renamed over the target.
+ */
 export async function writePrivateFile(path: string, text: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const temporary = `${path}.${process.pid}.tmp`;
-  await writeFile(temporary, text, { mode: 0o600 });
-  await chmod(temporary, 0o600);
-  await rename(temporary, path);
+  const temporary = `${path}.${randomBytes(8).toString("hex")}.tmp`;
+  try {
+    await writeFile(temporary, text, { mode: 0o600, flag: "wx" });
+    await rename(temporary, path);
+  } catch (error) {
+    await unlink(temporary).catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function writeUsers(path: string, file: UsersFile): Promise<void> {

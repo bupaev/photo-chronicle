@@ -1,16 +1,22 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-/** Writes to a temporary sibling and renames it into place. */
+/**
+ * Writes to a temporary sibling (random name, created exclusively with `wx`, so an existing file or
+ * link is never written through) and renames it into place. `mode` is the file's permission (the
+ * index and the cache hold names and private paths: 600); `dirMode` that of the folders it creates
+ * (the private media folder: 700).
+ */
 export async function writeFileAtomic(
   path: string,
   data: string | Uint8Array,
+  options: { mode?: number; dirMode?: number } = {},
 ): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const temp = `${path}.${randomBytes(4).toString("hex")}.tmp`;
+  await mkdir(dirname(path), { recursive: true, ...(options.dirMode === undefined ? {} : { mode: options.dirMode }) });
+  const temp = `${path}.${randomBytes(8).toString("hex")}.tmp`;
   try {
-    await writeFile(temp, data);
+    await writeFile(temp, data, { flag: "wx", ...(options.mode === undefined ? {} : { mode: options.mode }) });
     await rename(temp, path);
   } catch (error) {
     await unlink(temp).catch(() => undefined);
@@ -20,8 +26,11 @@ export async function writeFileAtomic(
 
 /** Moves a file within a root (a rename; the target folder is created). */
 export async function moveFile(root: string, from: string, to: string): Promise<void> {
-  await mkdir(dirname(join(root, to)), { recursive: true });
+  // A file that moves into the private root becomes the owner's alone, like a new one written there.
+  const toPrivate = to.startsWith("media-private/");
+  await mkdir(dirname(join(root, to)), { recursive: true, ...(toPrivate ? { mode: 0o700 } : {}) });
   await rename(join(root, from), join(root, to));
+  if (toPrivate) await chmod(join(root, to), 0o600);
 }
 
 /** Recursively lists files below `root` as forward-slash paths relative to it. */

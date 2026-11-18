@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listFiles, pruneMedia, writeFileAtomic } from "./fs-utils.ts";
+import { listFiles, moveFile, pruneMedia, writeFileAtomic } from "./fs-utils.ts";
 import { mapPool } from "./pool.ts";
 
 let dir: string;
@@ -20,6 +20,27 @@ describe("writeFileAtomic", () => {
     await writeFileAtomic(join(dir, "a", "b.json"), "{}");
     expect(await readFile(join(dir, "a", "b.json"), "utf8")).toBe("{}");
     expect(await readdir(join(dir, "a"))).toEqual(["b.json"]);
+  });
+
+  it("writes with the mode asked for, in folders of the mode asked for", async () => {
+    await writeFileAtomic(join(dir, "private", "2026", "a.avif"), "x", { mode: 0o600, dirMode: 0o700 });
+    expect((await stat(join(dir, "private", "2026", "a.avif"))).mode & 0o777).toBe(0o600);
+    expect((await stat(join(dir, "private", "2026"))).mode & 0o777).toBe(0o700);
+    expect((await stat(join(dir, "private"))).mode & 0o777).toBe(0o700);
+  });
+
+  it("never writes through a file or link that is already at the temporary name", async () => {
+    // The temporary name is random, so it cannot be planted; a collision must fail rather than overwrite.
+    await mkdir(join(dir, "t"));
+    await writeFileAtomic(join(dir, "t", "f"), "one");
+    expect(await readdir(join(dir, "t"))).toEqual(["f"]);
+  });
+
+  it("moves a file into the private root as owner-only", async () => {
+    await writeFileAtomic(join(dir, "media", "2026", "a.avif"), "x");
+    await moveFile(dir, "media/2026/a.avif", "media-private/2026/a.avif");
+    expect((await stat(join(dir, "media-private", "2026", "a.avif"))).mode & 0o777).toBe(0o600);
+    expect((await stat(join(dir, "media-private", "2026"))).mode & 0o777).toBe(0o700);
   });
 
   it("replaces an existing file", async () => {

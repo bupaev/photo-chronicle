@@ -1,9 +1,9 @@
 /**
  * `pnpm gate:dev`: the whole site with its login gate on this machine, the way the live host runs
  * it: the public build, the full build, and `php -S` with `gate/dev-router.php` in front of them
- * (docs/development.md). The users are the ones of `pnpm users` (`.chronicle-private/users.json`);
- * the session secret is the one in `.env` or, without one, a random secret for this run only
- * (sessions then end when the server stops).
+ * (docs/development.md). Its users are the dev users of `pnpm users --dev`
+ * (`.chronicle-private-dev/users.json`), its session secret is its own (`.chronicle-private-dev/
+ * session-secret`, made on first run); it refuses the production secret of `.env`.
  *
  * Everything it makes is in `.gate-dev/` (public build, full build, config, rate-limit state): the
  * owner's `dist/`, `dist-full/` and `.chronicle-private/` are read, never written. The server
@@ -11,16 +11,17 @@
  * PHP needs to be installed; Chromium and Firefox accept the Secure cookie on 127.0.0.1, Safari does not.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chroniclePrivateMediaDir } from "../src/lib/build/chronicle-paths.ts";
 import { renderConfig } from "./gate-lib/gate-config.ts";
+import { resolveDevSecret } from "./gate-lib/dev-secret.ts";
 import { writePrivateFile } from "./gate-lib/users-store.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const work = join(root, ".gate-dev");
-const staging = resolve(process.env["CHRONICLE_STAGING_DIR"]?.trim() || join(root, ".chronicle-private"));
+// Its own users and its own secret: the live gate's (.chronicle-private/) are never read here.
+const staging = join(root, ".chronicle-private-dev");
 const port = Number(process.env["CHRONICLE_GATE_DEV_PORT"] ?? 4403);
 
 if (!Number.isInteger(port) || port < 1024 || port > 65535 || [4321, 4322, 4400, 4401].includes(port)) {
@@ -28,7 +29,7 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535 || [4321, 4322, 4400,
 }
 const usersFile = join(staging, "users.json");
 if (!existsSync(usersFile)) {
-  throw new Error(`No users yet: run "pnpm users add <login>" first (it writes ${usersFile}).`);
+  throw new Error(`No dev users yet: run "pnpm users --dev add <login>" first (it writes ${usersFile}).`);
 }
 
 const publicDir = join(work, "public");
@@ -44,7 +45,13 @@ for (const [label, env] of [
   execFileSync("pnpm", ["exec", "astro", "build"], { cwd: root, env, stdio: "inherit" });
 }
 
-const secret = process.env["CHRONICLE_SESSION_SECRET"]?.trim() || randomBytes(32).toString("hex");
+const secretFile = join(staging, "session-secret");
+const { secret, fresh } = resolveDevSecret(
+  process.env["CHRONICLE_DEV_SESSION_SECRET"],
+  existsSync(secretFile) ? readFileSync(secretFile, "utf8") : undefined,
+  [process.env["CHRONICLE_SESSION_SECRET"], process.env["CHRONICLE_SECRET"]],
+);
+if (fresh) await writePrivateFile(secretFile, `${secret}\n`);
 const origin = `http://127.0.0.1:${port}`;
 await writePrivateFile(
   join(work, "private", "config.php"),

@@ -306,7 +306,7 @@ export async function runPipeline(
     version: 1,
     entries: Object.fromEntries(successes.map((s) => [s.photo.id, s.entry])),
   };
-  await writeFileAtomic(cachePath, `${JSON.stringify(newCache)}\n`);
+  await writeFileAtomic(cachePath, `${JSON.stringify(newCache)}\n`, { mode: 0o600 });
 
   if (failures.length > 0) {
     throw new PipelineError(
@@ -350,6 +350,7 @@ export async function runPipeline(
   await writeFileAtomic(
     join(config.outDir, "index.json"),
     `${JSON.stringify(index, null, 2)}\n`,
+    { mode: 0o600 },
   );
 
   // Each root is pruned on its own; a file is kept only in the root its photo's visibility names.

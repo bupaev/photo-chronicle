@@ -4,10 +4,13 @@ declare(strict_types=1);
 /*
  * The users: users.json, written by the local CLI (`pnpm users ...`) and uploaded next to config.php.
  *
- *   {"version": 1, "users": {"<login>": {"hash": "$argon2id$...", "epoch": 1, "created": "..."}}}
+ *   {"version": 2, "users": {"<login>": {"hash": "$argon2id$...", "epoch": "<32 hex>", "created": "..."}}}
  *
- * The `epoch` is what a revocation changes: a session token carries the epoch it was issued under
- * and is valid only while it is the user's current one (`pnpm users revoke <login>`).
+ * The `epoch` is a random 128-bit generation id, new for every user and for every revocation
+ * (`pnpm users revoke <login>`): a session token carries the epoch it was issued under and is valid
+ * only while it is the user's current one. Ids are random, not counted, so a removed and re-added
+ * login can never get an old one back. (Restoring an OLD users.json does restore its old ids and
+ * revives the tokens issued under them: never do that after a revocation.)
  */
 
 /**
@@ -21,7 +24,7 @@ const GATE_DUMMY_HASH = '$argon2id$v=19$m=19456,t=2,p=1$B87FEkn54ZPXHsMcn0LEnQ$8
 const GATE_PASSWORD_MAX_LENGTH = 1024;
 
 /**
- * @return array<string, array{hash: string, epoch: int}> by login
+ * @return array<string, array{hash: string, epoch: string}> by login
  * @throws RuntimeException when the file is missing or not what the CLI writes (fail closed)
  */
 function gate_load_users(string $file): array
@@ -35,7 +38,7 @@ function gate_load_users(string $file): array
     } catch (JsonException $e) {
         throw new RuntimeException('users file is not valid JSON');
     }
-    if (!is_array($data) || ($data['version'] ?? null) !== 1 || !is_array($data['users'] ?? null)) {
+    if (!is_array($data) || ($data['version'] ?? null) !== 2 || !is_array($data['users'] ?? null)) {
         throw new RuntimeException('users file has an unknown format');
     }
     $users = [];
@@ -46,7 +49,7 @@ function gate_load_users(string $file): array
         }
         $hash = $user['hash'] ?? null;
         $epoch = $user['epoch'] ?? null;
-        if (!is_string($hash) || $hash === '' || !is_int($epoch) || $epoch < 1) {
+        if (!is_string($hash) || $hash === '' || !is_string($epoch) || preg_match(GATE_EPOCH_PATTERN, $epoch) !== 1) {
             throw new RuntimeException('users file has an invalid user');
         }
         $users[$login] = ['hash' => $hash, 'epoch' => $epoch];

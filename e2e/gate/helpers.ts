@@ -124,7 +124,7 @@ export async function signIn(
  * server's secret: independent of the PHP that checks it.
  */
 export function forgeToken(
-  payload: { login: string; exp: number; epoch: number },
+  payload: { login: string; exp: number; epoch: string },
   secret = GATE_SESSION_SECRET,
 ): string {
   const b64 = (buffer: Buffer): string => buffer.toString("base64url");
@@ -136,9 +136,9 @@ export function forgeToken(
 }
 
 /** The epoch of a user in the test server's users.json. */
-export function epochOf(login: string): number {
+export function epochOf(login: string): string {
   const file: unknown = JSON.parse(readFileSync(join(GATE_DIR, "users.json"), "utf8"));
-  const users = (file as { users: Record<string, { epoch: number }> }).users;
+  const users = (file as { users: Record<string, { epoch: string }> }).users;
   const user = users[login];
   if (!user) throw new Error(`no user ${login}`);
   return user.epoch;

@@ -1,4 +1,4 @@
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -288,6 +288,18 @@ describe("access control in the pipeline", () => {
     expect(encoded).toBe(encodedBefore);
     // The index is written with every visibility explicit.
     expect(await readIndex()).toBeDefined();
+  });
+
+  it("writes the index and the cache owner-only and the private media folder as 700", async () => {
+    await runPipeline(config, silent, deps());
+    for (const name of ["index.json", "cache.json"]) {
+      expect((await stat(out(name))).mode & 0o777, name).toBe(0o600);
+    }
+    const root = out("media-private");
+    expect((await stat(root)).mode & 0o777).toBe(0o700);
+    for (const file of await listFiles(root)) {
+      expect((await stat(join(root, file))).mode & 0o777, file).toBe(0o600);
+    }
   });
 
   it("writes an index that the site refuses when it lacks the policy version or a visibility", async () => {

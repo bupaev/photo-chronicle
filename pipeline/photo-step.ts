@@ -175,7 +175,13 @@ async function encodeAndWrite(
     hash8,
     variantExtension(plan.format),
   )}`;
-  await writeFileAtomic(diskPath(context.outDir, path), data);
+  // The private root holds private photos: its folders are for the owner only. (Public and unlisted
+  // files keep the default mode: they are uploaded by rsync, which carries it to the server.)
+  await writeFileAtomic(
+    diskPath(context.outDir, path),
+    data,
+    path.startsWith("private/") ? { mode: 0o600, dirMode: 0o700 } : {},
+  );
   return { width: plan.width, height: plan.height, path, bytes: data.length };
 }
 

@@ -30,6 +30,8 @@ import {
  */
 
 const privatePhotos = allPhotos.filter((photo) => visibilityOf(photo) === "private");
+/** Another well-formed generation id: the same 32 hex digits with the first one changed. */
+const otherEpoch = (epoch: string): string => `${epoch.startsWith("0") ? "1" : "0"}${epoch.slice(1)}`;
 const NOW = (): number => Math.floor(Date.now() / 1000);
 
 /** The cookie as a browser holds it (`__Host-` needs Secure, Path=/ and no Domain attribute: Playwright's `url` form). */
@@ -294,7 +296,7 @@ test.describe("a cookie that is not a valid session", () => {
       "properly signed, but the epoch is an old one (revoked)": forgeToken({
         login: "viewer",
         exp: NOW() + 3600,
-        epoch: epoch - 1,
+        epoch: otherEpoch(epoch),
       }),
       "properly signed, but for a user that does not exist": forgeToken({
         login: "mallory",

@@ -14,7 +14,7 @@ function get(array $gate, string $uri, ?string $cookie = null, array $extra = []
     return gate_handle($gate['config'], make_request('GET', $uri, $extra + ['cookie' => $cookie]), NOW);
 }
 
-function signed_in(array $gate, string $login = 'alice', int $epoch = 1): string
+function signed_in(array $gate, string $login = 'alice', int|string $epoch = 1): string
 {
     return token_for($gate['config'], $login, $epoch, NOW);
 }
@@ -169,9 +169,9 @@ gate_test('handler: a bad cookie is cleared and the visitor gets the public site
     $bad = [
         'tampered signature' => $payload . '.' . strrev($signature),
         'garbage' => 'not-a-token',
-        'forged payload' => gate_b64url_encode(json_encode(['login' => 'alice', 'exp' => NOW + 9999, 'epoch' => 1])) . '.' . $signature,
+        'forged payload' => gate_b64url_encode(json_encode(['login' => 'alice', 'exp' => NOW + 9999, 'epoch' => ep(1)])) . '.' . $signature,
         'expired' => token_for($gate['config'], 'alice', 1, NOW, -10),
-        'signed with another secret' => gate_token_issue('alice', 1, NOW + 100, str_repeat('k', 32)),
+        'signed with another secret' => gate_token_issue('alice', ep(1), NOW + 100, str_repeat('k', 32)),
         'unknown user' => token_for($gate['config'], 'mallory', 1, NOW),
         'old epoch (revoked)' => token_for($gate['config'], 'alice', 0, NOW),
         'newer epoch than the user has' => token_for($gate['config'], 'alice', 2, NOW),
@@ -195,7 +195,7 @@ gate_test('handler: revoking (a new epoch in users.json) ends every session of t
     $cookie = signed_in($gate, 'alice', 1);
     assert_same('FULL HOME', body_of(get($gate, '/', $cookie)));
     $users = json_decode(file_get_contents($gate['config']['users_file']), true);
-    $users['users']['alice']['epoch'] = 2;
+    $users['users']['alice']['epoch'] = ep(2);
     file_put_contents($gate['config']['users_file'], json_encode($users));
     assert_same('PUBLIC HOME', body_of(get($gate, '/', $cookie)));
     // Bob is unaffected, and a token under the new epoch works.
@@ -244,7 +244,7 @@ gate_test('login: success sets the session cookie and redirects to next', functi
     assert_same('__Host-pc_session=' . $token . '; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure', $cookie);
     assert_true(!str_contains($cookie, 'Domain'), 'no Domain: required by __Host-');
     $payload = gate_token_verify($token, $gate['config']['secret'], NOW);
-    assert_same(['login' => 'alice', 'exp' => NOW + 30 * 86400, 'epoch' => 1], $payload);
+    assert_same(['login' => 'alice', 'exp' => NOW + 30 * 86400, 'epoch' => ep(1)], $payload);
     // And it opens the full site.
     assert_same('FULL HOME', body_of(get($gate, '/', $token)));
 });

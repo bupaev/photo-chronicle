@@ -140,7 +140,7 @@ function gate_session_login(array $config, array $users, ?string $cookie, int $n
     }
     $user = $users[$payload['login']] ?? null;
     // A removed user, or a token from before the last revocation (a different epoch), is no session.
-    if ($user === null || $user['epoch'] !== $payload['epoch']) {
+    if ($user === null || !hash_equals($user['epoch'], $payload['epoch'])) {
         return null;
     }
     return $payload['login'];

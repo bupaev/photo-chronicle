@@ -21,6 +21,9 @@ const GATE_TOKEN_MAX_LENGTH = 1024;
  */
 const GATE_TOKEN_CONTEXT = 'pc-session-v1.';
 
+/** A generation id: 128 random bits as 32 lowercase hex digits (`pnpm users` makes them). */
+const GATE_EPOCH_PATTERN = '/\A[0-9a-f]{32}\z/';
+
 /** What a login looks like: lowercase ASCII, so there is nothing to normalise or to confuse. */
 const GATE_LOGIN_PATTERN = '/\A[a-z0-9][a-z0-9._-]{0,31}\z/';
 
@@ -52,8 +55,8 @@ function gate_token_mac(string $payloadText, string $secret): string
     return hash_hmac('sha256', GATE_TOKEN_CONTEXT . $payloadText, $secret, true);
 }
 
-/** A token for `$login` that is valid until `$expires` (Unix time) while the user's epoch is `$epoch`. */
-function gate_token_issue(string $login, int $epoch, int $expires, string $secret): string
+/** A token for `$login` that is valid until `$expires` (Unix time) while the user's epoch (generation id) is `$epoch`. */
+function gate_token_issue(string $login, string $epoch, int $expires, string $secret): string
 {
     $json = json_encode(['login' => $login, 'exp' => $expires, 'epoch' => $epoch], JSON_THROW_ON_ERROR);
     $payloadText = gate_b64url_encode($json);
@@ -61,7 +64,7 @@ function gate_token_issue(string $login, int $epoch, int $expires, string $secre
 }
 
 /**
- * The payload of a genuine, unexpired token as ['login' => string, 'exp' => int, 'epoch' => int],
+ * The payload of a genuine, unexpired token as ['login' => string, 'exp' => int, 'epoch' => string],
  * or null for anything else: wrong shape, bad signature, bad payload, expired.
  *
  * The signature is checked before the payload is parsed, with `hash_equals` (constant time), so a
@@ -96,7 +99,7 @@ function gate_token_verify(string $token, string $secret, int $now): ?array
     $login = $data['login'] ?? null;
     $exp = $data['exp'] ?? null;
     $epoch = $data['epoch'] ?? null;
-    if (!is_string($login) || preg_match(GATE_LOGIN_PATTERN, $login) !== 1 || !is_int($exp) || !is_int($epoch)) {
+    if (!is_string($login) || preg_match(GATE_LOGIN_PATTERN, $login) !== 1 || !is_int($exp) || !is_string($epoch) || preg_match(GATE_EPOCH_PATTERN, $epoch) !== 1) {
         return null;
     }
     // Expired: the boundary second counts as expired.

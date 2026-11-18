@@ -4,7 +4,7 @@
  * to upload it). Passwords are asked for on the terminal without echo, never taken from an argument
  * or the environment, and never printed.
  *
- *     pnpm users add <login>       asks for the password twice (at least 12 characters)
+ *     pnpm users [--dev] add <login>   asks for the password twice (at least 12 characters)
  *     pnpm users remove <login>
  *     pnpm users list              logins only
  *     pnpm users revoke <login>    ends every session of the user (their old cookies stop working)
@@ -22,7 +22,7 @@ import {
   writeUsers,
 } from "./gate-lib/users-store.ts";
 
-const USAGE = "Usage: pnpm users add|remove|revoke <login>   |   pnpm users list";
+const USAGE = "Usage: pnpm users [--dev] add|remove|revoke <login>   |   pnpm users [--dev] list";
 
 /** Reads a line from the terminal without showing it. */
 function askHidden(question: string): Promise<string> {
@@ -64,9 +64,12 @@ function askHidden(question: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
-  const [command, login, ...extra] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  // --dev: the users of `pnpm gate:dev`, a store of its own that never reaches the server.
+  const dev = args.includes("--dev");
+  const [command, login, ...extra] = args.filter((arg) => arg !== "--dev");
   const file = join(
-    resolve(process.env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private"),
+    resolve(dev ? ".chronicle-private-dev" : process.env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private"),
     "users.json",
   );
   const users = await readUsers(file);
@@ -90,13 +93,13 @@ async function main(): Promise<void> {
     if (password !== (await askHidden("Again: ")))
       throw new Error("The two passwords differ.");
     await writeUsers(file, addUser(users, login, password));
-    console.log(`Added "${login}". Upload ${file} to the server.`);
+    console.log(`Added "${login}". ${dev ? `Dev store ${file} (never uploaded).` : `Upload ${file} to the server.`}`);
   } else if (command === "remove") {
     await writeUsers(file, removeUser(users, login));
-    console.log(`Removed "${login}". Upload ${file}; their sessions end with it.`);
+    console.log(`Removed "${login}". ${dev ? `Dev store ${file}.` : `Upload ${file}; their sessions end with it.`}`);
   } else {
     await writeUsers(file, revokeUser(users, login));
-    console.log(`Revoked every session of "${login}". Upload ${file} to the server.`);
+    console.log(`Revoked every session of "${login}". ${dev ? `Dev store ${file}.` : `Upload ${file} to the server.`}`);
   }
 }
 

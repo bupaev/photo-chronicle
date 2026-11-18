@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { argon2Sync } from "node:crypto";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -132,21 +132,20 @@ describe("validation", () => {
 
 describe("the users file", () => {
   const now = new Date("2026-03-01T12:00:00Z");
-  const seconds = Math.floor(now.getTime() / 1000);
 
   it("adds, lists, revokes and removes", () => {
     let file = addUser(EMPTY_USERS, "alice", "a long enough password", now);
     file = addUser(file, "bob", "another long password", now);
     expect(listLogins(file)).toEqual(["alice", "bob"]);
-    expect(file.users["alice"]).toMatchObject({
-      epoch: seconds,
-      created: "2026-03-01T12:00:00.000Z",
-    });
+    expect(file.users["alice"]).toMatchObject({ created: "2026-03-01T12:00:00.000Z" });
+    expect(file.users["alice"]?.epoch).toMatch(/^[0-9a-f]{32}$/);
+    expect(file.users["alice"]?.epoch).not.toBe(file.users["bob"]?.epoch);
     expect(file.users["alice"]?.hash).toMatch(/^\$argon2id\$/);
 
-    const revoked = revokeUser(file, "alice", now);
-    expect(revoked.users["alice"]?.epoch).toBe(seconds + 1);
-    expect(revoked.users["bob"]?.epoch).toBe(seconds);
+    const revoked = revokeUser(file, "alice");
+    expect(revoked.users["alice"]?.epoch).toMatch(/^[0-9a-f]{32}$/);
+    expect(revoked.users["alice"]?.epoch).not.toBe(file.users["alice"]?.epoch);
+    expect(revoked.users["bob"]?.epoch).toBe(file.users["bob"]?.epoch);
     expect(revoked.users["alice"]?.hash).toBe(file.users["alice"]?.hash);
 
     expect(listLogins(removeUser(revoked, "alice"))).toEqual(["bob"]);
@@ -163,23 +162,23 @@ describe("the users file", () => {
     expect(() => addUser(file, "carol", "short", now)).toThrow(/at least 12/);
   });
 
-  it("never lets a removed and re-added login return to an old epoch", () => {
-    let file = addUser(
-      EMPTY_USERS,
-      "alice",
-      "a long enough password",
-      new Date("2026-03-01T12:00:00Z"),
-    );
-    file = revokeUser(file, "alice", new Date("2026-03-01T12:00:05Z"));
-    const oldEpoch = file.users["alice"]?.epoch ?? 0;
+  it("never lets a removed and re-added login return to an old epoch (random ids, not counts)", () => {
+    let file = addUser(EMPTY_USERS, "alice", "a long enough password", now);
+    const seen = new Set([file.users["alice"]?.epoch]);
+    file = revokeUser(file, "alice");
+    seen.add(file.users["alice"]?.epoch);
     file = removeUser(file, "alice");
-    file = addUser(
-      file,
-      "alice",
-      "a long enough password",
-      new Date("2026-03-02T12:00:00Z"),
-    );
-    expect(file.users["alice"]?.epoch).toBeGreaterThan(oldEpoch);
+    file = addUser(file, "alice", "a long enough password", now);
+    seen.add(file.users["alice"]?.epoch);
+    expect(seen.size).toBe(3);
+  });
+
+  it("upgrades a version 1 file with fresh ids, which ends every old session", () => {
+    const old = '{"version":1,"users":{"alice":{"hash":"$argon2id$x","epoch":7,"created":"x"}}}';
+    const upgraded = parseUsers(old);
+    expect(upgraded.version).toBe(2);
+    expect(upgraded.users["alice"]?.epoch).toMatch(/^[0-9a-f]{32}$/);
+    expect(upgraded.users["alice"]?.hash).toBe("$argon2id$x");
   });
 
   it("round-trips, and refuses a file the gate would refuse", () => {
@@ -187,11 +186,12 @@ describe("the users file", () => {
     expect(parseUsers(serializeUsers(file))).toEqual(file);
     for (const bad of [
       "[]",
-      '{"version":2,"users":{}}',
-      '{"version":1,"users":{"Alice":{"hash":"$argon2id$x","epoch":1,"created":"x"}}}',
-      '{"version":1,"users":{"alice":{"hash":"plaintext","epoch":1,"created":"x"}}}',
-      '{"version":1,"users":{"alice":{"hash":"$argon2id$x","epoch":0,"created":"x"}}}',
-      '{"version":1,"users":{"alice":{"hash":"$argon2id$x","epoch":1.5,"created":"x"}}}',
+      '{"version":3,"users":{}}',
+      `{"version":2,"users":{"Alice":{"hash":"$argon2id$x","epoch":"${"a".repeat(32)}","created":"x"}}}`,
+      `{"version":2,"users":{"alice":{"hash":"plaintext","epoch":"${"a".repeat(32)}","created":"x"}}}`,
+      '{"version":2,"users":{"alice":{"hash":"$argon2id$x","epoch":1,"created":"x"}}}',
+      '{"version":2,"users":{"alice":{"hash":"$argon2id$x","epoch":"abc","created":"x"}}}',
+      `{"version":2,"users":{"alice":{"hash":"$argon2id$x","epoch":"${"A".repeat(32)}","created":"x"}}}`,
     ]) {
       expect(() => parseUsers(bad), bad).toThrow();
     }
@@ -206,6 +206,9 @@ describe("the users file", () => {
     expect(statSync(path).mode & 0o777).toBe(0o600);
     expect(statSync(join(dir, "staging")).mode & 0o777).toBe(0o700);
     expect(await readUsers(path)).toEqual(file);
+    // No temporary file is left behind, and a second write replaces the first.
+    await writeUsers(path, revokeUser(file, "alice"));
+    expect(readdirSync(join(dir, "staging"))).toEqual(["users.json"]);
   });
 
   it("makes a file the PHP gate accepts, and a hash that logs in", () => {
@@ -224,10 +227,10 @@ describe("the users file", () => {
       require $argv[1] . "/token.php"; require $argv[1] . "/users.php";
       $users = gate_load_users($argv[2]);
       echo gate_verify_password("a long enough password", $users["alice"]["hash"]) ? "yes" : "no";
-      echo $users["alice"]["epoch"] === ${Math.floor(now.getTime() / 1000)} ? "yes" : "no";`;
+      echo $users["alice"]["epoch"] === $argv[3] ? "yes" : "no";`;
     const out = execFileSync(
       "php",
-      ["-r", code, "--", join(import.meta.dirname, "../../gate/lib"), path],
+      ["-r", code, "--", join(import.meta.dirname, "../../gate/lib"), path, file.users["alice"]?.epoch ?? ""],
       { encoding: "utf8" },
     );
     expect(out).toBe("yesyes");
