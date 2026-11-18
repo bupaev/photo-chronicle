@@ -24,3 +24,6 @@ e2e/.content/
 .dist-e2e/
 dist-shares/
 .dist-e2e-shares/
+
+# Agent worktrees
+.claude/worktrees/

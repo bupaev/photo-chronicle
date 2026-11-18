@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.test.ts"],
-    exclude: ["node_modules", "dist", "dist-full", ".dist-e2e", ".dist-e2e-full", ".dist-e2e-shares", "dist-shares", ".chronicle-private", ".gate-dev", ".astro", ".chronicle", ".chronicle-e2e"],
+    exclude: ["node_modules", "dist", "dist-full", ".dist-e2e", ".dist-e2e-full", ".dist-e2e-shares", "dist-shares", ".chronicle-private", ".gate-dev", ".astro", ".chronicle", ".chronicle-e2e", ".claude"],
   },
   resolve: {
     alias: {
