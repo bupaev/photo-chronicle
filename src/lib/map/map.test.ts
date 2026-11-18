@@ -141,11 +141,11 @@ describe("map records", () => {
   });
 
   it("keeps the wire order: the grid tuple, then latitude and longitude", () => {
-    expect(MAP_RECORD_LENGTH).toBe(9);
+    expect(MAP_RECORD_LENGTH).toBe(10);
     const record = toMapRecord(photo);
-    expect(record).toHaveLength(9);
+    expect(record).toHaveLength(10);
     expect(record?.slice(0, 2)).toEqual(["p1", 4096]);
-    expect(record?.slice(7)).toEqual([52.520824, 13.409406]);
+    expect(record?.slice(8)).toEqual([52.520824, 13.409406]);
   });
 
   it("round-trips with rounded coordinates", () => {
@@ -161,7 +161,7 @@ describe("map records", () => {
     expect(decodeMapRecord([1, 2])).toBeNull();
     const record = toMapRecord(photo);
     expect(
-      decodeMapRecords([record, [...(record ?? []).slice(0, 7), 95, 0]]),
+      decodeMapRecords([record, [...(record ?? []).slice(0, 8), 95, 0]]),
     ).toHaveLength(1);
   });
 

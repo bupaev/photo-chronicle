@@ -199,9 +199,9 @@ describe("search records", () => {
       "camera",
       "lens",
     ]);
-    expect(SEARCH_RECORD_LENGTH).toBe(14);
+    expect(SEARCH_RECORD_LENGTH).toBe(15);
     const record = toSearchRecord(photo, "Rain in Lisbon");
-    expect(record.slice(0, 7)).toEqual([
+    expect(record.slice(0, 8)).toEqual([
       "20260910-dsc00454",
       4096,
       2731,
@@ -209,8 +209,9 @@ describe("search records", () => {
       expect.stringMatching(/^[0-9a-f]{6}$/),
       "2026-09-10T16:24",
       "Evening at the Café",
+      "",
     ]);
-    expect(record.slice(7)).toEqual([
+    expect(record.slice(8)).toEqual([
       searchText(photo, "Rain in Lisbon"),
       ["Bar", "evening"],
       "Evening at the Café",
@@ -223,7 +224,7 @@ describe("search records", () => {
 
   it("round-trips through the compact record", () => {
     const record = toSearchRecord(photo, undefined);
-    expect(record).toHaveLength(14);
+    expect(record).toHaveLength(15);
     const entry = decodeRecord(JSON.parse(JSON.stringify(record)));
     expect(entry?.item.id).toBe(photo.id);
     expect(entry?.item.takenAt).toBe("2026-09-10T16:24");

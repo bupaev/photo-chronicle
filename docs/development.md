@@ -145,8 +145,9 @@ the next pipeline run re-encodes everything and prunes the old files.
 
 ## Add a field to a wire format
 
-The grid tuple is shared by the timeline files, the search and the map records, so a field added to it
-reaches all of them.
+The grid tuple is shared by the timeline files, the search and the map records and the context files, so a field added to it
+reaches all of them. It ends with `dir`, the media folder of a private or unlisted photo (empty for a public one): a client-built
+thumbnail's URL needs it (`itemVariantUrl`, `thumbnailUrl`), so never build a media URL from the id alone.
 
 1. Add the field to `GridItem` (`src/lib/grid/item.ts`), fill it in `src/lib/build/photo-item.ts` (the build-side photo to item projection).
 2. `src/lib/grid/tuples.ts`: the `TimelineTuple` type, `TUPLE_FIELDS`, `encodeTuple`, `decodeTuple`

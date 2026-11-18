@@ -91,8 +91,9 @@ describe("tuples", () => {
       "color",
       "takenAt",
       "alt",
+      "dir",
     ]);
-    expect(TUPLE_LENGTH).toBe(7);
+    expect(TUPLE_LENGTH).toBe(8);
     expect(encodeTuple(landscape)).toEqual([
       "20260910-dsc00454",
       4096,
@@ -101,6 +102,7 @@ describe("tuples", () => {
       "a1b2c3",
       "2026-09-10T16:24",
       "Friends laugh",
+      "",
     ]);
     expect(decodeTuple([...encodeTuple(landscape), "extra"])).toBeNull();
   });
@@ -112,9 +114,23 @@ describe("tuples", () => {
     );
   });
 
+  it("carries the media folder of a private or unlisted photo, empty for a public one", () => {
+    const slug = "Sx3_q-Zk0AbCdEfGhIjKlM";
+    for (const dir of ["private/", `u/${slug}/`]) {
+      const item = { ...landscape, dir };
+      expect(encodeTuple(item).at(-1)).toBe(dir);
+      expect(decodeTuple(JSON.parse(JSON.stringify(encodeTuple(item))))).toEqual(item);
+    }
+    expect(encodeTuple(landscape).at(-1)).toBe("");
+    expect(decodeTuple(encodeTuple(landscape))).not.toHaveProperty("dir");
+    for (const dir of ["private", "/private/", "../", `u/short/`, "x/", 5, null]) {
+      expect(decodeTuple([...encodeTuple(landscape).slice(0, 7), dir])).toBeNull();
+    }
+  });
+
   it("rejects malformed entries and keeps the valid ones", () => {
     expect(decodeTuple(["a"])).toBeNull();
-    expect(decodeTuple(["a", 1, 1, "zz", "a1b2c3", "2026-09-10T16:24", ""])).toBeNull();
+    expect(decodeTuple(["a", 1, 1, "zz", "a1b2c3", "2026-09-10T16:24", "", ""])).toBeNull();
     expect(decodeYear([encodeTuple(landscape), 5])).toEqual([landscape]);
   });
 
