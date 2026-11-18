@@ -13,11 +13,13 @@
  */
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { requireProductionEnv } from "./deploy-lib/production-env.ts";
 import { siteUrl } from "../src/lib/build/site-env.ts";
 import { renderBootstrap, renderConfig } from "./gate-lib/gate-config.ts";
 import { writePrivateFile } from "./gate-lib/users-store.ts";
 
 async function main(): Promise<void> {
+  requireProductionEnv(); // the gate is for the live site: its settings are in .env.production
   const env = process.env;
   const staging = resolve(env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private");
   const config = renderConfig({

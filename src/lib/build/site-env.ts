@@ -36,41 +36,36 @@ export function parseNoindex(raw: string | undefined): boolean {
   return true;
 }
 
-/**
- * The value of one of the two deployment variables: the process environment first, then the `.env` of
- * `CHRONICLE_ENV_DIR` (the e2e run points it at an empty folder) or of the working directory, the way
- * `chronicle-paths.ts` finds its own settings, so that `pnpm build` and `astro dev` agree with
- * `pnpm deploy` about the site. Only these two names are taken from the file.
- */
-function envFile(): Record<string, string | undefined> {
-  try {
-    const dir = process.env["CHRONICLE_ENV_DIR"]?.trim() || process.cwd();
-    return parseEnv(readFileSync(resolve(dir, ".env"), "utf8"));
-  } catch {
-    return {}; // no .env file
-  }
-}
-
-function deploymentSetting(name: "CHRONICLE_SITE_URL" | "CHRONICLE_NOINDEX"): string | undefined {
-  return process.env[name] ?? envFile()[name];
+/** The `.env` files of the working directory (or `CHRONICLE_ENV_DIR`): looked at only to refuse a retired key. */
+function retiredKeyInFiles(): boolean {
+  const dir = process.env["CHRONICLE_ENV_DIR"]?.trim() || process.cwd();
+  return [".env", ".env.production"].some((name) => {
+    try {
+      return parseEnv(readFileSync(resolve(dir, name), "utf8"))["CHRONICLE_SITE_ORIGIN"] !== undefined;
+    } catch {
+      return false; // no such file
+    }
+  });
 }
 
 /**
  * The site's origin, the ONE setting for it: the build (canonical URLs, sitemap), the gate's Origin check
- * (`pnpm gate:config`), the links `pnpm share` prints and `pnpm deploy` all take it from here. The old
- * `CHRONICLE_SITE_ORIGIN` is refused, in the environment or in the `.env`, so that a stale value never
- * quietly goes on working next to the new one.
+ * (`pnpm gate:config`), the links `pnpm share` prints and `pnpm deploy` all take it from here. It comes from the
+ * PROCESS environment only: `pnpm run deploy` and `pnpm gate:config` start with `.env.production` loaded on top
+ * of `.env`; a plain `pnpm build` or `astro dev` is local, has neither, and gets the default. The old
+ * `CHRONICLE_SITE_ORIGIN` is refused, in the environment or in either file, so that a stale value never quietly
+ * goes on working next to the new one.
  */
 export function siteUrl(): string {
-  if (process.env["CHRONICLE_SITE_ORIGIN"] !== undefined || envFile()["CHRONICLE_SITE_ORIGIN"] !== undefined) {
+  if (process.env["CHRONICLE_SITE_ORIGIN"] !== undefined || retiredKeyInFiles()) {
     throw new Error("CHRONICLE_SITE_ORIGIN is no longer used; keep only CHRONICLE_SITE_URL.");
   }
-  return parseSiteUrl(deploymentSetting("CHRONICLE_SITE_URL"));
+  return parseSiteUrl(process.env["CHRONICLE_SITE_URL"]);
 }
 
 /** Whether the build is a noindex deployment. */
 export function noindexDeployment(): boolean {
-  return parseNoindex(deploymentSetting("CHRONICLE_NOINDEX"));
+  return parseNoindex(process.env["CHRONICLE_NOINDEX"]);
 }
 
 /** The body of robots.txt: the normal one points to the sitemap; a noindex deployment disallows everything. */

@@ -11,6 +11,7 @@ dist-full/
 .env
 .env.*
 !.env.example
+!.env.production.example
 .DS_Store
 test-results/
 playwright-report/

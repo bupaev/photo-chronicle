@@ -29,6 +29,7 @@ import { publicAuthorAttributions } from "../src/i18n/en.ts";
 import { loadPeople } from "../pipeline/people.ts";
 import { buildNeedles, describe as describeLeak, redactShareIds } from "./leaks.ts";
 import { scanShareBuilds } from "./gate-lib/share-scan.ts";
+import { requireProductionEnv } from "./deploy-lib/production-env.ts";
 import { checkBuildMatchesEnv } from "./deploy-lib/build-check.ts";
 import { missingPublicMedia, planMedia } from "./deploy-lib/media.ts";
 import { planPublish } from "./publish-lib/plan.ts";
@@ -65,6 +66,7 @@ async function listDist(dist: string): Promise<{ dirs: string[]; files: string[]
 
 async function main(): Promise<number> {
   const args = parseDeployArgs(process.argv.slice(2));
+  requireProductionEnv(); // the live site's settings are loaded on top of .env by the script; without the file there is no site to deploy
   const config = parseDeployConfig(process.env);
   const offline = args.dryRun && !args.connect;
   const cwd = process.cwd();

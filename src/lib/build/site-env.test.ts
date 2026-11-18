@@ -70,54 +70,54 @@ describe("robotsTxt", () => {
   });
 });
 
-describe("siteUrl and noindexDeployment read .env", () => {
+describe("siteUrl and noindexDeployment", () => {
   const saved = { ...process.env };
   afterEach(() => {
     process.env = { ...saved };
   });
 
-  function envDir(text: string | null): string {
+  function envDir(files: Record<string, string>): string {
     const dir = mkdtempSync(join(tmpdir(), "site-env-"));
-    if (text !== null) writeFileSync(join(dir, ".env"), text);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
     return dir;
   }
 
-  it("takes the two settings from the .env of CHRONICLE_ENV_DIR", () => {
+  it("take the settings from the process environment, and the default otherwise", () => {
+    delete process.env["CHRONICLE_SITE_ORIGIN"];
+    process.env["CHRONICLE_ENV_DIR"] = envDir({});
     delete process.env["CHRONICLE_SITE_URL"];
     delete process.env["CHRONICLE_NOINDEX"];
-    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_SITE_URL=https://demo.example.com\nCHRONICLE_NOINDEX=1\nCHRONICLE_AUDIENCE=full\n");
+    expect(siteUrl()).toBe(DEFAULT_SITE_URL);
+    expect(noindexDeployment()).toBe(false);
+    process.env["CHRONICLE_SITE_URL"] = "https://demo.example.com";
+    process.env["CHRONICLE_NOINDEX"] = "1";
     expect(siteUrl()).toBe("https://demo.example.com");
     expect(noindexDeployment()).toBe(true);
-    expect(process.env["CHRONICLE_AUDIENCE"]).toBeUndefined(); // nothing else is taken
   });
 
-  it("lets the process environment win, and an empty folder leave the defaults", () => {
-    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_SITE_URL=https://demo.example.com\nCHRONICLE_NOINDEX=1\n");
-    process.env["CHRONICLE_SITE_URL"] = "https://other.example.com";
-    process.env["CHRONICLE_NOINDEX"] = "";
-    expect(siteUrl()).toBe("https://other.example.com");
-    expect(noindexDeployment()).toBe(false);
+  it("never take them from a .env file: a local build is not the live site", () => {
     delete process.env["CHRONICLE_SITE_URL"];
     delete process.env["CHRONICLE_NOINDEX"];
-    process.env["CHRONICLE_ENV_DIR"] = envDir(null);
+    process.env["CHRONICLE_ENV_DIR"] = envDir({ ".env": "CHRONICLE_SITE_URL=https://other.example.com\nCHRONICLE_NOINDEX=1\n", ".env.production": "CHRONICLE_NOINDEX=1\n" });
     expect(siteUrl()).toBe(DEFAULT_SITE_URL);
     expect(noindexDeployment()).toBe(false);
   });
 
-  it("refuses the retired CHRONICLE_SITE_ORIGIN, from the environment and from the file", () => {
+  it("refuse the retired CHRONICLE_SITE_ORIGIN, from the environment and from either file", () => {
     delete process.env["CHRONICLE_SITE_URL"];
-    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_SITE_ORIGIN=https://photo.example.com\n");
-    expect(() => siteUrl()).toThrow("CHRONICLE_SITE_ORIGIN is no longer used; keep only CHRONICLE_SITE_URL");
-    process.env["CHRONICLE_ENV_DIR"] = envDir(null);
+    for (const name of [".env", ".env.production"]) {
+      process.env["CHRONICLE_ENV_DIR"] = envDir({ [name]: "CHRONICLE_SITE_ORIGIN=https://photos.example.com\n" });
+      expect(() => siteUrl()).toThrow("CHRONICLE_SITE_ORIGIN is no longer used; keep only CHRONICLE_SITE_URL");
+    }
+    process.env["CHRONICLE_ENV_DIR"] = envDir({});
     process.env["CHRONICLE_SITE_ORIGIN"] = "";
     expect(() => siteUrl()).toThrow("no longer used");
-    delete process.env["CHRONICLE_SITE_ORIGIN"];
-    expect(siteUrl()).toBe(DEFAULT_SITE_URL);
   });
 
-  it("still rejects a bad value from the file", () => {
-    delete process.env["CHRONICLE_NOINDEX"];
-    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_NOINDEX=true\n");
+  it("still reject a bad value", () => {
+    delete process.env["CHRONICLE_SITE_ORIGIN"];
+    process.env["CHRONICLE_ENV_DIR"] = envDir({});
+    process.env["CHRONICLE_NOINDEX"] = "true";
     expect(() => noindexDeployment()).toThrow("CHRONICLE_NOINDEX");
   });
 });
