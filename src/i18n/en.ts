@@ -22,6 +22,8 @@ export const en = {
     map: "Map",
     search: "Search",
     settings: "Settings",
+    /** Name of the rail's light/dark switch (it is on when the look is dark). */
+    darkTheme: "Dark theme",
   },
   controls: {
     scaleSmall: "Small",

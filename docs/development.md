@@ -119,7 +119,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 1. Add the SVG paths (24 px grid, 2 px stroke, round joins) to `iconPaths` in `src/lib/icons.ts`.
 2. Use it with `<Icon name="…" />` (`src/components/icon/icon.astro`) or `svgIcon` in a pure module.
 3. Icons for palette rows are chosen in `src/lib/palette/items.ts`.
-4. A navigation entry also needs a menu illustration: draw it on the 48 unit grid with the 1.5 stroke
+4. A main navigation section (not a rail tool such as Search or Settings, which take the simple icon above) also needs a menu illustration: draw it on the 48 unit grid with the 1.5 stroke
    (`currentColor` only, under 2 KB) into `menuIconPaths` in `src/lib/menu-icons.ts` and name it in the
    item's `menuIcon` (`src/lib/nav.ts`); the rail and the bar render it with `<MenuIcon>`
    (`src/components/icon/menu-icon.astro`). Check it at 40 px and 30 px, light and dark.

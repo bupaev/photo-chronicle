@@ -49,7 +49,7 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
     <h3 class="group-title" id={id("grid")}>
       {en.settings.groups.grid}
     </h3>
-    <div class="row">
+    <div class="row row--on-rail">
       <span class="row-label" id={id("scale")}>
         {labels.gridScale}
       </span>
@@ -135,6 +135,7 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
 
 <style lang="scss">
   @use "../../styles/kbd";
+  @use "../../styles/mixins";
   @use "../../styles/text-button";
 
   .settings {
@@ -171,6 +172,16 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
 
     &:last-child {
       border-bottom: 0;
+    }
+  }
+
+  // The grid size is on the navigation rail from 769 px; pages without a rail (the photo page) and
+  // the phone sheet keep the row.
+  .row--on-rail {
+    @include mixins.tablet {
+      :global(html:not([data-page="photo"])) & {
+        display: none;
+      }
     }
   }
 

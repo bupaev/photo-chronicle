@@ -1,0 +1,101 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import type { IconName } from "@/lib/icons";
+import { en } from "@/i18n/en";
+import RailTip from "./rail-tip.astro";
+
+const scales: { value: string; label: string; icon: IconName }[] = [
+  { value: "small", label: en.controls.scaleSmall, icon: "scaleSmall" },
+  { value: "medium", label: en.controls.scaleMedium, icon: "scaleMedium" },
+  { value: "large", label: en.controls.scaleLarge, icon: "scaleLarge" },
+];
+---
+
+<!--
+  The grid size on the rail: the same `gridScale` preference as the settings control, as plain
+  buttons (the rail is in the initial load, the segmented control is not). The selected one is read
+  from `<html data-grid-scale>`; src/scripts/rail.ts sets `aria-pressed` and handles the click.
+  A row on the wide rail, a column on the narrow ones.
+-->
+<div
+  class="scale"
+  role="group"
+  aria-label={en.settings.rows.gridScale}
+  data-rail-scale-group
+>
+  {scales.map((scale) => (
+    <RailTip label={scale.label} always>
+      <button
+        class="scale-item"
+        type="button"
+        aria-pressed="false"
+        aria-label={scale.label}
+        data-rail-scale={scale.value}
+      >
+        <Icon name={scale.icon} />
+      </button>
+    </RailTip>
+  ))}
+</div>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  // Row of three 40 px buttons on the axis of the rail's items: 20 px padding, 128 px inside 168.
+  .scale {
+    display: flex;
+    gap: 4px;
+    padding: 4px 20px 12px;
+
+    @include mixins.rail-compact {
+      flex-direction: column;
+      align-items: center;
+      padding-inline: 0;
+    }
+
+    :global([data-rail="compact"]) & {
+      flex-direction: column;
+      align-items: center;
+      padding-inline: 0;
+    }
+  }
+
+  .scale-item {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--color-text);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 10px;
+    -webkit-tap-highlight-color: transparent;
+
+    :global(.icon-body) {
+      fill: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.icon-body) {
+        transition: fill 150ms ease;
+      }
+    }
+
+    &:hover {
+      background: var(--tint-hover);
+    }
+  }
+
+  // The selected scale is read from <html>, so it is right before the script runs.
+  :global([data-grid-scale="small"]) .scale-item[data-rail-scale="small"],
+  :global([data-grid-scale="medium"]) .scale-item[data-rail-scale="medium"],
+  :global([data-grid-scale="large"]) .scale-item[data-rail-scale="large"] {
+    color: var(--ink-on-accent);
+
+    :global(.icon-body) {
+      fill: var(--color-accent);
+    }
+  }
+</style>

@@ -40,8 +40,10 @@ position alone.
 - Desktop: 168 px wide, icon with the label to its right. Tablet: 80 px wide, label under
   the icon. That is the `full` mode (`data-rail="full"`, the default); see "Compact rail" below.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
-  bottom (Settings and Shortcuts). Only destinations that exist are rendered: today the middle group
+  bottom (grid size, the light/dark switch, Settings, Shortcuts and the collapse chevron). Only destinations that exist are rendered: today the middle group
   is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
+- The four sections are 16 px apart (the other items touch); the rail keeps its `overflow: auto`, so on a
+  short window (the 80 px tablet rail at 768 px tall) it scrolls instead of clipping.
 - Item: menu illustration (40 px; 36 px in the compact column) + label in Dosis 400, 1.25 rem,
   sentence case. The illustrations (`src/lib/menu-icons.ts`) are hand-drawn line icons in the manner of
   paulbu.com/cv/: a 48 unit grid, one 1.5 unit stroke (about 1.2 px at 40 px), round caps and joins,
@@ -51,11 +53,21 @@ position alone.
   scissor-cut ends, perforations down both edges and three frames (a peak in the middle one); Albums
   an open folder (tab on the back sheet, slanted front flap) with a print of peaks and sun peeking
   out; Stories a page with a picture set into the text, lines beside it and below it; Map a pin
-  standing on a map drawn in perspective with a road and its branch; Settings sliders; Shortcuts a
-  keyboard. The mobile bar draws the same set at 30 px. The 24 px UI icons (photo toolbar, palette, dialogs, collapse chevron)
-  are separate (`src/lib/icons.ts`). Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
+  standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
+  (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
+  button (Search, Settings, Shortcuts, the collapse chevron, the grid sizes) uses the simple 24 px line
+  icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
   edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
   movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
+
+**Quick controls** (desktop rail only, JavaScript only). *Grid size*: the three scale icons as plain
+buttons (`aria-pressed`, tooltips always on), a row of three on the wide rail and a column on the narrow
+and compact ones, over the same `gridScale` preference as everything else (keys 1 to 3 keep working and the
+buttons follow). *Light/dark switch*: a pill after the one on paulbu.com (`rail-theme-toggle.astro`): sun
+and moon on a track that slides, the names Light / Dark cross-fading; it is the icon alone on the narrow
+and compact rails. It is a `role="switch"` ("Dark theme", on in the dark look), shows the look in force
+(System included) and a press sets the other one explicitly (cookie as for Light and Dark); System is chosen
+in the Settings dialog. Animations (slide, spin, twinkle) are off under `prefers-reduced-motion`.
 
 **Compact rail** (`pc:rail` = `compact`, `data-rail` on `<html>`, restored before first paint so
 nothing jumps). From 769 px, at every width, the rail is one 56 px column of icons: icons centred,
@@ -87,19 +99,21 @@ the initial load); changes apply immediately, there is no Save button.
 Rows are label at the left, control at the right, in this order, under small uppercase muted
 headings:
 
-- **Appearance**: *Theme*, a three-option segmented control, System / Light / Dark. **System**
+- **Appearance**: *Theme*, a three-option segmented control, System / Light / Dark (the rail's switch is the
+  quick way between the last two; this row is the only place for System, and the only one on phones and
+  the photo page). **System**
   removes the cookie and follows `prefers-color-scheme` live, also while the page is open; Light
   and Dark store the cookie (6 hours, as on paulbu.com). The palette's Settings group has a row
   for each of the three, the current one marked.
-- **Grid**: *Grid size* (the three icons from the Figma "Mode Selectors": rounded square, empty =
+- **Grid**: *Grid size* (on the rail from 769 px, so the row is hidden in the dialog there; kept in the phone
+  sheet and in the dialog of the photo page, which has no rail) (the three icons from the Figma "Mode Selectors": rounded square, empty =
   Large, split in two = Medium, mosaic = Small; the selected one is filled gold), *Spacing*
   (see below) and *Group by month* (a switch, with the note "Applies to the timeline."). These are
   global preferences, so they are shown on every page, also where there is no grid.
 - **Navigation**: *Sidebar* (Full / Compact segmented control, dialog only), *Keyboard shortcuts*, a link-style row that closes the panel and opens the
   shortcuts dialog (the `?` key is shown at its right).
 
-Opens from the **Settings** item in the rail's bottom group (sliders icon; the group holds only
-Settings and Shortcuts), the bottom bar's Settings item, the `s` key (focus not in a text field,
+Opens from the **Settings** item in the rail's bottom group (sliders icon), the bottom bar's Settings item, the `s` key (focus not in a text field,
 no other dialog open; `s` again or Esc closes), a "Settings" row in the palette (hint `s`) and a
 settings icon button in the photo page's top-right group (the photo page has no rail; on mobile it
 sits at the right end of the toolbar). Focus returns to the opener.

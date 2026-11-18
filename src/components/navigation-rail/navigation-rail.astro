@@ -1,6 +1,8 @@
 ---
 import Icon from "@/components/icon/icon.astro";
 import MenuIcon from "@/components/icon/menu-icon.astro";
+import RailGridScale from "./rail-grid-scale.astro";
+import RailThemeToggle from "./rail-theme-toggle.astro";
 import RailTip from "./rail-tip.astro";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
@@ -50,6 +52,10 @@ const RAIL_ICON_SIZE = 40;
     </ul>
   </nav>
   <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
+    <RailGridScale />
+    <RailTip label={en.nav.darkTheme} always>
+      <RailThemeToggle />
+    </RailTip>
     <RailTip label={en.nav.settings}>
       <button class="rail-link" type="button" data-overlay-trigger="settings">
         <span class="rail-icon"><Icon name="settings" /></span>
@@ -130,6 +136,14 @@ const RAIL_ICON_SIZE = 40;
     place-items: center;
     width: 40px;
     height: 40px;
+  }
+
+  // The theme and grid controls need JavaScript (like the collapse button).
+  :global(html:not([data-theme-setting])) {
+    .rail-controls :global(.scale),
+    .rail-controls :global(.theme-toggle) {
+      display: none;
+    }
   }
 
   // Opens a dialog for keyboard users: nothing without JavaScript or without a fine pointer.

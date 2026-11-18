@@ -149,3 +149,33 @@ test("the story cover and the map follow the rail width", async ({ page }) => {
   expect(heading?.x ?? 0).toBeGreaterThanOrEqual(56);
   expect(heading?.x ?? 999).toBeLessThan(168);
 });
+
+test("the rail's switch flips the look and pressing it again flips it back", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const html = page.locator("html");
+  const toggle = rail(page).getByRole("switch", { name: "Dark theme" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(html).toHaveAttribute("data-color-scheme", "light");
+  await expect(html).toHaveAttribute("data-theme-setting", "light");
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
+  await expect(html).toHaveAttribute("data-color-scheme", "dark");
+});
+
+test("the rail's grid size buttons follow the keys 1 to 3", async ({ page }) => {
+  await page.goto("/");
+  const group = rail(page).getByRole("group", { name: "Grid size" });
+  await expect(group.getByRole("button", { name: "Medium" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.keyboard.press("3");
+  await expect(group.getByRole("button", { name: "Large" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await group.getByRole("button", { name: "Small" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "small");
+});

@@ -87,15 +87,23 @@ test("theme, grid size and grouping apply and persist across a reload", async ({
   await expect(html).toHaveAttribute("data-grid-scale", "medium");
   await expect(html).toHaveAttribute("data-theme-setting", "system");
   await expect(html).toHaveAttribute("data-date-grouping", "on");
-  await openSettings(page);
 
-  await dialog(page).locator("ui-segmented-control-item[value=small]").click();
+  // The grid size and the light/dark switch are on the rail, not in the dialog.
+  await page
+    .getByRole("group", { name: "Grid size" })
+    .getByRole("button", { name: "Small" })
+    .click();
   await expect(html).toHaveAttribute("data-grid-scale", "small");
 
-  await dialog(page).locator("ui-segmented-control-item[value=dark]").click();
+  const darkSwitch = page.locator(".rail").getByRole("switch", { name: "Dark theme" });
+  await expect(darkSwitch).toHaveAttribute("aria-checked", "false");
+  await darkSwitch.click();
   await expect(html).toHaveAttribute("data-color-scheme", "dark");
   await expect(html).toHaveAttribute("data-theme-setting", "dark");
+  await expect(darkSwitch).toHaveAttribute("aria-checked", "true");
 
+  await openSettings(page);
+  await expect(dialog(page).getByText("Grid size")).toBeHidden();
   const grouping = dialog(page).getByRole("switch", { name: /Group by month/ });
   await expect(grouping).toBeChecked();
   await grouping.click();
