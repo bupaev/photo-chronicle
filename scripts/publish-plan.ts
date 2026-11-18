@@ -6,7 +6,7 @@
  *
  *     pnpm publish:plan                       plan; writes .chronicle/publish-plan/
  *     pnpm publish:plan --record              after the upload: remember this tree as the published one
- *     pnpm publish:plan --rollback <manifest> check an archived manifest before restoring it
+ *     pnpm publish:plan --rollback <manifest> check an archived manifest: refused when it holds anything not public now
  *
  * Exit code 1 when the plan has deletions that must happen now, or when a rollback would restore a
  * path that is no longer public (so it cannot be missed in a script); 2 when it cannot run.
@@ -40,11 +40,17 @@ async function main(): Promise<number> {
     if (file === undefined) throw new Error("--rollback needs the archived manifest file.");
     const forbidden = forbiddenInRollback(parseManifest(await readFile(file, "utf8")), tree, index);
     if (forbidden.length === 0) {
-      console.log("publish:plan: the rollback target restores nothing that is non-public now.");
+      console.log("publish:plan: the archived state has no photo or collection that is not public now.");
+      console.log('Restore the archived dist/ into a folder of its own and run "CHRONICLE_DIST_DIR=<that folder> pnpm check:leaks" before uploading any of it.');
       return 0;
     }
-    console.error(`publish:plan: DO NOT restore these ${forbidden.length} path(s): they are not public any more.`);
-    for (const path of forbidden) console.error(`  ${path}`);
+    // A file-copy rollback is refused outright: the archived index pages, data files, neighbouring photo pages
+    // and the sitemap still carry the metadata, the place and the hash of every photo that is not public now.
+    console.error(`publish:plan: ROLLBACK REFUSED. The archived state has ${forbidden.length} path(s) that are not public any more (photos or collections made private, unlisted or removed since).`);
+    console.error("Its shared pages and data files (index, search, map, timeline, neighbouring photos, sitemap) still describe them, so copying the archived files back would disclose them again.");
+    console.error('Rebuild instead: "pnpm pipeline && pnpm build && pnpm check:leaks" from the content as it is now (after reverting the content change you want to undo), then publish that as a new state.');
+    for (const path of forbidden.slice(0, 20)) console.error(`  ${path}`);
+    if (forbidden.length > 20) console.error(`  ... and ${forbidden.length - 20} more`);
     return 1;
   }
 

@@ -159,18 +159,24 @@ file per class with `curl -I`.
 ## Rollback
 
 A rollback is publishing the previous state again, with the same order, with one rule:
-**never restore a path that is not public any more.** An archived state may contain the page or the
-media of a photo that you have made private since; putting them back would disclose it again.
+**never restore anything that describes a photo or collection that is not public any more.** An archived
+state may contain the page or the media of a photo that you have made private since, and also the shared
+files that carry its title, place and hash: the index pages, `data/search.json`, `data/map.json`, the
+timeline and context data, the filmstrips of neighbouring photo pages, the album pages and the sitemap.
+Putting any of them back would disclose it again.
 
 ```
 pnpm publish:plan --rollback archive/2026-11-01/published-manifest.json
 ```
 
-compares the archived manifest with the current index and tree and lists every path the rollback
-would restore that is no longer public (exit code 1). Restore only the paths the check does not
-list; those paths stay off the server. Superseded assets (`_astro/*`, older encodings) may come back.
+compares the archived manifest with the current index and tree. If the archived state holds **any** path
+that is not public now (a photo made private, unlisted or removed, a removed unlisted section), the
+rollback by copying files is **refused** (exit code 1): rebuild instead, from the content as it is now
+with the change you want to undo reverted (`pnpm pipeline && pnpm build && pnpm check:leaks`), and publish
+that as a new state. Otherwise the check passes, and before uploading anything restore the archived `dist/`
+into a folder of its own and run `CHRONICLE_DIST_DIR=<that folder> pnpm check:leaks` on it.
 
-1. Upload the archived previous `dist/` pages and data (steps 3 to 5 above), minus the listed paths.
+1. Upload the archived previous `dist/` pages and data (steps 3 to 5 above).
 2. Nothing in `media/` needs to be uploaded, as long as the rollback is inside the retention window.
    Check one photo page and one image.
 
