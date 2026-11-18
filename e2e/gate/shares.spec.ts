@@ -218,7 +218,7 @@ test.describe("a share link, over HTTP", () => {
     }
   });
 
-  test("answers an unknown, expired or malformed link with the same small 404 page, and clears the cookie", async () => {
+  test("answers an unknown, expired or malformed link that reaches PHP with the same small 404 page, and clears the cookie", async () => {
     const id = albumShare.id;
     const links = [
       expiredShare.id,
@@ -231,7 +231,6 @@ test.describe("a share link, over HTTP", () => {
       `${id}/`,
       `${id}/x`,
       `${id.slice(0, 21)}%41`,
-      "x%2fy",
       "",
     ];
     for (const link of links) {
@@ -241,6 +240,17 @@ test.describe("a share link, over HTTP", () => {
       expect(response.body, link).toContain('<meta name="robots" content="noindex, nofollow">');
       expect(response.body, link).not.toContain(id);
       expect(response.cookies.join("\n"), link).toMatch(new RegExp(`^${GATE_SHARE_COOKIE}=; .*Max-Age=0`));
+    }
+  });
+
+  test("a link the host itself may refuse (an encoded slash) is a 404, and never a share", async () => {
+    // Apache may answer %2F with a plain 404 before PHP runs (AllowEncodedSlashes); the test server's router passes
+    // it to PHP, which answers the small page. Either is right: what must hold is a 404 and no share cookie set.
+    const response = await raw("/s/x%2fy", { shareCookie: albumShare.id });
+    expect(response.status).toBe(404);
+    expect(response.cookies.some((cookie) => /^[^=]+=[^;]+/.test(cookie) && !/Max-Age=0/.test(cookie))).toBe(false);
+    if (response.body.includes("This link is not valid")) {
+      expect(response.cookies.join("\n")).toMatch(new RegExp(`^${GATE_SHARE_COOKIE}=; .*Max-Age=0`));
     }
   });
 
