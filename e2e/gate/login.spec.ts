@@ -237,3 +237,74 @@ test.describe("the login endpoint", () => {
     expect(header(response, "Location")).toBe("/login/");
   });
 });
+
+type Rgba = [number, number, number, number];
+
+/** A computed colour as 0-255 channels and an alpha: `rgb(…)`, `rgba(…)` and `color(srgb r g b / a)` (what `color-mix` gives). */
+function parseColor(color: string): Rgba {
+  const numbers = (color.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+  const [r = 0, g = 0, b = 0, a = 1] = numbers;
+  return color.startsWith("color(") ? [r * 255, g * 255, b * 255, a] : [r, g, b, a];
+}
+
+/** `top` drawn over the opaque `under`. */
+function over(top: Rgba, under: Rgba): Rgba {
+  const [r, g, b, a] = top;
+  return [0, 1, 2].map((i) => (i === 0 ? r : i === 1 ? g : b) * a + (under[i] ?? 0) * (1 - a)).concat(1) as Rgba;
+}
+
+function luminance([r, g, b]: Rgba): number {
+  const channel = (value: number): number => {
+    const v = value / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+/** The contrast ratio of a text colour on a background (the text's own alpha is blended in). */
+function contrast(text: string, background: string): number {
+  const under = parseColor(background);
+  const fg = over(parseColor(text), under);
+  const [hi, lo] = [luminance(fg), luminance(under)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const [name, viewport] of [
+    ["desktop", { width: 1440, height: 900 }],
+    ["phone", { width: 375, height: 812 }],
+  ] as const) {
+    test.describe(`the login page in ${colorScheme} at ${name} width`, () => {
+      test.use({ colorScheme, viewport });
+
+      test("has readable text, fields and background that follow the theme", async ({ page }) => {
+        await page.goto("/login/");
+        await expect(page.locator("html")).toHaveAttribute("data-color-scheme", colorScheme);
+        // The theme change is animated; wait until it has settled.
+        await page.waitForTimeout(700);
+        const colors = await page.evaluate(() => {
+          const style = (selector: string): CSSStyleDeclaration => {
+            const element = document.querySelector(selector);
+            if (!element) throw new Error(selector);
+            return getComputedStyle(element);
+          };
+          return {
+            page: getComputedStyle(document.body).backgroundColor,
+            heading: style("h1").color,
+            label: style(".label").color,
+            input: style("input[name=login]").color,
+            inputBackground: style("input[name=login]").backgroundColor,
+            border: style("input[name=login]").borderTopColor,
+          };
+        });
+        // The page itself is dark in the dark theme and light in the light one.
+        expect(luminance(parseColor(colors.page)) < 0.2, `page background ${colors.page}`).toBe(colorScheme === "dark");
+        expect(contrast(colors.heading, colors.page), "heading").toBeGreaterThanOrEqual(7);
+        expect(contrast(colors.label, colors.page), "label").toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colors.input, colors.inputBackground), "typed text").toBeGreaterThanOrEqual(7);
+        expect(contrast(colors.inputBackground, colors.page), "field fill on the page").toBeLessThan(1.1);
+        expect(colors.border).not.toBe(colors.page);
+      });
+    });
+  }
+}
