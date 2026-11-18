@@ -26,6 +26,7 @@
     "deploy": "node --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/deploy.ts",
     "ship": "node --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/deploy.ts",
     "publish:plan": "node --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/publish-plan.ts",
+    "check:live": "node --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/check-live.ts",
     "check:leaks": "node --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/check-leaks.ts",
     "lint": "eslint && stylelint \"**/*.{css,scss,astro}\"",
     "format": "prettier --write .",
