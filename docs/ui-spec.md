@@ -160,6 +160,25 @@ timeline, album and results grids all follow it.
   `srcset` of the 400 / 800 / 1600 variants (true pixel widths), `sizes` matched to the
   current scale, `loading="lazy"` (first row eager, high fetch priority), background colour =
   the photo's average colour derived from its ThumbHash at build time.
+- **Video in the grids** (the timeline, album and results; `src/lib/grid/video.ts`,
+  `src/scripts/grid-scrub.ts`). A video is a tile like any other: its poster is the `<img>` and the link goes
+  to its photo page.
+  - **Badge**: a small dark pill at the bottom right, 8 px from the edges, with a play triangle and the
+    duration (`0:42`, `1:02:03` from an hour on, tabular figures, 0.75 rem semibold). It is dark glass
+    with light text and a faint light edge in both themes, so it reads on any poster. It is `aria-hidden`:
+    the link's accessible name is "{alt or title}, video, 0:42" (`en.video.name`). The same badge
+    (`.video-badge`, `src/styles/video-badge.scss`) is on the photo page's filmstrip and on the palette's
+    photo rows (duration only, no triangle, smaller) and on a story's photo cells.
+  - **Scrubbing** only with `(hover: hover) and (pointer: fine)`, only for a mouse (touch and pen never
+    start it, so a phone fetches no sprite), and not with `prefers-reduced-motion: reduce`. One set of
+    delegated `pointerover` / `pointerout` / `pointermove` listeners on the document (relatedTarget checks, so moving between the poster and
+    the badge is not leaving) serves tiles added later by the timeline and by search. The sprite (3 x 3 frames,
+    `data-sprite`) is fetched on the first hover and decoded; the poster stays until then. Then an overlay the
+    size of the tile shows the cell under the pointer (nine equal slices of the tile's width, in reading
+    order, `background-size: 300%` with percentage positions) and a 3 px accent line at the bottom edge shows
+    how far in the pointer is. Both are added on hover and removed on leaving and on a back/forward cache
+    restore; they are absolutely positioned, so nothing moves. A sprite that fails to load is not asked for again and the
+    poster simply stays.
 - **Progressive loading.** The HTML contains the newest 60 photos. The rest come from static
   per-year JSON files (`/data/timeline/<year>.json`, compact tuples) fetched as the visitor
   approaches the end, and are appended with the same markup function the build uses.
