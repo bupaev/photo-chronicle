@@ -199,7 +199,11 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `pipeline.ts` | `runPipeline`: orchestration only (section 6) |
 | `photo-step.ts` | `processPhoto`: reuse, refresh or encode one photo; `assemblePhoto` |
 | `cache.ts` | Cache schema, the reuse decision, the hash fast path |
-| `scan.ts`, `folder-name.ts`, `ids.ts` | Content root scan, folder name parsing, ids and slugs |
+| `scan.ts`, `folder-name.ts`, `ids.ts` | Content root scan (photos, videos, Live Photo companions), folder name parsing, ids and slugs |
+| `video-step.ts` | `processVideo`: reuse, metadata refresh, repair or encode one video; its record and cache entry |
+| `video-probe.ts`, `video-plan.ts` | ffprobe facts (displayed size, rate, VFR, audio, HDR); the pure recipe: size fit, frame rate, ffmpeg arguments, poster and sprite times, the encoding identity and `hash8` |
+| `video-tools.ts`, `video-validate.ts`, `video-frames.ts` | ffmpeg capability check and runs; the checks before a rendition is renamed into place; poster frame and sprite from the rendition |
+| `video-metadata.ts`, `video-taken-at.ts`, `lightroom-catalog.ts` | A video's metadata from the Lightroom catalogue and the file, the privacy union and `needs-review`; the capture time rules; the read-only catalogue reader |
 | `markdown/`, `collections.ts` | Front matter, story layout syntax, rendering; albums, stories and the index |
 | `photo-metadata.ts`, `exif-reader.ts` | EXIF/XMP to index fields, people and the `private` keyword; the ExifTool wrapper |
 | `people.ts`, `visibility.ts`, `audit.ts` | The people registry, the visibility rules and the unlisted slug, warnings about what the filter leaves out |
@@ -402,6 +406,9 @@ Run locally (`pnpm pipeline`). Steps of `runPipeline` (`pipeline/pipeline.ts`):
 2. **Collections:** read and parse each folder's markdown. Invalid markdown or duplicate ids stop
    the run before anything is written.
 3. **Photos**, through a bounded pool (`pool.ts`): `processPhoto` per photo (below).
+3b. **Videos**, only when the content root has any, one at a time after the photos: a capability check
+   (ffmpeg, ffprobe, `libx264`, `aac`), the Lightroom catalogues opened once, `processVideo` per video
+   (below), the catalogues closed.
 4. **Cache:** `cache.json` is written (see failure semantics).
 5. **Index:** build albums and stories, validate with the schema, write `index.json` atomically.
 6. **Prune:** delete media files the index no longer references, then empty directories.
@@ -413,6 +420,41 @@ Run locally (`pnpm pipeline`). Steps of `runPipeline` (`pipeline/pipeline.ts`):
 changed; only the folder placement is re-applied), **refresh metadata** (the EXIF mapping version
 changed; media untouched) and **process** (read EXIF, encode every variant and the ThumbHash). All
 three assemble the `Photo` record through one `assemblePhoto`.
+
+### Per video (`video-step.ts`)
+
+A video is classified by extension (`.mp4`, `.mov`, `.m4v`); a `.mov` named like an image in its
+folder is a Live Photo companion and is skipped. ffprobe decides whether it has a usable video stream
+(no stream is an error for that item only). The record is `kind: "video"` with the poster frame in
+`variants`/`thumbhash`, the displayed size of the rendition in `width`/`height`, and `video`
+(duration, sources, sprite, audio).
+
+- **Metadata.** The Lightroom catalogue is asked on every run (`lookupVideo`): the XMP stored there
+  goes through the photo mapping (`mapMetadata`, via ExifTool reading it from a temporary `.xmp`), the
+  file adds the capture instant and a GPS fix when the catalogue has none, and the privacy signals are
+  the union of both. Not found, ambiguous, unavailable or no catalogue root, with nothing cached: private
+  with the reason `needs-review` (`facts.needsReview`). Unavailable with cached catalogue values: those
+  values, with a warning. `takenAt` is wall time plus offset (`video-taken-at.ts`).
+- **Encoding.** The recipe of [video-plan.md](video-plan.md#pipeline) is built by pure functions
+  (`buildEncodeArgs`): 1920x1080 (1080x1920 portrait) at most, never upscaled, even sizes, constant
+  frame rate (the source's, at most 30; 30 for variable or nonsense rates), CRF 23, preset slow,
+  tone mapping for HDR, every kind of metadata dropped. ffmpeg writes to a temporary folder inside
+  the output folder; the file is checked (one H.264 stream, the planned size, the duration within
+  0.5 s, no rotation left, ExifTool finds no GPS, dates, XMP or personal tags, `moov` before `mdat`)
+  and only then renamed into place. A source that changes during the encode (size or hash differ
+  afterwards) fails that item.
+- **Poster and sprite** come from the rendition: the frame at 2 s (the middle under 4 s) goes through
+  the photo path's variants and ThumbHash; nine frames at the middle of nine equal bins make a 3x3
+  mozjpeg sprite (q60, then 50 and 40 while above 120 KB).
+- **Names.** Every file of a video carries `hash8`, the first 8 hex of `sha256(source hash +
+  encoding identity)`. The identity is the recipe version, preset, CRF, filter chain template and
+  the ffmpeg version, so a new ffmpeg renames and re-encodes everything once.
+- **Cache.** Three fingerprints: source (bytes), metadata (catalogue values, capture time, mapping
+  version) and encoding. Outcomes: *reuse*; *metadata refresh* (only the metadata fingerprint changed,
+  no encode); *repair* (a poster variant or the sprite is missing or cut short: made again from the
+  rendition); *re-encode* (the source or the encoding changed, or the rendition is gone). The files
+  of a video are pruned, and moved between the public and private roots, as one set
+  (`artifactsOf`); a move checks the whole set first.
 
 ### Cache and incrementality
 
@@ -637,8 +679,9 @@ browser whole (the timeline gets a compact per-year projection).
   collaborators tests replace as plain arguments (`PipelineDeps`); nothing else is injected.
 - **No CSS codegen.** Layout numbers needed in TypeScript are mirrored by hand and guarded by
   `tests/layout-constants.test.ts`.
-- **Video is in the data model only so far.** The record has a `kind` and a `video` attachment; the
-  pipeline does not produce videos yet and the UI does not show them
+- **Video is in the data model and the pipeline; the UI does not show it yet.** The record has a
+  `kind` and a `video` attachment, the pipeline makes the rendition, poster and sprite, and
+  `integrations/chronicle-media.ts` serves MP4 with byte ranges in dev
   ([video-plan.md](video-plan.md); [development.md](development.md#add-a-new-media-kind) for what a new kind touches).
 - **No server, no database, no client-side router, no CDN.**
 
@@ -650,7 +693,7 @@ settings, shortcuts, navigation rail, theme, hermetic end-to-end tests.
 
 Not done:
 
-- **Video** (and its pipeline variants).
+- **Video in the UI** (grid badge and scrubbing, player), the gate's Range support and the deploy rules ([video-plan.md](video-plan.md), phases B to D).
 - **Panoramas** wider than 4096 px (the pipeline handles them as ordinary photos; no special viewer).
 - **PWA** (manifest, offline).
 - **Localization** (strings are centralised; no routing or content variants).

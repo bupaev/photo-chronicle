@@ -13,6 +13,10 @@ Media is produced outside the Astro build and synced to the server separately.
 - pnpm 10 (`packageManager` pins 10.12.1 for Corepack). `.npmrc` sets `engine-strict`, so
   `pnpm install` refuses an unsupported Node.
 - ExifTool is vendored (`exiftool-vendored`); it needs Perl, which macOS and most Linux systems have.
+- `ffmpeg` and `ffprobe` with `libx264` and `aac`, only when the content root has videos
+  (`brew install ffmpeg`; HDR sources also need the `zscale` filter, `brew install ffmpeg-full`).
+  Videos take their keywords and caption from the Lightroom catalogue: set `CHRONICLE_LIGHTROOM_CATALOGS`
+  ([docs/photo-export.md](docs/photo-export.md#videos)).
 - A content root: a folder outside this repository with album folders of exported JPEGs and markdown (see
   [docs/photo-export.md](docs/photo-export.md)).
 
