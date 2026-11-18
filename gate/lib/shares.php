@@ -34,8 +34,12 @@ const GATE_SHARE_MEDIA_MAX_BYTES = 8388608;
 /** 90 days, the longest a share lasts, and a day of slack. */
 const GATE_SHARE_MAX_SECONDS = 91 * 86400;
 
-/** What a private media file of a share looks like: `<year>/<id>.w<edge>.<hash8>.<avif|jpg>`, as the index writes it. */
-const GATE_SHARE_MEDIA_PATTERN = '/\A[0-9]{4}\/[^\/\x00-\x1f\x7f\\\\]+\.w[0-9]+\.[0-9a-f]{8}\.(?:avif|jpg)\z/';
+/**
+ * What a private media file of a share looks like, as the index writes it (`artifactsOf`):
+ * `<year>/<id>.w<edge>.<hash8>.<avif|jpg>` (a poster variant), `<year>/<id>.video.<hash8>.mp4` (the
+ * rendition) or `<year>/<id>.sprite.<hash8>.jpg` (the sprite).
+ */
+const GATE_SHARE_MEDIA_PATTERN = '/\A[0-9]{4}\/[^\/\x00-\x1f\x7f\\\\]+\.(?:w[0-9]+\.[0-9a-f]{8}\.(?:avif|jpg)|video\.[0-9a-f]{8}\.mp4|sprite\.[0-9a-f]{8}\.jpg)\z/';
 
 /** Whether `$id` is a share id in its one canonical spelling. */
 function gate_share_id_valid(string $id): bool

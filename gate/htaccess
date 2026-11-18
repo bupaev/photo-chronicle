@@ -22,6 +22,10 @@
 
 DirectoryIndex index.html
 
+# Videos are plain static files under /media/ (byte ranges are the server's own); some hosts do not know
+# the type of .mp4. The names carry hash8, so media/.htaccess (htaccess-immutable) caches them for good.
+AddType video/mp4 .mp4
+
 # No directory listing and no content negotiation (MultiViews would serve "x.html" for "/x" and
 # can reveal that a file exists). Outside any IfModule on purpose: they must not silently vanish.
 # If the host answers 500 to this line (AllowOverride without Options), remove it and check the

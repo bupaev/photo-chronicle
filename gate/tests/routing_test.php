@@ -137,6 +137,17 @@ gate_test('routing: every rule that sends a request to the gate switches the hos
     assert_same('gate', dev_rewrite_route($rules, 'POST', '/login', null));
 });
 
+gate_test('routing: videos are typed, and the .in.* temporary name of a transfer is never served', function () {
+    $text = (string) file_get_contents(__DIR__ . '/../htaccess');
+    assert_true(preg_match('/^AddType video\/mp4 \.mp4$/m', $text) === 1, 'AddType for mp4');
+    // The dotfile rule hides `.in.<name>` (lftp xfer:temp-file-name), also inside media/.
+    foreach (['/media/2026/.in.clip-1.video.abcd1234.mp4', '/media/.in.x.sprite.abcd1234.jpg', '/.in.x'] as $path) {
+        assert_same('forbidden', route('GET', $path), $path);
+    }
+    $immutable = (string) file_get_contents(__DIR__ . '/../htaccess-immutable');
+    assert_true(str_contains($immutable, 'Header set Cache-Control "public, max-age=31536000, immutable"'), 'every file of media/, mp4 and sprites included');
+});
+
 gate_test('routing: the htaccess sets the headers the plan needs', function () {
     $text = (string) file_get_contents(__DIR__ . '/../htaccess');
     assert_true(str_contains($text, 'Header set Cache-Control "no-cache"'));

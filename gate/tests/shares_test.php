@@ -366,6 +366,34 @@ gate_test('shares: private media only if it is in the share\'s media.json', func
     assert_same(404, get($gate, '/media/private/' . SHARE_ALLOWED_MEDIA)['status']);
 });
 
+gate_test('shares: a video\'s rendition and sprite are served when listed, and only those name shapes are accepted', function () {
+    $video = '2026/clip-1.video.abcd1234.mp4';
+    $sprite = '2026/clip-1.sprite.abcd1234.jpg';
+    $gate = make_share_gate();
+    file_put_contents($gate['config']['shares_dir'] . '/' . SHARE_A . '/media.json', json_encode(['version' => 1, 'files' => [SHARE_ALLOWED_MEDIA, $video, $sprite]]));
+    file_put_contents($gate['private'] . '/media-private/' . $video, 'MP4 BYTES');
+    file_put_contents($gate['private'] . '/media-private/' . $sprite, 'SPRITE BYTES');
+    // Hit: listed.
+    $hit = with_share($gate, '/media/private/' . $video, SHARE_A);
+    assert_same(200, $hit['status']);
+    assert_same('MP4 BYTES', body_of($hit));
+    assert_same('video/mp4', $hit['headers']['Content-Type']);
+    assert_same('SPRITE BYTES', body_of(with_share($gate, '/media/private/' . $sprite, SHARE_A)));
+    // Miss: in the folder but not listed, not in another share, and no cookie.
+    file_put_contents($gate['private'] . '/media-private/2026/other-2.video.abcd1234.mp4', 'NOT LISTED');
+    assert_same(404, with_share($gate, '/media/private/2026/other-2.video.abcd1234.mp4', SHARE_A)['status']);
+    assert_same(404, with_share($gate, '/media/private/' . $video, SHARE_B)['status']);
+    assert_same(404, get($gate, '/media/private/' . $video)['status']);
+    // A media.json with a name that is not one of the shapes is refused whole.
+    foreach (['2026/clip-1.video.abcd1234.jpg', '2026/clip-1.sprite.abcd1234.mp4', '2026/clip-1.video.abcd123.mp4', '2026/clip-1.movie.abcd1234.mp4', '2026/clip-1.video.abcd1234.mp4.php'] as $bad) {
+        file_put_contents($gate['config']['shares_dir'] . '/' . SHARE_A . '/media.json', json_encode(['version' => 1, 'files' => [$bad]]));
+        $log = logged_during(function () use ($gate) {
+            assert_same(404, get($gate, '/s/' . SHARE_A)['status']);
+        });
+        assert_true(str_contains($log, 'media.json ignored'), $bad);
+    }
+});
+
 gate_test('shares: private media paths that try to get out of the allowlist or the folder are a plain 404', function () {
     $gate = make_share_gate();
     foreach ([

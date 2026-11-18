@@ -1,6 +1,9 @@
 # Photo Chronicle: cache rule of the folders whose file names change when their bytes do
 # (media/ and _astro/). Uploaded by `pnpm deploy` as media/.htaccess and _astro/.htaccess
 # (docs/publishing.md, "Cache headers"). Untested against the live host.
+# Covers every file of the folder: AVIF, JPEG, the .video.<hash8>.mp4 renditions and the .sprite.<hash8>.jpg
+# sprites (their names change when their bytes do). The dotfile rule of the docroot (htaccess) hides the
+# .in.* temporary names of a transfer in progress (xfer:temp-file-name).
 <IfModule mod_headers.c>
   Header set Cache-Control "public, max-age=31536000, immutable"
 </IfModule>
