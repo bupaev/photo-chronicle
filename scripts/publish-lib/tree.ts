@@ -73,3 +73,22 @@ export async function recordManifest({ out, manifestPath }: PublishPlaces, tree:
   if (old !== null) await copyFile(manifestPath, join(out, `published-manifest.${Date.now()}.json`));
   await writeFile(manifestPath, `${JSON.stringify(tree, null, 2)}\n`);
 }
+
+/** The files of `.chronicle/media-private/` as `<year>/<file>` paths (never uploaded to the docroot); empty when there is none. */
+export async function currentPrivateMedia({ out }: PublishPlaces): Promise<string[]> {
+  return (await walk(join(out, "media-private")).catch(() => [])).sort();
+}
+
+/** The private media recorded after the last deploy, or null when none was recorded yet. */
+export async function readPrivateRecord({ out }: PublishPlaces): Promise<string[] | null> {
+  const text = await readFile(join(out, "published-private.json"), "utf8").catch(() => null);
+  if (text === null) return null;
+  const data: unknown = JSON.parse(text);
+  const files = typeof data === "object" && data !== null && "files" in data ? data.files : null;
+  if (!Array.isArray(files) || !files.every((file): file is string => typeof file === "string")) throw new Error("published-private.json is not a list of files.");
+  return files;
+}
+
+export async function recordPrivate({ out }: PublishPlaces, files: readonly string[]): Promise<void> {
+  await writeFile(join(out, "published-private.json"), `${JSON.stringify({ version: 1, recordedAt: new Date().toISOString(), files }, null, 2)}\n`);
+}

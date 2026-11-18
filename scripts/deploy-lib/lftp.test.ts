@@ -57,6 +57,7 @@ describe("renderOp", () => {
       [{ op: "rm", remote: "x/y", recursive: false }, 'rm -f "x/y"'],
       [{ op: "rm", remote: "x/y", recursive: true }, 'rm -r -f "x/y"'],
       [{ op: "mv", source: "a", target: "b" }, 'mv "a" "b"'],
+      [{ op: "mv", source: "a", target: "b", soft: true }, 'mv "a" "b" || echo "  (move not possible; falling back)"'],
       [{ op: "chmod", mode: "600", remote: "c" }, 'chmod 600 "c"'],
     ];
     for (const [op, text] of ops) expect(renderOp(op, places, dry)).toBe(text);
@@ -159,6 +160,7 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
       privateFiles: ["config.php", "users.json", "shares.json", "gate.php"],
       deleteNow: ["photo/hidden/index.html"],
       deleteLater: ["_astro/old.js"],
+      moves: { toPrivate: [], toPublic: [] },
     });
     for (const step of steps) {
       const ops = step.ops.flatMap((op) => (op.op === "prune-shares" ? pruneShareOps(config, parseListing(execFileSync("ls", [join(remote, "chronicle-private/shares")], { encoding: "utf8" })), op.keep) : [op]));
@@ -200,6 +202,40 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
     expect((await stat(join(remote, "chronicle-private"))).mode & 0o777).toBe(0o700);
     expect((await stat(join(remote, "chronicle-private/users.json"))).mode & 0o777).toBe(0o600);
     expect((await stat(join(remote, "public_html/gate.php"))).mode & 0o777).toBe(0o644);
+  });
+  it("moves media between the two sides, and removes the public copy even when the move fails", async () => {
+    const R1 = "2026/m1.w800.aaaaaaaa.avif"; // public -> private, on the server
+    const R2 = "2026/m2.w800.bbbbbbbb.avif"; // public -> private, NOT on the server: the move fails
+    const R3 = "2027/m3.w800.cccccccc.avif"; // private -> public, into a year folder that does not exist yet
+    const R4 = "2026/m4.w800.dddddddd.avif"; // private -> public, NOT on the server: falls back to the upload
+    for (const [path, text] of [
+      [join(remote, `public_html/media/${R1}`), "m1 public"], [join(remote, `chronicle-private/media-private/${R3}`), "m3 private"],
+      [join(local.mediaPrivate, R1), "m1 LOCAL!"], [join(local.mediaPrivate, R2), "m2"], [join(local.media, R3), "m3 LOCAL!!"], [join(local.media, R4), "m4"],
+    ]) await write(path as string, text as string);
+    const steps = buildSteps({
+      config,
+      dist: { dirs: ["photo"], files: ["index.html"] },
+      media: true,
+      mediaPrivate: true,
+      shareIds: [],
+      privateFiles: ["config.php", "gate.php"],
+      deleteNow: [`media/${R1}`, `media/${R2}`],
+      deleteLater: [],
+      moves: { toPrivate: [R1, R2], toPublic: [R3, R4] },
+    });
+    for (const step of steps.filter((candidate) => ["delete-now", "media-moves", "private-media", "public-media"].includes(candidate.id))) {
+      const result = await run(step.ops.map((op) => renderOp(op, local, { dryRun: false, verbose: false })), false);
+      expect({ step: step.id, code: result.code }).toEqual({ step: step.id, code: 0 });
+    }
+    const files = await list(remote);
+    expect(files).not.toContain(`public_html/media/${R1}`);
+    expect(files).not.toContain(`public_html/media/${R2}`);
+    expect(await readFile(join(remote, `chronicle-private/media-private/${R1}`), "utf8")).toBe("m1 public"); // moved, not re-uploaded
+    expect(await readFile(join(remote, `chronicle-private/media-private/${R2}`), "utf8")).toBe("m2"); // the fallback upload
+    expect(await readFile(join(remote, `public_html/media/${R3}`), "utf8")).toBe("m3 private"); // moved, not re-uploaded
+    expect(await readFile(join(remote, `public_html/media/${R4}`), "utf8")).toBe("m4"); // the fallback upload
+    expect(files).not.toContain(`chronicle-private/media-private/${R3}`);
+    expect(files).not.toContain(`chronicle-private/media-private/${R4}`);
   });
 });
 

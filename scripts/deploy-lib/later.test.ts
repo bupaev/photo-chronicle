@@ -16,6 +16,13 @@ describe("the deploy-later list", () => {
     });
   });
 
+  it("waits for private media too, only for single media files", () => {
+    const state = mergeLater(emptyLater(), ["media-private/2026/a.w1.aaaaaaaa.avif", "media-private/2026", "media-private/x/y/a.w1.aaaaaaaa.avif"], tree(), day(1));
+    expect(Object.keys(state.entries)).toEqual(["media-private/2026/a.w1.aaaaaaaa.avif"]);
+    expect(dueLater(state, tree(), day(9))).toEqual(["media-private/2026/a.w1.aaaaaaaa.avif"]);
+    expect(dueLater(state, tree("media-private/2026/a.w1.aaaaaaaa.avif"), day(9))).toEqual([]);
+  });
+
   it("never records a path that is not an immutable asset", () => {
     expect(mergeLater(emptyLater(), ["photo/x/index.html", "data/search.json", "../media/x"], tree(), day(1)).entries).toEqual({});
   });

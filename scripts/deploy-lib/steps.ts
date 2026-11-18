@@ -19,6 +19,7 @@
  */
 import { SHARE_ID_PATTERN } from "../../src/lib/shares.ts";
 import type { DeployConfig } from "./config.ts";
+import { MEDIA_REL } from "./media.ts";
 
 export type PrivateFile = "config.php" | "users.json" | "shares.json" | "gate.php";
 
@@ -38,7 +39,8 @@ export type Op =
   | { op: "mirror"; local: LocalSource; remote: string; delete: boolean; ignoreTime: boolean }
   | { op: "put"; local: LocalSource; remote: string }
   | { op: "rm"; remote: string; recursive: boolean }
-  | { op: "mv"; source: string; target: string }
+  /** `soft`: a failed move is reported and the script goes on (the caller has a fallback). */
+  | { op: "mv"; source: string; target: string; soft?: true }
   | { op: "chmod"; mode: "600" | "644" | "700"; remote: string }
   /** Removes the folders of <private>/shares/ that are not live shares; resolved against a remote listing (`pruneShareOps`). */
   | { op: "prune-shares"; keep: string[] };
@@ -65,8 +67,10 @@ export type DeployInput = {
   privateFiles: readonly PrivateFile[];
   /** The plan's "delete now": docroot-relative paths. */
   deleteNow: readonly string[];
-  /** Superseded assets that are past their retention period and asked for with `--delete-later`. */
+  /** Superseded files past their retention period: docroot-relative, or `media-private/<rel>` in the private folder. */
   deleteLater: readonly string[];
+  /** Media files that changed side, as `<year>/<file>` (`planMedia`). */
+  moves: { toPrivate: readonly string[]; toPublic: readonly string[] };
 };
 
 /** Names that must never be at the top of the public build: they mean something private leaked into `dist/`. */
@@ -119,12 +123,20 @@ export function buildSteps(input: DeployInput): Step[] {
   const mkdir = (remote: string): Op => ({ op: "mkdir", remote });
   const put = (local: LocalSource, remote: string): Op => ({ op: "put", local, remote });
 
-  // 1. Privacy deletions: before anything else.
-  if (deleteNow.length > 0) {
+  // 1. Privacy deletions: before anything else. A public file that became private is MOVED to the private
+  // media; the removal of its public path follows in the same script, so a move that failed (the file is not
+  // on the server) still leaves no public copy, and the normal upload of the private side brings the file.
+  const yearDirs = (folder: string, rels: readonly string[]) => [...new Set(rels.map((rel) => `${folder}/${rel.split("/")[0]}`))].sort();
+  const publicRemovals = [...new Set([...deleteNow, ...input.moves.toPrivate.map((rel) => `media/${rel}`)])];
+  if (publicRemovals.length > 0) {
     steps.push({
       id: "delete-now",
-      title: `Privacy deletions (${deleteNow.length} file(s) that are no longer public)`,
-      ops: deleteNow.map((path): Op => ({ op: "rm", remote: `${docroot}/${path}`, recursive: false })),
+      title: `Privacy deletions (${input.moves.toPrivate.length} moved to the private media, ${publicRemovals.length} public path(s) removed)`,
+      ops: [
+        ...yearDirs(`${priv}/media-private`, input.moves.toPrivate).map(mkdir),
+        ...input.moves.toPrivate.map((rel): Op => ({ op: "mv", source: `${docroot}/media/${rel}`, target: `${priv}/media-private/${rel}`, soft: true })),
+        ...publicRemovals.map((path): Op => ({ op: "rm", remote: `${docroot}/${path}`, recursive: false })),
+      ],
     });
   }
   // Folders of shares that were revoked or expired: they hold private pages, so they go with the privacy deletions.
@@ -139,6 +151,19 @@ export function buildSteps(input: DeployInput): Step[] {
 
   // 2. The private side.
   steps.push({ id: "private-root", title: "Create the private folder", ops: [mkdir(priv), mkdir(`${priv}/shares`)] });
+  if (input.moves.toPublic.length > 0) {
+    // Private to public: a rename into the public media. A failed move falls back to the normal upload below;
+    // the private copy is removed either way (it is public now, so nothing is lost by it).
+    steps.push({
+      id: "media-moves",
+      title: `Media that became public (${input.moves.toPublic.length} moved)`,
+      ops: [
+        ...yearDirs(`${docroot}/media`, input.moves.toPublic).map(mkdir),
+        ...input.moves.toPublic.map((rel): Op => ({ op: "mv", source: `${priv}/media-private/${rel}`, target: `${docroot}/media/${rel}`, soft: true })),
+        ...input.moves.toPublic.map((rel): Op => ({ op: "rm", remote: `${priv}/media-private/${rel}`, recursive: false })),
+      ],
+    });
+  }
   if (input.mediaPrivate) {
     steps.push({
       id: "private-media",
@@ -231,12 +256,12 @@ export function buildSteps(input: DeployInput): Step[] {
     tolerateFailure: true,
   });
 
-  // Retention is over for these: only with --delete-later.
+  // Retention is over for these.
   if (deleteLater.length > 0) {
     steps.push({
       id: "delete-later",
       title: `Superseded assets past the retention period (${deleteLater.length} file(s))`,
-      ops: deleteLater.map((path): Op => ({ op: "rm", remote: `${docroot}/${path}`, recursive: false })),
+      ops: deleteLater.map((path): Op => ({ op: "rm", remote: path.startsWith("media-private/") ? `${priv}/${path}` : `${docroot}/${path}`, recursive: false })),
     });
   }
 
@@ -323,12 +348,22 @@ export function checkSteps(steps: readonly Step[], config: DeployConfig): string
         case "rm":
           if (op.recursive) {
             if (!shareFolder(op.remote)) bad("a recursive removal is only for a folder directly inside shares/");
-          } else if (!inside(op.remote, docroot)) bad("a file removal is only for the docroot");
+          } else if (inside(op.remote, `${priv}/media-private`)) {
+            if (!MEDIA_REL.test(op.remote.slice(priv.length + "/media-private/".length))) bad("only single media files are removed from media-private/");
+          } else if (!inside(op.remote, docroot)) bad("a file removal is only for the docroot and single files of media-private/");
           else if (op.remote === `${docroot}/.htaccess` || op.remote === `${docroot}/gate.php`) bad("the gate's own files are never removed");
           break;
-        case "mv":
-          if (!shareFolder(op.source) || !shareFolder(op.target)) bad("a rename is only for folders directly inside shares/");
+        case "mv": {
+          const pub = `${docroot}/media/`;
+          const priv2 = `${priv}/media-private/`;
+          const rel = op.source.startsWith(pub) ? op.source.slice(pub.length) : op.source.slice(priv2.length);
+          const media =
+            (op.source === `${pub}${rel}` && op.target === `${priv2}${rel}`) || (op.source === `${priv2}${rel}` && op.target === `${pub}${rel}`);
+          if (media) {
+            if (!MEDIA_REL.test(rel)) bad("a media move names a path that is not a media file");
+          } else if (!shareFolder(op.source) || !shareFolder(op.target)) bad("a rename is only for folders directly inside shares/, or one media file between media/ and media-private/");
           break;
+        }
         case "chmod": {
           const allowed =
             op.mode === "700" ? [priv, `${priv}/state`, `${priv}/media-private`]

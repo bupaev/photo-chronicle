@@ -42,13 +42,14 @@ describe("parseDeployConfig", () => {
 
 describe("parseDeployArgs", () => {
   it("has everything off by default", () => {
-    expect(parseDeployArgs([])).toEqual({ skipBuild: false, dryRun: false, connect: false, verbose: false, deleteLater: false });
+    expect(parseDeployArgs([])).toEqual({ skipBuild: false, dryRun: false, connect: false, verbose: false, keepLater: false });
   });
 
   it("reads the flags", () => {
-    expect(parseDeployArgs(["--skip-build", "--dry-run", "--connect", "--verbose", "--delete-later"])).toEqual({
-      skipBuild: true, dryRun: true, connect: true, verbose: true, deleteLater: true,
+    expect(parseDeployArgs(["--skip-build", "--dry-run", "--connect", "--verbose", "--keep-later"])).toEqual({
+      skipBuild: true, dryRun: true, connect: true, verbose: true, keepLater: true,
     });
+    expect(parseDeployArgs(["--delete-later"]).keepLater).toBe(false);
   });
 
   it("refuses an unknown flag and --connect without --dry-run", () => {

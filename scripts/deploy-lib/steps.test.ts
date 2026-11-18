@@ -16,6 +16,7 @@ const input: DeployInput = {
   privateFiles: ["config.php", "users.json", "shares.json", "gate.php"],
   deleteNow: ["photo/old/index.html", "media/2026/old.w1.aaaaaaaa.avif"],
   deleteLater: ["_astro/old.js"],
+  moves: { toPrivate: [], toPublic: [] },
 };
 
 const ops = (steps: Step[]) => steps.flatMap((step) => step.ops);
@@ -113,6 +114,73 @@ describe("buildSteps: the order of docs/publishing.md", () => {
     const custom = buildSteps({ ...input, config: { ...config, docroot: "domains/x/public_html", privateDir: "priv" } });
     expect(checkSteps(custom, { ...config, docroot: "domains/x/public_html", privateDir: "priv" })).toEqual([]);
     expect(ops(custom).some((op) => op.op === "put" && op.remote === "domains/x/public_html/gate.php")).toBe(true);
+  });
+});
+
+describe("buildSteps: media that changes side", () => {
+  const R1 = "2026/a.w800.aaaaaaaa.avif";
+  const R2 = "2026/b.w800.bbbbbbbb.avif";
+  const steps = buildSteps({ ...input, deleteNow: ["photo/old/index.html"], moves: { toPrivate: [R1], toPublic: [R2] }, deleteLater: ["media-private/2026/c.w1.cccccccc.avif", "_astro/old.js"] });
+
+  it("moves a public file to the private media in the privacy step, then removes the public path whether or not the move worked", () => {
+    expect(steps[0]?.id).toBe("delete-now");
+    expect(steps[0]?.ops).toEqual([
+      { op: "mkdir", remote: "chronicle-private/media-private/2026" },
+      { op: "mv", source: `public_html/media/${R1}`, target: `chronicle-private/media-private/${R1}`, soft: true },
+      { op: "rm", remote: "public_html/photo/old/index.html", recursive: false },
+      { op: "rm", remote: `public_html/media/${R1}`, recursive: false },
+    ]);
+  });
+
+  it("removes the public path of a move even when the plan did not list it", () => {
+    const only = buildSteps({ ...input, deleteNow: [], deleteLater: [], moves: { toPrivate: [R1], toPublic: [] } });
+    expect(only[0]?.ops.at(-1)).toEqual({ op: "rm", remote: `public_html/media/${R1}`, recursive: false });
+  });
+
+  it("moves a private file to the public media before the mirrors, and drops the private copy", () => {
+    const at = steps.findIndex((step) => step.id === "media-moves");
+    expect(at).toBeGreaterThan(steps.findIndex((step) => step.id === "private-root"));
+    expect(at).toBeLessThan(steps.findIndex((step) => step.id === "private-media"));
+    expect(steps[at]?.ops).toEqual([
+      { op: "mkdir", remote: "public_html/media/2026" },
+      { op: "mv", source: `chronicle-private/media-private/${R2}`, target: `public_html/media/${R2}`, soft: true },
+      { op: "rm", remote: `chronicle-private/media-private/${R2}`, recursive: false },
+    ]);
+  });
+
+  it("removes waiting private media from the private folder and assets from the docroot", () => {
+    expect(steps.at(-1)?.ops).toEqual([
+      { op: "rm", remote: "chronicle-private/media-private/2026/c.w1.cccccccc.avif", recursive: false },
+      { op: "rm", remote: "public_html/_astro/old.js", recursive: false },
+    ]);
+  });
+
+  it("passes the rules", () => {
+    expect(checkSteps(steps, config)).toEqual([]);
+  });
+});
+
+describe("checkSteps: media moves and private removals", () => {
+  const check = (op: Op) => checkSteps([{ id: "t", title: "t", ops: [op] }], config);
+  const rel = "2026/a.w800.aaaaaaaa.avif";
+  it("allows a move only between the two media folders with the same media file path", () => {
+    expect(check({ op: "mv", source: `public_html/media/${rel}`, target: `chronicle-private/media-private/${rel}` })).toEqual([]);
+    expect(check({ op: "mv", source: `chronicle-private/media-private/${rel}`, target: `public_html/media/${rel}` })).toEqual([]);
+    expect(check({ op: "mv", source: `public_html/media/${rel}`, target: "chronicle-private/media-private/2026/other.w800.aaaaaaaa.avif" })).not.toEqual([]);
+    expect(check({ op: "mv", source: `public_html/media/${rel}`, target: `public_html/media/2027/a.w800.aaaaaaaa.avif` })).not.toEqual([]);
+    expect(check({ op: "mv", source: "public_html/media/2026/a.txt", target: "chronicle-private/media-private/2026/a.txt" })).not.toEqual([]);
+    expect(check({ op: "mv", source: "public_html/media/2026", target: "chronicle-private/media-private/2026" })).not.toEqual([]);
+    expect(check({ op: "mv", source: "public_html/photo/a.w800.aaaaaaaa.avif", target: "chronicle-private/media-private/a.w800.aaaaaaaa.avif" })).not.toEqual([]);
+    expect(check({ op: "mv", source: `public_html/media/${rel}`, target: `chronicle-private/site/${rel}` })).not.toEqual([]);
+  });
+
+  it("allows removing single media files from media-private/ and nothing else in the private folder", () => {
+    expect(check({ op: "rm", remote: `chronicle-private/media-private/${rel}`, recursive: false })).toEqual([]);
+    for (const remote of ["chronicle-private/media-private", "chronicle-private/media-private/2026", "chronicle-private/media-private/2026/a.txt",
+      "chronicle-private/media-private/a.w1.aaaaaaaa.avif", "chronicle-private/config.php", "chronicle-private/users.json", "chronicle-private/site/index.html"]) {
+      expect(check({ op: "rm", remote, recursive: false }), remote).not.toEqual([]);
+    }
+    expect(check({ op: "rm", remote: "chronicle-private/media-private/2026", recursive: true })).not.toEqual([]);
   });
 });
 

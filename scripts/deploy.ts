@@ -3,7 +3,7 @@
  * lftp, in the order and with the deletion rules of docs/publishing.md. (`pnpm deploy` without `run`
  * is a built-in pnpm command; `pnpm ship` is the same thing.)
  *
- *     pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--delete-later]
+ *     pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later]
  *
  * The steps are data (`deploy-lib/steps.ts`, unit-tested, with the rules about what may go where);
  * this file reads the disk, asks the Keychain for the password and runs the steps one by one.
@@ -25,8 +25,9 @@ import { FTP_ROOT_FAILED, describeOp, localPlaces, parseListing, redact, renderO
 import type { LocalPlaces } from "./deploy-lib/lftp.ts";
 import { buildSteps, checkSteps, pruneShareOps } from "./deploy-lib/steps.ts";
 import type { Op, PrivateFile, Step } from "./deploy-lib/steps.ts";
+import { planMedia } from "./deploy-lib/media.ts";
 import { planPublish } from "./publish-lib/plan.ts";
-import { currentTree, previousManifest, publishPlaces, readIndex, recordManifest } from "./publish-lib/tree.ts";
+import { currentPrivateMedia, currentTree, previousManifest, publishPlaces, readIndex, readPrivateRecord, recordManifest, recordPrivate } from "./publish-lib/tree.ts";
 
 /** The build, in order; the first failure aborts. `check:leaks` sits between the public build and everything that is uploaded. */
 const BUILD: readonly (readonly string[])[] = [["pipeline"], ["build"], ["check:leaks"], ["build:full"], ["build:shares"], ["gate:config"]];
@@ -108,10 +109,18 @@ async function main(): Promise<number> {
     if ((await stat(join(places.staging, name)).catch(() => null))?.isFile()) privateFiles.push(name);
   }
 
-  // `--delete-later`: what an earlier run left waiting, once its retention period is over.
+  // Media that changed side, and private files that left `.chronicle/media-private/`.
+  const privateNow = await currentPrivateMedia(publish);
+  const privateBefore = await readPrivateRecord(publish);
+  const changes = planMedia(new Set(Object.keys(previous.files)), new Set(Object.keys(tree.files)), privateBefore === null ? null : new Set(privateBefore), new Set(privateNow));
+
+  // Superseded files wait seven days (public assets and private media alike); once past it they go, on every run.
+  // A path that is in use again (or still local) never goes.
   const laterPath = join(publish.out, "deploy-later.json");
   const laterState = await readFile(laterPath, "utf8").then(parseLater, () => emptyLater());
-  const deleteLater = args.deleteLater ? dueLater(laterState, tree, now) : [];
+  const inUse = { ...tree, files: { ...tree.files, ...Object.fromEntries(privateNow.map((rel) => [`media-private/${rel}`, "1"])) } };
+  const stateNow = mergeLater(laterState, [...plan.deleteLater, ...changes.privateLater], inUse, now);
+  const deleteLater = args.keepLater ? [] : dueLater(stateNow, inUse, now);
 
   const steps = buildSteps({
     config,
@@ -122,13 +131,16 @@ async function main(): Promise<number> {
     privateFiles,
     deleteNow: plan.deleteNow,
     deleteLater,
+    moves: { toPrivate: changes.toPrivate, toPublic: changes.toPublic },
   });
+  const waiting = withoutPaths(stateNow, deleteLater);
 
   const shareIds = live.map((share) => share.id);
   const show = (text: string) => console.log(redact(text, { password, ...(args.verbose ? {} : { shareIds }) }));
-  console.log(`\nplan: ${plan.upload.length} new or changed public file(s), ${plan.deleteNow.length} to delete now, ${plan.deleteLater.length} to delete later, ${live.length} live share(s), ${steps.length} steps`);
+  console.log(`\nplan: ${plan.upload.length} new or changed public file(s), ${live.length} live share(s), ${steps.length} steps`);
+  console.log(`plan: moved ${changes.toPrivate.length + changes.toPublic.length} (${changes.toPrivate.length} to private, ${changes.toPublic.length} to public), deleted now ${plan.deleteNow.length}, deleted later (past retention) ${deleteLater.length}${args.keepLater ? " (skipped: --keep-later)" : ""}, waiting ${Object.keys(waiting.entries).length}`);
   if (!recorded) console.log("plan: no recorded manifest, so the remote is treated as unknown: nothing can be computed as a privacy deletion, and stale files in public media are never deleted. Pages and data are mirrored with deletion inside their own folders.");
-  if (args.deleteLater) console.log(`plan: ${deleteLater.length} superseded asset(s) past the retention period, ${Object.keys(laterState.entries).length - deleteLater.length} still waiting`);
+  if (privateBefore === null) console.log("plan: no record of the private media yet: it is recorded by this deploy, and files that left it can be pruned from the next one on.");
 
   const failures = await runSteps({ steps, config, places, args, password, show, shareIds, offline });
   if (failures > 0 || args.dryRun) {
@@ -138,10 +150,10 @@ async function main(): Promise<number> {
 
   // Only after everything went through: remember this tree as the published one, and what now waits.
   await recordManifest(publish, tree);
-  const waiting = withoutPaths(mergeLater(laterState, plan.deleteLater, tree, now), deleteLater);
+  await recordPrivate(publish, privateNow);
   await mkdir(publish.out, { recursive: true });
   await writeFile(laterPath, `${JSON.stringify(waiting, null, 2)}\n`);
-  console.log(`\ndeploy: done and recorded. ${Object.keys(waiting.entries).length} superseded asset(s) wait on the server (remove them after ${RETENTION_DAYS} days with --delete-later).`);
+  console.log(`\ndeploy: done and recorded. ${Object.keys(waiting.entries).length} superseded file(s) wait on the server (removed after ${RETENTION_DAYS} days, by the next deploy that runs after that).`);
   return 0;
 }
 
