@@ -80,7 +80,7 @@ describe("theme cookie", () => {
   });
 
   it("shares the cookie with paulbu.com on its own domain only", () => {
-    expect(themeCookie("light", "photo.paulbu.com")).toContain("domain=.paulbu.com");
+    expect(themeCookie("light", "photos.paulbu.com")).toContain("domain=.paulbu.com");
     expect(themeCookie("light", "paulbu.com")).toContain("domain=.paulbu.com");
     expect(themeCookie("light", "example.com")).not.toContain("domain=");
   });

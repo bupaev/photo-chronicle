@@ -17,7 +17,7 @@ const IP_ADDRESS = /^[0-9a-fA-F:.]{2,45}$/;
 type GateConfigInput = {
   /** Hex, at least 64 digits (32 random bytes): `openssl rand -hex 32`. */
   sessionSecret: string | undefined;
-  /** `https://photo.paulbu.com`: scheme and host, no path. */
+  /** `https://photos.paulbu.com`: scheme and host, no path. */
   siteOrigin: string | undefined;
   /** The unlisted-links key; the session secret must be a different one. */
   unlistedSecret?: string | undefined;

@@ -150,7 +150,7 @@ test.describe("the public site", () => {
     expect(await text(request, "/robots.txt")).not.toMatch(/Disallow:\s*\/u/);
     // The normal build: the sitemap line, no blanket Disallow, no noindex meta (that is CHRONICLE_NOINDEX).
     expect(await text(request, "/robots.txt")).toBe(
-      "User-agent: *\n\nSitemap: https://photo.paulbu.com/sitemap-index.xml\n",
+      "User-agent: *\n\nSitemap: https://photos.paulbu.com/sitemap-index.xml\n",
     );
     expect(await text(request, "/sitemap-0.xml")).not.toContain("/u/");
   });

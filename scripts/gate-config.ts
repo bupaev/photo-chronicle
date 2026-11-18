@@ -7,7 +7,7 @@
  *   gate.php     the entry point for the public docroot, with the server path filled in
  *
  * From `.env`: CHRONICLE_SESSION_SECRET (hex, 64+ digits; `openssl rand -hex 32`; not the key of
- * the unlisted links), CHRONICLE_SITE_URL (the site's origin, https://photo.paulbu.com by default), CHRONICLE_GATE_PRIVATE_DIR
+ * the unlisted links), CHRONICLE_SITE_URL (the site's origin, https://photos.paulbu.com by default), CHRONICLE_GATE_PRIVATE_DIR
  * (the server path of the private folder), optionally CHRONICLE_GATE_CLIENT_IP_HEADER together with CHRONICLE_GATE_TRUSTED_PROXIES. The secret
  * is written to the file and never printed.
  */

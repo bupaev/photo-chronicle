@@ -1,6 +1,6 @@
 # Photo Chronicle
 
-Personal photo gallery for [photo.paulbu.com](https://photo.paulbu.com): a static
+Personal photo gallery for [photos.paulbu.com](https://photos.paulbu.com): a static
 [Astro](https://astro.build) site fed by a local photo pipeline. Photos are exported from Lightroom,
 processed locally into AVIF and JPEG variants plus a JSON index, and the site is built from that index.
 Media is produced outside the Astro build and synced to the server separately.

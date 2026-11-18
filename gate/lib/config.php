@@ -7,7 +7,7 @@ declare(strict_types=1);
  * A missing or weak secret stops the gate (HTTP 500) instead of running with it.
  *
  * Required: 'session_secret' (hex, at least 64 digits = 32 random bytes) and 'site_origin'
- * (e.g. 'https://photo.paulbu.com': scheme and host, no path). Optional: 'cookie_secure'
+ * (e.g. 'https://photos.paulbu.com': scheme and host, no path). Optional: 'cookie_secure'
  * (default true; false only for the local http test server), 'session_days' (30),
  * 'max_failures' (5) and 'window_seconds' (900) of the rate limit per address, 'max_state_files'
  * (5000), 'client_ip_header' (a $_SERVER key; used only together with 'trusted_proxies', the

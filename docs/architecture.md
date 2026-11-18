@@ -8,7 +8,7 @@ original product brief (this file wins where they disagree).
 
 ## 1. Purpose and constraints
 
-A personal photo gallery for photo.paulbu.com: a timeline of every photo, albums, stories (long
+A personal photo gallery for photos.paulbu.com: a timeline of every photo, albums, stories (long
 reads with photos laid out in the text), a map and search. Roughly 10,000 photos, a handful of
 visitors a day, one author.
 
@@ -53,7 +53,7 @@ pipeline/  (Node CLI, local)                 scan → markdown → EXIF → vari
 Astro build (src/content.config.ts)  ──►  dist/   HTML, CSS, JS, JSON endpoints (no media)
         │
         ▼
-Hostinger, photo.paulbu.com                  dist/ and media/ are synced separately
+Hostinger, photos.paulbu.com                  dist/ and media/ are synced separately
 ```
 
 `src/lib/schema.ts` (the Zod schema of `index.json`) and `src/lib/media-spec.ts` (variant sizes

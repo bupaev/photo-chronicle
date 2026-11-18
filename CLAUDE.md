@@ -1,6 +1,6 @@
 # Photo Chronicle
 
-Personal photo gallery for photo.paulbu.com: a static Astro site (no server, no database, no UI
+Personal photo gallery for photos.paulbu.com: a static Astro site (no server, no database, no UI
 framework) fed by a local Node photo pipeline. Media is produced outside the Astro build.
 
 Read [docs/architecture.md](docs/architecture.md) before changing structure (layers, module map,

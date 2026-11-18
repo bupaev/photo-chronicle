@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 
 /** The production site's origin: what the build uses unless `CHRONICLE_SITE_URL` names another. */
-export const DEFAULT_SITE_URL = "https://photo.paulbu.com";
+export const DEFAULT_SITE_URL = "https://photos.paulbu.com";
 
 /** `https://` and a lowercase host (labels of letters, digits and inner hyphens), an optional port; nothing else. */
 const HTTPS_ORIGIN = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::[0-9]{1,5})?$/;

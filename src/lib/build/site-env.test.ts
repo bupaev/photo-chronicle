@@ -57,8 +57,8 @@ describe("parseNoindex", () => {
 
 describe("robotsTxt", () => {
   it("points to the sitemap of the site, byte for byte as the former static file", () => {
-    expect(robotsTxt("https://photo.paulbu.com", false)).toBe(
-      "User-agent: *\n\nSitemap: https://photo.paulbu.com/sitemap-index.xml\n",
+    expect(robotsTxt("https://photos.paulbu.com", false)).toBe(
+      "User-agent: *\n\nSitemap: https://photos.paulbu.com/sitemap-index.xml\n",
     );
     expect(robotsTxt("https://demo.example.com", false)).toContain("Sitemap: https://demo.example.com/sitemap-index.xml");
   });

@@ -260,10 +260,10 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
 1. **PHP and HTTPS in hPanel.** Websites, Manage, Advanced, **PHP Configuration**: choose PHP 8.1 or
    newer (the code uses nothing newer than 8.1) and check that `sodium` (or Argon2 in the password
    hashing) is enabled. Under **SSL**, turn on **Force HTTPS**: the session cookie is `Secure`, and a
-   plain-http login would never stay signed in. Open `https://photo.paulbu.com/` and check the padlock.
+   plain-http login would never stay signed in. Open `https://photos.paulbu.com/` and check the padlock.
 2. **Secrets and settings in the local `.env`** ([.env.example](../.env.example)):
    `CHRONICLE_SESSION_SECRET` (`openssl rand -hex 32`, not the unlisted key `CHRONICLE_SECRET`),
-   `CHRONICLE_SITE_URL=https://photo.paulbu.com` (the one setting of the site's origin: the build, the gate's Origin
+   `CHRONICLE_SITE_URL=https://photos.paulbu.com` (the one setting of the site's origin: the build, the gate's Origin
    check and the share links all use it) and `CHRONICLE_GATE_PRIVATE_DIR` (the absolute
    path of `chronicle-private/` on the server, which is `/home/<user>/domains/<site>/chronicle-private`
    when the FTP root is the site's folder; File Manager or SSH shows the home path). **It must be the
@@ -347,19 +347,19 @@ with mode 600 and replaces it atomically. Permissions on the server: `chronicle-
 Replace the host. Each expected answer is a statement about the gate; a different one is a finding.
 
 ```
-curl -sI https://photo.paulbu.com/ | head                       # 200, Cache-Control: no-cache, Vary: Cookie (a signed-in page: private, no-cache; private media: private, max-age=31536000, immutable)
-curl -si https://photo.paulbu.com/media/private/2025/x.avif      # 404, body "Not found" (PHP answered)
-curl -sI https://photo.paulbu.com/gate/lib/handler.php           # 403 or 404, never source
-curl -sI https://photo.paulbu.com/.htaccess                      # 403
-curl -s https://photo.paulbu.com/_astro/ | head -c 200            # 403 or 404, never a directory listing
-curl -sI https://photo.paulbu.com/data/                           # 403 or 404, never a listing
-curl -sI https://photo.paulbu.com/notes.json                      # 403 (json outside data/ is refused)
-curl -sI https://photo.paulbu.com/users.json                     # 403 or 404
-curl -si -X POST https://photo.paulbu.com/login -d login=x -d password=y \
+curl -sI https://photos.paulbu.com/ | head                       # 200, Cache-Control: no-cache, Vary: Cookie (a signed-in page: private, no-cache; private media: private, max-age=31536000, immutable)
+curl -si https://photos.paulbu.com/media/private/2025/x.avif      # 404, body "Not found" (PHP answered)
+curl -sI https://photos.paulbu.com/gate/lib/handler.php           # 403 or 404, never source
+curl -sI https://photos.paulbu.com/.htaccess                      # 403
+curl -s https://photos.paulbu.com/_astro/ | head -c 200            # 403 or 404, never a directory listing
+curl -sI https://photos.paulbu.com/data/                           # 403 or 404, never a listing
+curl -sI https://photos.paulbu.com/notes.json                      # 403 (json outside data/ is refused)
+curl -sI https://photos.paulbu.com/users.json                     # 403 or 404
+curl -si -X POST https://photos.paulbu.com/login -d login=x -d password=y \
      -H 'Origin: https://evil.example'                           # 403
-curl -si -X POST https://photo.paulbu.com/login -d login=x -d password=y \
-     -H 'Origin: https://photo.paulbu.com'                       # 303 to /login/?error=1, no Set-Cookie
-curl -si -H 'Cookie: __Host-pc_session=garbage' https://photo.paulbu.com/data/search.json
+curl -si -X POST https://photos.paulbu.com/login -d login=x -d password=y \
+     -H 'Origin: https://photos.paulbu.com'                       # 303 to /login/?error=1, no Set-Cookie
+curl -si -H 'Cookie: __Host-pc_session=garbage' https://photos.paulbu.com/data/search.json
                                                                  # 200 with the PUBLIC data; a Set-Cookie that clears it
 ```
 
@@ -412,13 +412,13 @@ is on for those URLs: switch the cache off for the site in hPanel (Caching) and 
 
 `gate/htaccess` starts with `Options -Indexes -MultiViews`. A host that does not allow `Options` in
 `.htaccess` (`AllowOverride` without `Options`) answers 500 to the whole site: remove that line and
-check by hand that `https://photo.paulbu.com/_astro/` and `/data/` are not listed (`curl -s` shows an
+check by hand that `https://photos.paulbu.com/_astro/` and `/data/` are not listed (`curl -s` shows an
 index page if they are); ask the host to disable directory listing otherwise. The `<FilesMatch>` and
 `<If>` deny rules do not depend on it or on `mod_rewrite`.
 
 ## Share links
 
-A share link (`https://photo.paulbu.com/s/<id>`) shows one private or unlisted album, story or photo to
+A share link (`https://photos.paulbu.com/s/<id>`) shows one private or unlisted album, story or photo to
 someone without an account, for 14 days by default (90 at most): [how it works and what it does not protect
 against](access-control.md#share-links-phase-3). It lives in the same private folder as the gate and uses the
 same PHP; nothing in the public docroot changes except `.htaccess` (one rule and the cookie condition).
@@ -500,10 +500,10 @@ upload of `shares.json` after a revoke is the only way a link outlives its owner
 ### Checks
 
 ```
-curl -si https://photo.paulbu.com/s/AAAAAAAAAAAAAAAAAAAAAA | head -12   # 404 and the small page "This link is not valid or has expired", no-index
-curl -si https://photo.paulbu.com/s/<a real id> | head -12              # 303 to the item, Set-Cookie: __Host-pc_share=..., HttpOnly, Secure, SameSite=Lax, Expires
-curl -sI -H 'Cookie: __Host-pc_share=<a real id>' https://photo.paulbu.com/data/search.json   # 200, more records than the public one
-curl -sI -H 'Cookie: __Host-pc_share=<a real id>' https://photo.paulbu.com/media/private/<year>/<a private file of ANOTHER album>   # 404
+curl -si https://photos.paulbu.com/s/AAAAAAAAAAAAAAAAAAAAAA | head -12   # 404 and the small page "This link is not valid or has expired", no-index
+curl -si https://photos.paulbu.com/s/<a real id> | head -12              # 303 to the item, Set-Cookie: __Host-pc_share=..., HttpOnly, Secure, SameSite=Lax, Expires
+curl -sI -H 'Cookie: __Host-pc_share=<a real id>' https://photos.paulbu.com/data/search.json   # 200, more records than the public one
+curl -sI -H 'Cookie: __Host-pc_share=<a real id>' https://photos.paulbu.com/media/private/<year>/<a private file of ANOTHER album>   # 404
 ```
 
 In a browser: open the link, look at the cookie (`__Host-pc_share`, expires with the share), the shared item
@@ -677,7 +677,7 @@ CHRONICLE_SITE_URL=https://demo.example.com CHRONICLE_NOINDEX=1 pnpm build
 ```
 
 - `CHRONICLE_SITE_URL` is the demo's origin (https, no path); it goes into the canonical and `og:` URLs.
-  Unset, it is `https://photo.paulbu.com`: a demo built without it points search engines at the real site.
+  Unset, it is `https://photos.paulbu.com`: a demo built without it points search engines at the real site.
 - `CHRONICLE_NOINDEX=1` puts `<meta name="robots" content="noindex, nofollow">` on every page, writes no
   sitemap, and makes `robots.txt` `User-agent: *` / `Disallow: /` with no `Sitemap:` line. Only `1` is
   accepted; any other value fails the build.

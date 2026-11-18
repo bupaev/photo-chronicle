@@ -114,7 +114,7 @@ describe("back and labels", () => {
   });
 
   it("goes through history only when the referrer is the target", () => {
-    const origin = "https://photo.paulbu.com";
+    const origin = "https://photos.paulbu.com";
     expect(referrerIsTarget(`${origin}/`, "/", origin)).toBe(true);
     expect(referrerIsTarget(`${origin}/albums/`, "/", origin)).toBe(false);
     expect(referrerIsTarget(`${origin}/album/a/`, `${origin}/album/a/`, origin)).toBe(
@@ -270,7 +270,7 @@ describe("filmstrip and warming from compact items", () => {
 });
 
 describe("photo trail", () => {
-  const origin = "https://photo.paulbu.com";
+  const origin = "https://photos.paulbu.com";
   const here = (id: string) => `${origin}/photo/${id}/`;
 
   it("starts at 1 when the photo is opened from a list", () => {

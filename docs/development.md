@@ -408,7 +408,7 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
 
 ## Build environment variables
 
-- `CHRONICLE_SITE_URL` (default `https://photo.paulbu.com`): the site's absolute https origin, no path. It is
+- `CHRONICLE_SITE_URL` (default `https://photos.paulbu.com`): the site's absolute https origin, no path. It is
   Astro's `site` (canonical and `og:` URLs, the sitemap) and the `Sitemap:` line of robots.txt. Parsed and
   validated by `src/lib/build/site-env.ts`; an invalid value fails the build. The theme-cookie domain
   (`THEME_COOKIE_DOMAIN`) is deliberately not derived from it.
