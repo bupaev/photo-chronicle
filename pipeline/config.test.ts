@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, defaultConcurrency, parseConfig } from "./config.ts";
+import {
+  ConfigError,
+  defaultConcurrency,
+  parseConfig,
+  parseLightroomCatalogsRoot,
+} from "./config.ts";
 
 const env = { CHRONICLE_CONTENT_DIR: "/photos" };
+
+describe("parseLightroomCatalogsRoot", () => {
+  it("is optional and resolves the path", () => {
+    expect(parseLightroomCatalogsRoot({}, "/repo")).toBeUndefined();
+    expect(
+      parseLightroomCatalogsRoot({ CHRONICLE_LIGHTROOM_CATALOGS: " " }, "/repo"),
+    ).toBeUndefined();
+    expect(
+      parseLightroomCatalogsRoot({ CHRONICLE_LIGHTROOM_CATALOGS: "cats" }, "/repo"),
+    ).toBe("/repo/cats");
+  });
+});
 
 describe("parseConfig", () => {
   it("applies defaults and resolves paths", () => {
