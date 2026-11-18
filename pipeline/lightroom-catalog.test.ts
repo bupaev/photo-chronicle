@@ -2,6 +2,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  copyFileSync,
   readdirSync,
   rmSync,
   statSync,
@@ -14,6 +15,10 @@ import { DatabaseSync } from "node:sqlite";
 import { deflateSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  type CatalogEntry,
+  type LightroomCatalogs,
+  type VideoLookup,
+  type VideoLookupResult,
   LightroomCatalogError,
   discoverCatalogs,
   openLightroomCatalogs,
@@ -293,5 +298,101 @@ describe("schema check", () => {
       /cat2026: column AgLibraryFile.extension is missing/,
     );
     cats.close();
+  });
+});
+
+describe("a pending WAL (Lightroom open)", () => {
+  const snapshot = (dir: string) =>
+    readdirSync(dir).map((n) => [
+      n,
+      statSync(join(dir, n)).size,
+      statSync(join(dir, n)).mtimeMs,
+    ]);
+
+  /** A writer that keeps the WAL uncheckpointed, with one video that exists only in the WAL. */
+  function withWal(): { writer: DatabaseSync; dir: string } {
+    const path = folder("cat2026", [{ base: "old" }]);
+    const writer = new DatabaseSync(path);
+    writer.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;");
+    writer.exec(`
+      INSERT INTO AgLibraryFile VALUES (99, 'fresh', 'MP4');
+      INSERT INTO Adobe_images VALUES (99, 99, '2026-01-12T10:00:00', 'VIDEO');
+      INSERT INTO Adobe_AdditionalMetadata (image, xmp) VALUES (99, x'00000000');
+      INSERT INTO AgLibraryKeywordImage (image, tag) VALUES (99, 4);
+    `);
+    return { writer, dir: join(root, "cat2026") };
+  }
+
+  it("reads committed WAL frames without touching the folder", () => {
+    const { writer, dir } = withWal();
+    expect(statSync(join(dir, "cat2026.lrcat-wal")).size).toBeGreaterThan(0);
+    const before = snapshot(dir);
+    const cats = openLightroomCatalogs(root);
+    // the WAL-only row matches (proved by the XMP error: its blob is a stub); the old row is found
+    expect(() => cats.lookupVideo({ fileName: "fresh.mp4", year: 2026 })).toThrow(
+      /no XMP/,
+    );
+    expect(cats.lookupVideo({ fileName: "old.mp4", year: 2026 }).status).toBe("found");
+    cats.close();
+    expect(snapshot(dir)).toEqual(before);
+    writer.close();
+  });
+
+  it("is unavailable, and creates nothing, when the -shm file is missing", () => {
+    const { writer, dir } = withWal();
+    const copy = join(root, "cat2027");
+    mkdirSync(copy);
+    copyFileSync(join(dir, "cat2026.lrcat"), join(copy, "cat2027.lrcat"));
+    copyFileSync(join(dir, "cat2026.lrcat-wal"), join(copy, "cat2027.lrcat-wal"));
+    rmSync(dir, { recursive: true });
+    writer.close();
+    const before = snapshot(copy);
+    const log: string[] = [];
+    const cats = openLightroomCatalogs(root, { log: (m) => log.push(m) });
+    const r = cats.lookupVideo({ fileName: "old.mp4", year: 2027 });
+    cats.lookupVideo({ fileName: "old.mp4", year: 2027 });
+    cats.close();
+    expect(r).toMatchObject({ status: "unavailable", catalogue: "cat2027" });
+    expect(log.filter((m) => m.includes("close Lightroom and run again"))).toHaveLength(
+      1,
+    );
+    expect(snapshot(copy)).toEqual(before);
+  });
+});
+
+describe("schema log", () => {
+  it("logs the DB version when it is known", () => {
+    const path = folder("cat2026", []);
+    const db = new DatabaseSync(path);
+    db.exec(
+      "CREATE TABLE Adobe_variablesTable (name, value); INSERT INTO Adobe_variablesTable VALUES ('Adobe_DBVersion', '1504001')",
+    );
+    db.close();
+    const log: string[] = [];
+    const cats = openLightroomCatalogs(root, { log: (m) => log.push(m) });
+    cats.lookupVideo({ fileName: "x.mp4", year: 2026 });
+    cats.close();
+    expect(log.some((m) => m.includes("DB version 1504001"))).toBe(true);
+  });
+});
+
+describe("wiring types", () => {
+  it("describe the lookup contract", () => {
+    const entry: CatalogEntry = {
+      label: "cat2026",
+      path: "/x/cat2026.lrcat",
+      from: 2026,
+      to: 2026,
+    };
+    const lookup: VideoLookup = { fileName: "a.mp4", year: entry.from };
+    const unavailable: VideoLookupResult = {
+      status: "unavailable",
+      catalogue: "c",
+      reason: "r",
+    };
+    const reader: Pick<LightroomCatalogs, "lookupVideo"> = {
+      lookupVideo: () => unavailable,
+    };
+    expect(reader.lookupVideo(lookup).status).toBe("unavailable");
   });
 });

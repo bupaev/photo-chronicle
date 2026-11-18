@@ -121,10 +121,16 @@ and also `cat2017usa`.
 - `catalogs.yaml` is a map of year to the `.lrcat` path, e.g. `"2017": /Users/me/Pictures/CATALOGs/cat2017/cat2017.lrcat`;
   it replaces the discovered catalogues that cover only that year.
 - `node:sqlite` is built in and unflagged on every Node in `engines` (22.23+, 24, 26); Node 22 and 24 print
-  an `ExperimentalWarning` once. The file is opened with `immutable=1`, so nothing is written and no
-  `-wal`/`-shm` appears. **Immutable ignores a `-wal` file**: edits Lightroom has not checkpointed yet
-  (keywords just typed, Lightroom still open) are not seen, and the reader logs a warning when a non-empty
-  `-wal` exists. Close Lightroom before a pipeline run that publishes videos.
+  an `ExperimentalWarning` once.
+- **Opening.** With no `-wal` or an empty one the file is opened with `immutable=1` (nothing is written, no
+  side file appears). With a non-empty `-wal` (Lightroom open) immutable would hide the committed WAL
+  frames, a just-typed `private` keyword among them, so the file is opened with `mode=ro` instead. SQLite
+  would create a missing `-shm` even then, so without an existing `-shm`, or if the open fails (a lock),
+  the catalogue is **unavailable**: `lookupVideo` answers `{status: "unavailable", catalogue, reason}`
+  (also when another catalogue matched, because the unavailable one might hold a second match), and the
+  log says once to close Lightroom and run again. The pipeline treats it like "not cached: private,
+  `needs-review`", and "cached: use the cache with a warning". The log line on open names the DB version
+  (`Adobe_DBVersion`), which is not a hard check.
 - Match: base name (the export name with and without the `YYYYMMDD-` prefix, case-insensitive) plus
   extension, only `fileFormat = 'VIDEO'`. Lookup goes through three groups (covering the year, the year
   ±1, the rest); the first group with a match decides; two catalogues matching in it, or several rows in

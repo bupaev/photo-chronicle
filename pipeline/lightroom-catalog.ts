@@ -28,7 +28,7 @@ export class LightroomCatalogError extends Error {
 
 const CATALOGS_FILE_NAME = "catalogs.yaml";
 
-type CatalogEntry = {
+export type CatalogEntry = {
   /** The folder name (or the explicit file's name), for messages; never a keyword or a name. */
   label: string;
   /** Absolute path of the current `.lrcat`. */
@@ -38,7 +38,7 @@ type CatalogEntry = {
   to: number;
 };
 
-type VideoLookup = {
+export type VideoLookup = {
   /** The exported file name, e.g. `20260105-PXL_20260105_101112131.mp4`. */
   fileName: string;
   /** The file's QuickTime creation instant (UTC), when known. Only used to break ties. */
@@ -47,7 +47,7 @@ type VideoLookup = {
   year: number;
 };
 
-type VideoLookupResult =
+export type VideoLookupResult =
   | {
       status: "found";
       catalogue: string;
@@ -58,9 +58,10 @@ type VideoLookupResult =
       title?: string;
     }
   | { status: "not-found" }
-  | { status: "ambiguous"; where: string[] };
+  | { status: "ambiguous"; where: string[] }
+  | { status: "unavailable"; catalogue: string; reason: string };
 
-type LightroomCatalogs = {
+export type LightroomCatalogs = {
   entries: readonly CatalogEntry[];
   lookupVideo(lookup: VideoLookup): VideoLookupResult;
   close(): void;
@@ -205,15 +206,52 @@ function checkSchema(db: DatabaseSync, label: string): void {
   }
 }
 
-function openReadOnly(entry: CatalogEntry, log: Log): DatabaseSync {
-  const url = `${pathToFileURL(entry.path).href}?immutable=1`;
+type Opened = { db: DatabaseSync } | { unavailable: string };
+
+function fileSize(path: string): number | undefined {
+  try {
+    return statSync(path).size;
+  } catch {
+    return undefined;
+  }
+}
+
+function dbVersion(db: DatabaseSync): string {
+  try {
+    const row = db
+      .prepare("SELECT value FROM Adobe_variablesTable WHERE name = 'Adobe_DBVersion'")
+      .get();
+    return String(row?.["value"] ?? "unknown");
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Opens one catalogue read-only. Without a pending `-wal`: `immutable=1` (no side files at all).
+ * With a non-empty `-wal` (Lightroom open or not closed cleanly): `mode=ro` without immutable, so the
+ * committed WAL frames are visible; SQLite would create a missing `-shm` even then, so without an
+ * existing `-shm` the catalogue is "unavailable" instead. Any open failure (e.g. a lock) is
+ * "unavailable" too, never an exception for the whole run. A broken schema still throws.
+ */
+function openReadOnly(entry: CatalogEntry, log: Log): Opened {
+  const base = pathToFileURL(entry.path).href;
+  const pendingWal = (fileSize(`${entry.path}-wal`) ?? 0) > 0;
+  if (pendingWal && fileSize(`${entry.path}-shm`) === undefined) {
+    return {
+      unavailable:
+        "the -wal file is not empty and there is no -shm file; opening would create one",
+    };
+  }
   let db: DatabaseSync;
   try {
-    db = new DatabaseSync(url, { readOnly: true });
+    db = new DatabaseSync(`${base}?${pendingWal ? "mode=ro" : "immutable=1"}`, {
+      readOnly: true,
+    });
+    // A locked database fails on the first read, not on open.
+    db.prepare("SELECT count(*) FROM sqlite_master").get();
   } catch (error) {
-    throw new LightroomCatalogError(
-      `Lightroom catalogue ${entry.label} cannot be opened: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    return { unavailable: error instanceof Error ? error.message : String(error) };
   }
   try {
     checkSchema(db, entry.label);
@@ -221,16 +259,10 @@ function openReadOnly(entry: CatalogEntry, log: Log): DatabaseSync {
     db.close();
     throw error;
   }
-  try {
-    if (statSync(`${entry.path}-wal`).size > 0) {
-      log(
-        `Lightroom catalogue ${entry.label}: a non-empty -wal file exists; changes not yet checkpointed are not visible (close Lightroom first)`,
-      );
-    }
-  } catch {
-    // no -wal: nothing to warn about
-  }
-  return db;
+  log(
+    `Lightroom catalogue ${entry.label}: schema checked, DB version ${dbVersion(db)}, opened ${pendingWal ? "read-only with its WAL" : "immutable"}`,
+  );
+  return { db };
 }
 
 /* ------------------------------------------------------------------ matching */
@@ -390,21 +422,31 @@ export function orderCatalogs(
  * any match, exactly one catalogue with exactly one match wins; matches in two catalogues, or
  * several in one that the time cannot separate, are ambiguous.
  */
+function openedDb(opened: Opened): DatabaseSync {
+  if ("db" in opened) return opened.db;
+  throw new LightroomCatalogError(`catalogue unavailable: ${opened.unavailable}`);
+}
+
 export function openLightroomCatalogs(
   root: string,
   options: { contentDir?: string; log?: Log } = {},
 ): LightroomCatalogs {
   const log = options.log ?? (() => {});
   const entries = discoverCatalogs(root, options);
-  const open = new Map<string, DatabaseSync>();
+  const open = new Map<string, Opened>();
 
-  const dbFor = (entry: CatalogEntry): DatabaseSync => {
-    let db = open.get(entry.path);
-    if (!db) {
-      db = openReadOnly(entry, log);
-      open.set(entry.path, db);
+  const dbFor = (entry: CatalogEntry): Opened => {
+    let opened = open.get(entry.path);
+    if (!opened) {
+      opened = openReadOnly(entry, log);
+      open.set(entry.path, opened);
+      if ("unavailable" in opened) {
+        log(
+          `Lightroom catalogue ${entry.label} is unavailable (${opened.unavailable}): close Lightroom and run again`,
+        );
+      }
     }
-    return db;
+    return opened;
   };
 
   return {
@@ -414,20 +456,28 @@ export function openLightroomCatalogs(
       for (const group of [0, 1, 2]) {
         const hits: { entry: CatalogEntry; imageId: number }[] = [];
         const unresolved: string[] = [];
+        let unavailable: { catalogue: string; reason: string } | undefined;
         for (const entry of entries.filter((e) => rankOf(e, year) === group)) {
-          const candidates = findCandidates(dbFor(entry), names, extension);
+          const opened = dbFor(entry);
+          if ("unavailable" in opened) {
+            unavailable ??= { catalogue: entry.label, reason: opened.unavailable };
+            continue;
+          }
+          const candidates = findCandidates(opened.db, names, extension);
           const single = candidates.length === 1 ? candidates[0] : undefined;
           const winner = single ?? pickByTime(candidates, captureTimeUtc);
           if (winner) hits.push({ entry, imageId: winner.imageId });
           else if (candidates.length > 1) unresolved.push(entry.label);
         }
+        // A catalogue that cannot be read might hold the video (or a second match), so no answer is safe.
+        if (unavailable) return { status: "unavailable", ...unavailable };
         if (hits.length + unresolved.length === 0) continue;
         const only = hits[0];
         if (hits.length === 1 && unresolved.length === 0 && only) {
           return {
             status: "found",
             catalogue: only.entry.label,
-            ...readDetails(dbFor(only.entry), only.imageId),
+            ...readDetails(openedDb(dbFor(only.entry)), only.imageId),
           };
         }
         return {
@@ -438,7 +488,7 @@ export function openLightroomCatalogs(
       return { status: "not-found" };
     },
     close() {
-      for (const db of open.values()) db.close();
+      for (const opened of open.values()) if ("db" in opened) opened.db.close();
       open.clear();
     },
   };
