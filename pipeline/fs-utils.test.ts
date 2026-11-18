@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listFiles, moveFile, pruneMedia, writeFileAtomic } from "./fs-utils.ts";
+import { listFiles, moveFile, pruneMedia, restrictTree, writeFileAtomic } from "./fs-utils.ts";
 import { mapPool } from "./pool.ts";
 
 let dir: string;
@@ -41,6 +41,17 @@ describe("writeFileAtomic", () => {
     await moveFile(dir, "media/2026/a.avif", "media-private/2026/a.avif");
     expect((await stat(join(dir, "media-private", "2026", "a.avif"))).mode & 0o777).toBe(0o600);
     expect((await stat(join(dir, "media-private", "2026"))).mode & 0o777).toBe(0o700);
+  });
+
+  it("tightens a private tree made with the default modes", async () => {
+    await mkdir(join(dir, "p", "2026"), { recursive: true, mode: 0o755 });
+    await writeFile(join(dir, "p", "2026", "a.avif"), "x", { mode: 0o644 });
+    await chmod(join(dir, "p"), 0o755);
+    await restrictTree(join(dir, "p"));
+    expect((await stat(join(dir, "p"))).mode & 0o777).toBe(0o700);
+    expect((await stat(join(dir, "p", "2026"))).mode & 0o777).toBe(0o700);
+    expect((await stat(join(dir, "p", "2026", "a.avif"))).mode & 0o777).toBe(0o600);
+    await restrictTree(join(dir, "missing"));
   });
 
   it("replaces an existing file", async () => {

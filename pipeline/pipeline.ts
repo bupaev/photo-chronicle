@@ -11,7 +11,7 @@ import { loadCache, variantPaths } from "./cache.ts";
 import type { Cache } from "./cache.ts";
 import { createExifReader } from "./exif-reader.ts";
 import type { ExifReader } from "./exif-reader.ts";
-import { pruneMedia, writeFileAtomic } from "./fs-utils.ts";
+import { pruneMedia, restrictTree, writeFileAtomic } from "./fs-utils.ts";
 import { loadPeople, normalizeName, PeopleError } from "./people.ts";
 import type { PeopleRegistry } from "./people.ts";
 import { unlistedSecretProblem } from "./secret.ts";
@@ -369,6 +369,7 @@ export async function runPipeline(
       new Set(keepPaths.flatMap(inRoot("media-private"))),
     ),
   ];
+  await restrictTree(join(config.outDir, "media-private"));
   const removed = Object.keys(cache.entries).filter(
     (id) => !(id in newCache.entries),
   ).length;

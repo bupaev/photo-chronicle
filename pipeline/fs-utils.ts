@@ -70,6 +70,24 @@ async function removeEmptyDirs(root: string, prefix = ""): Promise<string[]> {
   return removed;
 }
 
+/**
+ * Makes a folder tree owner-only: folders 700, files 600. Run on the private media root after every
+ * pipeline run, so that a root made by an older version (default modes) is tightened too.
+ */
+export async function restrictTree(root: string): Promise<void> {
+  const entries = await readdir(root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (entries === null) return;
+  await chmod(root, 0o700);
+  for (const entry of entries) {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) await restrictTree(path);
+    else if (entry.isFile()) await chmod(path, 0o600);
+  }
+}
+
 /** Deletes files under `mediaRoot` that are not in `keep`, then empty directories. */
 export async function pruneMedia(
   mediaRoot: string,
