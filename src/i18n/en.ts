@@ -34,8 +34,6 @@ export const en = {
     themeSystem: "System",
     themeLight: "Light",
     themeDark: "Dark",
-    /** Rail button that opens the keyboard-shortcuts dialog. */
-    shortcuts: "Shortcuts",
   },
   settings: {
     title: "Settings",

@@ -2,7 +2,7 @@
 import Icon from "@/components/icon/icon.astro";
 import MenuIcon from "@/components/icon/menu-icon.astro";
 import RailGridScale from "./rail-grid-scale.astro";
-import RailThemeToggle from "./rail-theme-toggle.astro";
+import RailThemeIcon from "./rail-theme-icon.astro";
 import RailTip from "./rail-tip.astro";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
@@ -53,23 +53,26 @@ const RAIL_ICON_SIZE = 40;
   </nav>
   <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
     <RailGridScale />
-    <RailTip label={en.nav.darkTheme} always>
-      <RailThemeToggle />
+    <RailTip label={en.nav.darkTheme}>
+      <button
+        class="rail-link rail-link--theme"
+        type="button"
+        role="switch"
+        aria-checked="false"
+        aria-label={en.nav.darkTheme}
+        data-rail-theme
+      >
+        <span class="rail-icon"><RailThemeIcon /></span>
+        <span class="rail-label theme-labels" aria-hidden="true">
+          <span class="theme-label theme-label--light">{en.controls.themeLight}</span>
+          <span class="theme-label theme-label--dark">{en.controls.themeDark}</span>
+        </span>
+      </button>
     </RailTip>
     <RailTip label={en.nav.settings}>
       <button class="rail-link" type="button" data-overlay-trigger="settings">
         <span class="rail-icon"><Icon name="settings" /></span>
         <span class="rail-label">{en.nav.settings}</span>
-      </button>
-    </RailTip>
-    <RailTip label={en.controls.shortcuts}>
-      <button
-        class="rail-link rail-link--shortcuts"
-        type="button"
-        data-overlay-trigger="shortcuts"
-      >
-        <span class="rail-icon"><Icon name="keyboard" /></span>
-        <span class="rail-label">{en.controls.shortcuts}</span>
       </button>
     </RailTip>
     <RailTip label={en.nav.collapseRail} always>
@@ -141,20 +144,31 @@ const RAIL_ICON_SIZE = 40;
   // The theme and grid controls need JavaScript (like the collapse button).
   :global(html:not([data-theme-setting])) {
     .rail-controls :global(.scale),
-    .rail-controls :global(.theme-toggle) {
+    .rail-link--theme {
       display: none;
     }
   }
 
-  // Opens a dialog for keyboard users: nothing without JavaScript or without a fine pointer.
-  :global(html:not([data-theme-setting])) .rail-link--shortcuts {
-    display: none;
+  // The light/dark switch names the look in force; the two names cross-fade in one place.
+  .theme-labels {
+    display: grid;
   }
 
-  @media (hover: none) {
-    .rail-link--shortcuts {
-      display: none;
+  .theme-label {
+    grid-area: 1 / 1;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity 300ms ease;
     }
+  }
+
+  .theme-label--dark,
+  :global([data-color-scheme="dark"]) .theme-label--light {
+    opacity: 0;
+  }
+
+  :global([data-color-scheme="dark"]) .theme-label--dark {
+    opacity: 1;
   }
 
   .rail-link {

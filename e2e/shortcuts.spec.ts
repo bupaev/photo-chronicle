@@ -13,7 +13,7 @@ test("? opens the shortcuts on the timeline, groups of the page first; Esc close
   await page.goto("/");
   await expect(dialog(page)).toBeHidden();
   // Focus goes back to the element that was focused when the dialog opened.
-  const rail = page.getByRole("button", { name: "Shortcuts" });
+  const rail = page.locator(".rail [data-overlay-trigger=settings]");
   await rail.focus();
   await page.keyboard.press("?");
   await expect(dialog(page)).toBeVisible();
@@ -86,14 +86,6 @@ test("on a photo page the photo groups come first and its keys stand back", asyn
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   expect(page.url()).toBe(url);
-});
-
-test("the rail button opens the shortcuts", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Shortcuts" }).click();
-  await expect(dialog(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog(page)).toBeHidden();
 });
 
 test("the photo page button opens the shortcuts", async ({ page }) => {
