@@ -1,6 +1,6 @@
 /**
  * `pnpm check:live`: a polite look at the live site after a deploy. A small, FIXED set of requests (at most
- * seven), one after the other with a pause between them, none of them attack-shaped: the host's firewall
+ * six), one after the other with a pause between them, none of them attack-shaped: the host's firewall
  * blocked the owner's IP after bursts of probes against protected paths, so this never asks for `.htaccess`,
  * `chronicle-private`, cross-origin POSTs and the like. Pure: the request list and the verdicts; the script
  * (`scripts/check-live.ts`) does the fetching, and the tests fake the replies.

@@ -1,5 +1,5 @@
 /**
- * `pnpm check:live`: a polite look at the live site (about seven requests, one second apart; see
+ * `pnpm check:live`: a polite look at the live site (about six requests, one second apart; see
  * `deploy-lib/live-check.ts`). The site is the one `pnpm run deploy` would publish to: CHRONICLE_SITE_URL
  * from `.env.production`. Exit 1 when a check fails.
  */
