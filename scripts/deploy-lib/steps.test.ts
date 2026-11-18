@@ -3,7 +3,7 @@ import type { DeployConfig } from "./config.ts";
 import { buildSteps, checkSteps, pruneShareOps } from "./steps.ts";
 import type { DeployInput, Op, Step } from "./steps.ts";
 
-const config: DeployConfig = { host: "203.0.113.7", user: "u1", docroot: "public_html", privateDir: "chronicle-private" };
+const config: DeployConfig = { host: "203.0.113.7", user: "u1", docroot: "public_html", privateDir: "chronicle-private", parallel: 3 };
 const A = "AAAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBBA";
 

@@ -12,6 +12,11 @@ export function addPasswordCommand(user: string): string {
   return `security add-generic-password -s ${KEYCHAIN_SERVICE} -a '${user}' -w`;
 }
 
+/** The same, for an item that exists: `-U` updates it in place instead of failing with "already exists". */
+export function updatePasswordCommand(user: string): string {
+  return `security add-generic-password -U -s ${KEYCHAIN_SERVICE} -a '${user}' -w`;
+}
+
 /** `security` exits with 44 when there is no such item. */
 const ITEM_NOT_FOUND = "44";
 

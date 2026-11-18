@@ -3,13 +3,14 @@
  * lftp, in the order and with the deletion rules of docs/publishing.md. (`pnpm deploy` without `run`
  * is a built-in pnpm command; `pnpm ship` is the same thing.)
  *
- *     pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later]
+ *     pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later] [--force-login] [--check]
  *
  * The steps are data (`deploy-lib/steps.ts`, unit-tested, with the rules about what may go where);
- * this file reads the disk, asks the Keychain for the password and runs the steps one by one.
+ * this file reads the disk, asks the Keychain for the password and runs the steps one by one, all in ONE
+ * lftp process with ONE login (`deploy-lib/lftp.ts`): the host's firewall counts logins and connections.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { noindexDeployment, siteUrl as readSiteUrl } from "../src/lib/build/site-env.ts";
 import { isActive } from "../src/lib/shares.ts";
@@ -21,8 +22,9 @@ import { parseDeployConfig } from "./deploy-lib/config.ts";
 import type { DeployConfig } from "./deploy-lib/config.ts";
 import { readFtpPassword } from "./deploy-lib/keychain.ts";
 import { RETENTION_DAYS, dueLater, emptyLater, mergeLater, parseLater, withoutPaths } from "./deploy-lib/later.ts";
-import { FTP_ROOT_FAILED, describeOp, localPlaces, parseListing, redact, renderOp, renderScript, runLftp } from "./deploy-lib/lftp.ts";
-import type { LocalPlaces } from "./deploy-lib/lftp.ts";
+import { describeOp, localPlaces, parseListing, redact, renderOp, startLftp } from "./deploy-lib/lftp.ts";
+import type { LftpSession, LocalPlaces } from "./deploy-lib/lftp.ts";
+import { AUTH_FAILURE_FILE, authFailureMessage, authFailureRecord, cooldownMessage, parseAuthFailure } from "./deploy-lib/auth-guard.ts";
 import { buildSteps, checkSteps, pruneShareOps } from "./deploy-lib/steps.ts";
 import type { Op, PrivateFile, Step } from "./deploy-lib/steps.ts";
 import { publicAuthorAttributions } from "../src/i18n/en.ts";
@@ -85,6 +87,13 @@ async function main(): Promise<number> {
     console.log(`deploy: WARNING (dry run only): ${message}`);
   }
 
+  // A login that was refused a moment ago is not tried again blindly: the host's firewall blocks an IP after a few.
+  const publish = publishPlaces();
+  if (!offline) {
+    const blocked = cooldownMessage(parseAuthFailure(await readIfExists(join(publish.stateDir, AUTH_FAILURE_FILE))), new Date(), args.forceLogin, config.user);
+    if (blocked !== null) throw new Error(blocked);
+  }
+
   // Fail early, before a long build: the tool and the password must be there.
   let password = "";
   if (!offline) {
@@ -104,7 +113,6 @@ async function main(): Promise<number> {
     }
   }
 
-  const publish = publishPlaces();
   if (await migrateLegacyState(publish)) console.log(`deploy: moved the earlier deploy state from ${publish.legacyDir} to ${publish.stateDir} (it is kept per target now).`);
   const shares = sharePlaces(false);
   const places = localPlaces(cwd, { dist: publish.dist, out: publish.out, distShares: shares.distRoot, staging: resolve(cwd, process.env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private") });
@@ -202,7 +210,7 @@ async function main(): Promise<number> {
   if (!recorded) console.log("plan: no recorded manifest, so the remote is treated as unknown: nothing can be computed as a privacy deletion, and stale files in public media are never deleted. Pages and data are mirrored with deletion inside their own folders.");
   if (privateBefore === null) console.log("plan: no record of the private media yet: it is recorded by this deploy, and files that left it can be pruned from the next one on.");
 
-  const failures = await runSteps({ steps, config, places, args, password, show, shareIds, offline });
+  const failures = await runSteps({ steps, config, places, args, password, show, shareIds, offline, stateDir: publish.stateDir });
   if (failures > 0 || args.dryRun) {
     if (args.dryRun && failures === 0) console.log("\ndry run: nothing was changed, nothing was recorded.");
     return failures > 0 ? 1 : 0;
@@ -217,6 +225,12 @@ async function main(): Promise<number> {
   await mkdir(publish.stateDir, { recursive: true });
   await writeFile(laterPath, `${JSON.stringify(waiting, null, 2)}\n`);
   console.log(`\ndeploy: done and recorded. ${Object.keys(waiting.entries).length} superseded file(s) wait on the server (removed after ${RETENTION_DAYS} days, by the next deploy that runs after that).`);
+  if (args.check) {
+    console.log("\n$ pnpm check:live");
+    await runPnpm(["check:live"]).catch((error: unknown) => {
+      throw new Error(`The deploy is done and recorded, but the live check failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
   return 0;
 }
 
@@ -229,59 +243,89 @@ type RunInput = {
   show: (text: string) => void;
   shareIds: readonly string[];
   offline: boolean;
+  /** Where a refused login is recorded (`auth-guard.ts`). */
+  stateDir: string;
 };
 
-/** Runs (or, on a dry run, describes) the steps in order; stops at the first failed step and returns the number of failures. */
-async function runSteps({ steps, config, places, args, password, show, shareIds, offline }: RunInput): Promise<number> {
-  const mode = { dryRun: args.dryRun, verbose: args.verbose };
+/** Describes the steps without a connection (the offline dry run). */
+function describeSteps(steps: readonly Step[], args: DeployArgs, show: (text: string) => void): void {
+  for (const [position, step] of steps.entries()) {
+    console.log(`\n[${position + 1}/${steps.length}] ${step.title}`);
+    const removals = step.ops.filter((op) => op.op === "rm" && !op.recursive);
+    if (!args.verbose && removals.length > 1) show(`  would: remove ${removals.length} file(s)`);
+    for (const op of step.ops) if (args.verbose || !removals.includes(op)) show(`  would: ${describeOp(op)}`);
+  }
+}
+
+/**
+ * Runs (or, on a dry run, describes) the steps in order, in ONE lftp session: one login, checked before the
+ * first step and never retried. A tolerant step only warns; any other failed step stops the run (the step
+ * number is printed). Returns the number of failures.
+ */
+async function runSteps({ steps, config, places, args, password, show, shareIds, offline, stateDir }: RunInput): Promise<number> {
+  if (offline) {
+    describeSteps(steps, args, show);
+    return 0;
+  }
+  const mode = { dryRun: args.dryRun, verbose: args.verbose, parallel: config.parallel };
+  const session = startLftp(config, password, config.parallel);
+  try {
+    const login = await session.login();
+    if (!login.ok) {
+      if (login.kind === "auth") {
+        await mkdir(stateDir, { recursive: true });
+        await writeFile(join(stateDir, AUTH_FAILURE_FILE), authFailureRecord(new Date()));
+        console.error(authFailureMessage(config.user));
+      } else {
+        console.error("deploy: could not log in to the FTP host or reach its root folder (not a refused password). Nothing was uploaded and nothing was retried; check the network and the host, then run again.");
+      }
+      if (args.verbose || login.kind !== "auth") console.error(redact(login.output, { password }));
+      return 1;
+    }
+    await rm(join(stateDir, AUTH_FAILURE_FILE), { force: true });
+    console.log("deploy: logged in (one FTP session for the whole deploy).");
+    return await runStepsInSession(session, { steps, config, places, args, password, show, shareIds, offline, stateDir }, mode);
+  } finally {
+    await session.close();
+  }
+}
+
+async function runStepsInSession(session: LftpSession, { steps, config, places, args, password, show, shareIds }: RunInput, mode: { dryRun: boolean; verbose: boolean; parallel: number }): Promise<number> {
+  const indented = (line: string) => show(`  ${line}`);
   for (const [position, step] of steps.entries()) {
     const label = `[${position + 1}/${steps.length}] ${step.title}`;
     let ops: Op[] = step.ops;
 
     if (ops.some((op) => op.op === "prune-shares")) {
-      if (offline) {
-        console.log(`\n${label}`);
-        for (const op of ops) show(`  would: ${describeOp(op)}`);
-        continue;
-      }
       ops = [];
       for (const op of step.ops) {
         if (op.op !== "prune-shares") {
           ops.push(op);
           continue;
         }
-        const listing = await runLftp(renderScript(config, [`cls -1 "${config.privateDir}/shares"`]), password);
-        // A folder that is not there yet is an empty list; anything else (a refused login, no network) is a failure.
-        if (listing.code !== 0 && !/Access failed|No such file/.test(listing.stderr)) throw new Error(`Could not list the shares folder:\n${redact(listing.stderr, { password })}`);
-        ops.push(...pruneShareOps(config, listing.code === 0 ? parseListing(listing.stdout) : [], op.keep));
+        const listing = await session.run([`cls -1 "${config.privateDir}/shares"`]);
+        // A folder that is not there yet is an empty list; anything else (the session ended, no network) is a failure.
+        if (!listing.ok && (listing.exited || !/Access failed|No such file/.test(listing.output))) throw new Error(`Could not list the shares folder:\n${redact(listing.output, { password })}`);
+        ops.push(...pruneShareOps(config, listing.ok ? parseListing(listing.output) : [], op.keep));
       }
       const problems = checkSteps([{ ...step, ops }], config);
       if (problems.length > 0) throw new Error(`Refusing to deploy, the share cleanup breaks its own rules:\n  ${problems.join("\n  ")}`);
     }
 
     console.log(`\n${label}`);
-    if (offline) {
-      const removals = ops.filter((op) => op.op === "rm" && !op.recursive);
-      if (!args.verbose && removals.length > 1) show(`  would: remove ${removals.length} file(s)`);
-      for (const op of ops) if (args.verbose || !removals.includes(op)) show(`  would: ${describeOp(op)}`);
-      continue;
-    }
-
     // `--dry-run --connect`: lftp's own dry run for the mirrors (read-only); everything else is only described.
     const toRun = args.dryRun ? ops.filter((op) => op.op === "mirror") : ops;
     if (args.dryRun) for (const op of ops) if (op.op !== "mirror") show(`  would: ${describeOp(op)}`);
     if (toRun.length === 0) continue;
     if (args.verbose && !args.dryRun) for (const op of toRun) show(`  ${describeOp(op)}`);
-    const result = await runLftp(renderScript(config, toRun.map((op) => renderOp(op, places, mode)), step.tolerateFailure === true || args.dryRun), password);
-    for (const text of [result.stdout, result.stderr]) if (text.trim() !== "") show(text.trimEnd().split("\n").map((line) => `  ${line}`).join("\n"));
-    // A step that may fail (chmod of a folder the gate has not made yet) only warns; not reaching the
-    // FTP root is never tolerated.
-    if (result.code !== 0 && step.tolerateFailure === true && result.code !== FTP_ROOT_FAILED && !args.dryRun) {
+    const result = await session.run(toRun.map((op) => renderOp(op, places, mode)), indented);
+    // A step that may fail (chmod of a folder the gate has not made yet) only warns, as long as the session lives.
+    if (!result.ok && step.tolerateFailure === true && !result.exited && !args.dryRun) {
       show(`  (step ${position + 1} may fail; skipped)`);
       continue;
     }
-    if (result.code !== 0) {
-      console.error(redact(`deploy: step ${position + 1} failed (lftp exit ${result.code}). Nothing was recorded; it is safe to run the deploy again.${args.verbose ? "" : " --verbose shows more."}`, { shareIds, password }));
+    if (!result.ok) {
+      console.error(redact(`deploy: step ${position + 1} failed${result.exited ? " (lftp ended)" : ""}. Nothing was recorded; it is safe to run the deploy again.${args.verbose ? "" : " --verbose shows more."}`, { shareIds, password }));
       return 1;
     }
   }

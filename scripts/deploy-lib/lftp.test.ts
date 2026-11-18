@@ -4,60 +4,61 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DeployConfig } from "./config.ts";
-import { LFTP_SETTINGS, describeOp, localPlaces, openCommand, parseListing, redact, renderOp, renderScript, runLftp } from "./lftp.ts";
+import { describeOp, isAuthFailure, lftpSettings, localPlaces, openCommand, parseListing, redact, renderOp, startLftp } from "./lftp.ts";
 import type { LocalPlaces } from "./lftp.ts";
 import { buildSteps, pruneShareOps } from "./steps.ts";
 import type { Op } from "./steps.ts";
 
-const config: DeployConfig = { host: "203.0.113.7", user: "u1", docroot: "public_html", privateDir: "chronicle-private" };
+const config: DeployConfig = { host: "203.0.113.7", user: "u1", docroot: "public_html", privateDir: "chronicle-private", parallel: 3 };
 const A = "AAAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBBA";
 const places = localPlaces("/work", { dist: "/work/dist", out: "/work/.chronicle", distShares: "/work/dist-shares", staging: "/work/.chronicle-private" });
 
-describe("the script", () => {
-  it("is FTPS-only with a verified chain, and logs nothing of its own", () => {
+describe("the settings", () => {
+  const settings = lftpSettings(3);
+  it("are FTPS-only with a verified chain, and log nothing of their own", () => {
     for (const line of [
       "set ftp:ssl-force true", "set ftp:ssl-protect-data true", "set ftp:ssl-auth TLS",
       "set ssl:verify-certificate yes", "set ssl:check-hostname no", "set cmd:fail-exit true", "set xfer:log no",
-    ]) expect(LFTP_SETTINGS).toContain(line);
-    expect(LFTP_SETTINGS.join("\n")).not.toMatch(/ssl-allow|verify-certificate no|ssl-force (false|no)/);
+    ]) expect(settings).toContain(line);
+    expect(settings.join("\n")).not.toMatch(/ssl-allow|verify-certificate no|ssl-force (false|no)/);
+  });
+
+  it("never retry a login or an operation, and never open more connections than the transfers use", () => {
+    expect(settings).toContain("set net:max-retries 1"); // lftp: 1 means no retries, 0 unlimited
+    expect(settings).toContain("set net:persist-retries 0");
+    expect(settings).toContain('set ftp:retry-530 "a^b"');
+    expect(settings).toContain('set ftp:retry-530-anonymous "a^b"');
+    expect(lftpSettings(2)).toContain("set net:connection-limit 2");
+    expect(lftpSettings(4)).toContain("set net:connection-limit 4");
+    expect(settings.find((line) => line.startsWith("set net:timeout"))).toBe("set net:timeout 20");
   });
 
   it("opens with the password taken from the environment, not from the script", () => {
     expect(openCommand(config)).toBe('open --env-password -u "u1" -p 21 "203.0.113.7"');
-    const script = renderScript(config, ["rm -f \"x\""]);
-    expect(script).not.toMatch(/LFTP_PASSWORD|ftp:\/\//);
-    expect(script.split("\n").at(-3)).toBe('rm -f "x"');
+    expect([...settings, openCommand(config)].join("\n")).not.toMatch(/LFTP_PASSWORD|ftp:\/\//);
   });
 
-  it("moves to the FTP root right after logging in, fatally even when failures are tolerated", () => {
-    // The host logs in inside the docroot: relative paths must not resolve from there.
-    for (const tolerate of [false, true]) {
-      const lines = renderScript(config, ['rm -f "x"'], tolerate).split("\n");
-      const open = lines.indexOf(openCommand(config));
-      expect(lines[open + 1]).toBe("cd / || exit 9");
-    }
-  });
-
-  it("can ignore failures for a step that may fail", () => {
-    expect(renderScript(config, [], true)).toContain("set cmd:fail-exit false");
-    expect(renderScript(config, [], true)).not.toContain("set cmd:fail-exit true");
+  it("tells a refused login from a network failure", () => {
+    expect(isAuthFailure("cd: Login failed: 530 Login authentication failed")).toBe(true);
+    expect(isAuthFailure("cd: Fatal error: Certificate verification: Not trusted")).toBe(false);
+    expect(isAuthFailure("cd: Connection timed out")).toBe(false);
   });
 });
 
 describe("renderOp", () => {
-  const dry = { dryRun: false, verbose: false };
+  const dry = { dryRun: false, verbose: false, parallel: 3 };
   it("renders each operation", () => {
     const ops: [Op, string][] = [
       [{ op: "mkdir", remote: "a/b" }, 'mkdir -p -f "a/b"'],
-      [{ op: "mirror", local: { kind: "dist-dir", name: "photo" }, remote: "public_html/photo", delete: true, ignoreTime: false }, 'mirror -R --parallel=8 --no-perms --delete "/work/dist/photo" "public_html/photo"'],
-      [{ op: "mirror", local: { kind: "chronicle-media" }, remote: "public_html/media", delete: false, ignoreTime: true }, 'mirror -R --parallel=8 --no-perms --ignore-time "/work/.chronicle/media" "public_html/media"'],
+      [{ op: "mirror", local: { kind: "dist-dir", name: "photo" }, remote: "public_html/photo", delete: true, ignoreTime: false }, 'mirror -R --parallel=3 --no-perms --delete "/work/dist/photo" "public_html/photo"'],
+      [{ op: "mirror", local: { kind: "chronicle-media" }, remote: "public_html/media", delete: false, ignoreTime: true }, 'mirror -R --parallel=3 --no-perms --ignore-time "/work/.chronicle/media" "public_html/media"'],
       [{ op: "put", local: { kind: "private-file", name: "gate.php" }, remote: "public_html/gate.php" }, 'put "/work/.chronicle-private/gate.php" -o "public_html/gate.php"'],
       [{ op: "put", local: { kind: "gate-file", name: "htaccess" }, remote: "public_html/.htaccess" }, 'put "/work/gate/htaccess" -o "public_html/.htaccess"'],
       [{ op: "rm", remote: "x/y", recursive: false }, 'rm -f "x/y"'],
       [{ op: "rm", remote: "x/y", recursive: true }, 'rm -r -f "x/y"'],
       [{ op: "mv", source: "a", target: "b" }, 'mv "a" "b"'],
-      [{ op: "mv", source: "a", target: "b", soft: true }, 'mv "a" "b" || echo "  (not moved: not there, or not possible)"'],
+      [{ op: "mv", source: "a", target: "b", soft: true }, '(mv "a" "b" || echo "  (not moved: not there, or not possible)")'],
       [{ op: "chmod", mode: "600", remote: "c" }, 'chmod 600 "c"'],
     ];
     for (const [op, text] of ops) expect(renderOp(op, places, dry)).toBe(text);
@@ -65,7 +66,12 @@ describe("renderOp", () => {
 
   it("adds --dry-run and -v", () => {
     const op: Op = { op: "mirror", local: { kind: "dist-full" }, remote: "chronicle-private/site", delete: true, ignoreTime: false };
-    expect(renderOp(op, places, { dryRun: true, verbose: true })).toBe('mirror -R --parallel=8 --no-perms --delete --dry-run -v "/work/dist-full" "chronicle-private/site"');
+    expect(renderOp(op, places, { dryRun: true, verbose: true, parallel: 3 })).toBe('mirror -R --parallel=3 --no-perms --delete --dry-run -v "/work/dist-full" "chronicle-private/site"');
+  });
+
+  it("uses the configured parallelism", () => {
+    const op: Op = { op: "mirror", local: { kind: "dist-full" }, remote: "x", delete: false, ignoreTime: false };
+    expect(renderOp(op, places, { ...dry, parallel: 1 })).toContain("--parallel=1 ");
   });
 
   it("quotes, and refuses an unresolved prune", () => {
@@ -118,10 +124,13 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
     }
     return names.sort();
   }
-  /** The same settings as a real run, with the remote host replaced by a folder. */
-  function run(commands: string[], tolerate: boolean) {
-    const settings = LFTP_SETTINGS.map((line) => (tolerate && line === "set cmd:fail-exit true" ? "set cmd:fail-exit false" : line));
-    return runLftp([...settings, `open file://${remote}`, ...commands, "bye", ""].join("\n"), "unused");
+  /** One session like a real deploy, with the remote host replaced by a folder; `run` is one step. */
+  function session() {
+    return startLftp(config, "unused", 3, { open: `open file:${remote}`, root: remote });
+  }
+  async function runStep(lftp: ReturnType<typeof session>, commands: string[], tolerate: boolean) {
+    const result = await lftp.run(commands);
+    return { code: result.ok || tolerate ? 0 : 1, stderr: result.ok ? "" : result.output };
   }
 
   beforeAll(async () => {
@@ -163,11 +172,14 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
       moves: { toPrivate: [], toPublic: [] },
       removedRoutes: [],
     });
+    const lftp = session();
+    expect(await lftp.login()).toEqual({ ok: true });
     for (const step of steps) {
       const ops = step.ops.flatMap((op) => (op.op === "prune-shares" ? pruneShareOps(config, parseListing(execFileSync("ls", [join(remote, "chronicle-private/shares")], { encoding: "utf8" })), op.keep) : [op]));
-      const result = await run(ops.map((op) => renderOp(op, local, { dryRun: false, verbose: false })), step.tolerateFailure === true);
+      const result = await runStep(lftp, ops.map((op) => renderOp(op, local, { dryRun: false, verbose: false, parallel: 3 })), step.tolerateFailure === true);
       if (!step.tolerateFailure) expect({ step: step.id, code: result.code, err: result.stderr }).toEqual({ step: step.id, code: 0, err: "" });
     }
+    expect(await lftp.close()).toBe(0);
     const files = await list(remote);
     expect(files).toEqual([
       "chronicle-private/config.php",
@@ -225,10 +237,13 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
       moves: { toPrivate: [R1, R2], toPublic: [R3, R4] },
       removedRoutes: [],
     });
+    const lftp = session();
+    expect(await lftp.login()).toEqual({ ok: true });
     for (const step of steps.filter((candidate) => ["delete-now", "media-moves", "private-media", "public-media"].includes(candidate.id))) {
-      const result = await run(step.ops.map((op) => renderOp(op, local, { dryRun: false, verbose: false })), false);
+      const result = await runStep(lftp, step.ops.map((op) => renderOp(op, local, { dryRun: false, verbose: false, parallel: 3 })), false);
       expect({ step: step.id, code: result.code }).toEqual({ step: step.id, code: 0 });
     }
+    await lftp.close();
     const files = await list(remote);
     expect(files).not.toContain(`public_html/media/${R1}`);
     expect(files).not.toContain(`public_html/media/${R2}`);
@@ -238,6 +253,55 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
     expect(await readFile(join(remote, `public_html/media/${R4}`), "utf8")).toBe("m4"); // the fallback upload
     expect(files).not.toContain(`chronicle-private/media-private/${R3}`);
     expect(files).not.toContain(`chronicle-private/media-private/${R4}`);
+  });
+});
+
+/** The single session: one process, one login, a verdict per step. */
+describe.skipIf(!hasLftp)("the lftp session", () => {
+  let root = "";
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), "session-test-"));
+    await mkdir(join(root, "r"), { recursive: true });
+  });
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  const start = (remote = join(root, "r")) => startLftp(config, "unused", 3, { open: `open file:${remote}`, root: remote });
+
+  it("runs many steps in one process: a failing step says so, a tolerant one does not stop the session, and the output is per step", async () => {
+    const lftp = start();
+    expect(await lftp.login()).toEqual({ ok: true });
+    const lines: string[] = [];
+    const first = await lftp.run(['mkdir -p -f "a/b"', 'echo "one"'], (line) => lines.push(line));
+    expect(first).toEqual({ ok: true, output: "one", exited: false });
+    expect(lines).toEqual(["one"]);
+    const failed = await lftp.run(['mkdir -p -f "c"', 'rm "nothing"', 'mkdir -p -f "not-made"']);
+    expect(failed.ok).toBe(false);
+    expect(failed.exited).toBe(false);
+    expect(failed.output).toContain("Access failed");
+    // The commands after the failed one did not run, and the next step still can.
+    expect(await readdir(join(root, "r")).then((names) => names.sort())).toEqual(["a", "c"]);
+    const soft = await lftp.run(['(mv "nope" "nowhere" || echo "soft")', 'mkdir -p -f "d"']);
+    expect(soft.ok).toBe(true);
+    expect(soft.output).toContain("soft");
+    expect(await lftp.run([])).toEqual({ ok: true, output: "", exited: false });
+    expect(await lftp.close()).toBe(0);
+    expect(await readdir(join(root, "r")).then((names) => names.sort())).toEqual(["a", "c", "d"]);
+  });
+
+  it("reports a root it cannot reach as a failed login, without retrying", async () => {
+    const lftp = start(join(root, "missing"));
+    const login = await lftp.login();
+    expect(login.ok).toBe(false);
+    expect(login).toMatchObject({ kind: "unreachable" });
+    await lftp.close();
+  });
+
+  it("reports a session that has ended instead of hanging", async () => {
+    const lftp = start();
+    await lftp.login();
+    expect(await lftp.close()).toBe(0);
+    expect(await lftp.run(['echo "after"'])).toEqual({ ok: false, output: "", exited: true });
   });
 });
 

@@ -6,13 +6,22 @@ const base = { CHRONICLE_FTP_HOST: "203.0.113.7", CHRONICLE_FTP_USER: "u12345678
 
 describe("parseDeployConfig", () => {
   it("takes the host and the user and defaults the two folders", () => {
-    expect(parseDeployConfig(base)).toEqual({ host: "203.0.113.7", user: "u123456789.demo", docroot: "public_html", privateDir: "chronicle-private" });
+    expect(parseDeployConfig(base)).toEqual({ host: "203.0.113.7", user: "u123456789.demo", docroot: "public_html", privateDir: "chronicle-private", parallel: 3 });
   });
 
   it("takes the folders from the environment, nested docroots included", () => {
     const config = parseDeployConfig({ ...base, CHRONICLE_FTP_DOCROOT: "domains/demo.example.com/public_html", CHRONICLE_FTP_PRIVATE: "priv" });
     expect(config.docroot).toBe("domains/demo.example.com/public_html");
     expect(config.privateDir).toBe("priv");
+  });
+
+  it("takes the parallelism from 1 to 4 and defaults it to 3", () => {
+    for (const value of ["1", "2", "4"]) expect(parseDeployConfig({ ...base, CHRONICLE_FTP_PARALLEL: value }).parallel).toBe(Number(value));
+    expect(parseDeployConfig({ ...base, CHRONICLE_FTP_PARALLEL: "" }).parallel).toBe(3);
+  });
+
+  it.each(["0", "5", "8", "-1", "2.5", "many", "3;rm"])("rejects the parallelism %j", (value) => {
+    expect(() => parseDeployConfig({ ...base, CHRONICLE_FTP_PARALLEL: value })).toThrow("CHRONICLE_FTP_PARALLEL");
   });
 
   it("requires the host and the user", () => {
@@ -42,12 +51,12 @@ describe("parseDeployConfig", () => {
 
 describe("parseDeployArgs", () => {
   it("has everything off by default", () => {
-    expect(parseDeployArgs([])).toEqual({ skipBuild: false, dryRun: false, connect: false, verbose: false, keepLater: false });
+    expect(parseDeployArgs([])).toEqual({ skipBuild: false, dryRun: false, connect: false, verbose: false, keepLater: false, forceLogin: false, check: false });
   });
 
   it("reads the flags", () => {
-    expect(parseDeployArgs(["--skip-build", "--dry-run", "--connect", "--verbose", "--keep-later"])).toEqual({
-      skipBuild: true, dryRun: true, connect: true, verbose: true, keepLater: true,
+    expect(parseDeployArgs(["--skip-build", "--dry-run", "--connect", "--verbose", "--keep-later", "--force-login", "--check"])).toEqual({
+      skipBuild: true, dryRun: true, connect: true, verbose: true, keepLater: true, forceLogin: true, check: true,
     });
     expect(parseDeployArgs(["--delete-later"]).keepLater).toBe(false);
   });
