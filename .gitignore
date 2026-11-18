@@ -20,3 +20,5 @@ playwright/.cache/
 e2e/.content/
 .chronicle-e2e/
 .dist-e2e/
+dist-shares/
+.dist-e2e-shares/

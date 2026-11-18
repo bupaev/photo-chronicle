@@ -16,6 +16,8 @@
     "preview:local": "CHRONICLE_LINK_MEDIA=1 astro build && astro preview",
     "pipeline": "node --env-file-if-exists=.env pipeline/cli.ts",
     "users": "node --env-file-if-exists=.env scripts/users.ts",
+    "share": "node --env-file-if-exists=.env scripts/share.ts",
+    "build:shares": "node --env-file-if-exists=.env scripts/build-shares.ts",
     "gate:dev": "node --env-file-if-exists=.env scripts/gate-dev.ts",
     "gate:config": "node --env-file-if-exists=.env scripts/gate-config.ts",
     "check": "astro check && tsc --noEmit && pnpm check:dead",

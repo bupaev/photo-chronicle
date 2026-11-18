@@ -15,6 +15,11 @@ const MUST_BE_IGNORED = [
   ".chronicle-private/state/rl-ip-x.json",
   ".chronicle-private-dev/users.json",
   ".chronicle-private-dev/session-secret",
+  ".chronicle-private/shares.json",
+  ".chronicle-private-dev/shares.json",
+  "dist-shares/x/site/index.html",
+  "dist-shares/x/media.json",
+  ".dist-e2e-shares/x/site/index.html",
   ".gate-dev/full/index.html",
   ".gate-dev/private/config.php",
 ];
