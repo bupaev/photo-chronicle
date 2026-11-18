@@ -3,6 +3,7 @@ dist/
 dist-full/
 .dist-e2e-full/
 .chronicle-private/
+.gate-dev/
 .astro/
 .chronicle/
 .env

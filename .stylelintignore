@@ -6,6 +6,7 @@ dist/
 .dist-e2e-full/
 dist-full/
 .chronicle-private/
+.gate-dev/
 e2e/.content/
 node_modules/
 playwright-report
