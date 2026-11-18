@@ -258,5 +258,8 @@ describe("check:leaks and the site's own copy", () => {
       "person-name",
     ]);
     expect(scanText("a.html", "Photo of Ada Testova", needles)).toHaveLength(1);
+    // Not the attribution's exact string: reported, whatever the context.
+    expect(scanText("x.json", '{"alt":"A personal photo chronicle by Ada Testova"}', needles)).toHaveLength(1);
+    expect(scanText("x.json", '{"title":"Ada Testova","tags":["ada testova"]}', needles)).toHaveLength(1);
   });
 });

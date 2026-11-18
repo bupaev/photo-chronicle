@@ -50,9 +50,9 @@ type Needles = {
   /** Unlisted slugs. */
   slugs: ReadonlySet<string>;
   /**
-   * Strings of the site's own copy (`src/i18n/en.ts`) that contain a name, lowercase. The owner's
-   * name in "a chronicle by …" is published on purpose; it is not data from a photo, so these
-   * exact strings are not searched for names. The same name anywhere else still is.
+   * The configured author attribution strings (`publicAuthorAttributions` in `src/i18n/en.ts`) that
+   * contain a name, lowercase. The owner's name in "a chronicle by …" is published on purpose, so
+   * exactly these strings are not searched for names. The same name anywhere else still is.
    */
   siteText: readonly string[];
 };

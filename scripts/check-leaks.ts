@@ -10,20 +10,13 @@
  */
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { en } from "../src/i18n/en.ts";
+import { publicAuthorAttributions } from "../src/i18n/en.ts";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
 import { loadPeople } from "../pipeline/people.ts";
 import { describe, findMediaLeaks, buildNeedles, isGateFile, isTextFile, scanGate, scanText } from "./leaks.ts";
 import type { Leak } from "./leaks.ts";
 
 const verbose = process.argv.includes("--verbose");
-
-/** Every string of the UI dictionary, nested at any depth. */
-function dictionaryStrings(value: unknown): string[] {
-  if (typeof value === "string") return [value];
-  if (typeof value !== "object" || value === null) return [];
-  return Object.values(value).flatMap(dictionaryStrings);
-}
 
 async function walk(root: string, prefix = ""): Promise<string[]> {
   const entries = await readdir(join(root, prefix), { withFileTypes: true });
@@ -49,7 +42,7 @@ async function main(): Promise<number> {
   }
   const index = chronicleIndexSchema.parse(JSON.parse(raw));
   const registry = content ? await loadPeople(join(resolve(content), "people.yaml")) : undefined;
-  const needles = buildNeedles(index, registry?.entries.map((entry) => entry.name), dictionaryStrings(en));
+  const needles = buildNeedles(index, registry?.entries.map((entry) => entry.name), publicAuthorAttributions);
 
   const distFiles = await walk(dist).catch(() => null);
   if (distFiles === null) {

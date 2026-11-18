@@ -1,10 +1,13 @@
+/** The owner's name as published in the site description (an owner's decision, docs/access-control.md). */
+const siteAuthor = "Paul Buramensky";
+
 export const en = {
   lang: "en",
   locale: "en_US",
   siteName: "Photo Chronicle",
   /** The bar shown on every page of the local preview that includes private photos. */
   privatePreview: "PRIVATE PREVIEW: this shows private photos, visitors do not see it",
-  siteDescription: "A personal photo chronicle by Paul Buramensky.",
+  siteDescription: `A personal photo chronicle by ${siteAuthor}.`,
   nav: {
     skipToContent: "Skip to content",
     rail: "Main",
@@ -364,3 +367,10 @@ export const en = {
 } as const;
 
 export type Dictionary = typeof en;
+
+/**
+ * The ONLY strings in which a person's name may appear on the public site without being a leak:
+ * the author attribution of the meta tags. `pnpm check:leaks` exempts exactly these strings; the same
+ * name anywhere else (alt text, titles, JSON, tags) is still reported.
+ */
+export const publicAuthorAttributions: readonly string[] = [en.siteDescription];
