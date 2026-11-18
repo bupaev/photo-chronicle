@@ -76,6 +76,10 @@ const { strips, hrefBase = "" } = Astro.props;
   }
 
   .filmstrip :global(.thumb) {
+    --badge-size: 0.625rem;
+    --badge-inset: 3px;
+
+    position: relative;
     display: block;
     height: var(--thumb-h);
     opacity: 0.75;
@@ -84,6 +88,11 @@ const { strips, hrefBase = "" } = Astro.props;
     &:hover {
       opacity: 1;
     }
+  }
+
+  // Too small for the play triangle: the duration alone.
+  .filmstrip :global(.video-badge::before) {
+    display: none;
   }
 
   .filmstrip :global(.current) {

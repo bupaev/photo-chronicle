@@ -3,6 +3,7 @@ import { thumbnailUrl } from "@/lib/media";
 import type { PaletteGroup, PaletteItem } from "./items";
 import { rowName } from "./items";
 import { escapeHtml } from "@/lib/html";
+import { renderBadge } from "@/lib/grid/video";
 
 /** The palette's list markup. Like the timeline's, this is the only place that writes it. */
 
@@ -15,7 +16,7 @@ function lead(row: PaletteItem): string {
     return (
       `<span class="pal-thumb" style="--bg:#${escapeHtml(row.thumb.color)}" aria-hidden="true">` +
       `<img src="${escapeHtml(thumbnailUrl(row.thumb))}" alt="" width="40" height="40" ` +
-      `loading="lazy" decoding="async"></span>`
+      `loading="lazy" decoding="async">${row.thumb.duration === undefined ? "" : renderBadge(row.thumb.duration)}</span>`
     );
   }
   return row.icon

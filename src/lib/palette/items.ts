@@ -19,6 +19,7 @@ import type { Recent } from "./recents";
 import { shortcutKey } from "@/lib/shortcuts/registry";
 import { photoHref } from "@/lib/photo/href";
 import { collectionHref } from "@/lib/collection/href";
+import { videoName } from "@/lib/grid/video";
 
 /** Rows a group shows before "Show all"; photos have their own limit. */
 export const GROUP_LIMIT = 6;
@@ -545,7 +546,8 @@ export function paletteSummary(groups: readonly PaletteGroup[]): string {
 
 /** Accessible name of a row: the visible text with its count in words, not as "×". */
 export function rowName(row: PaletteItem): string {
-  const base = row.detail === "" ? row.label : `${row.label}, ${row.detail}`;
+  const text = row.detail === "" ? row.label : `${row.label}, ${row.detail}`;
+  const base = row.thumb?.duration === undefined ? text : videoName(text, row.thumb.duration);
   if (row.count === null) return base;
   return fill(row.count === 1 ? en.palette.countPhotosOne : en.palette.countPhotos, {
     label: row.label,

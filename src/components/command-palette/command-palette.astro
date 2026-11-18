@@ -268,6 +268,10 @@ import { keyCap } from "@/lib/shortcuts/markup";
   }
 
   .palette :global(.pal-thumb) {
+    --badge-size: 0.55rem;
+    --badge-inset: 2px;
+
+    position: relative;
     flex: none;
     width: 40px;
     height: 40px;
@@ -313,6 +317,10 @@ import { keyCap } from "@/lib/shortcuts/markup";
     text-transform: uppercase;
     letter-spacing: 0.04em;
     white-space: nowrap;
+  }
+
+  .palette :global(.pal-thumb .video-badge::before) {
+    display: none;
   }
 
   .palette :global(.pal-thumb + .pal-text .pal-label) {

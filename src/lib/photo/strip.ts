@@ -4,6 +4,7 @@ import { aspectRatio, resolveAlt, type GridItem } from "@/lib/grid/item";
 import { photoSizes } from "./sizes";
 import { escapeHtml } from "@/lib/html";
 import { photoHref } from "@/lib/photo/href";
+import { renderBadge, videoName } from "@/lib/grid/video";
 
 /**
  * Filmstrip and image warming from the compact `GridItem`, so the server (timeline order) and
@@ -129,9 +130,14 @@ export function renderStripItems(
       const image =
         `<img src="${escapeHtml(thumb.url)}" width="${thumb.width}" height="${thumb.height}" ` +
         `alt="${escapeHtml(resolveAlt(item))}" loading="lazy" decoding="async" fetchpriority="low">`;
+      const badge = item.duration === undefined ? "" : renderBadge(item.duration);
+      const name =
+        item.duration === undefined
+          ? ""
+          : ` aria-label="${escapeHtml(videoName(resolveAlt(item), item.duration))}"`;
       const thumbnail = current
-        ? `<span class="thumb current" aria-current="page">${image}</span>`
-        : `<a class="thumb" href="${escapeHtml(photoHref(item.id, contextQuery, hrefBase))}">${image}</a>`;
+        ? `<span class="thumb current" aria-current="page">${image}${badge}</span>`
+        : `<a class="thumb" href="${escapeHtml(photoHref(item.id, contextQuery, hrefBase))}"${name}>${image}${badge}</a>`;
       return `<li>${thumbnail}</li>`;
     })
     .join("");
