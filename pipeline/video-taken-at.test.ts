@@ -27,6 +27,16 @@ describe("resolveVideoTakenAt", () => {
     ).toBe("+05:45");
   });
 
+  it("ignores a Lightroom capture time equal to the UTC instant (Lightroom's default for a video)", () => {
+    const neighbours = [{ takenAt: "2026-01-12T14:38:19", utcOffset: "+01:00" }];
+    expect(
+      take({ lightroomWall: "2026-01-12T13:34:01", createDate: "2026:01:12 13:34:01", neighbours }),
+    ).toEqual({ takenAt: "2026-01-12T14:34:01", utcOffset: "+01:00", warnings: [] });
+    expect(
+      take({ lightroomWall: "2026-01-12T13:34:01", createDate: "2026:01:12 13:34:01" }),
+    ).toMatchObject({ takenAt: "2026-01-12T14:34:01", utcOffset: "+01:00" });
+  });
+
   it("takes Lightroom's wall time with the nearest photo's offset when the file has no instant", () => {
     const result = take({
       lightroomWall: "2026-03-29T10:00:00",

@@ -4,7 +4,8 @@
  * (docs/video-plan.md, "Metadata"):
  *
  * 1. a capture field with a zone in the file (QuickTime `CreationDate`): as written;
- * 2. Lightroom's capture time (wall time, from the catalogue), with the offset derived from the file's
+ * 2. Lightroom's capture time (wall time, from the catalogue) when the owner edited it (it differs from the
+ *    file's UTC instant; Lightroom otherwise stores that instant), with the offset derived from the file's
  *    UTC instant, rounded to 15 minutes;
  * 3. the file's UTC instant, with the offset of the nearest photo of the same folder, else the owner's
  *    zone (a warning);
@@ -123,7 +124,12 @@ export function resolveVideoTakenAt(input: TakenAtInput): TakenAt | null {
       : undefined;
 
   const lightroom = parse(input.lightroomWall);
-  if (lightroom && plausible(lightroom.wallMs, now)) {
+  // For a video, Lightroom stores the file's UTC instant as its capture time unless the owner edited it
+  // (seen on 2026-11-18 with Sony and Pixel clips). A capture time equal to the instant therefore says
+  // nothing about the zone: the instant rule below decides. A different one is a deliberate edit.
+  const lightroomEdited =
+    lightroom !== undefined && (instant === undefined || Math.round((lightroom.wallMs - instant) / QUARTER_HOUR) !== 0);
+  if (lightroom && lightroomEdited && plausible(lightroom.wallMs, now)) {
     let offsetMs: number | undefined;
     if (instant !== undefined) {
       const derived = Math.round((lightroom.wallMs - instant) / QUARTER_HOUR) * QUARTER_HOUR;
