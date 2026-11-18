@@ -27,6 +27,10 @@ async function main(): Promise<void> {
     }
   }
   if (active.length === 0) console.log("No active shares.");
+  else if (!dev) {
+    console.log("Upload each share's folder as a WHOLE: replace chronicle-private/shares/<id>/ on the host (upload next to it as <id>.new, delete the old, rename; never overlay, or pages that this build no longer has stay there).");
+    console.log("After a release that changes who may see what, replace every active share before or with the public upload; until then a share can be switched off by uploading shares.json without it.");
+  }
   if (failed > 0) process.exitCode = 1;
 }
 

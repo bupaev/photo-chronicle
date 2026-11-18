@@ -202,9 +202,10 @@ It reads every HTML, JSON, XML, JS, CSS and text file of `dist/` and fails, with
   belong to a public or an unlisted photo.
 
 - a share link's id (any of the real and the dev store's `shares.json`) in a file, a file name or a
-  script, and anything from the share builds: a `dist-shares` folder, a share's `media.json`, or a page
-  that is byte for byte a page of a share build (every one of them carries `noindex`, so none equals a page
-  of the public site);
+  script (also spelled with a `\u` or `%` escape or an HTML entity, and also in a file name), read from
+  the live store, the dev store and the store named by `CHRONICLE_SHARES_FILE`; and anything from the share
+  builds: a `dist-shares` folder, a share's `media.json`, or a page with the share build's marker
+  (`<meta name="chronicle-build" content="share">`, which only share builds emit). No report line repeats an id;
 - a symbolic link (except `dist/media` linked to the pipeline's media folder by `preview:local`), a
   socket, pipe or device anywhere in `dist/` or the media folder, and a file in `dist/` whose type the
   site never produces;
@@ -452,13 +453,16 @@ interface as a signed-in visitor, and nothing else private.
   the same helpers: a shared album or story brings **all** its photos, private ones included (the owner
   shares it deliberately); a shared photo brings just that photo, and its page works even though its
   album is not visible. People data is stripped as usual (`sanitize`). Unlisted sections are not part of
-  a share view. Pages still get their data only from `src/lib/build/chronicle.ts`; the choke-point test
+  a share view, and **a share never carries an unlisted address**: an unlisted album, story or photo cannot
+  be shared (it has its link already; the CLI says so), and a photo that has its own unlisted link is left out of
+  a shared album or story (the CLI counts them). The build fails if a page or data file holds an unlisted slug. Pages still get their data only from `src/lib/build/chronicle.ts`; the choke-point test
   holds. On the shared item's own page a quiet line says "Shared with you until `<date>`" (under the
   heading of an album or story, in the photo page's toolbar).
-- **The build.** `CHRONICLE_AUDIENCE=share` with `CHRONICLE_SHARE_ID`; the build reads the record
+- **The build.** `CHRONICLE_AUDIENCE=share` (only `astro build`: preview, dev and sync refuse it, so Astro's
+  own servers never serve a share) with `CHRONICLE_SHARE_ID`; the build reads the record
   (target, path, expiry) from the store itself (`CHRONICLE_SHARES_FILE`), and fails, without naming the id,
   if the share is unknown, expired or its target is not in the index. It writes only into
-  `dist-shares/<id>/site/` (`assertShareBuildOutDir`: the same isolation rules as the full build, no links,
+  `dist-shares/<id>.staging/site/`, which `pnpm share` swaps in whole when everything worked (`assertShareBuildOutDir`: the same isolation rules as the full build, no links,
   never `dist/`, `public/` or the media folder), has `noindex, nofollow` on every page and no sitemap.
   Next to `site/`, **outside what the gate serves**, `dist-shares/<id>/media.json` lists the private
   media files this share may load (paths relative to the private media root). The build never prints an
@@ -490,6 +494,14 @@ interface as a signed-in visitor, and nothing else private.
   `/media/private/<file>` is served only if `<file>` is in that share's `media.json`, else 404; the path
   rules of [serving files](#serving-files) apply on top. An invalid or expired share cookie is cleared
   and the visitor gets the public site.
+- **Where PHP is reached.** The host may answer some links itself, before PHP: an encoded slash (`%2F`) is a plain
+  404 from Apache unless `AllowEncodedSlashes` is on, dot segments and `.json` names are 403 from the `.htaccess`.
+  Those are refusals too and set no cookie; only a request that reaches PHP gets the small page and the cleared
+  cookie (the e2e specs test the two separately).
+- **The file that is served.** For a share, `/media/private/<file>` must be in the list by the requested name AND
+  by the real file after `realpath` (a link inside the folder cannot make a listed name stand for another file).
+  A record that ends more than 91 days from now (90 and a day of slack) makes the file invalid: no perpetual links
+  even by hand edit.
 - **Malformed `shares.json` or `media.json`** is written to the error log (the kind of problem, never the
   content) and means "no valid share": the public site, and signed-in visitors, work as before. This is
   deliberately different from `users.json`, whose damage stops the gate: a bad upload of a share file
@@ -514,6 +526,8 @@ interface as a signed-in visitor, and nothing else private.
   not stop people from copying what they were deliberately shown.
 - **The id is in the owner's terminal output, shell history and the message they send**; the build and the
   leak check never print it, but the owner's machine is outside the model.
+- **No lock across processes.** One owner runs `pnpm share`; two commands at the same moment can lose one
+  change (each change re-reads the file right before writing, which makes the window small).
 - **Revoking needs an upload.** Until `shares.json` is on the server the link works; a share's build folder
   on the host is harmless without its record, and `pnpm share prune` / `revoke` say what to delete.
 
@@ -538,6 +552,22 @@ accepted at this threat level ([model](#threat-model)).
 | 11 | Leak check blind to symlinks, file types, media metadata, derived leaks | Fixed (a) and (b): symlinks and special files, media metadata read with ExifTool. **Accepted:** (c) no differential double build (derived leaks such as counts or dimensions are not checked) |
 | 12 | Weak hostile/404 tests; no WebKit | Fixed: exact 403/404, both audiences' 404 checked (neither build has a 404 page), WebKit project run once: raw-HTTP specs pass, signed-in browser specs fail on the `__Host-` Secure cookie over http (limitation, no HTTPS proxy) |
 | 13 | Login page dark theme | Not reproduced in Chromium or WebKit at 1440 and 375 px (computed colours were already themed); hardened with theme tokens (fields, caret, autofill, label contrast) and a contrast test in both themes |
+
+### Review findings, phase 3
+
+A second adversarial review (Codex) of the share links. Each finding with its fix, or the reason it was accepted.
+
+| # | Finding | Result |
+|---|---|---|
+| P1 | **High.** A share with an unlisted photo carries its `u/<slug>/` address in pages and data; the guest keeps a permanent link | Fixed: an unlisted target is refused by `pnpm share add` and `shareView`; photos with their own unlisted link are left out (counted by the CLI); a share build fails if any page or data file contains an unlisted slug |
+| P2 | Overlaying a rebuilt share leaves removed pages on the host | Fixed in the procedure: a share's folder is replaced as a whole ([publishing.md](publishing.md#a-share-is-deployed-as-a-whole-folder)), every active share is replaced with a privacy-changing release, a share can be switched off by uploading `shares.json` without it; `pnpm build:shares` says so. No upload automation, by design |
+| P3 | `astro preview` could serve a share build without the gate | Fixed: the share audience requires `astro build`; preview, dev and sync throw (`integrations/chronicle-audience.ts`, tested) |
+| P4 | The media allowlist is checked before a symlink is resolved | Fixed: the real file must be in the list too (PHP test with a link) |
+| P5 | `check:leaks` failed on the public login page (page fingerprints) | Fixed: share builds carry an explicit marker, the scan looks for it; the e2e preparation runs the check after the shares exist |
+| P6 | Leak scanner gaps: the store named by `CHRONICLE_SHARES_FILE`, escaped ids, ids in reports | Fixed: all three (tests plant each) |
+| P7 | A failed `add` or `extend` could leave a half-written build or a changed record | Fixed: build into `<id>.staging` from a one-record store, swap in on success, change the store only then, re-reading it right before writing. **Accepted:** no lock across processes (one owner) |
+| P8 | The gate accepts far-future expiries | Fixed: more than 91 days from now makes the file invalid (logged without ids) |
+| P9 | The encoded-slash e2e case assumed PHP answers it | Fixed: host-level and PHP-level refusals are tested separately; Apache may answer `%2F` with a plain 404, which is fine |
 
 ## Phases
 

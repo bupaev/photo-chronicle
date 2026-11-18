@@ -427,12 +427,25 @@ private and why (counts only), and warns if the target is already public. Then, 
    [each release](#each-release)): the share's `media.json` only lists those files, the gate serves them
    from there.
 2. **The share's build:** `dist-shares/<id>/` (it holds `site/` and `media.json`) to
-   `chronicle-private/shares/<id>/`.
+   `chronicle-private/shares/<id>/`, **as a whole folder, never laid over an older one** (below).
 3. **The record:** `.chronicle-private/shares.json` to `chronicle-private/shares.json`. The link works from
    this moment. (Permissions 600 on the file, 700 on `chronicle-private/` and `shares/`.)
 
 Never put `dist-shares/` or `shares.json` into the docroot: `pnpm check:leaks` fails on them (and on any share id)
 in `dist/`, and the `.htaccess` refuses the private folders' names.
+
+### A share is deployed as a whole folder
+
+A rebuilt share can have fewer pages than the one before it (a photo left the album, a photo became
+unlisted). Uploading over the old folder leaves those pages on the host, and the gate would still serve
+them. So a share's folder is always **replaced**, never overlaid: upload into `shares/<id>.new/`, then
+delete `shares/<id>/` and rename `<id>.new` to `<id>` (a short moment in which the share is not valid, which
+is why the folder is swapped and the record is not touched); or delete the old folder and upload. `pnpm share
+extend` and `pnpm build:shares` build into a staging folder and swap it in locally, so `dist-shares/<id>/` is
+always a clean copy to upload. A **release that changes who may see what** (a visibility, `people.yaml`, a
+keyword) rebuilds and replaces every active share before, or with, the public upload; until a share is
+replaced it can be switched off by uploading `shares.json` without its record. There is no upload
+automation.
 
 ### After the pipeline changes the index
 
@@ -442,6 +455,8 @@ visibility) rebuild every active share and upload the folders again:
 ```
 pnpm build:shares                                  # every active share; expired ones are skipped
 ```
+
+and replace each share's folder on the host as a whole (above); `pnpm build:shares` says so when it ends.
 
 ### Extend, revoke, clean up
 
