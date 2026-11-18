@@ -216,6 +216,15 @@ second run refreshes metadata only, in 0.5 s; the public renditions carry no loc
   Live Photo identifier check, per-video overrides in the album or story markdown, and the HDR
   tone-map branch (this Mac's ffmpeg has no `zscale`; only the error message is tested).
 
+**Phase B status (2026-11-18).** Done: the gate's Range and MP4 support, the share allowlist, htaccess types,
+plan.ts and deploy rules for video names, the reclassification of the delete-later queue against the current
+index (a queued public file whose record went private is deleted now, and the deploy asks for a CDN purge),
+uploads through `.in.*` temporary names with a sweep of leftovers, and the e2e Range specs (static preview:
+HEAD, first bytes, middle, 416; gate: signed in, anonymous 404, share guest inside and outside the allowlist).
+The interrupted upload is tested with a stalled FIFO and a killed lftp. Notes: `astro preview` answers a
+suffix range wrongly and sends no `Accept-Ranges` on HEAD, so the suffix range is asserted against the gate only;
+the host's own Range behaviour is a Phase D check (`check:live`).
+
 ## Phase 0: verify the assumptions before any schema change
 
 These checks run without changing any code that is committed. They take one evening.

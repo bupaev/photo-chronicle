@@ -695,9 +695,18 @@ now** (a public video that becomes private is moved on the server like a photo).
 
 Uploads go through a temporary name: lftp runs with `xfer:use-temp-file yes` and `xfer:temp-file-name .in.*`, so a
 partial upload (a large MP4 over a bad line) never appears under its real name and an interrupted transfer
-leaves only `.in.<name>`. The docroot's dotfile rule answers 403 for such a name. The media mirrors keep
-`--ignore-time` (the names are immutable); a leftover `.in.*` file is overwritten by the next try of the same
-upload and may be deleted by hand.
+leaves only `.in.<name>` next to where the file goes. The docroot's dotfile rule (`gate/htaccess`) answers 403 for
+such a name, so a leftover is never served. `scripts/deploy-lib/lftp.test.ts` proves it with lftp's own `file:`
+protocol: the source is a FIFO that delivers some bytes and stalls, lftp is killed in the middle of the transfer,
+and the target holds only the `.in.*` name, never the real one.
+
+The media mirrors keep `--ignore-time` (the names are immutable). The same name uploaded again reuses the
+temporary name and is renamed when complete. A leftover for a name that is never uploaded again would stay for
+good, so the media step of every deploy **sweeps** first: `glob -f rm -f` of `media/*/.in.*` and
+`media/u/*/*/.in.*` (and the same under `media-private/`), that is, only names that start with `.in.` inside the year
+folders. Nothing else matches (a real file, a name that merely contains `in.`, anything outside those folders); a
+sweep with nothing to remove is not an error. `checkSteps` allows this operation only for `media/` and
+`media-private/`.
 
 ### Video budget
 
@@ -717,8 +726,17 @@ is still accepted and does nothing: it was the opt-in for what now always happen
 `media-private/` are single media files (`<year>/<name>.w<edge>.<hash8>.avif|jpg`, `.video.<hash8>.mp4` or `.sprite.<hash8>.jpg`), never folders or anything else
 in the private folder; nothing in `media/` is ever deleted by a mirror.
 
-The summary line of a deploy counts: moved (to private, to public), deleted now (privacy), deleted later
-(past the retention period) and waiting.
+**The queue is checked against the current index on every deploy.** A public file that waits here belongs to a
+record (the id is in the file name). If that record is no longer published in that place (it became private,
+moved to an unlisted section, or was removed for privacy), waiting out the seven days would leave a public copy of
+a hidden photo or video, so the file is taken off the list and deleted **now**, in the privacy-deletions step (the
+first step of the deploy), together with the plan's own "delete now" paths. Files of records that are still public,
+`_astro/*` and private media (never public) keep waiting. The deploy then prints the paths and a reminder: the
+host's CDN may hold a cached copy that outlives the deletion, so **purge the CDN cache for those paths** (hPanel,
+CDN, purge cache) after the deploy.
+
+The summary line of a deploy counts: moved (to private, to public), deleted now (privacy; the queue's reclassified
+files are included), deleted later (past the retention period) and waiting.
 
 ### The live check
 
