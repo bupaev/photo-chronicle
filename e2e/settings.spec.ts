@@ -23,6 +23,7 @@ test("the rail button opens the settings, Esc closes them and focus returns", as
     "Appearance",
     "Grid",
     "Navigation",
+    "Account",
   ]);
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
   await page.keyboard.press("Escape");

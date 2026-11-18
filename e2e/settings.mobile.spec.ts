@@ -17,6 +17,7 @@ test("the bottom bar opens the settings sheet with the same controls", async ({
     "Appearance",
     "Grid",
     "Navigation",
+    "Account",
   ]);
   await sheet.locator("ui-segmented-control-item[value=large]").click();
   await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "large");

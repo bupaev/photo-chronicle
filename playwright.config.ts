@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_ENV } from "./e2e/env.ts";
+import { GATE_ORIGIN } from "./e2e/gate-env.ts";
 
 /**
  * End-to-end tests run against a production build of the synthetic content set
@@ -22,7 +23,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `node e2e/prepare.ts && pnpm exec astro preview --port ${PORT} --ignore-lock`,
+    // Prepares the builds, then starts `astro preview` (the plain static site, this URL) and the
+    // PHP test server of the login gate (GATE_ORIGIN) next to it: e2e/gate-server.ts.
+    command: "node e2e/gate-server.ts",
     env: { ...E2E_ENV },
     url: BASE_URL,
     timeout: 300_000,
@@ -33,7 +36,13 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
-      testIgnore: /\.mobile\.spec\.ts$/,
+      testIgnore: [/\.mobile\.spec\.ts$/, /[\\/]gate[\\/]/],
+    },
+    {
+      // The login gate: the same site behind `php -S` with gate/dev-router.php (e2e/gate-server.ts).
+      name: "gate",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: GATE_ORIGIN },
+      testMatch: /[\\/]gate[\\/].*\.spec\.ts$/,
     },
     {
       // Touch, 375 px wide: the specs that are about the small screen.

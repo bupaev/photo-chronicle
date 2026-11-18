@@ -132,7 +132,7 @@ describe("renderBootstrap", () => {
       "",
       "relative/dir",
       "/home/x/",
-      "/home/x y",
+      "/home/x\\y",
       "/home/x';",
       "/home/x\n",
       "~/chronicle-private",

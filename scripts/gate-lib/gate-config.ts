@@ -7,8 +7,8 @@
 
 const HEX_SECRET = /^[0-9a-fA-F]{64,}$/;
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/;
-/** No quote, backslash or space can occur, so the path can be put in a PHP string as it is. */
-const SERVER_PATH = /^\/[A-Za-z0-9._/-]+$/;
+/** An absolute path with no quote, backslash, NUL or line break, so it can be put in a PHP string as it is. */
+const SERVER_PATH = /^\/[^'\\\0\r\n]+$/;
 const IP_HEADER = /^[A-Z0-9_]{1,64}$/;
 
 type GateConfigInput = {
@@ -84,7 +84,7 @@ export function renderConfig(input: GateConfigInput): string {
   }
   for (const [key, value] of Object.entries(input.paths ?? {})) {
     if (!SERVER_PATH.test(value))
-      throw new Error(`${key} must be an absolute path without spaces or quotes.`);
+      throw new Error(`${key} must be an absolute path without quotes or backslashes.`);
     lines.push(`  ${php(key)} => ${php(value)},`);
   }
   return `<?php\n// Written by "pnpm gate:config". Secret: keep it out of the web root and out of git.\nreturn [\n${lines.join("\n")}\n];\n`;

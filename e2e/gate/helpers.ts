@@ -1,0 +1,162 @@
+import { createHash, createHmac } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { join } from "node:path";
+import {
+  GATE_COOKIE,
+  GATE_DIR,
+  GATE_IP_HEADER,
+  GATE_ORIGIN,
+  GATE_PORT,
+  GATE_PRIVATE_MEDIA,
+  GATE_SESSION_SECRET,
+  GATE_USERS,
+} from "../gate-env.ts";
+
+/**
+ * Helpers of the gate specs. The HTTP ones use node's `http` instead of Playwright's request
+ * client on purpose: they send the path exactly as written (a client would normalise `..` and `%2e`
+ * before the server ever saw them), follow no redirect, and send the cookie only when asked to.
+ */
+
+export type RawResponse = {
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  /** Every Set-Cookie header, as sent. */
+  cookies: string[];
+  body: string;
+};
+
+type RawOptions = {
+  method?: string;
+  cookie?: string;
+  ip?: string;
+  headers?: Record<string, string>;
+  form?: Record<string, string>;
+};
+
+/** A client address of its own for each test (the `/64` of an IPv6 documentation address). */
+export function clientIp(title: string): string {
+  const group = createHash("sha1").update(title).digest("hex").slice(0, 4);
+  return `2001:db8:0:${group}::1`;
+}
+
+/** One request, path verbatim, no redirects. */
+export function raw(path: string, options: RawOptions = {}): Promise<RawResponse> {
+  const body = options.form ? new URLSearchParams(options.form).toString() : undefined;
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  if (options.cookie) headers["Cookie"] = `${GATE_COOKIE}=${options.cookie}`;
+  if (options.ip) headers[GATE_IP_HEADER] = options.ip;
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+    headers["Content-Length"] = String(Buffer.byteLength(body));
+  }
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      {
+        host: "127.0.0.1",
+        port: GATE_PORT,
+        path,
+        method: options.method ?? "GET",
+        headers,
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () =>
+          resolve({
+            status: response.statusCode ?? 0,
+            headers: response.headers,
+            cookies: response.headers["set-cookie"] ?? [],
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+      },
+    );
+    request.on("error", reject);
+    if (body !== undefined) request.write(body);
+    request.end();
+  });
+}
+
+export function header(response: RawResponse, name: string): string {
+  const value = response.headers[name.toLowerCase()];
+  return Array.isArray(value) ? value.join(", ") : (value ?? "");
+}
+
+/** The value of the session cookie a response sets, or null (also null for the clearing one). */
+export function sessionCookie(response: RawResponse): string | null {
+  for (const cookie of response.cookies) {
+    const match = new RegExp(`^${GATE_COOKIE}=([^;]*)`).exec(cookie);
+    if (match) return match[1] === "" ? null : (match[1] ?? null);
+  }
+  return null;
+}
+
+/** Posts the login form as the page does (right Origin). */
+export function postLogin(
+  fields: Record<string, string>,
+  ip: string,
+  headers: Record<string, string> = {},
+): Promise<RawResponse> {
+  return raw("/login", {
+    method: "POST",
+    form: fields,
+    ip,
+    headers: { Origin: GATE_ORIGIN, ...headers },
+  });
+}
+
+/** Signs in through the endpoint and returns the cookie value. */
+export async function signIn(
+  login: keyof typeof GATE_USERS,
+  ip: string,
+): Promise<string> {
+  const response = await postLogin({ login, password: GATE_USERS[login], next: "/" }, ip);
+  const cookie = sessionCookie(response);
+  if (response.status !== 303 || cookie === null)
+    throw new Error(`sign-in as ${login} failed: ${response.status}`);
+  return cookie;
+}
+
+/**
+ * A session token made here, from the documented format (docs/access-control.md), with the test
+ * server's secret: independent of the PHP that checks it.
+ */
+export function forgeToken(
+  payload: { login: string; exp: number; epoch: number },
+  secret = GATE_SESSION_SECRET,
+): string {
+  const b64 = (buffer: Buffer): string => buffer.toString("base64url");
+  const text = b64(Buffer.from(JSON.stringify(payload)));
+  const mac = createHmac("sha256", Buffer.from(secret, "hex"))
+    .update(`pc-session-v1.${text}`)
+    .digest();
+  return `${text}.${b64(mac)}`;
+}
+
+/** The epoch of a user in the test server's users.json. */
+export function epochOf(login: string): number {
+  const file: unknown = JSON.parse(readFileSync(join(GATE_DIR, "users.json"), "utf8"));
+  const users = (file as { users: Record<string, { epoch: number }> }).users;
+  const user = users[login];
+  if (!user) throw new Error(`no user ${login}`);
+  return user.epoch;
+}
+
+/** A file of the private media folder, as the URL path the gate serves it under. */
+export function privateMediaPath(): string {
+  const year = readdirSync(GATE_PRIVATE_MEDIA).sort()[0] ?? "";
+  const file =
+    readdirSync(join(GATE_PRIVATE_MEDIA, year)).find((name) => name.endsWith(".avif")) ??
+    "";
+  if (year === "" || file === "") throw new Error("the e2e content has no private media");
+  return `/media/private/${year}/${file}`;
+}
+
+/** The number of photos of a JSON data file that holds one record per photo. */
+export async function recordCount(path: string, cookie?: string): Promise<number> {
+  const response = await raw(path, cookie ? { cookie } : {});
+  if (response.status !== 200) throw new Error(`${path}: ${response.status}`);
+  return (JSON.parse(response.body) as unknown[]).length;
+}
