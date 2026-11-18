@@ -335,7 +335,7 @@ The gate maps a URL to a file in `gate/lib/paths.php`, in this order: decode onc
 anything still containing `%` (double encoding); refuse NUL and other control characters,
 backslashes, invalid UTF-8, empty segments (`//`) and any segment starting with a dot; take the
 extension from an allowlist (html, json, js, css, xml, txt, svg, woff2, avif, jpg, jpeg, webp, png,
-ico, webmanifest; the private media folder takes the image types only); `realpath` the result and
+ico, webmanifest; the private media folder takes the image types and `mp4`, which no site folder serves); `realpath` the result and
 require it to be inside the real root, with the separator in the prefix test, a regular file whose
 real name is also allowed (so a symlink out of the root, or onto a `.php`, is a 404). `/x` becomes
 a 301 to `/x/` only where `x/index.html` exists. Everything else is a 404 (the build's own
@@ -346,6 +346,8 @@ path, so a link inside the root cannot reach a dotfile or a disallowed name. Eve
 `private, no-cache` (the browser keeps them and revalidates, an `ETag` gets a 304, so back and forward
 and prefetch stay fast; `private` keeps shared caches out), errors and redirects `private, no-store`,
 hashed assets and private media `private, max-age=31536000, immutable`; SVG gets a sandboxing CSP.
+Every file response says `Accept-Ranges: bytes`, and a single `Range` gets a 206 or a 416 (Safari plays video only
+from a server that does; the rules are in [video-plan.md](video-plan.md#serving)).
 `gate.php` installs its error handling (`display_errors=0`, a handler that answers a plain 500) before
 any `require`, so a failure never prints a path or source.
 

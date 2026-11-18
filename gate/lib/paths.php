@@ -43,13 +43,14 @@ const GATE_SITE_TYPES = [
     'webmanifest' => 'application/manifest+json',
 ];
 
-/** The private media folder holds photos and nothing else. */
+/** The private media folder holds photos and videos (mp4) and nothing else; the sites never serve video. */
 const GATE_MEDIA_TYPES = [
     'avif' => 'image/avif',
     'jpg' => 'image/jpeg',
     'jpeg' => 'image/jpeg',
     'webp' => 'image/webp',
     'png' => 'image/png',
+    'mp4' => 'video/mp4',
 ];
 
 /** The path of a request URI: everything before the first '?', not decoded. */

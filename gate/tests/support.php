@@ -80,6 +80,8 @@ function make_request(string $method, string $uri, array $extra = []): array
         'cookie' => null,
         'share_cookie' => null,
         'if_none_match' => null,
+        'range' => null,
+        'if_range' => null,
         'ip' => '203.0.113.7',
     ];
 }

@@ -347,12 +347,17 @@ during a run is detected (hash before and after) and that item is skipped.
   `AddType video/mp4 .mp4` goes in htaccess.
 - **The gate** (private media and share guests):
   - Range is applied **after** authorisation and path confinement, on the size of the opened file.
-  - **HEAD** ignores Range and returns the full headers.
+  - Every file response says `Accept-Ranges: bytes`. **HEAD** gets the same status and headers as the GET
+    (206 and `Content-Range` included), without a body.
   - A valid single-range GET gets **206** with an exact `Content-Range` and `Content-Length`.
   - A valid range that cannot be satisfied gets **416** with `Content-Range: bytes */size`.
-  - Several ranges, a malformed header, or **any `If-Range`** get a full **200**. There is no strong
-    validator yet, so `If-Range` is always treated as a mismatch; this is allowed by RFC 9110.
-  - Streaming: 1 MiB reads, output buffering off, `connection_aborted()` checked, `ignore_user_abort(false)`.
+  - Only `bytes=a-b`, `bytes=a-` and `bytes=-n` are understood (the end is clamped to the file).
+    Several ranges, another unit, a malformed header, or an **`If-Range` that is not exactly the response's
+    ETag** get a full **200**. Private media has no ETag (it is immutable), so any `If-Range` there is a
+    mismatch; this is allowed by RFC 9110.
+  - Streaming: 64 KiB reads with `fseek`/`fread`, output buffering off, `connection_aborted()` checked,
+    `ignore_user_abort(false)`, `set_time_limit(0)`. A whole file is still sent with `readfile`.
+  - `mp4` is in the private media types only (`GATE_MEDIA_TYPES`), never in the site types.
     All the existing private and LiteSpeed no-cache headers stay on 206 and 416 responses.
   - The PHP tests check the exact bytes of the body, not only the status.
 - **`X-LiteSpeed-Location`** stays an optional prototype from Phase 0. It is used only if it works there

@@ -52,6 +52,8 @@ function gate_request_from_globals(array $config): array
         'cookie' => is_string($cookie) ? $cookie : null,
         'share_cookie' => is_string($shareCookie) ? $shareCookie : null,
         'if_none_match' => isset($_SERVER['HTTP_IF_NONE_MATCH']) ? (string) $_SERVER['HTTP_IF_NONE_MATCH'] : null,
+        'range' => isset($_SERVER['HTTP_RANGE']) ? (string) $_SERVER['HTTP_RANGE'] : null,
+        'if_range' => isset($_SERVER['HTTP_IF_RANGE']) ? (string) $_SERVER['HTTP_IF_RANGE'] : null,
         'ip' => gate_client_ip($config, $_SERVER),
     ];
 }
@@ -347,7 +349,7 @@ function gate_site(array $config, array $request, int $now): array
             }
         }
         return $found['kind'] === 'file'
-            ? gate_file($found, true, $cookies)
+            ? gate_file($found, true, $cookies, null, $request['range'] ?? null, $request['if_range'] ?? null)
             : gate_text(404, 'Not found', [], $cookies);
     }
 
@@ -372,7 +374,7 @@ function gate_site(array $config, array $request, int $now): array
     }
     if ($found['kind'] === 'file') {
         $immutable = $segments !== [] && ($segments[0] === '_astro' || $segments[0] === 'media');
-        return gate_file($found, $immutable, $cookies, $request['if_none_match'] ?? null);
+        return gate_file($found, $immutable, $cookies, $request['if_none_match'] ?? null, $request['range'] ?? null, $request['if_range'] ?? null);
     }
     return gate_not_found_page($root, $cookies);
 }
@@ -380,11 +382,16 @@ function gate_site(array $config, array $request, int $now): array
 /**
  * A 200 for a file found by gate_resolve_file(), or a 304 when the browser's validator still matches.
  * Hashed assets and media are immutable; pages and data revalidate (see GATE_CACHE_REVALIDATE).
+ * A `Range` header (after authorisation and path confinement, on the size of the file that is really
+ * served) gets a 206 with that part or a 416, see gate_range(); every file says it accepts ranges, because
+ * Safari plays video only from a server that does.
  */
-function gate_file(array $found, bool $immutable, array $cookies, ?string $ifNoneMatch = null): array
+function gate_file(array $found, bool $immutable, array $cookies, ?string $ifNoneMatch = null, ?string $range = null, ?string $ifRange = null): array
 {
+    $etag = null;
     $headers = [
         'Content-Type' => $found['type'],
+        'Accept-Ranges' => 'bytes',
         'Cache-Control' => $immutable ? GATE_CACHE_IMMUTABLE : GATE_CACHE_REVALIDATE,
     ];
     if (!$immutable) {
@@ -401,6 +408,19 @@ function gate_file(array $found, bool $immutable, array $cookies, ?string $ifNon
     if ($found['extension'] === 'svg') {
         // An SVG opened directly is a document that may run script: allow none.
         $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+    }
+    $size = @filesize($found['file']);
+    $part = $size === false ? null : gate_range($range, $ifRange, $etag, $size);
+    if ($part === 'unsatisfiable') {
+        return gate_response(416, ['Content-Range' => 'bytes */' . $size, 'Accept-Ranges' => 'bytes', 'Content-Length' => '0'], '', null, $cookies);
+    }
+    if (is_array($part)) {
+        $response = gate_response(206, $headers + [
+            'Content-Range' => 'bytes ' . $part['first'] . '-' . $part['last'] . '/' . $size,
+            'Content-Length' => (string) ($part['last'] - $part['first'] + 1),
+        ], '', $found['file'], $cookies);
+        $response['range'] = [$part['first'], $part['last']];
+        return $response;
     }
     return gate_response(200, $headers, '', $found['file'], $cookies);
 }
