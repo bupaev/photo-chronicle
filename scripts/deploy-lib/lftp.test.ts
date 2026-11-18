@@ -161,6 +161,7 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
       deleteNow: ["photo/hidden/index.html"],
       deleteLater: ["_astro/old.js"],
       moves: { toPrivate: [], toPublic: [] },
+      removedRoutes: [],
     });
     for (const step of steps) {
       const ops = step.ops.flatMap((op) => (op.op === "prune-shares" ? pruneShareOps(config, parseListing(execFileSync("ls", [join(remote, "chronicle-private/shares")], { encoding: "utf8" })), op.keep) : [op]));
@@ -222,6 +223,7 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
       deleteNow: [`media/${R1}`, `media/${R2}`],
       deleteLater: [],
       moves: { toPrivate: [R1, R2], toPublic: [R3, R4] },
+      removedRoutes: [],
     });
     for (const step of steps.filter((candidate) => ["delete-now", "media-moves", "private-media", "public-media"].includes(candidate.id))) {
       const result = await run(step.ops.map((op) => renderOp(op, local, { dryRun: false, verbose: false })), false);

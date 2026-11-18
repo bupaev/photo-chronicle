@@ -17,6 +17,7 @@ const input: DeployInput = {
   deleteNow: ["photo/old/index.html", "media/2026/old.w1.aaaaaaaa.avif"],
   deleteLater: ["_astro/old.js"],
   moves: { toPrivate: [], toPublic: [] },
+  removedRoutes: [],
 };
 
 const ops = (steps: Step[]) => steps.flatMap((step) => step.ops);
@@ -181,6 +182,21 @@ describe("checkSteps: media moves and private removals", () => {
       expect(check({ op: "rm", remote, recursive: false }), remote).not.toEqual([]);
     }
     expect(check({ op: "rm", remote: "chronicle-private/media-private/2026", recursive: true })).not.toEqual([]);
+  });
+});
+
+describe("buildSteps: removed route folders", () => {
+  it("removes a top-level folder the build no longer has, in the pages step", () => {
+    const steps = buildSteps({ ...input, removedRoutes: ["u", "media", "_astro", ".well-known", "site", "x y"] });
+    expect(steps.find((step) => step.id === "public-pages")?.ops.at(-1)).toEqual({ op: "rm", remote: "public_html/u", recursive: true });
+    expect(ops(steps).filter((op) => op.op === "rm" && op.recursive && op.remote.startsWith("public_html/"))).toHaveLength(1);
+    expect(checkSteps(steps, config)).toEqual([]);
+  });
+
+  it("allows a recursive removal only of a plain page folder directly in the docroot", () => {
+    const check = (remote: string) => checkSteps([{ id: "t", title: "t", ops: [{ op: "rm", remote, recursive: true }] }], config);
+    expect(check("public_html/u")).toEqual([]);
+    for (const remote of ["public_html", "public_html/media", "public_html/_astro", "public_html/u/x", "public_html/.well-known", "public_html/gate"]) expect(check(remote), remote).not.toEqual([]);
   });
 });
 

@@ -4,8 +4,8 @@
  * comparison itself is the pure `plan.ts`.
  */
 import { createHash } from "node:crypto";
-import { copyFile, lstat, readdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { copyFile, lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 import { chronicleIndexSchema } from "../../src/lib/schema.ts";
 import type { ChronicleIndex } from "../../src/lib/schema.ts";
 import { emptyManifest, parseManifest } from "./plan.ts";
@@ -16,17 +16,72 @@ type PublishPlaces = {
   out: string;
   /** The public build (`CHRONICLE_DIST_DIR`, `dist`). */
   dist: string;
+  /**
+   * What was published to THIS target (host and docroot): `.chronicle-deploy/<target>/`. It lives outside
+   * `.chronicle/` so that cleaning the pipeline output never forgets what is on a server, and it is
+   * per target so that a privacy deletion done on one server is still due on the other.
+   */
+  stateDir: string;
   /** The manifest of the tree recorded after the last upload. */
   manifestPath: string;
+  /** Where the single, target-less state files lived before targets existed (`.chronicle/`). */
+  legacyDir: string;
 };
+
+/** A short, stable, readable name of a target: `<host>__<docroot>`; `local` when no FTP host is configured. */
+export function targetSlug(env: NodeJS.ProcessEnv): string {
+  const host = env["CHRONICLE_FTP_HOST"]?.trim();
+  if (!host) return "local";
+  const docroot = env["CHRONICLE_FTP_DOCROOT"]?.trim() || "public_html";
+  return `${host}__${docroot}`.replaceAll(/[/:]/g, "-").replaceAll(/[^A-Za-z0-9._-]/g, "_");
+}
 
 export function publishPlaces(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): PublishPlaces {
   const out = resolve(cwd, env["CHRONICLE_OUT_DIR"]?.trim() || ".chronicle");
+  const stateDir = resolve(cwd, env["CHRONICLE_DEPLOY_STATE_DIR"]?.trim() || ".chronicle-deploy", targetSlug(env));
   return {
     out,
     dist: resolve(cwd, env["CHRONICLE_DIST_DIR"]?.trim() || "dist"),
-    manifestPath: join(out, "published-manifest.json"),
+    stateDir,
+    manifestPath: join(stateDir, "published-manifest.json"),
+    legacyDir: out,
   };
+}
+
+/** The text of a file, or null when it is not there; any other failure (permissions, a directory ...) is an error, not "nothing recorded". */
+export async function readIfExists(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+const STATE_FILES = ["published-manifest.json", "published-private.json", "deploy-later.json"];
+
+/**
+ * Once: the state files of the time before targets existed (`.chronicle/published-manifest.json` ...) are
+ * moved to this target, which is the one that has been deployed to so far. Nothing is moved when the
+ * target already has a manifest. Returns whether it moved anything.
+ */
+export async function migrateLegacyState({ stateDir, legacyDir }: PublishPlaces): Promise<boolean> {
+  if (basename(stateDir) === "local") return false; // no target: nothing to attribute the old state to
+  if ((await readIfExists(join(stateDir, "published-manifest.json"))) !== null) return false;
+  if ((await readIfExists(join(legacyDir, "published-manifest.json"))) === null) return false;
+  await mkdir(stateDir, { recursive: true });
+  const names = (await readdir(legacyDir)).filter((name) => STATE_FILES.includes(name) || /^published-manifest\.\d+\.json$/.test(name));
+  for (const name of names) await rename(join(legacyDir, name), join(stateDir, name));
+  await pruneBackups(stateDir);
+  return true;
+}
+
+const BACKUP = /^published-manifest\.(\d+)\.json$/;
+const KEEP_BACKUPS = 5;
+
+async function pruneBackups(stateDir: string): Promise<void> {
+  const backups = (await readdir(stateDir)).filter((name) => BACKUP.test(name)).sort((a, b) => Number(BACKUP.exec(b)?.[1]) - Number(BACKUP.exec(a)?.[1]));
+  for (const name of backups.slice(KEEP_BACKUPS)) await rm(join(stateDir, name), { force: true });
 }
 
 async function walk(root: string, prefix = ""): Promise<string[]> {
@@ -57,7 +112,7 @@ export async function currentTree({ out, dist }: PublishPlaces): Promise<Manifes
 
 /** The manifest of the last recorded upload; an empty one (everything is an upload) when there is none. */
 export async function previousManifest({ manifestPath }: PublishPlaces): Promise<{ manifest: Manifest; recorded: boolean }> {
-  const text = await readFile(manifestPath, "utf8").catch(() => null);
+  const text = await readIfExists(manifestPath); // only a missing file means "nothing recorded"
   return text === null ? { manifest: emptyManifest(), recorded: false } : { manifest: parseManifest(text), recorded: true };
 }
 
@@ -67,11 +122,12 @@ export async function readIndex({ out }: PublishPlaces): Promise<ChronicleIndex 
   return raw === null ? null : chronicleIndexSchema.parse(JSON.parse(raw));
 }
 
-/** Remembers a tree as the published one; the previous manifest is kept next to it. */
-export async function recordManifest({ out, manifestPath }: PublishPlaces, tree: Manifest): Promise<void> {
-  const old = await readFile(manifestPath, "utf8").catch(() => null);
-  if (old !== null) await copyFile(manifestPath, join(out, `published-manifest.${Date.now()}.json`));
+/** Remembers a tree as the published one; the previous manifest is kept next to it (the last five). */
+export async function recordManifest({ stateDir, manifestPath }: PublishPlaces, tree: Manifest): Promise<void> {
+  await mkdir(stateDir, { recursive: true });
+  if ((await readIfExists(manifestPath)) !== null) await copyFile(manifestPath, join(stateDir, `published-manifest.${Date.now()}.json`));
   await writeFile(manifestPath, `${JSON.stringify(tree, null, 2)}\n`);
+  await pruneBackups(stateDir);
 }
 
 /** The files of `.chronicle/media-private/` as `<year>/<file>` paths (never uploaded to the docroot); empty when there is none. */
@@ -80,8 +136,8 @@ export async function currentPrivateMedia({ out }: PublishPlaces): Promise<strin
 }
 
 /** The private media recorded after the last deploy, or null when none was recorded yet. */
-export async function readPrivateRecord({ out }: PublishPlaces): Promise<string[] | null> {
-  const text = await readFile(join(out, "published-private.json"), "utf8").catch(() => null);
+export async function readPrivateRecord({ stateDir }: PublishPlaces): Promise<string[] | null> {
+  const text = await readIfExists(join(stateDir, "published-private.json"));
   if (text === null) return null;
   const data: unknown = JSON.parse(text);
   const files = typeof data === "object" && data !== null && "files" in data ? data.files : null;
@@ -89,6 +145,7 @@ export async function readPrivateRecord({ out }: PublishPlaces): Promise<string[
   return files;
 }
 
-export async function recordPrivate({ out }: PublishPlaces, files: readonly string[]): Promise<void> {
-  await writeFile(join(out, "published-private.json"), `${JSON.stringify({ version: 1, recordedAt: new Date().toISOString(), files }, null, 2)}\n`);
+export async function recordPrivate({ stateDir }: PublishPlaces, files: readonly string[]): Promise<void> {
+  await mkdir(stateDir, { recursive: true });
+  await writeFile(join(stateDir, "published-private.json"), `${JSON.stringify({ version: 1, recordedAt: new Date().toISOString(), files }, null, 2)}\n`);
 }

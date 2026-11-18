@@ -9,7 +9,7 @@
  * this file reads the disk, asks the Keychain for the password and runs the steps one by one.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseNoindex, parseSiteUrl } from "../src/lib/build/site-env.ts";
 import { isActive } from "../src/lib/shares.ts";
@@ -27,7 +27,8 @@ import { buildSteps, checkSteps, pruneShareOps } from "./deploy-lib/steps.ts";
 import type { Op, PrivateFile, Step } from "./deploy-lib/steps.ts";
 import { planMedia } from "./deploy-lib/media.ts";
 import { planPublish } from "./publish-lib/plan.ts";
-import { currentPrivateMedia, currentTree, previousManifest, publishPlaces, readIndex, readPrivateRecord, recordManifest, recordPrivate } from "./publish-lib/tree.ts";
+import { readIfExists } from "./publish-lib/tree.ts";
+import { currentPrivateMedia, currentTree, migrateLegacyState, previousManifest, publishPlaces, readIndex, readPrivateRecord, recordManifest, recordPrivate } from "./publish-lib/tree.ts";
 
 /** The build, in order; the first failure aborts. `check:leaks` sits between the public build and everything that is uploaded. */
 const BUILD: readonly (readonly string[])[] = [["pipeline"], ["build"], ["check:leaks"], ["build:full"], ["build:shares"], ["gate:config"]];
@@ -85,6 +86,7 @@ async function main(): Promise<number> {
   }
 
   const publish = publishPlaces();
+  if (await migrateLegacyState(publish)) console.log(`deploy: moved the earlier deploy state from ${publish.legacyDir} to ${publish.stateDir} (it is kept per target now).`);
   const shares = sharePlaces(false);
   const places = localPlaces(cwd, { dist: publish.dist, out: publish.out, distShares: shares.distRoot, staging: resolve(cwd, process.env["CHRONICLE_STAGING_DIR"]?.trim() || ".chronicle-private") });
 
@@ -116,15 +118,22 @@ async function main(): Promise<number> {
 
   // Superseded files wait seven days (public assets and private media alike); once past it they go, on every run.
   // A path that is in use again (or still local) never goes.
-  const laterPath = join(publish.out, "deploy-later.json");
-  const laterState = await readFile(laterPath, "utf8").then(parseLater, () => emptyLater());
+  const laterPath = join(publish.stateDir, "deploy-later.json");
+  const laterText = await readIfExists(laterPath); // only a missing file is "nothing waiting"
+  const laterState = laterText === null ? emptyLater() : parseLater(laterText);
   const inUse = { ...tree, files: { ...tree.files, ...Object.fromEntries(privateNow.map((rel) => [`media-private/${rel}`, "1"])) } };
   const stateNow = mergeLater(laterState, [...plan.deleteLater, ...changes.privateLater], inUse, now);
   const deleteLater = args.keepLater ? [] : dueLater(stateNow, inUse, now);
 
+  // Top-level folders the last deploy had and this build no longer has (an unlisted section, a story index ...).
+  const distTop = await listDist(places.dist);
+  const removedRoutes = [...new Set(Object.keys(previous.files).filter((path) => path.includes("/")).map((path) => path.split("/")[0] ?? ""))]
+    .filter((name) => name !== "" && name !== "media" && name !== "_astro" && !distTop.dirs.includes(name))
+    .sort();
+
   const steps = buildSteps({
     config,
-    dist: await listDist(places.dist),
+    dist: distTop,
     media: await isDirectory(places.media),
     mediaPrivate: await isDirectory(places.mediaPrivate),
     shareIds: live.map((share) => share.id),
@@ -132,6 +141,7 @@ async function main(): Promise<number> {
     deleteNow: plan.deleteNow,
     deleteLater,
     moves: { toPrivate: changes.toPrivate, toPublic: changes.toPublic },
+    removedRoutes,
   });
   const waiting = withoutPaths(stateNow, deleteLater);
 
@@ -151,7 +161,7 @@ async function main(): Promise<number> {
   // Only after everything went through: remember this tree as the published one, and what now waits.
   await recordManifest(publish, tree);
   await recordPrivate(publish, privateNow);
-  await mkdir(publish.out, { recursive: true });
+  await mkdir(publish.stateDir, { recursive: true });
   await writeFile(laterPath, `${JSON.stringify(waiting, null, 2)}\n`);
   console.log(`\ndeploy: done and recorded. ${Object.keys(waiting.entries).length} superseded file(s) wait on the server (removed after ${RETENTION_DAYS} days, by the next deploy that runs after that).`);
   return 0;

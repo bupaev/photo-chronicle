@@ -71,6 +71,8 @@ export type DeployInput = {
   deleteLater: readonly string[];
   /** Media files that changed side, as `<year>/<file>` (`planMedia`). */
   moves: { toPrivate: readonly string[]; toPublic: readonly string[] };
+  /** Top-level folders of the last deploy that this build no longer has: removed from the docroot with the pages. */
+  removedRoutes: readonly string[];
 };
 
 /** Names that must never be at the top of the public build: they mean something private leaked into `dist/`. */
@@ -231,6 +233,10 @@ export function buildSteps(input: DeployInput): Step[] {
     })),
     ...sorted(files, (name) => (name.startsWith("sitemap") ? 1 : 0)).map((name) => put({ kind: "dist-file", name }, `${docroot}/${name}`)),
   ];
+  for (const name of input.removedRoutes) {
+    if (!PLAIN_NAME.test(name) || name.startsWith(".") || name === "media" || name === "_astro" || FORBIDDEN_IN_DIST.has(name)) continue;
+    pageOps.push({ op: "rm", remote: `${docroot}/${name}`, recursive: true });
+  }
   steps.push({ id: "public-pages", title: "Pages and data (mirror, with deletion inside these folders only)", ops: pageOps });
   steps.push({
     id: "public-gate",
@@ -347,7 +353,9 @@ export function checkSteps(steps: readonly Step[], config: DeployConfig): string
         }
         case "rm":
           if (op.recursive) {
-            if (!shareFolder(op.remote)) bad("a recursive removal is only for a folder directly inside shares/");
+            const route = inside(op.remote, docroot) ? op.remote.slice(docroot.length + 1) : "";
+            const routeOk = route !== "" && !route.includes("/") && PLAIN_NAME.test(route) && !route.startsWith(".") && route !== "media" && route !== "_astro" && !FORBIDDEN_IN_DIST.has(route);
+            if (!shareFolder(op.remote) && !routeOk) bad("a recursive removal is only for a folder directly inside shares/, or a page folder of the docroot");
           } else if (inside(op.remote, `${priv}/media-private`)) {
             if (!MEDIA_REL.test(op.remote.slice(priv.length + "/media-private/".length))) bad("only single media files are removed from media-private/");
           } else if (!inside(op.remote, docroot)) bad("a file removal is only for the docroot and single files of media-private/");

@@ -14,7 +14,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { forbiddenInRollback, parseManifest, planPublish, renderScript } from "./publish-lib/plan.ts";
-import { currentTree, previousManifest, publishPlaces, readIndex, recordManifest } from "./publish-lib/tree.ts";
+import { currentTree, migrateLegacyState, previousManifest, publishPlaces, readIndex, recordManifest } from "./publish-lib/tree.ts";
 
 const places = publishPlaces();
 const { out, dist, manifestPath } = places;
@@ -33,6 +33,7 @@ async function main(): Promise<number> {
     return 2;
   }
 
+  await migrateLegacyState(places);
   const rollbackAt = args.indexOf("--rollback");
   if (rollbackAt !== -1) {
     const file = args[rollbackAt + 1];
