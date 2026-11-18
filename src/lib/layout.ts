@@ -15,7 +15,10 @@ export const RAIL_WIDTH = {
   compact: { compact: 56, wide: 56 },
 } as const;
 
-/** The content column's padding on each side next to the rail. */
+/**
+ * The content column's padding on each side next to the rail. Content is left-aligned, so this is
+ * also the one gutter between the rail and the page (the map takes it as its left margin).
+ */
 export const CONTENT_PADDING = 24;
 
 /** Widest the photo grid gets (the 1400 px content width minus its padding). */

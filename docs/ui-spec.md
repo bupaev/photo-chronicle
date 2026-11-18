@@ -40,7 +40,7 @@ position alone.
 - Desktop: 168 px wide, icon with the label to its right. Tablet: 80 px wide, label under
   the icon. That is the `full` mode (`data-rail="full"`, the default); see "Compact rail" below.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
-  bottom (grid size, the light/dark switch, Settings, Shortcuts and the collapse chevron). Only destinations that exist are rendered: today the middle group
+  bottom (grid size, the light/dark switch, Settings and the collapse chevron). Only destinations that exist are rendered: today the middle group
   is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
 - The four sections are 16 px apart (the other items touch); the rail keeps its `overflow: auto`, so on a
   short window (the 80 px tablet rail at 768 px tall) it scrolls instead of clipping.
@@ -55,7 +55,7 @@ position alone.
   out; Stories a page with a picture set into the text, lines beside it and below it; Map a pin
   standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
   (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
-  button (Search, Settings, Shortcuts, the collapse chevron, the grid sizes) uses the simple 24 px line
+  button (Search, Settings, the collapse chevron, the grid sizes) uses the simple 24 px line
   icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
   edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
   movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
@@ -63,9 +63,11 @@ position alone.
 **Quick controls** (desktop rail only, JavaScript only). *Grid size*: the three scale icons as plain
 buttons (`aria-pressed`, tooltips always on), a row of three on the wide rail and a column on the narrow
 and compact ones, over the same `gridScale` preference as everything else (keys 1 to 3 keep working and the
-buttons follow). *Light/dark switch*: a pill after the one on paulbu.com (`rail-theme-toggle.astro`): sun
-and moon on a track that slides, the names Light / Dark cross-fading; it is the icon alone on the narrow
-and compact rails. It is a `role="switch"` ("Dark theme", on in the dark look), shows the look in force
+buttons follow). The selected size has a soft gold fill (the accent at 35%) and keeps the text colour
+for its lines, so they are white in the dark theme and dark in the light one. *Light/dark switch*: a rail
+item like Settings (same row, icon box, Dosis label, hover sweep and tooltip on the compact rail) whose icon is
+the animated sun and moon of paulbu.com (`rail-theme-icon.astro`): both on a track that slides, the
+two names cross-fading; the sun spins and the moon pulses and twinkles on hover. It is a `role="switch"` ("Dark theme", on in the dark look), shows the look in force
 (System included) and a press sets the other one explicitly (cookie as for Light and Dark); System is chosen
 in the Settings dialog. Animations (slide, spin, twinkle) are off under `prefers-reduced-motion`.
 
@@ -131,7 +133,11 @@ timeline, album and results grids all follow it.
 
 ## Timeline (`/`)
 
-- Content column: left offset = rail width, max-width 1400 px, padding 24 px (8 px mobile).
+- Content column: left offset = rail width, max-width 1400 px, padding 24 px. It is aligned to the left, not
+  centred (a centred column left a gutter that grew with the window: 24 px at 1440, 193 px at 1920), so every page
+  has the same 24 px gutter from the rail (`--content-padding`, `CONTENT_PADDING` in `src/lib/layout.ts`): the grids,
+  the album and story lists, the story heading and body, and the map (which takes it as its left margin and
+  still bleeds to the other three edges). Spare width stays at the right (8 px mobile).
 - Photos newest first. With grouping on, one section per month: heading
   ("September 2026", Dosis 600, 1.25 rem, uppercase) followed by its grid. With grouping
   off the headings disappear and the grid is continuous.
@@ -145,7 +151,7 @@ timeline, album and results grids all follow it.
     does not work: when only one photo fits, it stretches to the full width.
   - Small: N = 6 desktop, 4 tablet, 3 mobile; gap 8 px by default (mobile 8 px).
   - Medium: N = 3 desktop, 2 tablet, 2 mobile; gap 16 px by default (mobile 8 px).
-  - Large: one photo per row, centred, width `min(100%, 85dvh * ar)`, gap 24 px by default
+  - Large: one photo per row, at the left, width `min(100%, 85dvh * ar)`, gap 24 px by default
     (mobile 16 px).
   - The gaps follow the spacing setting (see "Grid spacing" under Shell).
   - Rows still differ in height (portrait photos, uneven fill); that is inherent to a
@@ -500,11 +506,9 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 - **Settings** has its own key, `s` (Global group), described under "Settings panel".
 - **Opens** with `?` (matched as the character, so it works on every layout) when focus is not in
   an editable field and no other dialog is open; `?` again or Esc closes it, as do the backdrop
-  and the close button. Also from the Shortcuts button at the end of the rail's bottom group
-  (keyboard icon; label to the right on desktop, under the icon on the compact rail), from the
-  Settings panel, from an icon button in the photo page's top-right group (tooltip and name "Keyboard shortcuts
-  (?)") and from the palette's Settings group. The buttons are hidden without JavaScript, on
-  `(hover: none)` and on mobile widths; the bottom bar and the settings sheet do not have one.
+  and the close button. Also from the Settings panel (the rail has no button for it), from an icon button in the photo page's top-right group (tooltip and name "Keyboard shortcuts
+  (?)") and from the palette's Settings group. The photo page's button is hidden without JavaScript and on
+  `(hover: none)`; the bottom bar and the settings sheet do not have one.
 - **Dialog behaviour.** A `ui-dialog` loaded on first use, styled like the palette (radius,
   backdrop, shadow, Dosis headings, Nunito text). Focus is trapped and returns to the opener, the
   page is inert, and while it is open the photo page's keys, grid gestures and the palette

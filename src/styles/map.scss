@@ -1,3 +1,5 @@
+@use "mixins";
+
 // The map fills the content area: full height next to the rail, above the bottom bar on mobile.
 // Leaflet's own stylesheet is imported by src/scripts/map.ts; this file sets sizes and makes the
 // controls and the popup follow the theme tokens. Specificity is raised with `.map` because
@@ -5,6 +7,12 @@
 
 .map {
   position: relative;
+
+  // The same gutter from the rail as the other pages' content (`--content-padding`).
+  @include mixins.tablet {
+    margin-left: var(--content-padding);
+  }
+
   z-index: 0; // contains Leaflet's panes (z-index up to 1000) below the rail and bottom bar
   height: calc(100dvh - var(--bottom-bar-height));
   overflow: hidden;

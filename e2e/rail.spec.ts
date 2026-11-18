@@ -179,3 +179,27 @@ test("the rail's grid size buttons follow the keys 1 to 3", async ({ page }) => 
   await group.getByRole("button", { name: "Small" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "small");
 });
+
+test("every page starts its content one gutter (24 px) from the rail, at any width", async ({
+  page,
+}) => {
+  const left = (selector: string) =>
+    page.evaluate((css) => {
+      const rect = document.querySelector(css)?.getBoundingClientRect();
+      const edge = document.querySelector(".rail")?.getBoundingClientRect().right ?? 0;
+      return rect ? Math.round(rect.left - edge) : null;
+    }, selector);
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [path, selector] of [
+      ["/", ".tl-heading"],
+      ["/albums/", ".cards"],
+      ["/stories/", ".cards"],
+      [storyPath(story), "h1"],
+      ["/map/", ".map"],
+    ] as const) {
+      await page.goto(path);
+      await expect.poll(() => left(selector), `${path} at ${width}`).toBe(24);
+    }
+  }
+});

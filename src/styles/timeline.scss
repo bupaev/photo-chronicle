@@ -6,7 +6,7 @@
 .tl-page {
   max-width: var(--content-max-width);
   padding: 24px var(--content-padding) 48px;
-  margin-inline: auto;
+  margin-inline: 0 auto;
 
   @include mixins.mobile {
     padding-top: 8px;
@@ -165,11 +165,12 @@
   }
 }
 
-// Large: one photo per row, centred, as wide as the viewport height allows.
+// Large: one photo per row, at the left like every other page's content (the gutter from the rail
+// stays one value), as wide as the viewport height allows.
 [data-grid-scale="large"] {
   .tl-grid,
   &[data-date-grouping="off"] .tl-root {
-    justify-content: center;
+    justify-content: flex-start;
 
     &::after {
       display: none;
