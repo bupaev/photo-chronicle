@@ -125,6 +125,9 @@ describe("map records", () => {
     utcOffset: null,
     tags: [],
     gps: { lat: 52.5208241, lon: 13.4094061 },
+    people: [],
+    visibility: "public",
+    visibilityReasons: [],
     thumbhash: "YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw==",
     sourceHash: "a".repeat(64),
     variants: {

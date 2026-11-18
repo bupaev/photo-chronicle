@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  extractFacts,
   firstList,
   firstString,
   formatShutter,
@@ -7,6 +8,7 @@ import {
   mapMetadata,
   parseExifDateTime,
   resolveCaptureTime,
+  stripTags,
 } from "./photo-metadata.ts";
 import type { RawExif } from "./photo-metadata.ts";
 
@@ -259,5 +261,64 @@ describe("mapMetadata", () => {
 
   it("returns null without any date", () => {
     expect(mapMetadata({}, "nodate.jpg")).toBeNull();
+  });
+});
+
+describe("people and privacy facts", () => {
+  const ADA = "Ada Testova";
+
+  it("reads person names from PersonInImage and from face regions", () => {
+    const facts = extractFacts({
+      personInImage: [ADA],
+      regions: [
+        { name: "ada testova", type: "Face", x: 0.5, y: 0.5, w: 0.2, h: 0.4 },
+        { name: "Boris Primerov", type: "Face", x: 0.3, y: 0.3, w: 0.1, h: 0.1 },
+        { name: "Rex", type: "Pet", x: 0.1, y: 0.1, w: 0.1, h: 0.1 },
+      ],
+    });
+    expect(facts.names).toEqual([ADA, "Boris Primerov"]);
+    expect(facts.unnamedFace).toBe(false);
+  });
+
+  it("converts the MWG centre point to the top-left corner", () => {
+    const { faces } = extractFacts({
+      regions: [{ name: ADA, type: "Face", x: 0.5, y: 0.5, w: 0.2, h: 0.4 }],
+    });
+    expect(faces).toEqual([{ name: ADA, x: 0.4, y: 0.3, w: 0.2, h: 0.4 }]);
+    const edge = extractFacts({ regions: [{ type: "Face", x: 0.01, y: 0.99, w: 0.2, h: 0.2 }] });
+    expect(edge.faces[0]).toEqual({ x: 0, y: 0.89, w: 0.2, h: 0.2 });
+  });
+
+  it("flags a face region without a name, and a region without a type, as an unnamed face", () => {
+    expect(extractFacts({ regions: [{ type: "Face", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] }).unnamedFace).toBe(true);
+    expect(extractFacts({ regions: [{ name: "  ", type: "Face" }] }).unnamedFace).toBe(true);
+    expect(extractFacts({ regions: [{ x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] }).unnamedFace).toBe(true);
+    expect(extractFacts({ regions: [{ type: "Focus", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] }).unnamedFace).toBe(false);
+  });
+
+  it("finds the keyword private in any keyword list, ignoring case", () => {
+    expect(extractFacts({ xmpSubject: ["street", "Private"] }).privateKeyword).toBe(true);
+    expect(extractFacts({ iptcKeywords: ["PRIVATE"] }).privateKeyword).toBe(true);
+    expect(extractFacts({ weightedFlatSubject: ["private"] }).privateKeyword).toBe(true);
+    expect(extractFacts({ xmpSubject: ["privateer", "street"] }).privateKeyword).toBe(false);
+  });
+
+  it("keeps person names and the keyword private out of the tags", () => {
+    const mapped = mapMetadata(
+      {
+        dateTimeOriginal: "2026:09:10 14:30:12",
+        personInImage: [ADA],
+        xmpSubject: ["street", "ADA TESTOVA", "private", "berlin"],
+        iptcKeywords: ["street", ADA, "private", "berlin"],
+      },
+      FILE,
+    );
+    expect(mapped?.metadata.tags).toEqual(["street", "berlin"]);
+    expect(mapped?.facts.keywords).toEqual(["street", "ADA TESTOVA", "private", "berlin"]);
+  });
+
+  it("strips names in any Unicode form, and the registry's names too", () => {
+    expect(stripTags(["Zoë", "park"], ["Zoë"])).toEqual(["park"]);
+    expect(stripTags(["Цветана Пример", "park"], ["цветана  пример"])).toEqual(["park"]);
   });
 });

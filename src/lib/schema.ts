@@ -1,9 +1,35 @@
 import { z } from "zod";
+import { mediaDirPrefix, pathWithoutPrefix, UNLISTED_SLUG_PATTERN } from "./media-spec.ts";
 
 const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const utcOffset = z.string().regex(/^[+-]\d{2}:\d{2}$/);
-const mediaPath = z.string().regex(/^\d{4}\/[^/]+\.w\d+\.[0-9a-f]{8}\.(avif|jpg)$/);
+/** `[u/<slug>/ | private/]<year>/<id>.w<edge>.<hash8>.<ext>`, see `mediaDirPrefix` in media-spec. */
+const mediaPath = z
+  .string()
+  .regex(/^(?:(?:u\/[A-Za-z0-9_-]{22}|private)\/)?\d{4}\/[^/]+\.w\d+\.[0-9a-f]{8}\.(avif|jpg)$/);
+
+const visibilitySchema = z.enum(["public", "unlisted", "private"]);
+
+const unlistedSlugSchema = z.string().regex(UNLISTED_SLUG_PATTERN);
+
+/** A person in the index (`people.yaml` plus the names found in photos). Never shipped to the site's output. */
+const personSchema = z.object({
+  id: z.string().min(1),
+  /** The name as Lightroom writes it. */
+  name: z.string().min(1),
+  /** On the owner's allowlist: a photo of this person stays public. */
+  public: z.boolean(),
+});
+
+/** A face region, normalised to the image: top-left corner and size, each 0 to 1. */
+const faceSchema = z.object({
+  personId: z.string().min(1).optional(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0).max(1),
+  h: z.number().min(0).max(1),
+});
 
 const avifVariantSchema = z.object({
   width: z.number().int().positive(),
@@ -69,6 +95,14 @@ export const photoSchema = z.object({
   height: z.number().int().positive(),
   aspectRatio: z.number().positive(),
   ...photoMetadataSchema.shape,
+  /** Ids of the people recognised in the photo (`people` of the index). Empty by default. */
+  people: z.array(z.string().min(1)).default([]),
+  /** Face regions (normalised), for a future people feature. */
+  faces: z.array(faceSchema).optional(),
+  /** The strictest of the photo's own rule (keyword, people) and its album's or story's. */
+  visibility: visibilitySchema.default("public"),
+  /** Why it is not public: `keyword`, `person:<id>`, `unidentified-face`, `album:<id>`, `story:<id>`. */
+  visibilityReasons: z.array(z.string().min(1)).default([]),
   /** Base64 ThumbHash placeholder. */
   thumbhash: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
   /** Hex SHA-256 of the source file bytes. */
@@ -98,6 +132,10 @@ const collectionFields = {
   /** Ascending by takenAt. */
   photoIds: z.array(z.string().min(1)).min(1),
   coverId: z.string().min(1),
+  /** From the front matter; the audience filter keeps only what the visitor may see. */
+  visibility: visibilitySchema.default("public"),
+  /** The secret path segment of an unlisted album or story (`/u/<slug>/`). */
+  unlistedSlug: unlistedSlugSchema.optional(),
 };
 
 const albumSchema = z.object({
@@ -150,11 +188,22 @@ export const chronicleIndexSchema = z
     albums: z.array(albumSchema),
     /** Sorted by date descending. */
     stories: z.array(storySchema),
+    /** Everyone found in the photos, with the allowlist flag. */
+    people: z.array(personSchema).default([]),
   })
   .superRefine((index, ctx) => {
     const photoIds = new Set(index.photos.map((photo) => photo.id));
     const albumIds = new Set(index.albums.map((album) => album.id));
     const storyIds = new Set(index.stories.map((story) => story.id));
+    const collections = new Map([...index.albums, ...index.stories].map((entry) => [entry.id, entry]));
+    for (const collection of collections.values()) {
+      if (collection.visibility === "unlisted" && collection.unlistedSlug === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${collection.id} is unlisted but has no unlisted slug`,
+        });
+      }
+    }
     for (const photo of index.photos) {
       if (photo.albumId !== null && !albumIds.has(photo.albumId)) {
         ctx.addIssue({
@@ -168,14 +217,33 @@ export const chronicleIndexSchema = z
           message: `Photo ${photo.id} references unknown story ${photo.storyId}`,
         });
       }
-      // The site builds grid URLs from the capture year (`media.ts`): the files must be there.
+      // The site builds grid URLs from the capture year (`media.ts`): the files must be there,
+      // under the prefix of the photo's audience.
       const year = photo.takenAt.slice(0, 4);
-      for (const { path } of [...photo.variants.avif, photo.variants.jpeg]) {
-        if (path.startsWith(`${year}/`)) continue;
+      const owner = collections.get(photo.storyId ?? photo.albumId ?? "");
+      const slug = photo.visibility === "unlisted" ? owner?.unlistedSlug : undefined;
+      if (photo.visibility === "unlisted" && slug === undefined) {
         ctx.addIssue({
           code: "custom",
-          message: `Photo ${photo.id}: ${path} is not in the folder of its capture year ${year}`,
+          message: `Photo ${photo.id} is unlisted but its album or story has no unlisted slug`,
         });
+      }
+      const prefix = photo.visibility === "unlisted" && slug === undefined
+        ? undefined
+        : mediaDirPrefix(photo.visibility, slug);
+      for (const { path } of [...photo.variants.avif, photo.variants.jpeg]) {
+        if (!pathWithoutPrefix(path).startsWith(`${year}/`)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Photo ${photo.id}: ${path} is not in the folder of its capture year ${year}`,
+          });
+        }
+        if (prefix !== undefined && path !== `${prefix}${pathWithoutPrefix(path)}`) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Photo ${photo.id}: ${path} is not where a ${photo.visibility} photo's media belongs`,
+          });
+        }
       }
       if (photo.albumId !== null && photo.storyId !== undefined) {
         ctx.addIssue({
@@ -230,3 +298,4 @@ export type StoryBlock = z.infer<typeof storyBlockSchema>;
 export type StoryCell = z.infer<typeof storyCellSchema>;
 export type ChronicleIndex = z.infer<typeof chronicleIndexSchema>;
 export type Variant = z.infer<typeof avifVariantSchema>;
+export type Person = z.infer<typeof personSchema>;

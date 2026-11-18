@@ -13,6 +13,9 @@ const photo: Photo = {
   utcOffset: null,
   tags: [],
   title: "Evening",
+  people: [],
+  visibility: "public",
+  visibilityReasons: [],
   thumbhash: "YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw==",
   sourceHash: "a".repeat(64),
   variants: {

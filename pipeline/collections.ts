@@ -1,4 +1,5 @@
-import type { Album, ChronicleIndex, Photo, Story } from "../src/lib/schema.ts";
+import type { Album, ChronicleIndex, Person, Photo, Story } from "../src/lib/schema.ts";
+import type { Visibility } from "../src/lib/media-spec.ts";
 import { albumId, photoIdFromFileName } from "./ids.ts";
 import { parseDocument } from "./markdown/front-matter.ts";
 import type { CollectionType, FrontMatter } from "./markdown/front-matter.ts";
@@ -28,6 +29,9 @@ export type ParsedCollection = {
   coordinates?: FrontMatter["coordinates"];
   mainPhotos: string[];
   body: string;
+  visibility: Visibility;
+  /** Set by the pipeline for an unlisted collection (needs the secret). */
+  unlistedSlug?: string;
 };
 
 /**
@@ -62,6 +66,7 @@ export function parseCollections(sources: readonly CollectionSource[]): {
       date,
       mainPhotos: meta.mainPhotos,
       body: parsed.body,
+      visibility: meta.visibility,
       ...(meta.subtitle === undefined ? {} : { subtitle: meta.subtitle }),
       ...(meta.place === undefined ? {} : { place: meta.place }),
       ...(meta.coordinates === undefined ? {} : { coordinates: meta.coordinates }),
@@ -132,6 +137,8 @@ export function buildCollections(
       date: collection.date,
       photoIds,
       coverId: coverId ?? first.id,
+      visibility: collection.visibility,
+      ...(collection.unlistedSlug === undefined ? {} : { unlistedSlug: collection.unlistedSlug }),
       ...(collection.subtitle === undefined ? {} : { subtitle: collection.subtitle }),
       ...(collection.place === undefined ? {} : { place: collection.place }),
       ...(collection.coordinates === undefined
@@ -166,6 +173,7 @@ export function buildIndex(
   photos: readonly Photo[],
   albums: readonly Album[],
   stories: readonly Story[],
+  people: readonly Person[] = [],
 ): ChronicleIndex {
   return {
     version: 2,
@@ -174,5 +182,6 @@ export function buildIndex(
     ),
     albums: [...albums],
     stories: [...stories],
+    people: [...people],
   };
 }

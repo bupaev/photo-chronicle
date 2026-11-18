@@ -7,12 +7,18 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { photoSchema } from "../src/lib/schema.ts";
 import type { Photo } from "../src/lib/schema.ts";
+import { photoFactsSchema } from "./photo-metadata.ts";
 
 const cacheEntrySchema = z.object({
   sourceHash: z.string(),
   settingsHash: z.string(),
   mappingVersion: z.number().int(),
   photo: photoSchema,
+  /**
+   * What the tags said about people and privacy; absent in caches written before access control
+   * (their mapping version is older, so they are refreshed without re-encoding).
+   */
+  facts: photoFactsSchema.optional(),
   /** Warnings raised when the photo was processed; replayed on every reuse. */
   warnings: z.array(z.string()),
   /**

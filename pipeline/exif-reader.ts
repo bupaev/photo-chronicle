@@ -1,5 +1,5 @@
 import { ExifDateTime, ExifTool } from "exiftool-vendored";
-import type { RawExif, RawValue } from "./photo-metadata.ts";
+import type { RawExif, RawRegion, RawValue } from "./photo-metadata.ts";
 
 type TagRecord = Record<string, unknown>;
 
@@ -9,6 +9,40 @@ function toRawValue(value: unknown): RawValue {
   if (value instanceof ExifDateTime) return value.rawValue ?? value.toString();
   if (value === null || value === undefined) return undefined;
   return String(value);
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function toNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/** The MWG regions (`RegionInfo.RegionList`), whether ExifTool gives a list or a single one. */
+function toRegions(value: unknown): RawRegion[] {
+  if (!isRecord(value)) return [];
+  const list: unknown = value["RegionList"];
+  const items = Array.isArray(list) ? list : list === undefined ? [] : [list];
+  return items.flatMap((item): RawRegion[] => {
+    if (!isRecord(item)) return [];
+    const area = isRecord(item["Area"]) ? item["Area"] : {};
+    const name = item["Name"];
+    const type = item["Type"];
+    const x = toNumber(area["X"]);
+    const y = toNumber(area["Y"]);
+    const w = toNumber(area["W"]);
+    const h = toNumber(area["H"]);
+    return [
+      {
+        ...(typeof name === "string" ? { name } : name === undefined ? {} : { name: String(name) }),
+        ...(typeof type === "string" ? { type } : {}),
+        ...(x === undefined ? {} : { x }),
+        ...(y === undefined ? {} : { y }),
+        ...(w === undefined ? {} : { w }),
+        ...(h === undefined ? {} : { h }),
+      },
+    ];
+  });
 }
 
 /** Picks the tags the index needs out of ExifTool's merged tag record. */
@@ -23,6 +57,9 @@ function toRawExif(tags: TagRecord): RawExif {
     xmpAltText: get("AltTextAccessibility"),
     xmpSubject: get("Subject"),
     iptcKeywords: get("Keywords"),
+    weightedFlatSubject: get("WeightedFlatSubject"),
+    personInImage: get("PersonInImage"),
+    regions: toRegions(tags["RegionInfo"]),
     dateTimeOriginal: get("DateTimeOriginal"),
     createDate: get("CreateDate"),
     offsetTimeOriginal: get("OffsetTimeOriginal"),

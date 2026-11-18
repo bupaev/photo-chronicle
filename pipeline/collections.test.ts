@@ -21,6 +21,9 @@ const photo = (id: string, takenAt: string): Photo => ({
   takenAt,
   utcOffset: null,
   tags: [],
+  people: [],
+  visibility: "public",
+  visibilityReasons: [],
   thumbhash: "AAAA",
   sourceHash: "0".repeat(64),
   variants: { avif: [variant], jpeg: { ...variant, path: "2026/x.w1.abcd1234.jpg" } },
@@ -39,6 +42,7 @@ const collection = (
   date: "2026-01-01",
   mainPhotos: [],
   body: "",
+  visibility: "public",
   ...overrides,
 });
 

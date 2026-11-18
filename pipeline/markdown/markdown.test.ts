@@ -222,3 +222,25 @@ describe("parseStoryBody", () => {
     expect(blocks.map((block) => block.kind)).toEqual(["layout", "prose"]);
   });
 });
+
+describe("front matter visibility", () => {
+  const doc = (extra: string) => parseDocument(`---\ntitle: A\n${extra}---\n`, "a.md");
+
+  it("defaults to public and reads the three values", () => {
+    expect(doc("")).toMatchObject({ ok: true, meta: { visibility: "public" } });
+    for (const value of ["public", "unlisted", "private"]) {
+      expect(doc(`visibility: ${value}\n`)).toMatchObject({ ok: true, meta: { visibility: value } });
+    }
+  });
+
+  it("fails on a value it does not know instead of publishing", () => {
+    expect(doc("visibility: secret\n")).toMatchObject({ ok: false });
+    expect(doc("visibility: Private\n")).toMatchObject({ ok: false });
+  });
+
+  it("fails on a misspelt key instead of ignoring it", () => {
+    expect(doc("visbility: private\n")).toMatchObject({ ok: false, error: expect.stringContaining("visibility") });
+    expect(doc("private: true\n")).toMatchObject({ ok: false });
+    expect(doc("colour: red\n")).toMatchObject({ ok: true });
+  });
+});

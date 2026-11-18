@@ -1,5 +1,6 @@
 import { parse } from "yaml";
 import { z } from "zod";
+import type { Visibility } from "../../src/lib/media-spec.ts";
 import { isValidDate } from "../folder-name.ts";
 
 type SplitDocument = { yaml: string; body: string };
@@ -39,6 +40,7 @@ const frontMatterSchema = z.looseObject({
   "main-photos": photoNames.optional(),
   type: z.enum(["event", "place", "story"]).default("event"),
   coordinates: text.optional(),
+  visibility: z.enum(["public", "unlisted", "private"]).default("public"),
 });
 
 const KNOWN_KEYS = new Set([
@@ -49,6 +51,7 @@ const KNOWN_KEYS = new Set([
   "main-photos",
   "type",
   "coordinates",
+  "visibility",
 ]);
 
 export type CollectionType = "event" | "place" | "story";
@@ -62,6 +65,8 @@ export type FrontMatter = {
   mainPhotos: string[];
   type: CollectionType;
   coordinates?: { lat: number; lon: number };
+  /** Who may see the album or story and its photos; `public` when the file does not say. */
+  visibility: Visibility;
 };
 
 type ParsedDocument =
@@ -108,8 +113,15 @@ export function parseDocument(source: string, file: string): ParsedDocument {
   const warnings: string[] = [];
   const data = parsed.data;
   for (const key of Object.keys(data)) {
-    if (!KNOWN_KEYS.has(key))
-      warnings.push(`${file}: unknown front matter key "${key}" ignored`);
+    if (KNOWN_KEYS.has(key)) continue;
+    // A misspelt `visibility` would silently publish what the owner meant to hide.
+    if (/vis|priv|unlist|public|hidden/i.test(key)) {
+      return {
+        ok: false,
+        error: `${file}: unknown front matter key "${key}" (did you mean "visibility"?)`,
+      };
+    }
+    warnings.push(`${file}: unknown front matter key "${key}" ignored`);
   }
   let coordinates: FrontMatter["coordinates"];
   if (data.coordinates !== undefined) {
@@ -124,6 +136,7 @@ export function parseDocument(source: string, file: string): ParsedDocument {
     title: data.title,
     mainPhotos: data["main-photos"] ?? [],
     type: data.type,
+    visibility: data.visibility,
     ...(data.subtitle === undefined ? {} : { subtitle: data.subtitle }),
     ...(data.date === undefined ? {} : { date: data.date }),
     ...(data.place === undefined ? {} : { place: data.place }),

@@ -2,11 +2,26 @@
  * Photo-specific: maps the raw EXIF, XMP and IPTC tags that ExifTool returns to the metadata fields
  * of the index (`photoMetadataSchema`). Pure; the tags are read in `exif-reader.ts`.
  */
+import { z } from "zod";
 import type { Photo, PhotoMetadata } from "../src/lib/schema.ts";
 import { parseFileNameDate } from "./folder-name.ts";
+import { normalizeName } from "./people.ts";
 
 /** A value as ExifTool reports it: a scalar, a list, or absent. */
 export type RawValue = string | number | readonly string[] | undefined;
+
+/**
+ * A region of the image as MWG regions describe it (XMP-mwg-rs): the rectangle is normalised and
+ * `x`, `y` are the CENTRE of the region, `w`, `h` its size.
+ */
+export type RawRegion = {
+  name?: string;
+  type?: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+};
 
 /**
  * Tag values relevant to the index, named after the source tags in the mapping table of
@@ -21,6 +36,12 @@ export type RawExif = {
   xmpAltText?: RawValue;
   xmpSubject?: RawValue;
   iptcKeywords?: RawValue;
+  /** XMP-lr:WeightedFlatSubject, the flat keyword list Lightroom writes. */
+  weightedFlatSubject?: RawValue;
+  /** XMP-iptcExt:PersonInImage */
+  personInImage?: RawValue;
+  /** XMP-mwg-rs regions (RegionList of RegionInfo). */
+  regions?: readonly RawRegion[];
   dateTimeOriginal?: RawValue;
   createDate?: RawValue;
   offsetTimeOriginal?: RawValue;
@@ -54,10 +75,47 @@ export type RawExif = {
  * Bump when the tag-to-field mapping changes: cached photos are re-mapped (without
  * re-encoding) on the next run.
  */
-export const METADATA_MAPPING_VERSION = 1;
+export const METADATA_MAPPING_VERSION = 2;
+
+/**
+ * What the tags say about who and what is in a photo and whether it may be shown
+ * (`visibility.ts` decides). Cached beside the photo, because the people registry and the folder's
+ * visibility can change without the photo changing.
+ */
+export const photoFactsSchema = z.object({
+  /** People recognised in the photo: PersonInImage and the names of face regions, de-duplicated. */
+  names: z.array(z.string().min(1)),
+  /** Face regions; `name` is absent for an unidentified face. Normalised, top-left corner. */
+  faces: z.array(
+    z.object({
+      name: z.string().min(1).optional(),
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      w: z.number().min(0).max(1),
+      h: z.number().min(0).max(1),
+    }),
+  ),
+  /** A face region without a name. */
+  unnamedFace: z.boolean(),
+  /** The Lightroom keyword `private`. */
+  privateKeyword: z.boolean(),
+  /** The keywords as listed (before person names and `private` are taken out). */
+  keywords: z.array(z.string().min(1)),
+});
+
+export type PhotoFacts = z.infer<typeof photoFactsSchema>;
+
+export const NO_FACTS: PhotoFacts = {
+  names: [],
+  faces: [],
+  unnamedFace: false,
+  privateKeyword: false,
+  keywords: [],
+};
 
 export type MappingResult = {
   metadata: PhotoMetadata;
+  facts: PhotoFacts;
   warnings: string[];
 };
 
@@ -88,6 +146,59 @@ export function firstList(...candidates: RawValue[]): string[] {
     if (list.length > 0) return list;
   }
   return [];
+}
+
+const PRIVATE_KEYWORD = "private";
+
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+const round5 = (value: number): number => Math.round(value * 1e5) / 1e5;
+
+/** Everything the tags say about people and privacy (see `photoFactsSchema`). */
+export function extractFacts(raw: RawExif): PhotoFacts {
+  const names: string[] = [];
+  const addName = (name: string) => {
+    if (!names.some((known) => normalizeName(known) === normalizeName(name))) names.push(name);
+  };
+  for (const name of toList(raw.personInImage)) addName(name);
+
+  const faces: PhotoFacts["faces"] = [];
+  let unnamedFace = false;
+  for (const region of raw.regions ?? []) {
+    // A region without a type is treated as a face: when in doubt, keep the photo private.
+    if (region.type !== undefined && region.type.trim().toLowerCase() !== "face") continue;
+    const name = region.name?.trim();
+    if (name === undefined || name === "") unnamedFace = true;
+    else addName(name);
+    const { x, y, w, h } = region;
+    if (x === undefined || y === undefined || w === undefined || h === undefined) continue;
+    faces.push({
+      ...(name === undefined || name === "" ? {} : { name }),
+      x: round5(clamp01(x - w / 2)),
+      y: round5(clamp01(y - h / 2)),
+      w: round5(clamp01(w)),
+      h: round5(clamp01(h)),
+    });
+  }
+
+  const keywords = firstList(raw.xmpSubject, raw.iptcKeywords);
+  const every = [
+    ...toList(raw.xmpSubject),
+    ...toList(raw.iptcKeywords),
+    ...toList(raw.weightedFlatSubject),
+  ];
+  return {
+    names,
+    faces,
+    unnamedFace,
+    privateKeyword: every.some((keyword) => keyword.toLowerCase() === PRIVATE_KEYWORD),
+    keywords,
+  };
+}
+
+/** Tags without the keyword `private` and without any of `names` (case and Unicode form ignored). */
+export function stripTags(keywords: readonly string[], names: readonly string[]): string[] {
+  const hidden = new Set([PRIVATE_KEYWORD, ...names.map(normalizeName)]);
+  return keywords.filter((keyword) => !hidden.has(normalizeName(keyword)));
 }
 
 function toNumber(value: RawValue): number | undefined {
@@ -216,6 +327,7 @@ function mapExposure(raw: RawExif): Photo["exposure"] {
 export function mapMetadata(raw: RawExif, fileName: string): MappingResult | null {
   const capture = resolveCaptureTime(raw, fileName);
   if (!capture) return null;
+  const facts = extractFacts(raw);
   const metadata: PhotoMetadata = {
     takenAt: capture.time.takenAt,
     utcOffset: capture.time.utcOffset,
@@ -226,7 +338,8 @@ export function mapMetadata(raw: RawExif, fileName: string): MappingResult | nul
       raw.exifImageDescription,
     ),
     alt: firstString(raw.xmpAltText),
-    tags: firstList(raw.xmpSubject, raw.iptcKeywords),
+    // Person names are also keywords in Lightroom's output: they never become tags.
+    tags: stripTags(facts.keywords, facts.names),
     camera: pickDefined({ make: firstString(raw.make), model: firstString(raw.model) }),
     lens: firstString(raw.lensModel),
     exposure: mapExposure(raw),
@@ -243,6 +356,7 @@ export function mapMetadata(raw: RawExif, fileName: string): MappingResult | nul
   ) as PhotoMetadata;
   return {
     metadata: withoutUndefined,
+    facts,
     warnings: capture.warning ? [capture.warning] : [],
   };
 }

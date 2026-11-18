@@ -46,6 +46,21 @@ type PruneResult = {
   removedDirs: string[];
 };
 
+/** Removes empty directories below `root` (not `root` itself), deepest first; returns them relative to it. */
+async function removeEmptyDirs(root: string, prefix = ""): Promise<string[]> {
+  const entries = await readdir(join(root, prefix), { withFileTypes: true }).catch(() => []);
+  const removed: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+    removed.push(...(await removeEmptyDirs(root, relative)));
+    if ((await readdir(join(root, relative))).length > 0) continue;
+    await rmdir(join(root, relative));
+    removed.push(relative);
+  }
+  return removed;
+}
+
 /** Deletes files under `mediaRoot` that are not in `keep`, then empty directories. */
 export async function pruneMedia(
   mediaRoot: string,
@@ -57,14 +72,5 @@ export async function pruneMedia(
     await unlink(join(mediaRoot, file));
     removedFiles.push(file);
   }
-  const removedDirs: string[] = [];
-  const entries = await readdir(mediaRoot, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const dir = join(mediaRoot, entry.name);
-    if ((await readdir(dir)).length > 0) continue;
-    await rmdir(dir);
-    removedDirs.push(entry.name);
-  }
-  return { removedFiles, removedDirs };
+  return { removedFiles, removedDirs: await removeEmptyDirs(mediaRoot) };
 }

@@ -8,6 +8,9 @@ import { extname, join } from "node:path";
 import { photoIdFromFileName } from "./ids.ts";
 import { parseFolderName } from "./folder-name.ts";
 
+/** The people registry's file name in the content root. */
+export const PEOPLE_FILE_NAME = "people.yaml";
+
 type FileKind = "photo" | "ignored" | "unsupported";
 
 function isMarkdownFile(name: string): boolean {
@@ -17,6 +20,8 @@ function isMarkdownFile(name: string): boolean {
 /** Photos are .jpg/.jpeg; dotfiles and markdown are ignored silently; the rest is unsupported. */
 export function classifyFile(name: string): FileKind {
   if (name.startsWith(".")) return "ignored";
+  // The people registry (`people.ts`) lives in the content root.
+  if (name === PEOPLE_FILE_NAME) return "ignored";
   const extension = extname(name).toLowerCase();
   if (extension === ".jpg" || extension === ".jpeg") return "photo";
   if (isMarkdownFile(name)) return "ignored";

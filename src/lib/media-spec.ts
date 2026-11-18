@@ -68,7 +68,7 @@ export function scaleToLongEdge(
   };
 }
 
-/** `<year>/<photoId>.w<longEdge>.<hash8>.<ext>`, relative to the media root. */
+/** `<year>/<photoId>.w<longEdge>.<hash8>.<ext>`; a prefix (`mediaDirPrefix`) goes in front of it. */
 export function variantPath(
   year: string,
   photoId: string,
@@ -77,4 +77,44 @@ export function variantPath(
   extension: "avif" | "jpg" = "avif",
 ): string {
   return `${year}/${photoId}.w${longEdge}.${hash8}.${extension}`;
+}
+
+/** Who may see a photo (or an album, or a story). Strictest wins: private > unlisted > public. */
+export type Visibility = "public" | "unlisted" | "private";
+
+/** 22 characters of base64url: the secret segment of an unlisted section's URL and media folder. */
+export const UNLISTED_SLUG_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+
+/** Folder, under the media root, of the files of private photos (a separate root on disk). */
+const PRIVATE_MEDIA_DIR = "private";
+
+/**
+ * The folder prefix of a photo's media path: nothing for a public photo (`2026/…`),
+ * `u/<slug>/` for an unlisted one, `private/` for a private one. Paths in the index are relative to
+ * a virtual media root; `splitMediaPath` says where on disk each really is.
+ */
+export function mediaDirPrefix(visibility: Visibility, unlistedSlug?: string): string {
+  if (visibility === "private") return `${PRIVATE_MEDIA_DIR}/`;
+  if (visibility === "unlisted") {
+    if (unlistedSlug === undefined) throw new Error("An unlisted photo needs the slug of its section");
+    return `u/${unlistedSlug}/`;
+  }
+  return "";
+}
+
+const PREFIX = /^(?:u\/[A-Za-z0-9_-]{22}\/|private\/)/;
+
+/** The path without its audience prefix: `<year>/<id>.w<edge>.<hash8>.<ext>`. */
+export function pathWithoutPrefix(path: string): string {
+  return path.replace(PREFIX, "");
+}
+
+/**
+ * Where a media path lives on disk, relative to the pipeline output folder: `media/<path>`, except
+ * private files, which are in a root of their own, `media-private/<year>/…`, that is never published.
+ */
+export function mediaDiskPath(path: string): string {
+  return path.startsWith(`${PRIVATE_MEDIA_DIR}/`)
+    ? `media-private/${path.slice(PRIVATE_MEDIA_DIR.length + 1)}`
+    : `media/${path}`;
 }

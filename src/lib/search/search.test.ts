@@ -41,6 +41,9 @@ const photo: Photo = {
   location: { city: "Berlin", country: "Germany" },
   camera: { make: "SONY", model: "ILCE-7CM2" },
   lens: "FE 35mm F1.8",
+  people: [],
+  visibility: "public",
+  visibilityReasons: [],
   thumbhash: "YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw==",
   sourceHash: "a".repeat(64),
   variants: {

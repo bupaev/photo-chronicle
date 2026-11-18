@@ -2,14 +2,17 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { photoMetadataSchema } from "../src/lib/schema.ts";
 import type { Photo, PhotoMetadata, Variant } from "../src/lib/schema.ts";
-import { variantPath } from "../src/lib/media-spec.ts";
+import { mediaDirPrefix, mediaDiskPath, pathWithoutPrefix, variantPath } from "../src/lib/media-spec.ts";
 import { decideCache, trustedSourceHash, variantPaths } from "./cache.ts";
 import type { Cache, CacheEntry, SourceFingerprint } from "./cache.ts";
 import type { ExifReader } from "./exif-reader.ts";
 import { moveFile, writeFileAtomic } from "./fs-utils.ts";
 import type { SourceHashes } from "./hash.ts";
-import { METADATA_MAPPING_VERSION, mapMetadata } from "./photo-metadata.ts";
-import type { MappingResult } from "./photo-metadata.ts";
+import type { PeopleRegistry } from "./people.ts";
+import { METADATA_MAPPING_VERSION, NO_FACTS, mapMetadata, stripTags } from "./photo-metadata.ts";
+import type { MappingResult, PhotoFacts } from "./photo-metadata.ts";
+import { resolveVisibility } from "./visibility.ts";
+import type { Container, Resolved } from "./visibility.ts";
 import { planVariants, variantExtension } from "./photo-variants.ts";
 import type { EncodingSettings, VariantPlan } from "./photo-variants.ts";
 import type { SourcePhoto } from "./scan.ts";
@@ -21,8 +24,11 @@ import type { SourcePhoto } from "./scan.ts";
  * gets a step of its own next to this one (see docs/development.md).
  */
 
-/** Where a photo's folder is published: a public album, a story, or nowhere. */
-export type Placement = Pick<Photo, "albumId" | "storyId">;
+/**
+ * Where a photo's folder is published: an album, a story, or nowhere, and what the folder's
+ * markdown says about who may see it.
+ */
+export type Placement = Pick<Photo, "albumId" | "storyId"> & { container?: Container };
 
 export const NO_PLACEMENT: Placement = { albumId: null };
 
@@ -40,7 +46,9 @@ export type PhotoDeps = {
 
 /** What `processPhoto` needs besides the photo itself; the same for every photo of a run. */
 export type PhotoContext = {
-  mediaDir: string;
+  /** The pipeline output folder: `media/` and `media-private/` are below it. */
+  outDir: string;
+  people: PeopleRegistry;
   settings: EncodingSettings;
   settingsJson: string;
   settingsHash: string;
@@ -69,19 +77,33 @@ type PhotoParts = {
   thumbhash: string;
   variants: Photo["variants"];
   metadata: PhotoMetadata;
+  facts: PhotoFacts;
+  resolved: Resolved;
+  people: PeopleRegistry;
 };
 
 /** The one place a `Photo` record is put together, whichever way its parts were obtained. */
 function assemblePhoto(parts: PhotoParts): Photo {
-  const { source, placement, size } = parts;
+  const { source, placement, size, facts, resolved, people } = parts;
+  const personNames = [...facts.names, ...people.entries.map((entry) => entry.name)];
+  const faces = facts.faces.map(({ name, ...rectangle }) => ({
+    ...(name === undefined ? {} : { personId: people.idOf(name) }),
+    ...rectangle,
+  }));
   return {
     id: source.id,
     file: source.file,
-    ...placement,
+    albumId: placement.albumId,
+    ...(placement.storyId === undefined ? {} : { storyId: placement.storyId }),
     width: size.width,
     height: size.height,
     aspectRatio: size.width / size.height,
     ...parts.metadata,
+    tags: stripTags(facts.keywords, personNames),
+    people: resolved.people,
+    ...(faces.length === 0 ? {} : { faces }),
+    visibility: resolved.visibility,
+    visibilityReasons: resolved.reasons,
     thumbhash: parts.thumbhash,
     sourceHash: parts.sourceHash,
     variants: parts.variants,
@@ -100,6 +122,11 @@ function cachedParts(
   };
 }
 
+/** Absolute path of a media file named by an index path (`private/` files are in their own root). */
+function diskPath(outDir: string, path: string): string {
+  return join(outDir, mediaDiskPath(path));
+}
+
 async function fileExists(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isFile();
@@ -108,8 +135,8 @@ async function fileExists(path: string): Promise<boolean> {
   }
 }
 
-async function allExist(root: string, paths: readonly string[]): Promise<boolean> {
-  const checks = await Promise.all(paths.map((path) => fileExists(join(root, path))));
+async function allExist(outDir: string, paths: readonly string[]): Promise<boolean> {
+  const checks = await Promise.all(paths.map((path) => fileExists(diskPath(outDir, path))));
   return checks.every(Boolean);
 }
 
@@ -123,41 +150,55 @@ async function readMetadata(source: SourcePhoto, exif: ExifReader): Promise<Mapp
   return mapped;
 }
 
+/** Where a photo's files go: the audience prefix and the year of its capture time. */
+type Target = { prefix: string; year: string };
+
+function targetOf(resolved: Resolved, takenAt: string): Target {
+  return {
+    prefix: mediaDirPrefix(resolved.visibility, resolved.unlistedSlug),
+    year: takenAt.slice(0, 4),
+  };
+}
+
 async function encodeAndWrite(
   source: SourcePhoto,
   plan: VariantPlan,
-  year: string,
+  target: Target,
   hash8: string,
   context: PhotoContext,
 ): Promise<Variant> {
   const data = await context.deps.encodeVariant(source.absolutePath, plan, context.settings);
-  const path = variantPath(
-    year,
+  const path = `${target.prefix}${variantPath(
+    target.year,
     source.id,
     plan.longEdge,
     hash8,
     variantExtension(plan.format),
-  );
-  await writeFileAtomic(join(context.mediaDir, path), data);
+  )}`;
+  await writeFileAtomic(diskPath(context.outDir, path), data);
   return { width: plan.width, height: plan.height, path, bytes: data.length };
 }
 
 /**
- * The one rule about where media lives: a photo's files are in the folder of the year of its
- * capture time, because the site builds grid URLs from `takenAt` (`media.ts`). A refresh keeps the
- * encoded files but may change the capture time; when that changes the year the files are renamed
- * into the new folder (no re-encoding). If this is interrupted the cached paths no longer all
- * exist and the next run encodes the photo again.
+ * Two rules about where media lives. A photo's files are in the folder of the year of its capture
+ * time, because the site builds grid URLs from `takenAt` (`media.ts`); and they are under the
+ * prefix of its audience: `<year>/` public, `u/<slug>/<year>/` unlisted, and `private/<year>/`
+ * (the separate root `media-private/` on disk) private, so that a private file is never in the
+ * folder that gets published. A refresh or a reuse keeps the encoded files but the capture time,
+ * the album's visibility or the people registry may have changed where they belong; they are
+ * then renamed (no re-encoding). If this is interrupted the cached paths no longer all exist and
+ * the next run encodes the photo again.
  */
 async function relocateVariants(
   variants: Photo["variants"],
-  year: string,
-  mediaDir: string,
+  target: Target,
+  outDir: string,
 ): Promise<Photo["variants"]> {
   const move = async <T extends Variant>(variant: T): Promise<T> => {
-    if (variant.path.startsWith(`${year}/`)) return variant;
-    const path = `${year}/${variant.path.slice(variant.path.indexOf("/") + 1)}`;
-    await moveFile(mediaDir, variant.path, path);
+    const file = pathWithoutPrefix(variant.path).slice(5);
+    const path = `${target.prefix}${target.year}/${file}`;
+    if (path === variant.path) return variant;
+    await moveFile(outDir, mediaDiskPath(variant.path), mediaDiskPath(path));
     return { ...variant, path };
   };
   return {
@@ -172,13 +213,14 @@ async function encodePhoto(
   placement: Placement,
   hashes: SourceHashes,
   mapped: MappingResult,
+  resolved: Resolved,
   context: PhotoContext,
 ): Promise<Photo> {
   const size = await context.deps.readSourceInfo(source.absolutePath);
   const plans = planVariants(size.width, size.height, context.settings);
-  const year = mapped.metadata.takenAt.slice(0, 4);
+  const target = targetOf(resolved, mapped.metadata.takenAt);
   const encode = (plan: VariantPlan) =>
-    encodeAndWrite(source, plan, year, hashes.hash8, context);
+    encodeAndWrite(source, plan, target, hashes.hash8, context);
   const [thumbhash, avif, jpeg] = await Promise.all([
     context.deps.createThumbHash(source.absolutePath),
     Promise.all(plans.avif.map(encode)),
@@ -192,6 +234,9 @@ async function encodePhoto(
     thumbhash,
     variants: { avif, jpeg },
     metadata: mapped.metadata,
+    facts: mapped.facts,
+    resolved,
+    people: context.people,
   });
 }
 
@@ -228,7 +273,7 @@ export async function processPhoto(
       settingsHash: context.settingsHash,
       mappingVersion: METADATA_MAPPING_VERSION,
       force: context.force,
-      mediaPresent: entry ? await allExist(context.mediaDir, variantPaths(entry.photo)) : false,
+      mediaPresent: entry ? await allExist(context.outDir, variantPaths(entry.photo)) : false,
     });
     const common = {
       sourceHash,
@@ -238,16 +283,33 @@ export async function processPhoto(
     };
 
     if (decision.action === "reuse" && entry) {
+      const kept = cachedParts(entry.photo);
+      const facts = entry.facts ?? NO_FACTS;
+      const resolved = resolveVisibility(facts, context.people, placement.container);
       const photo = assemblePhoto({
         source,
         placement,
         sourceHash,
-        ...cachedParts(entry.photo),
+        ...kept,
+        variants: await relocateVariants(
+          kept.variants,
+          targetOf(resolved, kept.metadata.takenAt),
+          context.outDir,
+        ),
+        facts,
+        resolved,
+        people: context.people,
       });
-      return { kind: "ok", photo, entry: { ...entry, ...common, photo }, mode: "reused" };
+      return {
+        kind: "ok",
+        photo,
+        entry: { ...entry, ...common, facts, photo },
+        mode: "reused",
+      };
     }
 
     const mapped = await readMetadata(source, context.exif);
+    const resolved = resolveVisibility(mapped.facts, context.people, placement.container);
     if (decision.action === "refresh-metadata" && entry) {
       const kept = cachedParts(entry.photo);
       const photo = assemblePhoto({
@@ -257,15 +319,18 @@ export async function processPhoto(
         ...kept,
         variants: await relocateVariants(
           kept.variants,
-          mapped.metadata.takenAt.slice(0, 4),
-          context.mediaDir,
+          targetOf(resolved, mapped.metadata.takenAt),
+          context.outDir,
         ),
         metadata: mapped.metadata,
+        facts: mapped.facts,
+        resolved,
+        people: context.people,
       });
       return {
         kind: "ok",
         photo,
-        entry: { ...common, photo, warnings: mapped.warnings },
+        entry: { ...common, facts: mapped.facts, photo, warnings: mapped.warnings },
         mode: "refreshed",
       };
     }
@@ -273,11 +338,17 @@ export async function processPhoto(
     // The media paths carry a hash of the bytes and the settings, so encoding needs the file read
     // even when the stored source hash was trusted (settings changed, media files missing).
     hashes ??= await context.deps.hashSource(source.absolutePath, context.settingsJson);
-    const photo = await encodePhoto(source, placement, hashes, mapped, context);
+    const photo = await encodePhoto(source, placement, hashes, mapped, resolved, context);
     return {
       kind: "ok",
       photo,
-      entry: { ...common, sourceHash: hashes.sourceHash, photo, warnings: mapped.warnings },
+      entry: {
+        ...common,
+        sourceHash: hashes.sourceHash,
+        facts: mapped.facts,
+        photo,
+        warnings: mapped.warnings,
+      },
       mode: "processed",
     };
   } catch (error) {

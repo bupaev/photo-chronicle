@@ -1,7 +1,8 @@
 import { availableParallelism } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { PipelineConfig } from "./pipeline.ts";
+import { PEOPLE_FILE_NAME } from "./scan.ts";
 
 export class ConfigError extends Error {
   constructor(message: string) {
@@ -46,8 +47,11 @@ export function parseConfig(
     }
   }
 
+  const secret = env["CHRONICLE_SECRET"]?.trim();
   return {
     contentDir: resolve(cwd, contentDir),
+    peopleFile: join(resolve(cwd, contentDir), PEOPLE_FILE_NAME),
+    ...(secret ? { secret } : {}),
     outDir: resolve(cwd, outDir),
     force: values.force,
     verbose: values.verbose,

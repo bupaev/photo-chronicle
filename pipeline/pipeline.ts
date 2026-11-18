@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { mediaDiskPath } from "../src/lib/media-spec.ts";
+import type { Visibility } from "../src/lib/media-spec.ts";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
-import type { ChronicleIndex, Photo } from "../src/lib/schema.ts";
+import type { ChronicleIndex, Person, Photo } from "../src/lib/schema.ts";
+import { auditCollections } from "./audit.ts";
 import { buildCollections, buildIndex, parseCollections } from "./collections.ts";
 import type { ParsedCollection } from "./collections.ts";
 import { loadCache, variantPaths } from "./cache.ts";
@@ -9,6 +12,9 @@ import type { Cache } from "./cache.ts";
 import { createExifReader } from "./exif-reader.ts";
 import type { ExifReader } from "./exif-reader.ts";
 import { pruneMedia, writeFileAtomic } from "./fs-utils.ts";
+import { loadPeople, normalizeName, PeopleError } from "./people.ts";
+import type { PeopleRegistry } from "./people.ts";
+import { unlistedSlug } from "./visibility.ts";
 import { hashSource } from "./hash.ts";
 import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.ts";
 import { ENCODING_SETTINGS, hashSettings, serializeSettings } from "./photo-variants.ts";
@@ -25,6 +31,10 @@ export type PipelineConfig = {
   force: boolean;
   concurrency: number;
   verbose: boolean;
+  /** The people registry; `<contentDir>/people.yaml` when absent (a missing file is an empty registry). */
+  peopleFile?: string;
+  /** `CHRONICLE_SECRET`: the key of the unlisted slugs. Never logged. */
+  secret?: string;
 };
 
 export type Logger = {
@@ -47,8 +57,18 @@ export const defaultDeps: PipelineDeps = {
   createExifReader,
 };
 
+/** What the owner needs to see after a run about who may see what (printed to the console only). */
+type AccessReport = {
+  counts: Record<Visibility, number>;
+  /** Names found in photos that `people.yaml` does not list, so that they can be added. */
+  unknownNames: string[];
+  /** Photos made private by a face region without a name. */
+  unidentifiedFacePhotos: string[];
+};
+
 export type PipelineResult = {
   index: ChronicleIndex;
+  access: AccessReport;
   processed: number;
   reused: number;
   /** Photos whose metadata was re-read because the mapping changed; media untouched. */
@@ -67,6 +87,34 @@ export class PipelineError extends Error {
     this.name = "PipelineError";
     this.details = details;
   }
+}
+
+/** The files of one root from a list of `media/…` and `media-private/…` disk paths, relative to it. */
+function inRoot(root: "media" | "media-private") {
+  return (diskPath: string): string[] =>
+    diskPath.startsWith(`${root}/`) ? [diskPath.slice(root.length + 1)] : [];
+}
+
+function accessReport(
+  photos: readonly Photo[],
+  facts: readonly { id: string; names: string[] }[],
+  registry: PeopleRegistry,
+): AccessReport {
+  const counts: Record<Visibility, number> = { public: 0, unlisted: 0, private: 0 };
+  for (const photo of photos) counts[photo.visibility] += 1;
+  const unknown = new Map<string, string>();
+  for (const { names } of facts) {
+    for (const name of names) {
+      if (!registry.find(name)) unknown.set(normalizeName(name), name);
+    }
+  }
+  return {
+    counts,
+    unknownNames: [...unknown.values()].sort((a, b) => a.localeCompare(b)),
+    unidentifiedFacePhotos: photos
+      .filter((photo) => photo.visibilityReasons.includes("unidentified-face"))
+      .map((photo) => photo.id),
+  };
 }
 
 type Scan = Awaited<ReturnType<typeof scanContentRoot>>;
@@ -107,13 +155,62 @@ async function loadCollections(
 
 function placementsByDir(collections: readonly ParsedCollection[]): Map<string, Placement> {
   return new Map(
-    collections.map((collection) => [
-      collection.dirName,
-      collection.kind === "album"
-        ? { albumId: collection.id }
-        : { albumId: null, storyId: collection.id },
-    ]),
+    collections.map((collection) => {
+      const container = {
+        kind: collection.kind,
+        id: collection.id,
+        visibility: collection.visibility,
+        ...(collection.unlistedSlug === undefined ? {} : { unlistedSlug: collection.unlistedSlug }),
+      };
+      return [
+        collection.dirName,
+        collection.kind === "album"
+          ? { albumId: collection.id, container }
+          : { albumId: null, storyId: collection.id, container },
+      ];
+    }),
   );
+}
+
+/** Gives every unlisted collection its slug; without the secret that is an error, not a guess. */
+function withUnlistedSlugs(
+  collections: readonly ParsedCollection[],
+  secret: string | undefined,
+): ParsedCollection[] {
+  const unlisted = collections.filter((collection) => collection.visibility === "unlisted");
+  if (unlisted.length > 0 && !secret) {
+    throw new PipelineError(
+      "CHRONICLE_SECRET is not set, but some folders are unlisted; nothing was written",
+      [
+        "Set CHRONICLE_SECRET in .env (see .env.example): the unlisted links are derived from it.",
+        ...unlisted.map((collection) => `unlisted: ${collection.dirName}`),
+      ],
+    );
+  }
+  return collections.map((collection) =>
+    collection.visibility === "unlisted" && secret
+      ? { ...collection, unlistedSlug: unlistedSlug(secret, collection.id) }
+      : collection,
+  );
+}
+
+/** Every person found in the photos or listed in the registry, once per id. */
+function peopleIndex(photos: readonly { names: string[] }[], registry: PeopleRegistry): Person[] {
+  const byId = new Map<string, Person>();
+  for (const entry of registry.entries) byId.set(entry.id, entry);
+  for (const { names } of photos) {
+    for (const name of names) {
+      const id = registry.idOf(name);
+      const known = byId.get(id);
+      if (known && normalizeName(known.name) !== normalizeName(name)) {
+        throw new PeopleError(
+          `Two different names get the id "${id}": "${known.name}" and "${name}"; give one of them an id in people.yaml`,
+        );
+      }
+      if (!known) byId.set(id, { id, name, public: registry.isAllowed(name) });
+    }
+  }
+  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /** Runs every photo through `processPhoto` with a bounded pool, logging progress. */
@@ -161,7 +258,14 @@ export async function runPipeline(
 ): Promise<PipelineResult> {
   const startedAt = Date.now();
   const scan = await scanContentRoot(config.contentDir);
-  const parsed = await loadCollections(config.contentDir, scan);
+  const loaded = await loadCollections(config.contentDir, scan);
+  const parsed = { ...loaded, collections: withUnlistedSlugs(loaded.collections, config.secret) };
+  const people = await loadPeople(config.peopleFile ?? join(config.contentDir, "people.yaml")).catch(
+    (error: unknown) => {
+      if (error instanceof PeopleError) throw new PipelineError(error.message);
+      throw error;
+    },
+  );
   const albumCount = parsed.collections.filter((c) => c.kind === "album").length;
   log.info(
     `Found ${scan.photos.length} photos, ${albumCount} albums and ${parsed.collections.length - albumCount} stories in ${config.contentDir}`,
@@ -172,7 +276,8 @@ export async function runPipeline(
   const placements = placementsByDir(parsed.collections);
   const exif = deps.createExifReader();
   const context: PhotoContext = {
-    mediaDir: join(config.outDir, "media"),
+    outDir: config.outDir,
+    people,
     settings: deps.settings,
     settingsJson: serializeSettings(deps.settings),
     settingsHash: hashSettings(deps.settings),
@@ -218,7 +323,17 @@ export async function runPipeline(
     photosByDir.set(source.dirName, [...(photosByDir.get(source.dirName) ?? []), photo]);
   }
   const built = buildCollections(parsed.collections, photosByDir);
-  const index = chronicleIndexSchema.parse(buildIndex(photos, built.albums, built.stories));
+  const facts = successes.flatMap((s) => (s.entry.facts ? [{ id: s.photo.id, ...s.entry.facts }] : []));
+  const index = chronicleIndexSchema.parse(
+    buildIndex(photos, built.albums, built.stories, (() => {
+      try {
+        return peopleIndex(facts, people);
+      } catch (error) {
+        if (error instanceof PeopleError) throw new PipelineError(error.message);
+        throw error;
+      }
+    })()),
+  );
 
   const warnings = [
     ...scan.warnings,
@@ -227,6 +342,7 @@ export async function runPipeline(
     ...built.empty.map(
       (collection) => `${collection.dirName}: folder contains no photos, skipped`,
     ),
+    ...auditCollections(index),
     ...successes.flatMap((s) => s.entry.warnings),
   ];
 
@@ -235,19 +351,27 @@ export async function runPipeline(
     `${JSON.stringify(index, null, 2)}\n`,
   );
 
-  const keep = new Set(photos.flatMap((photo) => variantPaths(photo)));
-  const pruned = await pruneMedia(context.mediaDir, keep);
+  // Each root is pruned on its own; a file is kept only in the root its photo's visibility names.
+  const keepPaths = photos.flatMap((photo) => variantPaths(photo).map(mediaDiskPath));
+  const pruned = [
+    await pruneMedia(join(config.outDir, "media"), new Set(keepPaths.flatMap(inRoot("media")))),
+    await pruneMedia(
+      join(config.outDir, "media-private"),
+      new Set(keepPaths.flatMap(inRoot("media-private"))),
+    ),
+  ];
   const removed = Object.keys(cache.entries).filter(
     (id) => !(id in newCache.entries),
   ).length;
 
   return {
     index,
+    access: accessReport(photos, facts, people),
     processed: successes.filter((s) => s.mode === "processed").length,
     reused: successes.filter((s) => s.mode === "reused").length,
     refreshed: successes.filter((s) => s.mode === "refreshed").length,
     removed,
-    removedFiles: pruned.removedFiles.length,
+    removedFiles: pruned.reduce((sum, result) => sum + result.removedFiles.length, 0),
     warnings,
     elapsedMs: Date.now() - startedAt,
   };
