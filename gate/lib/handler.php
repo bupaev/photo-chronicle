@@ -358,10 +358,12 @@ function gate_site(array $config, array $request, int $now): array
 
     $root = $login !== null ? $config['site_dir'] : ($share !== null ? gate_share_site_dir($config, $share['id']) : $config['public_dir']);
     $found = gate_resolve_file($root, $parsed, GATE_SITE_TYPES, true);
-    if ($found['kind'] === 'notfound' && $root !== $config['public_dir'] && $segments !== [] && $segments[0] === '_astro') {
+    if ($found['kind'] === 'notfound' && $root !== $config['public_dir'] && $segments !== [] && ($segments[0] === '_astro' || $segments[0] === 'u')) {
         // A page of the public site that was cached before signing in (or before opening a share
         // link) names the public build's assets; they are public, so serve them rather than leave
-        // that page broken.
+        // that page broken. The same for an unlisted section (`/u/<slug>/...`): a share's build has
+        // none, but its address is a public one (anyone who has it is served by the plain site), so a
+        // guest whose share cookie routes the request here must not get a 404 for it for weeks.
         $found = gate_resolve_file($config['public_dir'], $parsed, GATE_SITE_TYPES, true);
         $root = $config['public_dir'];
     }

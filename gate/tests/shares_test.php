@@ -257,6 +257,22 @@ gate_test('shares: stale public assets are still served to a guest with a share 
     assert_same(404, with_share($gate, '/photo/public-1/', SHARE_A)['status']);
 });
 
+gate_test('shares: an unlisted section is served from the public build to a guest with a share cookie', function () {
+    $gate = make_share_gate();
+    $slug = 'AAAAAAAAAAAAAAAAAAAAAA';
+    mkdir($gate['config']['public_dir'] . '/u/' . $slug . '/photo/x', 0700, true);
+    file_put_contents($gate['config']['public_dir'] . '/u/' . $slug . '/index.html', 'UNLISTED HOME');
+    file_put_contents($gate['config']['public_dir'] . '/u/' . $slug . '/photo/x/index.html', 'UNLISTED PHOTO');
+    assert_same('UNLISTED HOME', body_of(with_share($gate, '/u/' . $slug . '/', SHARE_A)));
+    assert_same('UNLISTED PHOTO', body_of(with_share($gate, '/u/' . $slug . '/photo/x/', SHARE_A)));
+    assert_same(404, with_share($gate, '/u/' . $slug . '/photo/missing/', SHARE_A)['status'], 'a page the public build does not have');
+    assert_same(404, with_share($gate, '/u/', SHARE_A)['status']);
+    // Not other public pages: only assets and unlisted sections fall back.
+    assert_same(404, with_share($gate, '/photo/public-1/', SHARE_A)['status']);
+    // The same for the signed-in visitor's full site: a missing section falls back to the public one.
+    assert_same('UNLISTED HOME', body_of(with_share($gate, '/u/' . $slug . '/', null, signed_in($gate))));
+});
+
 gate_test('shares: a share\'s 404s use the share build\'s own 404.html when it has one', function () {
     $gate = make_share_gate();
     assert_same("Not found\n", body_of(with_share($gate, '/nothing/', SHARE_A)));
