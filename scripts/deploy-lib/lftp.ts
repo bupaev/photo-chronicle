@@ -99,7 +99,7 @@ export function renderOp(op: Op, places: LocalPlaces, mode: RenderMode): string 
     }
     case "put": return `put ${quote(resolveLocal(op.local, places))} -o ${quote(op.remote)}`;
     case "rm": return `rm ${op.recursive ? "-r " : ""}-f ${quote(op.remote)}`;
-    case "mv": return `mv ${quote(op.source)} ${quote(op.target)}${op.soft ? ` || echo ${quote("  (move not possible; falling back)")}` : ""}`;
+    case "mv": return `mv ${quote(op.source)} ${quote(op.target)}${op.soft ? ` || echo ${quote("  (not moved: not there, or not possible)")}` : ""}`;
     case "chmod": return `chmod ${op.mode} ${quote(op.remote)}`;
     case "prune-shares": throw new Error("prune-shares has to be resolved against the remote listing first.");
   }

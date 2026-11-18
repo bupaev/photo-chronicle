@@ -57,7 +57,7 @@ describe("renderOp", () => {
       [{ op: "rm", remote: "x/y", recursive: false }, 'rm -f "x/y"'],
       [{ op: "rm", remote: "x/y", recursive: true }, 'rm -r -f "x/y"'],
       [{ op: "mv", source: "a", target: "b" }, 'mv "a" "b"'],
-      [{ op: "mv", source: "a", target: "b", soft: true }, 'mv "a" "b" || echo "  (move not possible; falling back)"'],
+      [{ op: "mv", source: "a", target: "b", soft: true }, 'mv "a" "b" || echo "  (not moved: not there, or not possible)"'],
       [{ op: "chmod", mode: "600", remote: "c" }, 'chmod 600 "c"'],
     ];
     for (const [op, text] of ops) expect(renderOp(op, places, dry)).toBe(text);

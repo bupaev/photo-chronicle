@@ -151,8 +151,13 @@ export function buildSteps(input: DeployInput): Step[] {
     });
   }
 
-  // 2. The private side.
-  steps.push({ id: "private-root", title: "Create the private folder", ops: [mkdir(priv), mkdir(`${priv}/shares`)] });
+  // 2. The private folder.
+  // Created and closed (700) before anything is put into it.
+  steps.push({
+    id: "private-root",
+    title: "Create the private folder",
+    ops: [mkdir(priv), { op: "chmod", mode: "700", remote: priv }, mkdir(`${priv}/shares`)],
+  });
   if (input.moves.toPublic.length > 0) {
     // Private to public: a rename into the public media. A failed move falls back to the normal upload below;
     // the private copy is removed either way (it is public now, so nothing is lost by it).
@@ -166,43 +171,8 @@ export function buildSteps(input: DeployInput): Step[] {
       ],
     });
   }
-  if (input.mediaPrivate) {
-    steps.push({
-      id: "private-media",
-      title: "Private media (add only)",
-      ops: [{ op: "mirror", local: { kind: "chronicle-media-private" }, remote: `${priv}/media-private`, delete: false, ignoreTime: true }],
-    });
-  }
-  steps.push({
-    id: "private-site",
-    title: "The full site",
-    ops: [{ op: "mirror", local: { kind: "dist-full" }, remote: `${priv}/site`, delete: true, ignoreTime: false }],
-  });
-  input.shareIds.forEach((id, position) => {
-    const next = `${priv}/shares/${id}.new`;
-    steps.push({
-      id: `private-share-${position + 1}`,
-      title: `Share ${position + 1}/${input.shareIds.length}: replace the whole folder`,
-      ops: [
-        { op: "mirror", local: { kind: "dist-share", id }, remote: next, delete: true, ignoreTime: false },
-        { op: "rm", remote: `${priv}/shares/${id}`, recursive: true },
-        { op: "mv", source: next, target: `${priv}/shares/${id}` },
-      ],
-    });
-  });
-  steps.push({
-    id: "private-gate",
-    title: "The gate's code",
-    ops: [mkdir(`${priv}/gate/lib`), { op: "mirror", local: { kind: "gate-lib" }, remote: `${priv}/gate/lib`, delete: true, ignoreTime: false }],
-  });
-  const privateUploads = (["config.php", "users.json", "shares.json"] as const).filter(has);
-  steps.push({
-    id: "private-files",
-    title: `Private files (${privateUploads.join(", ")})`,
-    ops: privateUploads.map((name) => put({ kind: "private-file", name }, `${priv}/${name}`)),
-  });
-
-  // 3. The public side.
+  // 3. The public media and assets (add only, nothing refers to them yet) go up BEFORE the full site and the shares,
+  // which name the new media, then the private side, then the pages.
   const immutable = (folder: string): Op[] => [
     mkdir(`${docroot}/${folder}`),
     put({ kind: "gate-file", name: "htaccess-immutable" }, `${docroot}/${folder}/.htaccess`),
@@ -227,6 +197,51 @@ export function buildSteps(input: DeployInput): Step[] {
       ],
     });
   }
+  // 4. The private side.
+  if (input.mediaPrivate) {
+    steps.push({
+      id: "private-media",
+      title: "Private media (add only)",
+      ops: [
+        mkdir(`${priv}/media-private`),
+        { op: "chmod", mode: "700", remote: `${priv}/media-private` },
+        { op: "mirror", local: { kind: "chronicle-media-private" }, remote: `${priv}/media-private`, delete: false, ignoreTime: true },
+      ],
+    });
+  }
+  steps.push({
+    id: "private-site",
+    title: "The full site",
+    ops: [{ op: "mirror", local: { kind: "dist-full" }, remote: `${priv}/site`, delete: true, ignoreTime: false }],
+  });
+  input.shareIds.forEach((id, position) => {
+    const next = `${priv}/shares/${id}.new`;
+    steps.push({
+      id: `private-share-${position + 1}`,
+      title: `Share ${position + 1}/${input.shareIds.length}: replace the whole folder`,
+      ops: [
+        { op: "mirror", local: { kind: "dist-share", id }, remote: next, delete: true, ignoreTime: false },
+        // Two renames, which are instant; the slow recursive removal is of the OLD copy, after the new one is live.
+        { op: "mv", source: `${priv}/shares/${id}`, target: `${priv}/shares/${id}.old`, soft: true },
+        { op: "mv", source: next, target: `${priv}/shares/${id}` },
+        { op: "rm", remote: `${priv}/shares/${id}.old`, recursive: true },
+      ],
+    });
+  });
+  steps.push({
+    id: "private-gate",
+    title: "The gate's code",
+    ops: [mkdir(`${priv}/gate/lib`), { op: "mirror", local: { kind: "gate-lib" }, remote: `${priv}/gate/lib`, delete: true, ignoreTime: false }],
+  });
+  const privateUploads = (["config.php", "users.json", "shares.json"] as const).filter(has);
+  steps.push({
+    id: "private-files",
+    title: `Private files (${privateUploads.join(", ")})`,
+    // Each file is closed (600) right after it is put.
+    ops: privateUploads.flatMap((name): Op[] => [put({ kind: "private-file", name }, `${priv}/${name}`), { op: "chmod", mode: "600", remote: `${priv}/${name}` }]),
+  });
+
+  // 5. The public pages, the gate last.
   const pageOps: Op[] = [
     ...sorted(dirs, dirRank).map((name): Op => ({
       op: "mirror", local: { kind: "dist-dir", name }, remote: `${docroot}/${name}`, delete: true, ignoreTime: false,
@@ -241,20 +256,14 @@ export function buildSteps(input: DeployInput): Step[] {
   steps.push({
     id: "public-gate",
     title: "gate.php and .htaccess, last",
-    ops: [put({ kind: "private-file", name: "gate.php" }, `${docroot}/gate.php`), put({ kind: "gate-file", name: "htaccess" }, `${docroot}/.htaccess`)],
-  });
-
-  // 4. Permissions (FTP does not carry them). `state/` is made by the gate, so it may not exist yet.
-  steps.push({
-    id: "permissions",
-    title: "Permissions",
     ops: [
-      { op: "chmod", mode: "700", remote: priv },
-      ...(input.mediaPrivate ? [{ op: "chmod", mode: "700", remote: `${priv}/media-private` } satisfies Op] : []),
-      ...privateUploads.map((name): Op => ({ op: "chmod", mode: "600", remote: `${priv}/${name}` })),
+      put({ kind: "private-file", name: "gate.php" }, `${docroot}/gate.php`),
       { op: "chmod", mode: "644", remote: `${docroot}/gate.php` },
+      put({ kind: "gate-file", name: "htaccess" }, `${docroot}/.htaccess`),
     ],
   });
+
+  // Permissions are set where the files go up (FTP does not carry them). `state/` is made by the gate, so it may not exist yet.
   steps.push({
     id: "permissions-state",
     title: "Permissions of state/ (if the gate has made it)",

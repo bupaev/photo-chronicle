@@ -26,12 +26,13 @@ const ids = (steps: Step[]) => steps.map((step) => step.id);
 describe("buildSteps: the order of docs/publishing.md", () => {
   const steps = buildSteps(input);
 
-  it("deletes for privacy first, then the private side, then the public side, then permissions", () => {
+  it("deletes for privacy first, uploads the public media and assets before the full site and the shares, the pages and the gate last", () => {
     expect(ids(steps)).toEqual([
       "delete-now", "prune-shares",
-      "private-root", "private-media", "private-site", "private-share-1", "private-share-2", "private-gate", "private-files",
-      "public-media", "public-assets", "public-pages", "public-gate",
-      "permissions", "permissions-state", "delete-later",
+      "private-root", "public-media", "public-assets",
+      "private-media", "private-site", "private-share-1", "private-share-2", "private-gate", "private-files",
+      "public-pages", "public-gate",
+      "permissions-state", "delete-later",
     ]);
   });
 
@@ -42,17 +43,34 @@ describe("buildSteps: the order of docs/publishing.md", () => {
     ]);
   });
 
-  it("uploads each share to <id>.new, removes the old folder and renames", () => {
+  it("uploads each share to <id>.new, then swaps with two renames and removes the old copy last", () => {
     expect(steps.find((step) => step.id === "private-share-2")?.ops).toEqual([
       { op: "mirror", local: { kind: "dist-share", id: B }, remote: `chronicle-private/shares/${B}.new`, delete: true, ignoreTime: false },
-      { op: "rm", remote: `chronicle-private/shares/${B}`, recursive: true },
+      { op: "mv", source: `chronicle-private/shares/${B}`, target: `chronicle-private/shares/${B}.old`, soft: true },
       { op: "mv", source: `chronicle-private/shares/${B}.new`, target: `chronicle-private/shares/${B}` },
+      { op: "rm", remote: `chronicle-private/shares/${B}.old`, recursive: true },
     ]);
   });
 
-  it("uploads the private files after the share builds, and the record last of them", () => {
-    const put = steps.find((step) => step.id === "private-files")?.ops.map((op) => (op.op === "put" ? op.remote : ""));
-    expect(put).toEqual(["chronicle-private/config.php", "chronicle-private/users.json", "chronicle-private/shares.json"]);
+  it("uploads the private files after the share builds, each closed right after it is put", () => {
+    const ops2 = steps.find((step) => step.id === "private-files")?.ops.map((op) => (op.op === "put" ? `put ${op.remote}` : op.op === "chmod" ? `chmod ${op.mode} ${op.remote}` : ""));
+    expect(ops2).toEqual([
+      "put chronicle-private/config.php", "chmod 600 chronicle-private/config.php",
+      "put chronicle-private/users.json", "chmod 600 chronicle-private/users.json",
+      "put chronicle-private/shares.json", "chmod 600 chronicle-private/shares.json",
+    ]);
+  });
+
+  it("closes the private folder (700) before anything goes into it, and its media before they are mirrored", () => {
+    expect(steps.find((step) => step.id === "private-root")?.ops).toEqual([
+      { op: "mkdir", remote: "chronicle-private" },
+      { op: "chmod", mode: "700", remote: "chronicle-private" },
+      { op: "mkdir", remote: "chronicle-private/shares" },
+    ]);
+    expect(steps.find((step) => step.id === "private-media")?.ops.slice(0, 2)).toEqual([
+      { op: "mkdir", remote: "chronicle-private/media-private" },
+      { op: "chmod", mode: "700", remote: "chronicle-private/media-private" },
+    ]);
   });
 
   it("orders the pages: detail pages, data, index pages, then the files of the top level with the sitemap last", () => {
@@ -74,18 +92,11 @@ describe("buildSteps: the order of docs/publishing.md", () => {
     ]);
   });
 
-  it("puts gate.php and .htaccess last on the public side, and sets the permissions", () => {
+  it("puts gate.php (then 644) and .htaccess last on the public side", () => {
     expect(ops(steps.filter((step) => step.id === "public-gate"))).toEqual([
       { op: "put", local: { kind: "private-file", name: "gate.php" }, remote: "public_html/gate.php" },
-      { op: "put", local: { kind: "gate-file", name: "htaccess" }, remote: "public_html/.htaccess" },
-    ]);
-    expect(steps.find((step) => step.id === "permissions")?.ops).toEqual([
-      { op: "chmod", mode: "700", remote: "chronicle-private" },
-      { op: "chmod", mode: "700", remote: "chronicle-private/media-private" },
-      { op: "chmod", mode: "600", remote: "chronicle-private/config.php" },
-      { op: "chmod", mode: "600", remote: "chronicle-private/users.json" },
-      { op: "chmod", mode: "600", remote: "chronicle-private/shares.json" },
       { op: "chmod", mode: "644", remote: "public_html/gate.php" },
+      { op: "put", local: { kind: "gate-file", name: "htaccess" }, remote: "public_html/.htaccess" },
     ]);
     expect(steps.find((step) => step.id === "permissions-state")).toMatchObject({ tolerateFailure: true });
   });
@@ -100,9 +111,9 @@ describe("buildSteps: the order of docs/publishing.md", () => {
       ...input, media: false, mediaPrivate: false, shareIds: [], deleteNow: [], deleteLater: [],
       privateFiles: ["config.php", "gate.php"], dist: { dirs: ["photo"], files: ["index.html"] },
     });
-    expect(ids(small)).toEqual(["private-root", "private-site", "private-gate", "private-files", "public-pages", "public-gate", "permissions", "permissions-state"]);
-    expect(small.find((step) => step.id === "permissions")?.ops.map((op) => (op.op === "chmod" ? op.remote : ""))).toEqual([
-      "chronicle-private", "chronicle-private/config.php", "public_html/gate.php",
+    expect(ids(small)).toEqual(["private-root", "private-site", "private-gate", "private-files", "public-pages", "public-gate", "permissions-state"]);
+    expect(ops(small).filter((op) => op.op === "chmod").map((op) => (op.op === "chmod" ? op.remote : ""))).toEqual([
+      "chronicle-private", "chronicle-private/config.php", "public_html/gate.php", "chronicle-private/state",
     ]);
   });
 
