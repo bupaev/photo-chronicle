@@ -34,6 +34,11 @@ describe("the settings", () => {
     expect(settings.find((line) => line.startsWith("set net:timeout"))).toBe("set net:timeout 20");
   });
 
+  it("upload through a temporary name, so a partial file never has its real name", () => {
+    expect(settings).toContain("set xfer:use-temp-file yes");
+    expect(settings).toContain("set xfer:temp-file-name .in.*");
+  });
+
   it("opens with the password taken from the environment, not from the script", () => {
     expect(openCommand(config)).toBe('open --env-password -u "u1" -p 21 "203.0.113.7"');
     expect([...settings, openCommand(config)].join("\n")).not.toMatch(/LFTP_PASSWORD|ftp:\/\//);
@@ -290,6 +295,29 @@ describe.skipIf(!hasLftp)("the lftp session", () => {
     expect(await lftp.run([])).toEqual({ ok: true, output: "", exited: false });
     expect(await lftp.close()).toBe(0);
     expect(await readdir(join(root, "r")).then((names) => names.sort())).toEqual(["a", "c", "d"]);
+  });
+
+  it("uploads a video and its sprite under their final names, with no temporary name left behind", async () => {
+    const source = join(root, "src");
+    const name = "2026/clip-1.video.abcd1234.mp4";
+    const sprite = "2026/clip-1.sprite.abcd1234.jpg";
+    const bytes = Buffer.alloc(3_000_000, 7);
+    await mkdir(join(source, "2026"), { recursive: true });
+    await writeFile(join(source, name), bytes);
+    await writeFile(join(source, sprite), "sprite");
+    const remote = join(root, "upload");
+    await mkdir(join(remote, "media"), { recursive: true });
+    const lftp = start(remote);
+    expect(await lftp.login()).toEqual({ ok: true });
+    // `lftpSettings` is what the deploy sends first, so the temporary-name rule is the one in force.
+    const settings = lftpSettings(3);
+    const mirrored = await lftp.run([...settings.filter((line) => line.startsWith("set xfer:")), `mirror -R --parallel=2 --no-perms --ignore-time "${source}" "media"`]);
+    expect(mirrored.ok).toBe(true);
+    expect(await lftp.close()).toBe(0);
+    const names: string[] = [];
+    for (const entry of await readdir(join(remote, "media/2026"))) names.push(entry);
+    expect(names.sort()).toEqual(["clip-1.sprite.abcd1234.jpg", "clip-1.video.abcd1234.mp4"]);
+    expect((await readFile(join(remote, "media", name))).equals(bytes)).toBe(true);
   });
 
   it("reports a root it cannot reach as a failed login, without retrying", async () => {

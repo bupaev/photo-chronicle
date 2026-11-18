@@ -92,6 +92,11 @@ export function lftpSettings(parallel: number): string[] {
     "set net:reconnect-interval-base 10",
     `set net:connection-limit ${parallel}`,
     "set mirror:require-source true",
+    // An upload goes to `.in.<name>` and is renamed when it is complete, so a partial file is never visible
+    // under its real name (immutable media names would otherwise serve a truncated video). The docroot's
+    // dotfile rule (gate/htaccess) answers 403 to a name with a leading dot while it is there.
+    "set xfer:use-temp-file yes",
+    "set xfer:temp-file-name .in.*",
     "set xfer:log no",
     "set cmd:save-cwd-history no",
     "set cmd:save-rl-history no",
