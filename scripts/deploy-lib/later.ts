@@ -5,6 +5,7 @@
  * a later run with `--delete-later` removes the ones that are past the period and still unused.
  * Pure; `scripts/deploy.ts` reads and writes the file (`.chronicle/deploy-later.json`).
  */
+import { MEDIA_FILE_TAIL } from "../../src/lib/media-spec.ts";
 import type { Manifest } from "../publish-lib/plan.ts";
 
 type LaterState = {
@@ -16,7 +17,7 @@ type LaterState = {
 export const RETENTION_DAYS = 7;
 
 /** Only immutable assets can ever wait (`media-private/<rel>` is relative to the private folder, the rest to the docroot); anything else would have been a privacy deletion. */
-const WAITABLE = /^(?:(?:media|_astro)\/[^\0\r\n"\\]+|media-private\/\d{4}\/[^/\0\r\n"\\]+\.w\d+\.[0-9a-f]{8}\.(?:avif|jpg))$/;
+const WAITABLE = new RegExp(String.raw`^(?:(?:media|_astro)\/[^\0\r\n"\\]+|media-private\/\d{4}\/(?!\.)[^/\0\r\n"\\]+${MEDIA_FILE_TAIL})$`);
 
 export function emptyLater(): LaterState {
   return { version: 1, entries: {} };

@@ -5,9 +5,14 @@
  * rename, not a second upload; a file that only left the private side waits for the retention period.
  * Pure: `scripts/deploy.ts` reads the files.
  */
+import { artifactsOf, MEDIA_FILE_TAIL } from "../../src/lib/media-spec.ts";
+import type { ArtifactRecord } from "../../src/lib/media-spec.ts";
 
-/** `<year>/<name>.w<edge>.<hash8>.avif|jpg`: the only paths a move or a private-media removal may name. */
-export const MEDIA_REL = /^\d{4}\/[^/\0\r\n"\\]+\.w\d+\.[0-9a-f]{8}\.(?:avif|jpg)$/;
+/**
+ * `<year>/<name>.w<edge>.<hash8>.avif|jpg`, `<year>/<name>.video.<hash8>.mp4` or `<year>/<name>.sprite.<hash8>.jpg`
+ * (`MEDIA_FILE_TAIL`): the only paths a move or a private-media removal may name.
+ */
+export const MEDIA_REL = new RegExp(String.raw`^\d{4}\/(?!\.)[^/\0\r\n"\\]+${MEDIA_FILE_TAIL}$`);
 
 type MediaChanges = {
   /** Was public, is private now: relative paths (`2026/a.w1.x.avif`). The move is the privacy deletion of the public copy. */
@@ -45,16 +50,16 @@ export function planMedia(
 }
 
 /**
- * Media files the index publishes (public and unlisted photos, every variant) that are not in the tree about
+ * Media files the index publishes (public and unlisted records, every artifact: variants, renditions, sprites) that are not in the tree about
  * to be published. With such a gap `pnpm deploy` stops: the plan would take the missing files of a photo that
  * is still published for superseded ones and queue them for removal.
  */
 export function missingPublicMedia(
-  photos: readonly { visibility: string; variants: { avif: readonly { path: string }[]; jpeg: { path: string } } }[],
+  photos: readonly (ArtifactRecord & { visibility: string })[],
   treeFiles: ReadonlySet<string>,
 ): string[] {
   return photos
     .filter((photo) => photo.visibility !== "private")
-    .flatMap((photo) => [...photo.variants.avif, photo.variants.jpeg].map((variant) => `media/${variant.path}`))
+    .flatMap((photo) => artifactsOf(photo).filter((artifact) => artifact.root === "public").map((artifact) => `media/${artifact.path}`))
     .filter((path) => !treeFiles.has(path));
 }

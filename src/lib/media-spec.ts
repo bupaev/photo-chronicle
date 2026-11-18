@@ -157,13 +157,13 @@ export type ArtifactRecord = {
 };
 
 /** Which media root a file is on: `private` is never published (see `mediaDiskPath`), `public` is. */
-export type MediaRoot = "public" | "private";
+type MediaRoot = "public" | "private";
 
 /** What a file is: an AVIF variant, the JPEG, a video rendition or a video sprite. */
-export type ArtifactRole = "avif" | "jpeg" | "video" | "sprite";
+type ArtifactRole = "avif" | "jpeg" | "video" | "sprite";
 
 /** One file of a record: its path in the index, the media root it is on, and what it is. */
-export type Artifact = { path: string; root: MediaRoot; role: ArtifactRole };
+type Artifact = { path: string; root: MediaRoot; role: ArtifactRole };
 
 /** The media root a path (with its audience prefix) lives on. */
 export function mediaRootOf(path: string): MediaRoot {
@@ -188,3 +188,10 @@ export function artifactsOf(record: ArtifactRecord): Artifact[] {
   ];
   return entries.map((entry) => ({ ...entry, root: mediaRootOf(entry.path) }));
 }
+
+/**
+ * The tail of every media file name `artifactsOf` lists, as a regular expression source: a poster variant
+ * (`.w<edge>.<hash8>.avif|jpg`), a video rendition (`.video.<hash8>.mp4`) or a sprite (`.sprite.<hash8>.jpg`).
+ * Deploy, later.ts and the publish plan build their patterns from it; the gate's PHP pattern mirrors it.
+ */
+export const MEDIA_FILE_TAIL = String.raw`\.(?:w\d+\.[0-9a-f]{8}\.(?:avif|jpg)|video\.[0-9a-f]{8}\.mp4|sprite\.[0-9a-f]{8}\.jpg)`;

@@ -11,6 +11,7 @@
  * encoding of a photo that is still published under the same audience) may wait for the retention
  * period.
  */
+import { artifactsOf, MEDIA_FILE_TAIL } from "../../src/lib/media-spec.ts";
 import type { ChronicleIndex } from "../../src/lib/schema.ts";
 
 export type Manifest = { version: 1; recordedAt: string; files: Record<string, string> };
@@ -52,7 +53,8 @@ function uploadRank(path: string): number {
   return 4;
 }
 
-const MEDIA_FILE = /^media\/(?:u\/([A-Za-z0-9_-]{22})\/)?\d{4}\/(.+)\.w\d+\.[0-9a-f]{8}\.(?:avif|jpg)$/;
+/** A public media file: poster variant, video rendition or sprite (`MEDIA_FILE_TAIL`), with the unlisted slug and the record id. */
+const MEDIA_FILE = new RegExp(String.raw`^media\/(?:u\/([A-Za-z0-9_-]{22})\/)?\d{4}\/(.+)${MEDIA_FILE_TAIL}$`);
 
 /**
  * Whether a removed path is only a superseded immutable asset: `_astro/*`, or a media file of a
@@ -67,7 +69,7 @@ function isSupersededAsset(path: string, index: ChronicleIndex): boolean {
   if (!photo) return false;
   if (slug === undefined) return photo.visibility === "public";
   if (photo.visibility !== "unlisted") return false;
-  return photo.variants.jpeg.path.startsWith(`u/${slug}/`);
+  return artifactsOf(photo).some((artifact) => artifact.path.startsWith(`u/${slug}/`));
 }
 
 export function planPublish(previous: Manifest, next: Manifest, index: ChronicleIndex): Plan {
