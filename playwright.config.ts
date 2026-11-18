@@ -59,6 +59,16 @@ export default defineConfig({
       testMatch: /(settings|shortcuts|preferences|bfcache|zoom)\.spec\.ts$/,
     },
     {
+      // The login gate's specs in WebKit (login, sign out, the cookie, private media): best effort.
+      // The session cookie is Secure with the `__Host-` prefix, and WebKit does not treat
+      // http://127.0.0.1 as a secure context the way Chromium does, so it may refuse to store it
+      // here. Measured (2026-11-18): the raw-HTTP specs pass (15), the 8 that drive the signed-in browser fail
+      // for that reason; no HTTPS proxy was set up. Run with `pnpm test:e2e:webkit-gate`; not part of `pnpm test:e2e`.
+      name: "webkit-gate",
+      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, baseURL: GATE_ORIGIN },
+      testMatch: /[\\/]gate[\\/](login|session)\.spec\.ts$/,
+    },
+    {
       // The phone settings sheet and the layout checks at 375 px in WebKit. The swipe and the
       // bfcache touch specs drive Chromium's input protocol and are not part of this project.
       name: "webkit-mobile",

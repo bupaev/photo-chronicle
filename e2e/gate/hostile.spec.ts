@@ -69,16 +69,10 @@ test.describe("hostile paths", () => {
     test(`never return the private folder's files or anything outside the roots (${withSession ? "signed in" : "anonymous"})`, async ({}, info) => {
       const ip = clientIp(info.title);
       const cookie = withSession ? await signIn("viewer", ip) : undefined;
-      // `php -S` answers a path it cannot find, where Apache would say 404, with the home page of
-      // the document root. That is the public page, not a leak: accepted when it is exactly that.
-      const publicHome = (await raw("/")).body;
       for (const path of HOSTILE) {
         const response = await raw(path, cookie ? { cookie, ip } : { ip });
-        const fallback = response.status === 200 && response.body === publicHome;
-        expect(
-          fallback || [301, 400, 403, 404].includes(response.status),
-          `${path} -> ${response.status}`,
-        ).toBe(true);
+        // Exactly a refusal or a "not found": never a 200 (not even the home page as a fallback), never a redirect.
+        expect([403, 404], `${path} -> ${response.status}`).toContain(response.status);
         for (const text of FORBIDDEN_CONTENT)
           expect(response.body, `${path} leaks ${text}`).not.toContain(text);
         for (const line of [...config.split("\n"), ...users.split("\n")].filter(
@@ -194,10 +188,18 @@ test.describe("response headers of the gate", () => {
     }
   });
 
-  test("serves the full site's 404 page to a signed-in visitor and the public one to everybody else", async ({}, info) => {
+  test("answers a plain 404 to a signed-in visitor and to an anonymous one for a page that does not exist", async ({}, info) => {
+    // Neither build has a 404 page of its own (no src/pages/404.astro), so both audiences get the
+    // plain answer; what matters is that it is a 404, uncached, with no page of the full site in it.
     const cookie = await signIn("viewer", clientIp(info.title));
-    const signedIn = await raw("/photo/does-not-exist/", { cookie });
-    expect(signedIn.status).toBe(404);
-    expect(header(signedIn, "Cache-Control")).toBe("private, no-store");
+    for (const path of ["/photo/does-not-exist/", "/album/nope-2026-01-01/", "/no/such/thing.html"]) {
+      const signedIn = await raw(path, { cookie });
+      const anonymous = await raw(path);
+      expect(signedIn.status, `signed in ${path}`).toBe(404);
+      expect(anonymous.status, `anonymous ${path}`).toBe(404);
+      expect(header(signedIn, "Cache-Control")).toBe("private, no-store");
+      expect(signedIn.body).toBe("Not found\n");
+      expect(anonymous.body).toBe("Not found\n");
+    }
   });
 });

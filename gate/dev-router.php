@@ -39,5 +39,28 @@ if ($route === 'gate') {
     gate_run($privateDir, (string) $_SERVER['DOCUMENT_ROOT']);
     return true;
 }
-// A plain file: let the built-in server serve it from the document root (false = "not handled").
+// A plain file: let the built-in server serve it from the document root (false = "not handled") when
+// there is one. Where Apache answers 404 for what is not there, so does this: php -S alone would answer
+// some such requests with the home page, which a test could mistake for success.
+if (!dev_static_exists((string) $_SERVER['DOCUMENT_ROOT'], $path)) {
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Not found\n";
+    return true;
+}
 return false;
+
+/**
+ * Whether `$path` names a file, or a folder with an index.html, under the document root. Links are
+ * followed (the e2e and `preview:local` builds link their media folder in, as a host with
+ * FollowSymLinks would); a `..` segment never is, whatever the spelling.
+ */
+function dev_static_exists(string $root, string $path): bool
+{
+    $decoded = rawurldecode($path);
+    if (str_contains($decoded, "\0") || str_contains($decoded, '\\') || in_array('..', explode('/', $decoded), true)) {
+        return false;
+    }
+    $file = rtrim($root, '/') . '/' . ltrim($decoded, '/');
+    return is_file($file) || is_file(rtrim($file, '/') . '/index.html');
+}
