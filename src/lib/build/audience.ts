@@ -1,6 +1,7 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Audience } from "@/lib/audience";
+import { SHARE_ID_PATTERN } from "@/lib/shares";
 import { chronicleMediaDir } from "./chronicle-paths";
 
 /** The folder of the public build (`pnpm build`), the one that is uploaded to the public docroot. */
@@ -9,13 +10,60 @@ const PUBLIC_OUT_DIR = "dist";
 /** The one folder a full build may be written to, unless `CHRONICLE_FULL_DIST_DIR` names another. */
 const DEFAULT_FULL_ROOT = "dist-full";
 
+/** The folder of the share builds: each goes to `<root>/<share id>/site`; `CHRONICLE_SHARES_DIST_DIR` names another root. */
+const DEFAULT_SHARES_ROOT = "dist-shares";
+
+/** The audiences of a run: the filter's two, and a share (the public site plus one shared item, `shareView`). */
+type BuildAudience = Audience | "share";
+
 type FullBuildOptions = {
   cwd?: string;
   /** The configured full-build root; default `CHRONICLE_FULL_DIST_DIR`, else `dist-full`. */
   fullRoot?: string;
+  /** The root of the share builds; default `CHRONICLE_SHARES_DIST_DIR`, else `dist-shares`. */
+  sharesRoot?: string;
+  /** The share being built; default `CHRONICLE_SHARE_ID`. */
+  shareId?: string | undefined;
   /** The public media folder; default the pipeline's `media/`. */
   publicMediaDir?: string;
 };
+
+type Isolation = {
+  cwd: string;
+  /** The folder the build writes into, as given. */
+  target: string;
+  /** The configured root that holds builds of this kind. */
+  root: string;
+  /** The only folder this kind of build may write into. */
+  expected: string;
+  publicMediaDir?: string | undefined;
+  refuse: (reason: string) => never;
+  /** What the refusal says about the folder that does not match. */
+  mismatch: string;
+};
+
+/**
+ * The checks the full build and a share build have in common: the root is not, and does not lie
+ * inside, anything that is published (`dist/`, `public/`, the public media folder), the output path
+ * contains no symbolic link, and the output is exactly the one folder this kind of build owns.
+ * Paths are compared by the real path of their nearest existing ancestor.
+ */
+function assertIsolated({ cwd, target, root, expected, publicMediaDir, refuse, mismatch }: Isolation): void {
+  const published = [
+    resolve(cwd, PUBLIC_OUT_DIR),
+    resolve(cwd, "public"),
+    publicMediaDir ?? chronicleMediaDir(cwd),
+  ].map(canonical);
+  const real = canonical(target);
+  const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(folder + sep);
+  for (const folder of [real, canonical(root)]) {
+    if (published.some((place) => inside(place, folder))) {
+      refuse("the output folder is, or is inside, a folder that gets published (dist/, public/ or the media folder)");
+    }
+  }
+  if (hasSymlink(cwd, target)) refuse("the output path contains a symbolic link");
+  if (target !== expected) refuse(mismatch);
+}
 
 /**
  * Node-only. Whether a full build may write into `outDir`.
@@ -41,22 +89,46 @@ export function assertFullBuildOutDir(outDir: string | undefined, options: FullB
   }
   const target = resolve(cwd, outDir ?? "");
   const fullRoot = resolve(cwd, options.fullRoot ?? (process.env["CHRONICLE_FULL_DIST_DIR"]?.trim() || DEFAULT_FULL_ROOT));
-  const published = [
-    resolve(cwd, PUBLIC_OUT_DIR),
-    resolve(cwd, "public"),
-    options.publicMediaDir ?? chronicleMediaDir(cwd),
-  ].map(canonical);
-  const real = canonical(target);
-  const inside = (folder: string, path: string): boolean => path === folder || path.startsWith(folder + sep);
-  for (const folder of [real, canonical(fullRoot)]) {
-    if (published.some((place) => inside(place, folder))) {
-      refuse("the output folder is, or is inside, a folder that gets published (dist/, public/ or the media folder)");
-    }
+  assertIsolated({
+    cwd,
+    target,
+    root: fullRoot,
+    expected: fullRoot,
+    publicMediaDir: options.publicMediaDir,
+    refuse,
+    mismatch: `the output folder "${basename(target)}" is not the configured full-build root (${basename(fullRoot)})`,
+  });
+}
+
+/**
+ * Node-only. Whether a share build may write into `outDir`: exactly `<shares root>/<share id>/site`
+ * (default `dist-shares/`), under the same isolation rules as the full build. A share build holds
+ * private photos' pages for one guest; it must never land in the public site or in another share's
+ * folder. The messages never contain the id.
+ */
+export function assertShareBuildOutDir(outDir: string | undefined, options: FullBuildOptions = {}): void {
+  const cwd = options.cwd ?? process.cwd();
+  const refuse = (reason: string): never => {
+    throw new Error(
+      `CHRONICLE_AUDIENCE=share builds one shared item with its private photos, so it may only write into dist-shares/<share id>/site (pnpm share): ${reason}.`,
+    );
+  };
+  const id = options.shareId ?? process.env["CHRONICLE_SHARE_ID"]?.trim();
+  if (id === undefined || !SHARE_ID_PATTERN.test(id)) refuse("CHRONICLE_SHARE_ID is missing or is not a share id");
+  if (outDir === undefined || outDir.trim() === "") {
+    refuse("CHRONICLE_DIST_DIR is not set, so the output would go to dist/, the public site");
   }
-  if (hasSymlink(cwd, target)) refuse("the output path contains a symbolic link");
-  if (target !== fullRoot) {
-    refuse(`the output folder "${basename(target)}" is not the configured full-build root (${basename(fullRoot)})`);
-  }
+  const root = resolve(cwd, options.sharesRoot ?? (process.env["CHRONICLE_SHARES_DIST_DIR"]?.trim() || DEFAULT_SHARES_ROOT));
+  const target = resolve(cwd, outDir ?? "");
+  assertIsolated({
+    cwd,
+    target,
+    root,
+    expected: resolve(root, id ?? "", "site"),
+    publicMediaDir: options.publicMediaDir,
+    refuse,
+    mismatch: `the output folder is not <${basename(root)}>/<share id>/site`,
+  });
 }
 
 /** The path with the symlinks of its nearest existing ancestor resolved; the rest as given. */
@@ -91,7 +163,8 @@ function hasSymlink(cwd: string, target: string): boolean {
 
 /**
  * Which audience this run builds for: `CHRONICLE_AUDIENCE` unset or `public` is the public site;
- * `full` shows private photos too, in `astro dev` (so the owner can check them locally, on 127.0.0.1
+ * `share` is the public site plus one shared item, built by `pnpm share` into `dist-shares/<id>/site`
+ * (`assertShareBuildOutDir`); `full` shows private photos too, in `astro dev` (so the owner can check them locally, on 127.0.0.1
  * only: `fullAudienceHost`) or in `pnpm build:full` into the full-build folder
  * (`assertFullBuildOutDir`), which is deployed behind the login gate and never as the public site. Any other value is an error.
  */
@@ -100,24 +173,35 @@ export function resolveAudience(
   dev: boolean,
   outDir?: string,
   options?: FullBuildOptions,
-): Audience {
+): BuildAudience {
   const requested = value?.trim().toLowerCase() ?? "";
   if (requested === "" || requested === "public") return "public";
   if (requested === "full") {
     if (!dev) assertFullBuildOutDir(outDir, options);
     return "full";
   }
-  throw new Error(`CHRONICLE_AUDIENCE must be "public" or "full", got "${value}".`);
+  if (requested === "share") {
+    // A share is built by `pnpm share` into its own folder, never served by the dev server.
+    if (dev) throw new Error("CHRONICLE_AUDIENCE=share is for the share builds (pnpm share), not for the dev server.");
+    assertShareBuildOutDir(outDir, options);
+    return "share";
+  }
+  throw new Error(`CHRONICLE_AUDIENCE must be "public", "full" or "share", got "${value}".`);
 }
 
 /** The audience of the running process (`astro dev` or `astro build`). */
-export function currentAudience(dev: boolean): Audience {
+export function currentAudience(dev: boolean): BuildAudience {
   return resolveAudience(process.env["CHRONICLE_AUDIENCE"], dev, process.env["CHRONICLE_DIST_DIR"]);
 }
 
 /** A build (not the dev server) of the full audience: the site behind the login gate. */
 export function isFullBuild(dev: boolean): boolean {
   return !dev && currentAudience(dev) === "full";
+}
+
+/** A build (not the dev server) of one share: the public site plus the shared item, for a guest behind the gate. */
+export function isShareBuild(dev: boolean): boolean {
+  return !dev && currentAudience(dev) === "share";
 }
 
 /**

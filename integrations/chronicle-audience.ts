@@ -1,13 +1,15 @@
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
-import { assertFullBuildOutDir, currentAudience, fullAudienceHost } from "../src/lib/build/audience.ts";
+import { assertFullBuildOutDir, assertShareBuildOutDir, currentAudience, fullAudienceHost } from "../src/lib/build/audience.ts";
+import { loadShare } from "../src/lib/build/share.ts";
 
 /**
  * The guard of the "see everything" modes. `CHRONICLE_AUDIENCE=full` lets `astro dev` show private
  * photos, and lets `pnpm build:full` build the site that is served behind the login gate, but only
  * into a folder that is not the public `dist/` (`assertFullBuildOutDir`). It is checked here against
  * the output folder Astro actually resolved, and again by `lib/build/chronicle.ts` when it loads
- * the data; `pnpm check:leaks` scans what the public build produced.
+ * the data; `pnpm check:leaks` scans what the public build produced. A share build
+ * (`CHRONICLE_AUDIENCE=share`, `pnpm share`) is held to `dist-shares/<id>/site` the same way.
  */
 export function chronicleAudience(): AstroIntegration {
   return {
@@ -16,6 +18,13 @@ export function chronicleAudience(): AstroIntegration {
       "astro:config:setup": ({ command, config, logger, updateConfig }) => {
         const dev = command === "dev";
         const audience = currentAudience(dev);
+        if (audience === "share") {
+          // The folder Astro will really write to; and the share must be there, unexpired, before anything is built.
+          assertShareBuildOutDir(fileURLToPath(config.outDir));
+          loadShare(process.env, Math.floor(Date.now() / 1000));
+          logger.warn("SHARE BUILD: one shared item with its private photos is included. Deploy behind the gate only, never as the public site.");
+          return;
+        }
         if (audience !== "full") return;
         if (dev || command === "preview") {
           // Bound to this machine, whatever the command line says, and loud about it.

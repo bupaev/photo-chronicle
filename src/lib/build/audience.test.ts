@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { assertFullBuildOutDir, fullAudienceHost, resolveAudience } from "./audience";
+import { assertFullBuildOutDir, assertShareBuildOutDir, fullAudienceHost, resolveAudience } from "./audience";
 
 describe("resolveAudience", () => {
   it("is public unless told otherwise", () => {
@@ -89,5 +89,78 @@ describe("fullAudienceHost", () => {
   it("keeps the full audience on this machine and refuses anything wider", () => {
     for (const host of [undefined, false, "127.0.0.1", "localhost", "::1"]) expect(fullAudienceHost(host)).toBe("127.0.0.1");
     for (const host of [true, "0.0.0.0", "192.168.1.5", "", "::"]) expect(() => fullAudienceHost(host), String(host)).toThrow(/127\.0\.0\.1/);
+  });
+});
+
+describe("share builds", () => {
+  const ID = "Zm9vYmFyYmF6cXV4MTIzNA".slice(0, 21) + "A";
+  const OTHER = "Zm9vYmFyYmF6cXV4MTIzNQ".slice(0, 21) + "Q";
+  function project(): string {
+    const cwd = realpathSync(mkdtempSync(join(tmpdir(), "chronicle-share-")));
+    mkdirSync(join(cwd, "dist"));
+    mkdirSync(join(cwd, "public"));
+    mkdirSync(join(cwd, ".chronicle", "media"), { recursive: true });
+    return cwd;
+  }
+  const options = (cwd: string, extra: object = {}) => ({ cwd, shareId: ID, publicMediaDir: join(cwd, ".chronicle", "media"), ...extra });
+
+  it("is allowed only in a build, into dist-shares/<id>/site", () => {
+    const cwd = project();
+    expect(() => assertShareBuildOutDir(`dist-shares/${ID}/site`, options(cwd))).not.toThrow();
+    expect(resolveAudience("share", false, `dist-shares/${ID}/site`, { shareId: ID })).toBe("share");
+    expect(resolveAudience(" SHARE ", false, `dist-shares/${ID}/site`, { shareId: ID })).toBe("share");
+    expect(() => resolveAudience("share", true, `dist-shares/${ID}/site`, { shareId: ID })).toThrow(/not for the dev server/);
+  });
+
+  it("refuses the public folder, another share's folder, the root and a parent or child of the site folder", () => {
+    const cwd = project();
+    for (const outDir of [
+      "dist", "dist/", "public", undefined, "", "  ", "dist-full", "dist-shares", `dist-shares/${ID}`, `dist-shares/${ID}/site/x`,
+      `dist-shares/${OTHER}/site`, `dist-shares/${ID}/site/..`, `dist-shares/${ID}/other`, `elsewhere/${ID}/site`,
+    ]) {
+      expect(() => assertShareBuildOutDir(outDir, options(cwd)), String(outDir)).toThrow(/CHRONICLE_AUDIENCE=share/);
+    }
+  });
+
+  it("refuses a missing or malformed share id, however the folder looks", () => {
+    const cwd = project();
+    for (const shareId of [undefined, "", "short", ID.slice(0, 21) + "B", `${ID}x`]) {
+      expect(() => assertShareBuildOutDir("dist-shares/x/site", options(cwd, { shareId })), String(shareId)).toThrow(/not a share id/);
+    }
+  });
+
+  it("refuses a root that is, or lies inside, a published folder, and any link in the path", () => {
+    const cwd = project();
+    for (const root of ["dist/shares", "public/shares", ".chronicle/media/shares", "dist"]) {
+      expect(() => assertShareBuildOutDir(`${root}/${ID}/site`, options(cwd, { sharesRoot: root })), root).toThrow(/published/);
+    }
+    mkdirSync(join(cwd, "real"));
+    symlinkSync(join(cwd, "real"), join(cwd, "dist-shares"), "dir");
+    expect(() => assertShareBuildOutDir(`dist-shares/${ID}/site`, options(cwd))).toThrow(/symbolic/);
+    const cwd2 = project();
+    symlinkSync(join(cwd2, "dist"), join(cwd2, "out"), "dir");
+    expect(() => assertShareBuildOutDir(`out/${ID}/site`, options(cwd2, { sharesRoot: "out" }))).toThrow(/published/);
+  });
+
+  it("honours a configured root (the end-to-end preparation's)", () => {
+    const cwd = project();
+    expect(() => assertShareBuildOutDir(`.dist-e2e-shares/${ID}/site`, options(cwd, { sharesRoot: ".dist-e2e-shares" }))).not.toThrow();
+    expect(() => assertShareBuildOutDir(`dist-shares/${ID}/site`, options(cwd, { sharesRoot: ".dist-e2e-shares" }))).toThrow(/CHRONICLE_AUDIENCE=share/);
+  });
+
+  it("never says the id in a refusal", () => {
+    const cwd = project();
+    for (const outDir of [`dist-shares/${ID}`, `dist-shares/${OTHER}/site`, `elsewhere/${ID}/site`, "dist"]) {
+      try {
+        assertShareBuildOutDir(outDir, options(cwd));
+      } catch (error) {
+        expect(String(error), outDir).not.toContain(ID);
+        expect(String(error), outDir).not.toContain(OTHER);
+      }
+    }
+  });
+
+  it("does not make a full build any easier", () => {
+    expect(() => resolveAudience("full", false, "dist-shares/x/site")).toThrow(/full/);
   });
 });

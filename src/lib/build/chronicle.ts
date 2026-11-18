@@ -1,14 +1,15 @@
 import { getCollection } from "astro:content";
-import { publicView, unlistedSections } from "@/lib/audience";
+import { publicView, shareView, unlistedSections } from "@/lib/audience";
 import type { UnlistedSection } from "@/lib/audience";
 import type { Album, Photo, Story } from "@/lib/schema";
 import { mediaBase } from "@/lib/media";
 import { currentAudience } from "./audience";
 import { assertSameOriginMedia } from "./media-origin";
+import { currentShare } from "./share";
 
 /**
  * The data every page and endpoint uses. It is what `publicView` leaves of the index (and the
- * unlisted sections), nothing else: pages never see a photo the visitor may not see, so no page
+ * unlisted sections; in a share build `shareView`, which adds the shared item), nothing else: pages never see a photo the visitor may not see, so no page
  * filters on its own (docs/access-control.md).
  */
 type Chronicle = {
@@ -43,9 +44,13 @@ async function load(): Promise<Chronicle> {
   }
   // A build is public whatever the environment says: anything else is refused here.
   const audience = currentAudience(import.meta.env.DEV);
-  const view = publicView(entry.data, audience);
+  // A share is the public view plus the one shared item; it has no unlisted sections of its own.
+  const share = audience === "share" ? currentShare() : undefined;
+  const view = share
+    ? shareView(entry.data, { kind: share.kind, id: share.target })
+    : publicView(entry.data, audience === "full" ? "full" : "public");
   for (const message of view.omitted) console.warn(`[audience] ${message}`);
-  const sections = unlistedSections(entry.data);
+  const sections = share ? [] : unlistedSections(entry.data);
   // Private and unlisted media are served by this site, never by another origin.
   assertSameOriginMedia(mediaBase(), sections.length > 0 || view.photos.some((photo) => photo.visibility !== "public"));
   // Collection order is not guaranteed, so sort here.

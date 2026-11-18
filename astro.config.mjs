@@ -9,8 +9,9 @@ import { chronicleMedia } from "./integrations/chronicle-media.ts";
 // folder of their own instead of the repository's `.env` files.
 const { CHRONICLE_DIST_DIR, CHRONICLE_CACHE_DIR, CHRONICLE_ENV_DIR } = process.env;
 
-// The full build (`pnpm build:full`, behind the login gate) has no sitemap: it is not for search engines.
-const fullAudience = process.env.CHRONICLE_AUDIENCE?.trim().toLowerCase() === "full";
+// The full build (`pnpm build:full`) and a share build (`pnpm share`) are served behind the login
+// gate and have no sitemap: they are not for search engines.
+const gated = ["full", "share"].includes(process.env.CHRONICLE_AUDIENCE?.trim().toLowerCase() ?? "");
 
 export default defineConfig({
   output: "static",
@@ -23,7 +24,7 @@ export default defineConfig({
   integrations: [
     chronicleAudience(),
     // The unlisted sections (`/u/<slug>/`) are reachable by their secret link only.
-    ...(fullAudience
+    ...(gated
       ? []
       : [sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/u/") })]),
     chronicleMedia(),

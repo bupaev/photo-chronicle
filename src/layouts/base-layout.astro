@@ -5,7 +5,7 @@ import SettingsPanel from "@/components/settings/settings-panel.astro";
 import ShortcutsDialog from "@/components/shortcuts-dialog/shortcuts-dialog.astro";
 import { en } from "@/i18n/en";
 import { bootScript } from "@/lib/boot-script";
-import { currentAudience, isFullBuild } from "@/lib/build/audience";
+import { currentAudience, isFullBuild, isShareBuild } from "@/lib/build/audience";
 import type { PageKind } from "@/lib/shortcuts/registry";
 import { viewTransitionScript } from "@/lib/view-transition-script";
 
@@ -49,8 +49,9 @@ const {
 
 // `astro dev` with CHRONICLE_AUDIENCE=full shows private photos; say so on every page.
 const privatePreview = import.meta.env.DEV && currentAudience(true) === "full";
-// The full build (`pnpm build:full`) is served only behind the login gate: never indexed.
-const fullBuild = isFullBuild(import.meta.env.DEV);
+// The full build (`pnpm build:full`) and a share build (`pnpm share`) are served only behind the
+// login gate: never indexed.
+const gatedBuild = isFullBuild(import.meta.env.DEV) || isShareBuild(import.meta.env.DEV);
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).toString();
 const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
@@ -66,7 +67,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    {(unlisted || fullBuild || noindex) && <meta name="robots" content="noindex, nofollow" />}
+    {(unlisted || gatedBuild || noindex) && <meta name="robots" content="noindex, nofollow" />}
     {unlisted ? (
       <meta name="referrer" content="no-referrer" />
     ) : (
