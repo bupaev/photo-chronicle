@@ -19,7 +19,7 @@ import {
  * before the server ever saw them), follow no redirect, and send the cookie only when asked to.
  */
 
-export type RawResponse = {
+type RawResponse = {
   status: number;
   headers: Record<string, string | string[] | undefined>;
   /** Every Set-Cookie header, as sent. */
