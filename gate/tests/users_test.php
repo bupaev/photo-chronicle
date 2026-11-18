@@ -33,22 +33,30 @@ gate_test('users: loads what the CLI writes and refuses anything else', function
         file_put_contents($dir . '/u.json', $json);
         return $dir . '/u.json';
     };
+    $h = GATE_DUMMY_HASH;
     $e2 = ep(2);
     $e1 = ep(1);
-    $users = gate_load_users($write('{"version":2,"users":{"alice":{"hash":"h","epoch":"' . $e2 . '","created":"x"}}}'));
-    assert_same(['alice' => ['hash' => 'h', 'epoch' => $e2]], $users);
+    $users = gate_load_users($write('{"version":2,"users":{"alice":{"hash":"' . $h . '","epoch":"' . $e2 . '","created":"x"}}}'));
+    assert_same(['alice' => ['hash' => $h, 'epoch' => $e2]], $users);
     assert_same([], gate_load_users($write('{"version":2,"users":{}}')));
 
     $bad = [
         'not json', '[]', '{"version":1,"users":{}}', '{"version":3,"users":{}}', '{"version":2}', '{"version":2,"users":["x"]}', '{"version":2,"users":"x"}',
-        '{"version":2,"users":{"Alice":{"hash":"h","epoch":"' . $e1 . '"}}}',
-        '{"version":2,"users":{"a b":{"hash":"h","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"Alice":{"hash":"' . $h . '","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"a b":{"hash":"' . $h . '","epoch":"' . $e1 . '"}}}',
         '{"version":2,"users":{"alice":{"hash":"","epoch":"' . $e1 . '"}}}',
+        // Only the CLI's own Argon2id parameters are accepted: no other algorithm, no weaker cost, no plain text.
+        '{"version":2,"users":{"alice":{"hash":"plaintext","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . str_replace('m=19456,t=2,p=1', 'm=8,t=1,p=1', $h) . '","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . str_replace('$argon2id$', '$argon2i$', $h) . '","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . str_replace('v=19', 'v=16', $h) . '","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . $h . 'x","epoch":"' . $e1 . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234","epoch":"' . $e1 . '"}}}',
         // The epoch is a 128-bit generation id (32 lowercase hex digits): never a number, never another text.
-        '{"version":2,"users":{"alice":{"hash":"h","epoch":1}}}',
-        '{"version":2,"users":{"alice":{"hash":"h","epoch":"1"}}}',
-        '{"version":2,"users":{"alice":{"hash":"h","epoch":"' . strtoupper(ep(255)) . '"}}}',
-        '{"version":2,"users":{"alice":{"hash":"h"}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . $h . '","epoch":1}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . $h . '","epoch":"1"}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . $h . '","epoch":"' . strtoupper(ep(255)) . '"}}}',
+        '{"version":2,"users":{"alice":{"hash":"' . $h . '"}}}',
         '{"version":2,"users":{"alice":"x"}}',
     ];
     foreach ($bad as $json) {

@@ -20,6 +20,14 @@ declare(strict_types=1);
  */
 const GATE_DUMMY_HASH = '$argon2id$v=19$m=19456,t=2,p=1$B87FEkn54ZPXHsMcn0LEnQ$8c4CXBMuhIz6mFh6HjrLTP5vqOWsZRMuq7G3Af333b4';
 
+/**
+ * What a stored hash must look like: Argon2id, version 19, exactly the cost the CLI uses, a 16-byte
+ * salt and a 32-byte tag (22 and 43 base64 characters). Anything else in users.json (another
+ * algorithm, weaker parameters, a plain text, a hash from some other tool) is refused when the file is
+ * loaded, so a bad entry fails closed instead of quietly weakening the gate.
+ */
+const GATE_HASH_PATTERN = '/\A\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+\/]{22}\$[A-Za-z0-9+\/]{43}\z/';
+
 /** Longest password we try to verify; Argon2 is expensive and nobody has a longer one. */
 const GATE_PASSWORD_MAX_LENGTH = 1024;
 
@@ -49,7 +57,7 @@ function gate_load_users(string $file): array
         }
         $hash = $user['hash'] ?? null;
         $epoch = $user['epoch'] ?? null;
-        if (!is_string($hash) || $hash === '' || !is_string($epoch) || preg_match(GATE_EPOCH_PATTERN, $epoch) !== 1) {
+        if (!is_string($hash) || preg_match(GATE_HASH_PATTERN, $hash) !== 1 || !is_string($epoch) || preg_match(GATE_EPOCH_PATTERN, $epoch) !== 1) {
             throw new RuntimeException('users file has an invalid user');
         }
         $users[$login] = ['hash' => $hash, 'epoch' => $epoch];

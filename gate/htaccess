@@ -109,4 +109,9 @@ CacheLookup public off
   Header set Cache-Control "no-cache"
 </If>
 Header always set X-Frame-Options "DENY"
+# HTTPS only: browsers remember it for a year (env=HTTPS is set by the server on a TLS request). Not
+# includeSubDomains or preload on purpose: sibling hosts of paulbu.com are not ours to decide for.
+Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+# The site uses none of these features: say so, so that an injected frame or script cannot ask for them.
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
 </IfModule>

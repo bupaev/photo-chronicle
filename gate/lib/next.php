@@ -32,7 +32,16 @@ function gate_safe_next(mixed $next): string
     }
     // What the browser will understand once the percent escapes are decoded: no control character,
     // no backslash (which browsers read as a slash) and no '//' (a host) may appear that way either.
+    // A malformed escape ('%zz', a lone '%') or bytes that are not UTF-8 once decoded ('%FF', '%C3'
+    // alone) is refused, as the browser's decodeURIComponent refuses it in the TypeScript mirror: the
+    // two must give one answer for the table. (rawurldecode alone would leave '%zz' as it is.)
+    if (preg_match('/%(?![0-9A-Fa-f]{2})/', $next) === 1) {
+        return '/';
+    }
     $decoded = rawurldecode($next);
+    if (preg_match('//u', $decoded) !== 1) {
+        return '/';
+    }
     if (preg_match('/[\x00-\x1f\x7f\\\\]/', $decoded) === 1 || str_starts_with($decoded, '//')) {
         return '/';
     }

@@ -157,7 +157,8 @@ describe("renderBootstrap", () => {
     const result = spawnSync("php", ["-d", "display_errors=0", join(GATE, "gate.php")], {
       encoding: "utf8",
     });
-    expect(result.status).not.toBe(0); // the require of a library under the placeholder path fails
-    expect(result.stdout).toBe("");
+    // The require of a library under the placeholder path fails: a plain 500, nothing of PHP's message.
+    expect(result.stdout).toBe("Server error\n");
+    expect(result.stdout).not.toContain("__PRIVATE_DIR__");
   });
 });

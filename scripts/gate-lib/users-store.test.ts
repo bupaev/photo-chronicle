@@ -130,6 +130,8 @@ describe("validation", () => {
   });
 });
 
+const HASH = `$argon2id$v=19$m=19456,t=2,p=1$${"A".repeat(22)}$${"B".repeat(43)}`;
+
 describe("the users file", () => {
   const now = new Date("2026-03-01T12:00:00Z");
 
@@ -174,11 +176,11 @@ describe("the users file", () => {
   });
 
   it("upgrades a version 1 file with fresh ids, which ends every old session", () => {
-    const old = '{"version":1,"users":{"alice":{"hash":"$argon2id$x","epoch":7,"created":"x"}}}';
+    const old = `{"version":1,"users":{"alice":{"hash":"${HASH}","epoch":7,"created":"x"}}}`;
     const upgraded = parseUsers(old);
     expect(upgraded.version).toBe(2);
     expect(upgraded.users["alice"]?.epoch).toMatch(/^[0-9a-f]{32}$/);
-    expect(upgraded.users["alice"]?.hash).toBe("$argon2id$x");
+    expect(upgraded.users["alice"]?.hash).toBe(HASH);
   });
 
   it("round-trips, and refuses a file the gate would refuse", () => {
@@ -187,11 +189,14 @@ describe("the users file", () => {
     for (const bad of [
       "[]",
       '{"version":3,"users":{}}',
-      `{"version":2,"users":{"Alice":{"hash":"$argon2id$x","epoch":"${"a".repeat(32)}","created":"x"}}}`,
+      `{"version":2,"users":{"Alice":{"hash":"${HASH}","epoch":"${"a".repeat(32)}","created":"x"}}}`,
       `{"version":2,"users":{"alice":{"hash":"plaintext","epoch":"${"a".repeat(32)}","created":"x"}}}`,
-      '{"version":2,"users":{"alice":{"hash":"$argon2id$x","epoch":1,"created":"x"}}}',
-      '{"version":2,"users":{"alice":{"hash":"$argon2id$x","epoch":"abc","created":"x"}}}',
-      `{"version":2,"users":{"alice":{"hash":"$argon2id$x","epoch":"${"A".repeat(32)}","created":"x"}}}`,
+      `{"version":2,"users":{"alice":{"hash":"${HASH}","epoch":1,"created":"x"}}}`,
+      `{"version":2,"users":{"alice":{"hash":"${HASH}","epoch":"abc","created":"x"}}}`,
+      // Only the CLI's own Argon2id parameters are accepted.
+      `{"version":2,"users":{"alice":{"hash":"${HASH.replace("m=19456,t=2,p=1", "m=8,t=1,p=1")}","epoch":"${"a".repeat(32)}","created":"x"}}}`,
+      `{"version":2,"users":{"alice":{"hash":"${HASH.replace("argon2id", "argon2i")}","epoch":"${"a".repeat(32)}","created":"x"}}}`,
+      `{"version":2,"users":{"alice":{"hash":"${HASH}","epoch":"${"A".repeat(32)}","created":"x"}}}`,
     ]) {
       expect(() => parseUsers(bad), bad).toThrow();
     }

@@ -41,6 +41,11 @@ type UsersFile = { version: 2; users: Record<string, User> };
 
 export const EMPTY_USERS: UsersFile = { version: 2, users: {} };
 
+/** The hashes the gate accepts: Argon2id with exactly these parameters (gate/lib/users.php checks the same). */
+const PHC_PATTERN = new RegExp(
+  `^\\$argon2id\\$v=19\\$m=${ARGON2.memory},t=${ARGON2.passes},p=${ARGON2.parallelism}\\$[A-Za-z0-9+/]{22}\\$[A-Za-z0-9+/]{43}$`,
+);
+
 const EPOCH_PATTERN = /^[0-9a-f]{32}$/;
 
 function newEpoch(): string {
@@ -108,7 +113,7 @@ export function parseUsers(text: string): UsersFile {
     if (
       !isRecord(user) ||
       typeof user["hash"] !== "string" ||
-      !user["hash"].startsWith("$argon2id$") ||
+      !PHC_PATTERN.test(user["hash"]) ||
       typeof user["created"] !== "string"
     ) {
       throw new Error(`users.json: invalid entry for "${login}".`);
