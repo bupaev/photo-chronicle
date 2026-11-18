@@ -25,7 +25,7 @@ is the procedure it follows and the one to follow by hand, written for a shared 
 
 | Class | Where | Changes at the same URL? |
 |---|---|---|
-| Media | `media/<year>/<id>.w<edge>.<hash8>.<ext>` | **Never.** `hash8` comes from the bytes of the source and the encoding settings, so a name always means the same bytes. A changed photo or setting gets new names. |
+| Media | `media/<year>/<id>.w<edge>.<hash8>.<ext>` (poster variants), `<id>.video.<hash8>.mp4` (a video's rendition), `<id>.sprite.<hash8>.jpg` (its scrub sprite) | **Never.** `hash8` comes from the bytes of the source and the encoding settings, so a name always means the same bytes. A changed photo or setting gets new names. |
 | Build assets | `_astro/*` (JS, CSS, fonts) | **Never.** Astro puts a content hash in every file name. |
 | Pages | `index.html`, `photo/<id>/index.html`, `album/…`, `story/…`, `albums/`, `stories/`, `search/`, `map/` | **Yes.** The same URL shows new content after a rebuild. |
 | Data | `data/*.json`: `search`, `map`, `palette`, `timeline/<year>`, `context/album/<id>`, `context/story/<id>` | **Yes**, and they are *not* versioned: a change of their format reuses the URL. |
@@ -123,8 +123,9 @@ Three classes, three policies:
 | HTML pages, `data/*.json` | `no-cache` (revalidate every time; the server answers 304 when unchanged) or `max-age=300` | Same URL, new content after a publication; short or revalidated so a new state reaches visitors within minutes. |
 | `sitemap*.xml`, `favicon.svg` | `max-age=3600` | Rarely change; not critical. |
 
-Also compress text (`html`, `json`, `css`, `js`, `svg`, `xml`); do not compress `avif`, `jpg`,
-`woff2`.
+Also compress text (`html`, `json`, `css`, `js`, `svg`, `xml`); do not compress `avif`, `jpg`, `mp4`,
+`woff2`. `gate/htaccess` has `AddType video/mp4 .mp4`; the immutable rule above covers every file of
+`media/`, so renditions and sprites get it too (byte ranges are the server's own for public files).
 
 **Untested against the live host.** An example for Apache or LiteSpeed (`mod_headers`,
 `mod_deflate`), kept as small files per folder so that no `<If>`/`<LocationMatch>` support is
@@ -683,16 +684,37 @@ media files of `media-private/` (and a share's whole folder).
 changes nothing, including the record). `--dry-run --connect` connects read-only and lets lftp print what each
 mirror would transfer or delete; other operations (removals, renames, permissions) are only described.
 
+### Media types and partial uploads
+
+Every file of a record comes from `artifactsOf` (`src/lib/media-spec.ts`): the poster variants (AVIF and
+JPEG) and, for a video, its rendition (`.video.<hash8>.mp4`) and sprite (`.sprite.<hash8>.jpg`). The plan, the
+completeness check, the moves, the delete-later list, the share allowlist and the leak check use that list
+or its name pattern (`MEDIA_FILE_TAIL`), so a video's files are treated exactly like image variants: the names are
+immutable, a re-encode puts the old files in **delete later**, and a file that is no longer public is **delete
+now** (a public video that becomes private is moved on the server like a photo).
+
+Uploads go through a temporary name: lftp runs with `xfer:use-temp-file yes` and `xfer:temp-file-name .in.*`, so a
+partial upload (a large MP4 over a bad line) never appears under its real name and an interrupted transfer
+leaves only `.in.<name>`. The docroot's dotfile rule answers 403 for such a name. The media mirrors keep
+`--ignore-time` (the names are immutable); a leftover `.in.*` file is overwritten by the next try of the same
+upload and may be deleted by hand.
+
+### Video budget
+
+- About **61 MB a minute** of 1080p at the cap, often less; 10 GB is about 2.5 to 3 hours of video.
+- Traffic of 100 GB a month is about 1,600 one-minute views.
+- Inodes: one rendition, one sprite and 6 to 7 poster variants per video, the same order as a photo.
+
 ### Delete later
 
 Superseded files stay on the server for **seven days**, because old pages and open tabs name them: `_astro/*`
-that no page uses, older encodings of a published photo, and files of `media-private/` that are no longer in the
+that no page uses, older encodings of a published photo or video (renditions and sprites included), and files of `media-private/` that are no longer in the
 local `.chronicle/media-private/` and were not moved. Each deploy remembers them in
 `deploy-later.json` of the target's state folder with the day it first saw them. **Every deploy removes** those that are at least
 seven days old and still unused, public and private alike, without a flag; a file that is back in the tree (or
 still local) is dropped from the list instead. `--keep-later` skips the removal for one run. (`--delete-later`
 is still accepted and does nothing: it was the opt-in for what now always happens.) The only removals from
-`media-private/` are single media files (`<year>/<name>.w<edge>.<hash8>.avif|jpg`), never folders or anything else
+`media-private/` are single media files (`<year>/<name>.w<edge>.<hash8>.avif|jpg`, `.video.<hash8>.mp4` or `.sprite.<hash8>.jpg`), never folders or anything else
 in the private folder; nothing in `media/` is ever deleted by a mirror.
 
 The summary line of a deploy counts: moved (to private, to public), deleted now (privacy), deleted later

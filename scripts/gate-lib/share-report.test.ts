@@ -74,6 +74,27 @@ describe("describeShare", () => {
     expect(describeShare(index, "photo", "loose").privateMedia).toHaveLength(3);
   });
 
+  it("includes the rendition and the sprite of a private video, and nothing of a public one", () => {
+    const attach = (id: string, prefix: string): Partial<PhotoRecord> =>
+      ({
+        kind: "video",
+        video: {
+          duration: 5, hasAudio: false,
+          sources: [{ path: `${prefix}2026/${id}.video.abcd1234.mp4`, type: "video/mp4", codec: "avc1", width: 1, height: 1, bytes: 1 }],
+          sprite: { path: `${prefix}2026/${id}.sprite.abcd1234.jpg`, columns: 3, rows: 3, frames: 9, cellWidth: 2, cellHeight: 2, times: [] },
+        },
+      }) as unknown as Partial<PhotoRecord>;
+    const withVideos: ChronicleIndex = {
+      ...index,
+      photos: [photo("clip", "private", ["keyword"], attach("clip", "private/")), photo("pubclip", "public", [], attach("pubclip", ""))],
+      albums: [{ ...header("vids", ["clip", "pubclip"], "private"), type: "event" }],
+    };
+    const files = describeShare(withVideos, "album", "vids").privateMedia;
+    expect(files).toContain("2026/clip.video.abcd1234.mp4");
+    expect(files).toContain("2026/clip.sprite.abcd1234.jpg");
+    expect(files.join()).not.toContain("pubclip");
+  });
+
   it("says when what is shared is already public, and when nothing in it is private", () => {
     const report = describeShare(index, "album", "public-album");
     expect(report).toMatchObject({ alreadyPublic: true, privatePhotos: 0, privateMedia: [] });
