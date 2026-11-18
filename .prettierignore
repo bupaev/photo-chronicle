@@ -4,7 +4,9 @@ dist
 .chronicle-e2e
 .dist-e2e
 .dist-e2e-full
+.dist-e2e-shares
 dist-full
+dist-shares
 .chronicle-private
 .gate-dev
 e2e/.content

@@ -208,7 +208,7 @@ const boundaries = [
 ];
 
 export default defineConfig([
-  globalIgnores(["dist/**", "dist-full/**", ".dist-e2e/**", ".dist-e2e-full/**", ".chronicle-private/**", ".gate-dev/**", ".astro/**", ".chronicle/**", ".chronicle-e2e/**", "e2e/.content/**", "node_modules/**",
+  globalIgnores(["dist/**", "dist-full/**", ".dist-e2e/**", ".dist-e2e-full/**", "dist-shares/**", ".dist-e2e-shares/**", ".chronicle-private/**", ".chronicle-private-dev/**", ".gate-dev/**", ".astro/**", ".chronicle/**", ".chronicle-e2e/**", "e2e/.content/**", "node_modules/**",
     "playwright-report/**",
     "test-results/**",
     "blob-report/**",

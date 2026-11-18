@@ -1,0 +1,50 @@
+---
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { shareNoticeFor } from "@/lib/build/share";
+
+type Props = {
+  /** In the photo page's toolbar, a flex item that gives way to the tools (two lines at most on a phone). */
+  inline?: boolean;
+};
+
+const { inline = false } = Astro.props;
+// Only on the page of the shared item itself, only in a share build: nothing anywhere else.
+const notice = shareNoticeFor(Astro.url.pathname, import.meta.env.DEV);
+---
+
+{
+  notice && (
+    <p class:list={["share-notice", { inline }]} role="note" data-lights-ui={inline ? "" : undefined}>
+      {fill(en.share.until, { date: notice.until })}
+    </p>
+  )
+}
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  .share-notice {
+    margin: 0 0 12px;
+    font-size: var(--text-body-small);
+    line-height: 1.4;
+    color: var(--tint-soft);
+  }
+
+  // A flex item of the photo toolbar, next to the place the photo was opened from.
+  .inline {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: 12px;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @include mixins.mobile {
+      font-size: 0.8125rem;
+      line-height: 1.25;
+      white-space: normal;
+    }
+  }
+</style>
