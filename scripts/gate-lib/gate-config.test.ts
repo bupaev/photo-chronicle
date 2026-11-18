@@ -27,6 +27,7 @@ describe("renderConfig", () => {
         sessionSecret: SECRET,
         siteOrigin: ORIGIN,
         clientIpHeader: "HTTP_X_FORWARDED_FOR",
+        trustedProxies: ["203.0.113.9"],
       }),
     );
     const code = `
@@ -44,6 +45,15 @@ describe("renderConfig", () => {
       "HTTP_X_FORWARDED_FOR",
       true,
     ]);
+  });
+
+  it("believes a client-address header only together with the proxies that set it", () => {
+    expect(() => renderConfig({ sessionSecret: SECRET, siteOrigin: ORIGIN, clientIpHeader: "HTTP_X_FORWARDED_FOR" })).toThrow(/TRUSTED_PROXIES/);
+    expect(() => renderConfig({ sessionSecret: SECRET, siteOrigin: ORIGIN, trustedProxies: ["203.0.113.9"] })).toThrow(/CLIENT_IP_HEADER/);
+    expect(() =>
+      renderConfig({ sessionSecret: SECRET, siteOrigin: ORIGIN, clientIpHeader: "HTTP_X_FORWARDED_FOR", trustedProxies: ["nope"] }),
+    ).toThrow(/IP addresses/);
+    expect(renderConfig({ sessionSecret: SECRET, siteOrigin: ORIGIN })).not.toContain("trusted_proxies");
   });
 
   it("can name the folders and turn off Secure for the local http test server", () => {

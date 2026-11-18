@@ -9,8 +9,9 @@ declare(strict_types=1);
  * Required: 'session_secret' (hex, at least 64 digits = 32 random bytes) and 'site_origin'
  * (e.g. 'https://photo.paulbu.com': scheme and host, no path). Optional: 'cookie_secure'
  * (default true; false only for the local http test server), 'session_days' (30),
- * 'max_failures' (5) and 'window_seconds' (900) of the rate limit, 'client_ip_header' (a
- * $_SERVER key, only if the host puts the visitor's address there), and the folders
+ * 'max_failures' (5) and 'window_seconds' (900) of the rate limit per address, 'max_state_files'
+ * (5000), 'client_ip_header' (a $_SERVER key; used only together with 'trusted_proxies', the
+ * addresses of the proxies that set it: its last entry is then the client) and the folders
  * 'site_dir', 'private_media_dir', 'users_file', 'state_dir' (default: next to config.php).
  */
 
@@ -76,6 +77,25 @@ function gate_load_config(string $privateDir, string $publicDir): array
         throw new RuntimeException('client_ip_header must be a $_SERVER key such as HTTP_X_FORWARDED_FOR');
     }
 
+    $maxFiles = $raw['max_state_files'] ?? 5000;
+    if (!is_int($maxFiles) || $maxFiles < 100 || $maxFiles > 1000000) {
+        throw new RuntimeException('max_state_files is out of range');
+    }
+    $proxies = $raw['trusted_proxies'] ?? [];
+    if (!is_array($proxies) || count($proxies) > 32) {
+        throw new RuntimeException('trusted_proxies must be a short list of addresses');
+    }
+    foreach ($proxies as $proxy) {
+        if (!is_string($proxy) || filter_var($proxy, FILTER_VALIDATE_IP) === false) {
+            throw new RuntimeException('trusted_proxies must hold valid IP addresses');
+        }
+    }
+    // The header of a proxy is believed only from that proxy: a header name alone, which a visitor
+    // can send himself, would let him pick the address that is counted.
+    if ($ipHeader !== null && $proxies === []) {
+        throw new RuntimeException('client_ip_header needs trusted_proxies (the addresses that set it)');
+    }
+
     $paths = [];
     foreach (['site_dir' => 'site', 'private_media_dir' => 'media-private', 'users_file' => 'users.json', 'state_dir' => 'state'] as $key => $default) {
         $value = $raw[$key] ?? $privateDir . '/' . $default;
@@ -98,5 +118,7 @@ function gate_load_config(string $privateDir, string $publicDir): array
         'max_failures' => $maxFailures,
         'window_seconds' => $window,
         'client_ip_header' => $ipHeader,
+        'trusted_proxies' => array_values($proxies),
+        'max_state_files' => $maxFiles,
     ];
 }

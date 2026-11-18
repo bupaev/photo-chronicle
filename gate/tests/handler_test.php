@@ -278,6 +278,8 @@ gate_test('login: a wrong password, an unknown login and a malformed one look ex
         ['password' => 'x'],
         [],
     ] as $i => $fields) {
+        // Empty logins share one counter; start each case from a clean state so only the answer is compared.
+        array_map('unlink', glob($gate['config']['state_dir'] . '/rl-*') ?: []);
         $response = post_login($gate, $fields, ['ip' => '198.51.100.' . (10 + $i)]);
         assert_same($wrong['status'], $response['status'], json_encode($fields));
         assert_same($wrong['headers'], $response['headers'], json_encode($fields));
@@ -359,23 +361,43 @@ gate_test('login: GET and HEAD go to the form, other methods are refused', funct
 
 // ---- rate limit -------------------------------------------------------------------------------
 
-gate_test('login: five failures lock the login, even for the right password, with Retry-After', function () {
+function login_at(array $gate, string $login, string $password, int $now, string $ip = '203.0.113.7'): array
+{
+    return gate_handle($gate['config'], make_request('POST', '/login', ['origin' => TEST_ORIGIN, 'ip' => $ip, 'post' => ['login' => $login, 'password' => $password]]), $now);
+}
+
+gate_test('login: a login that keeps failing waits between attempts, even for the right password, and is never locked out', function () {
     $gate = make_gate();
-    $wrong = ['login' => 'alice', 'password' => 'wrong wrong'];
-    for ($i = 0; $i < 5; $i++) {
-        // A different address each time: this is the per-login limit.
-        assert_same(303, post_login($gate, $wrong, ['ip' => '198.51.100.' . $i])['status'], "attempt $i");
+    $right = 'correct horse battery';
+    for ($i = 0; $i < 3; $i++) {
+        // A different address each time: this is the per-login delay, not the address limit.
+        assert_same(303, login_at($gate, 'alice', 'wrong wrong', NOW + $i, '198.51.100.' . $i)['status'], "attempt $i");
     }
-    $locked = post_login($gate, ['login' => 'alice', 'password' => 'correct horse battery'], ['ip' => '198.51.100.99']);
-    assert_same(429, $locked['status']);
-    assert_same('900', $locked['headers']['Retry-After']);
-    assert_same([], $locked['cookies']);
-    assert_true(str_contains($locked['body'], '15 minutes'));
+    $waiting = login_at($gate, 'alice', $right, NOW + 2, '198.51.100.99');
+    assert_same(429, $waiting['status']);
+    assert_same('2', $waiting['headers']['Retry-After']);
+    assert_same([], $waiting['cookies']);
+    assert_true(str_contains($waiting['body'], '2 seconds'));
     // Another login is not affected.
-    assert_true(cookie_value(post_login($gate, ['login' => 'bob', 'password' => 'another long password'], ['ip' => '198.51.100.98'])) !== null);
+    assert_true(cookie_value(login_at($gate, 'bob', 'another long password', NOW + 2, '198.51.100.98')) !== null);
+    // After the wait the right password works: no absolute lock.
+    assert_true(cookie_value(login_at($gate, 'alice', $right, NOW + 4, '198.51.100.97')) !== null);
 });
 
-gate_test('login: five failures lock the address, whatever logins it tries', function () {
+gate_test('login: however many failures, the owner gets in after at most 30 seconds from his own address', function () {
+    $gate = make_gate();
+    $now = NOW;
+    // An attacker from many addresses keeps the login failing.
+    for ($i = 0; $i < 40; $i++) {
+        login_at($gate, 'alice', 'x', $now, '198.51.100.' . ($i % 200));
+        $now += 30;
+    }
+    $ok = login_at($gate, 'alice', 'correct horse battery', $now + 30, '192.0.2.55');
+    assert_same(303, $ok['status']);
+    assert_true(cookie_value($ok) !== null, 'the owner is in');
+});
+
+gate_test('login: five failures throttle the address, whatever logins it tries', function () {
     $gate = make_gate();
     for ($i = 0; $i < 5; $i++) {
         assert_same(303, post_login($gate, ['login' => 'user' . $i, 'password' => 'x'])['status'], "attempt $i");
@@ -387,14 +409,13 @@ gate_test('login: five failures lock the address, whatever logins it tries', fun
     assert_true(cookie_value(post_login($gate, ['login' => 'alice', 'password' => 'correct horse battery'], ['ip' => '198.51.100.50'])) !== null);
 });
 
-gate_test('login: the lock ends when the window has passed', function () {
+gate_test('login: the address throttle ends when the window has passed', function () {
     $gate = make_gate();
     for ($i = 0; $i < 5; $i++) {
-        gate_handle($gate['config'], make_request('POST', '/login', ['origin' => TEST_ORIGIN, 'post' => ['login' => 'alice', 'password' => 'x']]), NOW + $i);
+        login_at($gate, 'user' . $i, 'x', NOW + $i);
     }
-    $blocked = gate_handle($gate['config'], make_request('POST', '/login', ['origin' => TEST_ORIGIN, 'post' => ['login' => 'alice', 'password' => 'correct horse battery']]), NOW + 10);
-    assert_same(429, $blocked['status']);
-    $later = gate_handle($gate['config'], make_request('POST', '/login', ['origin' => TEST_ORIGIN, 'post' => ['login' => 'alice', 'password' => 'correct horse battery']]), NOW + 900);
+    assert_same(429, login_at($gate, 'alice', 'correct horse battery', NOW + 10)['status']);
+    $later = login_at($gate, 'alice', 'correct horse battery', NOW + 900);
     assert_same(303, $later['status']);
     assert_true(cookie_value($later) !== null, 'the first failure left the window');
 });
@@ -402,15 +423,14 @@ gate_test('login: the lock ends when the window has passed', function () {
 gate_test('login: a success clears the login counter but not the address counter', function () {
     $gate = make_gate();
     $ok = ['login' => 'alice', 'password' => 'correct horse battery'];
-    for ($i = 0; $i < 3; $i++) {
+    for ($i = 0; $i < 2; $i++) {
         post_login($gate, ['login' => 'alice', 'password' => 'x'], ['ip' => '198.51.100.' . $i]);
     }
     assert_true(cookie_value(post_login($gate, $ok, ['ip' => '198.51.100.70'])) !== null);
-    // Three more failures would have been the sixth under the old count; now the login is clean again.
-    for ($i = 0; $i < 3; $i++) {
+    for ($i = 0; $i < 2; $i++) {
         assert_same(303, post_login($gate, ['login' => 'alice', 'password' => 'x'], ['ip' => '198.51.100.' . (10 + $i)])['status']);
     }
-    assert_true(cookie_value(post_login($gate, $ok, ['ip' => '198.51.100.80'])) !== null);
+    assert_true(cookie_value(post_login($gate, $ok, ['ip' => '198.51.100.80'])) !== null, 'the login is clean again');
 
     // The address counter survives a success of its own: 4 failures, a success, then one more is the 5th.
     $gate = make_gate();
@@ -422,16 +442,30 @@ gate_test('login: a success clears the login counter but not the address counter
     assert_same(429, post_login($gate, $ok)['status'], 'the success did not reset the address');
 });
 
-gate_test('login: the limit is applied before the password is looked at', function () {
+gate_test('login: a refused attempt is not counted again and never sets a cookie', function () {
     $gate = make_gate();
-    for ($i = 0; $i < 5; $i++) {
-        post_login($gate, ['login' => 'alice', 'password' => 'x'], ['ip' => '198.51.100.' . $i]);
+    for ($i = 0; $i < 3; $i++) {
+        login_at($gate, 'alice', 'x', NOW, '198.51.100.' . $i);
     }
-    // Blocked requests are not counted again and the response has no cookie, whatever the password.
     foreach (['correct horse battery', 'x'] as $password) {
-        $response = post_login($gate, ['login' => 'alice', 'password' => $password], ['ip' => '198.51.100.60']);
+        $response = login_at($gate, 'alice', $password, NOW, '198.51.100.60');
         assert_same(429, $response['status']);
+        assert_same([], $response['cookies']);
     }
+    $times = json_decode((string) file_get_contents(gate_rl_file($gate['config']['state_dir'], 'login', 'alice')), true);
+    assert_same(3, count($times));
+});
+
+gate_test('login: a full state folder answers 503 with Retry-After instead of guessing', function () {
+    $gate = make_gate(['max_state_files' => 100]);
+    @mkdir($gate['config']['state_dir'], 0700, true);
+    for ($i = 0; $i < 100; $i++) {
+        touch($gate['config']['state_dir'] . '/rl-login-' . hash('sha256', "x$i") . '.json');
+    }
+    $response = post_login($gate, ['login' => 'alice', 'password' => 'correct horse battery']);
+    assert_same(503, $response['status']);
+    assert_same('60', $response['headers']['Retry-After']);
+    assert_same([], $response['cookies']);
 });
 
 gate_test('login: an unusable state folder is an error, not an open door', function () {
@@ -445,15 +479,19 @@ gate_test('login: an unusable state folder is an error, not an open door', funct
     assert_true($threw);
 });
 
-gate_test('login: the client address is REMOTE_ADDR unless the config names a header', function () {
+gate_test('login: the client address is REMOTE_ADDR unless a trusted proxy sets the configured header (its last entry)', function () {
     $plain = make_gate()['config'];
     $server = ['REMOTE_ADDR' => '203.0.113.9', 'HTTP_X_FORWARDED_FOR' => '198.51.100.1'];
     assert_same('203.0.113.9', gate_client_ip($plain, $server), 'a spoofable header is ignored by default');
-    $proxied = ['client_ip_header' => 'HTTP_X_FORWARDED_FOR'] + $plain;
+    $proxied = ['client_ip_header' => 'HTTP_X_FORWARDED_FOR', 'trusted_proxies' => ['203.0.113.9', '::1']] + $plain;
     assert_same('198.51.100.1', gate_client_ip($proxied, $server));
-    assert_same('198.51.100.1', gate_client_ip($proxied, ['HTTP_X_FORWARDED_FOR' => '198.51.100.1, 10.0.0.1', 'REMOTE_ADDR' => '203.0.113.9']));
+    // The entries before the last are what the visitor sent: only the one the proxy appended counts.
+    assert_same('10.0.0.1', gate_client_ip($proxied, ['HTTP_X_FORWARDED_FOR' => '198.51.100.1, 10.0.0.1', 'REMOTE_ADDR' => '203.0.113.9']));
     assert_same('203.0.113.9', gate_client_ip($proxied, ['HTTP_X_FORWARDED_FOR' => 'garbage', 'REMOTE_ADDR' => '203.0.113.9']));
     assert_same('203.0.113.9', gate_client_ip($proxied, ['REMOTE_ADDR' => '203.0.113.9']));
+    // Not from a trusted proxy: the header is just something the visitor sent.
+    assert_same('203.0.113.77', gate_client_ip($proxied, ['HTTP_X_FORWARDED_FOR' => '198.51.100.1', 'REMOTE_ADDR' => '203.0.113.77']));
+    assert_same('198.51.100.5', gate_client_ip($proxied, ['HTTP_X_FORWARDED_FOR' => '198.51.100.5', 'REMOTE_ADDR' => '0:0:0:0:0:0:0:1']));
 });
 
 // ---- logout -----------------------------------------------------------------------------------

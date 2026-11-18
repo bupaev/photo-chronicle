@@ -8,7 +8,7 @@
  *
  * From `.env`: CHRONICLE_SESSION_SECRET (hex, 64+ digits; `openssl rand -hex 32`; not the key of
  * the unlisted links), CHRONICLE_SITE_ORIGIN (https://photo.paulbu.com), CHRONICLE_GATE_PRIVATE_DIR
- * (the server path of the private folder), optionally CHRONICLE_GATE_CLIENT_IP_HEADER. The secret
+ * (the server path of the private folder), optionally CHRONICLE_GATE_CLIENT_IP_HEADER together with CHRONICLE_GATE_TRUSTED_PROXIES. The secret
  * is written to the file and never printed.
  */
 import { readFile } from "node:fs/promises";
@@ -24,6 +24,7 @@ async function main(): Promise<void> {
     siteOrigin: env["CHRONICLE_SITE_ORIGIN"]?.trim(),
     unlistedSecret: env["CHRONICLE_SECRET"]?.trim(),
     clientIpHeader: env["CHRONICLE_GATE_CLIENT_IP_HEADER"]?.trim(),
+    trustedProxies: (env["CHRONICLE_GATE_TRUSTED_PROXIES"] ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== ""),
   });
   const template = await readFile(join(import.meta.dirname, "../gate/gate.php"), "utf8");
   const bootstrap = renderBootstrap(template, env["CHRONICLE_GATE_PRIVATE_DIR"]?.trim());

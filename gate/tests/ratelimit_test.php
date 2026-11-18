@@ -1,89 +1,174 @@
 <?php
 declare(strict_types=1);
 
-gate_test('ratelimit: blocks the fifth failure within the window and reports when it ends', function () {
+/** One attempt as the handler makes it: admit, and on failure record. Returns the retry-after (0 = admitted and failed). */
+function rl_attempt(string $state, array $keys, int $now, int $max = 5, int $window = 900, int $maxFiles = 5000): int
+{
+    $admission = gate_rl_begin($state, $keys, $now, $max, $window, $maxFiles);
+    $guard = $admission['guard'];
+    try {
+        if ($admission['retry'] > 0) {
+            return $admission['retry'];
+        }
+        gate_rl_fail($guard, $now, $window);
+        return 0;
+    } finally {
+        gate_rl_end($guard);
+    }
+}
+
+gate_test('ratelimit: an address is blocked at the fifth failure and told when the oldest leaves the window', function () {
     $state = temp_dir();
     $t = 1_000_000;
-    for ($i = 0; $i < 4; $i++) {
-        assert_same(0, gate_rl_retry_after($state, 'login', 'alice', $t + $i, 5, 900), "before failure $i");
-        gate_rl_fail($state, 'login', 'alice', $t + $i, 900);
+    for ($i = 0; $i < 5; $i++) {
+        assert_same(0, rl_attempt($state, [['ip', 'v4:cb007107']], $t + $i), "attempt $i is admitted");
     }
-    assert_same(0, gate_rl_retry_after($state, 'login', 'alice', $t + 4, 5, 900), 'four failures are not a block');
-    gate_rl_fail($state, 'login', 'alice', $t + 4, 900);
-    // Five failures: blocked until the OLDEST of them leaves the window.
-    assert_same(900 - 5, gate_rl_retry_after($state, 'login', 'alice', $t + 5, 5, 900));
-    assert_same(1, gate_rl_retry_after($state, 'login', 'alice', $t + 899, 5, 900));
-    assert_same(0, gate_rl_retry_after($state, 'login', 'alice', $t + 900, 5, 900), 'the first failure expired: four are left');
+    assert_same(900 - 5, rl_attempt($state, [['ip', 'v4:cb007107']], $t + 5));
+    assert_same(1, rl_attempt($state, [['ip', 'v4:cb007107']], $t + 899));
+    assert_same(0, rl_attempt($state, [['ip', 'v4:cb007107']], $t + 900), 'the first failure expired');
+});
+
+gate_test('ratelimit: a login is never locked out, it waits 2, 4, 8 ... seconds up to a cap of 30', function () {
+    $state = temp_dir();
+    $t = 1_000_000;
+    $keys = [['login', 'alice']];
+    assert_same(0, rl_attempt($state, $keys, $t));
+    assert_same(0, rl_attempt($state, $keys, $t), 'two free tries');
+    assert_same(0, rl_attempt($state, $keys, $t), 'the third failure is admitted: it is the one that starts the wait');
+    // Three failures so far: the wait is 2 s since the last one.
+    assert_same(2, rl_attempt($state, $keys, $t), 'refused, nothing recorded');
+    assert_same(1, rl_attempt($state, $keys, $t + 1));
+    assert_same(0, rl_attempt($state, $keys, $t + 2), 'admitted after the wait, fails: four');
+    assert_same(4, rl_attempt($state, $keys, $t + 2));
+    // Keep failing as soon as admitted: the wait grows and stops at the cap.
+    $now = $t + 2;
+    $waits = [];
+    for ($i = 0; $i < 12; $i++) {
+        $retry = rl_attempt($state, $keys, $now);
+        $now += $retry;
+        $waits[] = $retry;
+        $waits[] = rl_attempt($state, $keys, $now);
+    }
+    assert_true(max($waits) === GATE_RL_DELAY_CAP, 'capped at 30');
+    // However many failures there are, after at most 30 s of quiet the login may try again.
+    assert_same(0, gate_rl_retry('login', array_fill(0, 500, $now), $now + GATE_RL_DELAY_CAP, 5, 900));
+    assert_same(0, rl_attempt($state, $keys, $now + GATE_RL_DELAY_CAP + 1) , 'admitted (and it fails again, which is recorded)');
 });
 
 gate_test('ratelimit: keys and kinds are independent', function () {
     $state = temp_dir();
     for ($i = 0; $i < 5; $i++) {
-        gate_rl_fail($state, 'ip', 'v4:cb007107', 100 + $i, 900);
+        rl_attempt($state, [['ip', 'v4:cb007107']], 100 + $i);
     }
-    assert_true(gate_rl_retry_after($state, 'ip', 'v4:cb007107', 110, 5, 900) > 0);
-    assert_same(0, gate_rl_retry_after($state, 'ip', 'v4:cb007108', 110, 5, 900), 'another address');
-    assert_same(0, gate_rl_retry_after($state, 'login', 'v4:cb007107', 110, 5, 900), 'another kind with the same key text');
+    assert_true(rl_attempt($state, [['ip', 'v4:cb007107']], 110) > 0);
+    assert_same(0, rl_attempt($state, [['ip', 'v4:cb007108']], 110), 'another address');
+    assert_same(0, rl_attempt($state, [['login', 'v4:cb007107']], 110), 'another kind with the same key text');
 });
 
-gate_test('ratelimit: a reset forgets the failures', function () {
+gate_test('ratelimit: a success forgets the failures of the login', function () {
     $state = temp_dir();
-    for ($i = 0; $i < 5; $i++) {
-        gate_rl_fail($state, 'login', 'alice', 100 + $i, 900);
+    for ($i = 0; $i < 3; $i++) {
+        rl_attempt($state, [['login', 'alice']], 100 + $i * 10);
     }
-    assert_true(gate_rl_retry_after($state, 'login', 'alice', 110, 5, 900) > 0);
-    gate_rl_reset($state, 'login', 'alice');
-    assert_same(0, gate_rl_retry_after($state, 'login', 'alice', 110, 5, 900));
-});
-
-gate_test('ratelimit: checking an unseen key creates no file', function () {
-    $state = temp_dir();
-    gate_rl_retry_after($state, 'login', 'whoever', 100, 5, 900);
-    assert_same([], glob($state . '/*') ?: []);
+    $admission = gate_rl_begin($state, [['ip', 'a'], ['login', 'alice']], 200, 5, 900);
+    $guard = $admission['guard'];
+    gate_rl_succeed($guard, 'login');
+    gate_rl_end($guard);
+    assert_true(!is_file(gate_rl_file($state, 'login', 'alice')));
+    assert_same(0, rl_attempt($state, [['login', 'alice']], 201));
 });
 
 gate_test('ratelimit: the key is hashed, so odd logins cannot reach the file system', function () {
     $state = temp_dir();
-    gate_rl_fail($state, 'login', "../../etc/passwd\0", 100, 900);
+    rl_attempt($state, [['login', "../../etc/passwd\0"]], 100);
     $files = glob($state . '/*') ?: [];
     assert_same(1, count($files));
     assert_same(1, preg_match('#/rl-login-[0-9a-f]{64}\.json\z#', $files[0]));
 });
 
-gate_test('ratelimit: the sweep removes only files that have been quiet for a window', function () {
+gate_test('ratelimit: the sweep looks at ALL files, not the first thousand, and keeps recent ones', function () {
     $state = temp_dir();
-    gate_rl_fail($state, 'login', 'old', 100, 900);
-    gate_rl_fail($state, 'login', 'new', 100, 900);
-    touch(gate_rl_file($state, 'login', 'old'), 1000);
+    for ($i = 0; $i < 1300; $i++) {
+        touch($state . '/rl-login-' . hash('sha256', (string) $i) . '.json', 1000);
+    }
     touch(gate_rl_file($state, 'login', 'new'), 1000 + 900);
     $removed = gate_rl_sweep($state, 1000 + 900 + 61, 900);
-    assert_same(1, $removed);
-    assert_true(!is_file(gate_rl_file($state, 'login', 'old')), 'the quiet file is gone');
-    assert_true(is_file(gate_rl_file($state, 'login', 'new')), 'a recent file stays');
+    assert_same(1300, $removed);
+    assert_same(1, count(glob($state . '/rl-*.json') ?: []));
 });
 
-gate_test('ratelimit: concurrent failures are all counted (exclusive lock)', function () {
+gate_test('ratelimit: new keys are refused (503) when the state is full, known ones still work', function () {
+    $state = temp_dir();
+    $now = time();
+    for ($i = 0; $i < 3; $i++) {
+        rl_attempt($state, [['login', 'user' . $i]], $now, 5, 900, 3);
+    }
+    $threw = null;
+    try {
+        rl_attempt($state, [['login', 'one-too-many']], $now, 5, 900, 3);
+    } catch (GateUnavailable $e) {
+        $threw = $e;
+    }
+    assert_true($threw !== null, 'refused');
+    assert_same(60, $threw->retryAfter);
+    assert_same(0, rl_attempt($state, [['login', 'user1']], $now, 5, 900, 3), 'a known key is not refused');
+    // Once the old files are idle for a window they are swept and room is made.
+    assert_same(0, rl_attempt($state, [['login', 'one-too-many']], $now + 2000, 5, 900, 3));
+    assert_same(1, count(glob($state . '/rl-*.json') ?: []));
+});
+
+gate_test('ratelimit: an unusable or unwritable state fails closed with an exception', function () {
+    $dir = temp_dir();
+    file_put_contents($dir . '/a-file', 'x');
+    $threw = false;
+    try {
+        gate_rl_begin($dir . '/a-file/state', [['login', 'x']], 100, 5, 900);
+    } catch (RuntimeException $e) {
+        $threw = true;
+    }
+    assert_true($threw, 'no folder');
+
+    $state = temp_dir();
+    $file = gate_rl_file($state, 'login', 'locked');
+    file_put_contents($file, '[]');
+    chmod($file, 0400);
+    $threw = false;
+    try {
+        gate_rl_begin($state, [['login', 'locked']], 100, 5, 900);
+    } catch (RuntimeException $e) {
+        $threw = true;
+    }
+    chmod($file, 0600);
+    assert_true($threw || function_exists('posix_getuid') && posix_getuid() === 0, 'a file that cannot be opened for writing');
+});
+
+gate_test('ratelimit: a lock held by another request makes this one wait, then answer 503', function () {
+    $state = temp_dir();
+    $first = gate_rl_begin($state, [['login', 'busy']], 100, 5, 900);
+    $handle = @fopen(gate_rl_file($state, 'login', 'busy'), 'c+');
+    assert_true($handle !== false && !flock($handle, LOCK_EX | LOCK_NB), 'the file is locked');
+    gate_rl_end($first['guard']);
+    assert_true(flock($handle, LOCK_EX | LOCK_NB), 'free after the end');
+});
+
+gate_test('ratelimit: parallel requests cannot both be admitted on the same count (admission and failure share one lock)', function () {
     if (!function_exists('pcntl_fork')) {
-        // Without fork: at least hold the lock from a second handle and see that the update waits.
-        $state = temp_dir();
-        $file = gate_rl_file($state, 'login', 'x');
-        gate_rl_fail($state, 'login', 'x', 100, 900);
-        $first = fopen($file, 'c+');
-        assert_true(flock($first, LOCK_EX));
-        $second = fopen($file, 'c+');
-        assert_true(!flock($second, LOCK_EX | LOCK_NB), 'a second writer cannot get the lock while one holds it');
-        flock($first, LOCK_UN);
-        assert_true(flock($second, LOCK_EX | LOCK_NB));
         return;
     }
     $state = temp_dir();
+    $marks = temp_dir();
     $children = [];
-    for ($i = 0; $i < 8; $i++) {
+    for ($i = 0; $i < 10; $i++) {
         $pid = pcntl_fork();
         if ($pid === 0) {
-            for ($j = 0; $j < 10; $j++) {
-                gate_rl_fail($state, 'login', 'shared', 1000, 900);
+            $admission = gate_rl_begin($state, [['ip', 'v4:shared']], 1000, 5, 900);
+            $guard = $admission['guard'];
+            if ($admission['retry'] === 0) {
+                usleep(30000); // the password check takes time: the lock is held across it
+                gate_rl_fail($guard, 1000, 900);
+                touch($marks . '/admitted-' . getmypid());
             }
+            gate_rl_end($guard);
             exit(0);
         }
         $children[] = $pid;
@@ -91,20 +176,9 @@ gate_test('ratelimit: concurrent failures are all counted (exclusive lock)', fun
     foreach ($children as $pid) {
         pcntl_waitpid($pid, $status);
     }
-    $times = json_decode((string) file_get_contents(gate_rl_file($state, 'login', 'shared')), true);
-    assert_same(80, count($times));
-});
-
-gate_test('ratelimit: an unusable state folder fails closed with an exception', function () {
-    $dir = temp_dir();
-    file_put_contents($dir . '/a-file', 'x');
-    $threw = false;
-    try {
-        gate_rl_retry_after($dir . '/a-file/state', 'login', 'x', 100, 5, 900);
-    } catch (RuntimeException $e) {
-        $threw = true;
-    }
-    assert_true($threw);
+    assert_same(5, count(glob($marks . '/admitted-*') ?: []), 'exactly the limit was admitted');
+    $times = json_decode((string) file_get_contents(gate_rl_file($state, 'ip', 'v4:shared')), true);
+    assert_same(5, count($times), 'and exactly those failures are recorded');
 });
 
 gate_test('ratelimit: an IPv6 address is keyed by its /64, a malformed one by one shared key', function () {

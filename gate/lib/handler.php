@@ -55,20 +55,38 @@ function gate_request_from_globals(array $config): array
 }
 
 /**
- * The client's address: REMOTE_ADDR, which the visitor cannot choose. Only when the config names
- * a header that the host itself sets (a proxy in front of the site) is that header read instead,
- * and only if it holds a single valid address.
+ * The client's address: REMOTE_ADDR, which the visitor cannot choose. Only when the config names a
+ * header (`client_ip_header`) AND REMOTE_ADDR is one of the configured `trusted_proxies` is that header
+ * read instead, and then its LAST entry: the one the trusted proxy itself appended (earlier entries
+ * are whatever the visitor sent). It must be a valid address, otherwise REMOTE_ADDR stays.
  */
 function gate_client_ip(array $config, array $server): string
 {
+    $remote = (string) ($server['REMOTE_ADDR'] ?? '');
     $header = $config['client_ip_header'];
-    if ($header !== null && isset($server[$header]) && is_string($server[$header])) {
-        $candidate = trim(explode(',', $server[$header])[0]);
+    if ($header !== null && isset($server[$header]) && is_string($server[$header]) && gate_ip_listed($remote, $config['trusted_proxies'])) {
+        $parts = explode(',', $server[$header]);
+        $candidate = trim($parts[count($parts) - 1]);
         if (filter_var($candidate, FILTER_VALIDATE_IP) !== false) {
             return $candidate;
         }
     }
-    return (string) ($server['REMOTE_ADDR'] ?? '');
+    return $remote;
+}
+
+/** Whether `$ip` is one of `$list`, comparing the packed addresses (so '::1' and '0:0:0:0:0:0:0:1' are one). */
+function gate_ip_listed(string $ip, array $list): bool
+{
+    $packed = @inet_pton($ip);
+    if ($packed === false) {
+        return false;
+    }
+    foreach ($list as $candidate) {
+        if (@inet_pton((string) $candidate) === $packed) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -150,36 +168,42 @@ function gate_login(array $config, array $request, int $now): array
 
     $state = $config['state_dir'];
     $ipKey = gate_rl_ip_key($request['ip']);
-    // Blocked keys are refused BEFORE the password is looked at: a locked login cannot be guessed
-    // at, and a correct password does not unlock it early.
-    $retry = max(
-        gate_rl_retry_after($state, 'ip', $ipKey, $now, $config['max_failures'], $config['window_seconds']),
-        gate_rl_retry_after($state, 'login', $login, $now, $config['max_failures'], $config['window_seconds'])
-    );
-    if ($retry > 0) {
-        return gate_too_many($retry);
+    // The admission check is made BEFORE the password is looked at, and its locks are held until the
+    // failure is recorded: a blocked source or login cannot be guessed at, a correct password does
+    // not unlock it early, and two requests at once cannot both be admitted on the same count.
+    try {
+        $admission = gate_rl_begin($state, [['ip', $ipKey], ['login', $login]], $now, $config['max_failures'], $config['window_seconds'], $config['max_state_files']);
+    } catch (GateUnavailable $unavailable) {
+        return gate_unavailable($unavailable->retryAfter);
     }
+    $guard = $admission['guard'];
+    try {
+        if ($admission['retry'] > 0) {
+            return gate_too_many($admission['retry']);
+        }
 
-    $users = gate_load_users($config['users_file']);
-    $user = preg_match(GATE_LOGIN_PATTERN, $login) === 1 ? ($users[$login] ?? null) : null;
-    // Always one Argon2 verification, against the dummy hash for an unknown login, so that "no such
-    // login" and "wrong password" take the same time. A password that is too long is not verified
-    // at all (it cannot be right) but the work is still done, against the dummy.
-    $tooLong = strlen($password) > GATE_PASSWORD_MAX_LENGTH;
-    $verified = gate_verify_password($tooLong ? '' : $password, $user['hash'] ?? GATE_DUMMY_HASH);
-    $ok = $user !== null && $verified && !$tooLong;
+        $users = gate_load_users($config['users_file']);
+        $user = preg_match(GATE_LOGIN_PATTERN, $login) === 1 ? ($users[$login] ?? null) : null;
+        // Always one Argon2 verification, against the dummy hash for an unknown login, so that "no such
+        // login" and "wrong password" take the same time. A password that is too long is not verified
+        // at all (it cannot be right) but the work is still done, against the dummy.
+        $tooLong = strlen($password) > GATE_PASSWORD_MAX_LENGTH;
+        $verified = gate_verify_password($tooLong ? '' : $password, $user['hash'] ?? GATE_DUMMY_HASH);
+        $ok = $user !== null && $verified && !$tooLong;
 
-    if (!$ok) {
-        gate_rl_fail($state, 'ip', $ipKey, $now, $config['window_seconds']);
-        gate_rl_fail($state, 'login', $login, $now, $config['window_seconds']);
-        // The same answer for every kind of failure.
-        $target = '/login/?error=1' . ($next !== '/' ? '&next=' . rawurlencode($next) : '');
-        return gate_redirect($target);
+        if (!$ok) {
+            gate_rl_fail($guard, $now, $config['window_seconds']);
+            // The same answer for every kind of failure.
+            $target = '/login/?error=1' . ($next !== '/' ? '&next=' . rawurlencode($next) : '');
+            return gate_redirect($target);
+        }
+
+        // Only this login's counter is cleared, never the address's: someone with one valid account
+        // must not be able to reset the count of their guesses at the others.
+        gate_rl_succeed($guard, 'login');
+    } finally {
+        gate_rl_end($guard);
     }
-
-    // Only this login's counter is cleared, never the address's: someone with one valid account
-    // must not be able to reset the count of their guesses at the others.
-    gate_rl_reset($state, 'login', $login);
     $token = gate_token_issue($login, $user['epoch'], $now + $config['session_seconds'], $config['secret']);
     return gate_redirect($next, [gate_cookie_set($config, $token)]);
 }
@@ -187,11 +211,16 @@ function gate_login(array $config, array $request, int $now): array
 /** HTTP 429 with the time to wait in the header and in words. */
 function gate_too_many(int $retryAfter): array
 {
-    $minutes = (int) ceil($retryAfter / 60);
+    $wait = $retryAfter >= 120 ? (int) ceil($retryAfter / 60) . ' minutes' : $retryAfter . ' second' . ($retryAfter === 1 ? '' : 's');
     $body = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">'
-        . '<title>Too many attempts</title><p>Too many failed attempts. Try again in '
-        . $minutes . ' minute' . ($minutes === 1 ? '' : 's') . '.</p>';
+        . '<title>Too many attempts</title><p>Too many failed attempts. Try again in ' . $wait . '.</p>';
     return gate_response(429, ['Content-Type' => 'text/html; charset=utf-8', 'Retry-After' => (string) $retryAfter], $body);
+}
+
+/** HTTP 503: the gate's state is busy or full; nothing was decided about the password. */
+function gate_unavailable(int $retryAfter): array
+{
+    return gate_text(503, 'Try again shortly', ['Retry-After' => (string) $retryAfter]);
 }
 
 function gate_logout(array $config, array $request): array

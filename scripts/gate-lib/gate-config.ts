@@ -5,11 +5,14 @@
  * Everything is validated here with the same rules as `gate/lib/config.php`, which checks again.
  */
 
+import { isIP } from "node:net";
+
 const HEX_SECRET = /^[0-9a-fA-F]{64,}$/;
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/;
 /** An absolute path with no quote, backslash, NUL or line break, so it can be put in a PHP string as it is. */
 const SERVER_PATH = /^\/[^'\\\0\r\n]+$/;
 const IP_HEADER = /^[A-Z0-9_]{1,64}$/;
+const IP_ADDRESS = /^[0-9a-fA-F:.]{2,45}$/;
 
 type GateConfigInput = {
   /** Hex, at least 64 digits (32 random bytes): `openssl rand -hex 32`. */
@@ -21,6 +24,8 @@ type GateConfigInput = {
   /** Only for the local http test server. */
   cookieSecure?: boolean;
   clientIpHeader?: string | undefined;
+  /** The addresses of the proxies that set `clientIpHeader`; the header is believed only from them. */
+  trustedProxies?: readonly string[] | undefined;
   /** Where the gate looks for its folders when they are not next to config.php (the end-to-end test server). */
   paths?: Partial<
     Record<"site_dir" | "private_media_dir" | "users_file" | "state_dir", string>
@@ -74,13 +79,27 @@ export function renderConfig(input: GateConfigInput): string {
     `  'site_origin' => ${php(siteOrigin)},`,
   ];
   if (!secure) lines.push("  'cookie_secure' => false,");
+  const proxies = input.trustedProxies ?? [];
+  for (const proxy of proxies) {
+    if (!IP_ADDRESS.test(proxy) || isIP(proxy) === 0) {
+      throw new Error("CHRONICLE_GATE_TRUSTED_PROXIES must be a comma-separated list of IP addresses.");
+    }
+  }
   if (input.clientIpHeader !== undefined && input.clientIpHeader !== "") {
     if (!IP_HEADER.test(input.clientIpHeader)) {
       throw new Error(
         "CHRONICLE_GATE_CLIENT_IP_HEADER must be a $_SERVER key such as HTTP_X_FORWARDED_FOR.",
       );
     }
+    if (proxies.length === 0) {
+      throw new Error(
+        "CHRONICLE_GATE_CLIENT_IP_HEADER needs CHRONICLE_GATE_TRUSTED_PROXIES: the header is believed only from those addresses.",
+      );
+    }
     lines.push(`  'client_ip_header' => ${php(input.clientIpHeader)},`);
+    lines.push(`  'trusted_proxies' => [${proxies.map(php).join(", ")}],`);
+  } else if (proxies.length > 0) {
+    throw new Error("CHRONICLE_GATE_TRUSTED_PROXIES is set without CHRONICLE_GATE_CLIENT_IP_HEADER.");
   }
   for (const [key, value] of Object.entries(input.paths ?? {})) {
     if (!SERVER_PATH.test(value))

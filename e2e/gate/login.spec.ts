@@ -78,9 +78,9 @@ test.describe("the login page", () => {
 });
 
 test.describe("the rate limit", () => {
-  test("locks a login after five failures, even for the right password, with Retry-After", async ({}, info) => {
+  test("makes a login wait after repeated failures, even for the right password, with Retry-After (never a lock-out)", async ({}, info) => {
     // A different address for each attempt: this is the limit on the login, not on the address.
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const response = await postLogin(
         { login: "lockout", password: "wrong wrong wrong" },
         clientIp(`${info.title}-${attempt}`),
@@ -93,7 +93,7 @@ test.describe("the rate limit", () => {
     );
     expect(locked.status).toBe(429);
     expect(Number(header(locked, "Retry-After"))).toBeGreaterThan(0);
-    expect(Number(header(locked, "Retry-After"))).toBeLessThanOrEqual(900);
+    expect(Number(header(locked, "Retry-After"))).toBeLessThanOrEqual(30);
     expect(sessionCookie(locked)).toBeNull();
     expect(locked.body).toContain("Too many failed attempts");
     // The other accounts are not affected.

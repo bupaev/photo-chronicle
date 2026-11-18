@@ -47,6 +47,8 @@ await writePrivateFile(
     siteOrigin: GATE_ORIGIN,
     cookieSecure: GATE_COOKIE_SECURE,
     clientIpHeader: "HTTP_X_E2E_CLIENT_IP",
+    // php -S sees the test client as the local machine: it is the "proxy" that may name the client.
+    trustedProxies: ["127.0.0.1", "::1"],
     paths: {
       site_dir: E2E_FULL_ENV.CHRONICLE_DIST_DIR,
       private_media_dir: GATE_PRIVATE_MEDIA,

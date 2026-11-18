@@ -71,7 +71,10 @@ gate_test('config: refuses out-of-range numbers and relative paths', function ()
     config_fails($base + ['window_seconds' => 5], 'max_failures');
     config_fails($base + ['site_dir' => 'relative/site'], 'site_dir');
     config_fails($base + ['users_file' => ''], 'users_file');
-    config_fails($base + ['client_ip_header' => 'x-forwarded-for'], 'client_ip_header');
+    config_fails($base + ['client_ip_header' => 'x-forwarded-for', 'trusted_proxies' => ['127.0.0.1']], 'client_ip_header');
+    config_fails($base + ['client_ip_header' => 'HTTP_X_FORWARDED_FOR'], 'trusted_proxies');
+    config_fails($base + ['trusted_proxies' => ['not an ip']], 'trusted_proxies');
+    config_fails($base + ['max_state_files' => 5], 'max_state_files');
     config_fails($base + ['cookie_secure' => 'yes'], 'cookie_secure');
 });
 
