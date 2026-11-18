@@ -43,6 +43,12 @@ type Needles = {
   personIds: ReadonlySet<string>;
   /** Unlisted slugs. */
   slugs: ReadonlySet<string>;
+  /**
+   * Strings of the site's own copy (`src/i18n/en.ts`) that contain a name, lowercase. The owner's
+   * name in "a chronicle by …" is published on purpose; it is not data from a photo, so these
+   * exact strings are not searched for names. The same name anywhere else still is.
+   */
+  siteText: readonly string[];
 };
 
 /** The unlisted section a file or media path is in (`u/<slug>/…`), if any. */
@@ -82,7 +88,11 @@ function decoded(text: string): string {
 const hashOf = (path: string) => /\.([0-9a-f]{8})\.(?:avif|jpg)$/.exec(path)?.[1];
 
 /** What to look for, from the index (every photo, person and unlisted collection) and the registry's names. */
-export function buildNeedles(index: ChronicleIndex, registryNames: readonly string[] = []): Needles {
+export function buildNeedles(
+  index: ChronicleIndex,
+  registryNames: readonly string[] = [],
+  siteCopy: readonly string[] = [],
+): Needles {
   const variantsOf = (photo: ChronicleIndex["photos"][number]) => [
     ...photo.variants.avif,
     photo.variants.jpeg,
@@ -120,7 +130,11 @@ export function buildNeedles(index: ChronicleIndex, registryNames: readonly stri
       entry.unlistedSlug === undefined ? [] : [entry.unlistedSlug],
     ),
   );
+  const siteText = siteCopy
+    .map((text) => text.normalize("NFC").toLowerCase())
+    .filter((text) => [...names.keys()].some((form) => containsName(text, form)));
   return {
+    siteText,
     photoIds: new Map(hidden.map((photo) => [photo.id.toLowerCase(), sectionOfPhoto(photo)])),
     hashes,
     names,
@@ -170,8 +184,9 @@ export function scanText(file: string, text: string, needles: Needles): Leak[] {
       }
       if (needles.personIds.has(token)) add("person-id", token);
     }
+    const withoutCopy = needles.siteText.reduce((rest, copy) => rest.split(copy).join(" "), view);
     for (const [form, owner] of needles.names) {
-      if (containsName(view, form)) add("person-name", owner);
+      if (containsName(withoutCopy, form)) add("person-name", owner);
     }
   }
   // Slugs are case-sensitive (base64url), so they are matched on the original text.

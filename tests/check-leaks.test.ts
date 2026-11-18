@@ -200,3 +200,16 @@ describe("check:leaks", () => {
     expect(output).toContain("pnpm build");
   });
 });
+
+describe("check:leaks and the site's own copy", () => {
+  it("lets a name stand in a sentence of the site's dictionary, nowhere else", async () => {
+    const { buildNeedles, scanText } = await import("../scripts/leaks");
+    const copy = "A personal photo chronicle by Ada Testova.";
+    const needles = buildNeedles(index, [], [copy, "Nothing here"]);
+    expect(scanText("index.html", `<meta content="${copy}">`, needles)).toEqual([]);
+    expect(scanText("index.html", `<p>${copy}</p><p>Photo of Ada Testova</p>`, needles).map((leak) => leak.kind)).toEqual([
+      "person-name",
+    ]);
+    expect(scanText("a.html", "Photo of Ada Testova", needles)).toHaveLength(1);
+  });
+});
