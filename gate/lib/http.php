@@ -1,0 +1,133 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Responses: built as plain arrays by the handler (so they can be tested without a web server) and
+ * sent by gate_emit(). Every response, whatever it is, carries the same protective headers.
+ *
+ * A response is ['status' => int, 'headers' => array<string, string>, 'cookies' => list<string>,
+ * 'body' => string, 'file' => ?string].
+ */
+
+/** Pages and data: the same URL means something different to every visitor, so nothing is stored. */
+const GATE_CACHE_NO_STORE = 'private, no-store';
+
+/** Hashed build assets and media: the name changes when the bytes do. Private: a shared cache must not keep them. */
+const GATE_CACHE_IMMUTABLE = 'private, max-age=31536000, immutable';
+
+/** Headers of every response of the gate (the reasons are in docs/access-control.md). */
+function gate_base_headers(): array
+{
+    return [
+        // This content is for the people who signed in, never for a search engine.
+        'X-Robots-Tag' => 'noindex, nofollow',
+        // A private page's address must not leak to another site through a link or an image.
+        'Referrer-Policy' => 'no-referrer',
+        'X-Content-Type-Options' => 'nosniff',
+        // The answer for a URL depends on the cookie, so a cache must key on it.
+        'Vary' => 'Cookie',
+        'X-Frame-Options' => 'DENY',
+        'Cache-Control' => GATE_CACHE_NO_STORE,
+    ];
+}
+
+/**
+ * @param array<string, string> $headers
+ * @param list<string> $cookies Set-Cookie values
+ */
+function gate_response(int $status, array $headers = [], string $body = '', ?string $file = null, array $cookies = []): array
+{
+    return [
+        'status' => $status,
+        'headers' => $headers + gate_base_headers(),
+        'cookies' => $cookies,
+        'body' => $body,
+        'file' => $file,
+    ];
+}
+
+/** A plain-text response (errors). Never contains a path or anything from the request. */
+function gate_text(int $status, string $text, array $headers = [], array $cookies = []): array
+{
+    return gate_response($status, ['Content-Type' => 'text/plain; charset=utf-8'] + $headers, $text . "\n", null, $cookies);
+}
+
+/**
+ * A redirect. The target must be a path on this site ("/..." and not "//" or "/\"): even a
+ * programming error elsewhere cannot make the gate redirect to another host.
+ */
+function gate_redirect(string $location, array $cookies = [], int $status = 303): array
+{
+    if (preg_match('#\A/(?![/\\\\])[^\x00-\x20\x7f\\\\]*\z#', $location) !== 1) {
+        throw new RuntimeException('refusing to redirect to a location that is not a local path');
+    }
+    return gate_response($status, ['Location' => $location], '', null, $cookies);
+}
+
+/** The Set-Cookie value that starts a session. */
+function gate_cookie_set(array $config, string $token): string
+{
+    return gate_cookie($config, $token, ['Max-Age=' . $config['session_seconds']]);
+}
+
+/** The Set-Cookie value that ends it: same name and attributes, empty, already expired. */
+function gate_cookie_clear(array $config): string
+{
+    return gate_cookie($config, '', ['Max-Age=0', 'Expires=Thu, 01 Jan 1970 00:00:00 GMT']);
+}
+
+function gate_cookie(array $config, string $value, array $lifetime): string
+{
+    // Path=/ and no Domain (required by the __Host- prefix): the cookie belongs to this host only.
+    // HttpOnly: a script on the page cannot read it. SameSite=Lax: it is not sent with a POST from
+    // another site (so no login or logout CSRF by cookie), only with a top-level GET navigation.
+    $parts = [$config['cookie_name'] . '=' . $value, 'Path=/', ...$lifetime, 'HttpOnly', 'SameSite=Lax'];
+    if ($config['cookie_secure']) {
+        $parts[] = 'Secure';
+    }
+    return implode('; ', $parts);
+}
+
+/** Sends a response. `$headOnly`: the request was HEAD, so the headers (with the length) but no body. */
+function gate_emit(array $response, bool $headOnly): void
+{
+    foreach ($response['headers'] as $name => $value) {
+        gate_assert_header_safe((string) $name, (string) $value);
+    }
+    foreach ($response['cookies'] as $cookie) {
+        gate_assert_header_safe('Set-Cookie', $cookie);
+    }
+    $file = $response['file'];
+    $length = $file !== null ? filesize($file) : strlen($response['body']);
+    if ($length === false) {
+        throw new RuntimeException('file vanished');
+    }
+    http_response_code($response['status']);
+    foreach ($response['headers'] as $name => $value) {
+        header($name . ': ' . $value, true);
+    }
+    foreach ($response['cookies'] as $cookie) {
+        header('Set-Cookie: ' . $cookie, false);
+    }
+    header('Content-Length: ' . $length, true);
+    if ($headOnly) {
+        return;
+    }
+    if ($file !== null) {
+        // Nothing may sit between the file and the client (no buffer that holds a large photo in memory).
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        readfile($file);
+        return;
+    }
+    echo $response['body'];
+}
+
+/** A header with a line break in it would let a value become another header: never sent. */
+function gate_assert_header_safe(string $name, string $value): void
+{
+    if (preg_match('/\A[A-Za-z0-9-]+\z/', $name) !== 1 || preg_match('/[\r\n\x00]/', $value) === 1) {
+        throw new RuntimeException('unsafe header');
+    }
+}

@@ -21,6 +21,7 @@
     "lint": "eslint && stylelint \"**/*.{css,scss,astro}\"",
     "format": "prettier --write .",
     "test": "vitest run --passWithNoTests",
+    "test:php": "php gate/tests/run.php",
     "pipeline:test-metadata": "node --env-file-if-exists=.env pipeline/fixtures/apply-test-metadata.ts",
     "test:e2e": "playwright test --project=chromium --project=mobile-chrome",
     "test:e2e:webkit": "playwright test --project=webkit --project=webkit-mobile",
