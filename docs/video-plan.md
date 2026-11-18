@@ -282,13 +282,18 @@ longer tuple, and the existing reload path handles it. A stale tab is tested.
   published for it.
 - A file without a usable video stream is an error for that item only.
 
-**Metadata** (exiftool-vendored, as for photos; ffprobe for the technical facts):
-- **Descriptive fields** (title, caption, keywords for display, rating) come from the sidecar
-  `<file>.xmp` when it exists, else from the embedded data. The sidecar names follow the Phase 0
-  findings.
-- **Privacy signals** are the **union** of the embedded data and the sidecar: the `private` keyword,
-  person keywords, and the hierarchical `People|…` keyword. A sidecar that exists but cannot be read
-  makes the video private, with the reason `needs-review`.
+**Metadata** (the Lightroom catalogue for the descriptive fields, see "Choosing the catalogue by year";
+exiftool-vendored for the file's own dates and GPS; ffprobe for the technical facts):
+- **Descriptive fields** (title, caption, keywords, rating, GPS as edited in Lightroom) come from the
+  XMP stored in the catalogue (`Adobe_AdditionalMetadata.xmp`) and go through the **same mapping as a
+  photo's XMP**. The exported file carries none of them (Phase 0.1).
+- **Privacy signals** are the **union** of the catalogue and the file: the `private` keyword, person
+  keywords, and the hierarchical `People|…` keyword. A video that is not found in a catalogue, is found
+  in two, or whose catalogue cannot be read is private with the reason `needs-review`.
+- **Overrides:** a per-video entry in the album or story markdown wins over the catalogue.
+- **Storage:** what the catalogue gives is stored in the pipeline cache and `.chronicle/index.json`,
+  never written into the content root. Without the catalogue root configured or reachable, the cached
+  values are used with a warning, and a video with no cached values is private (`needs-review`).
 - **`takenAt`** keeps the repository's convention: wall time plus offset. The order of sources:
   1. a capture field with an offset (XMP `DateTimeOriginal`, or QuickTime `CreationDate` with a zone):
      the wall time and offset are kept as written;
@@ -333,8 +338,8 @@ file and has no identity of its own.
 - **Poster:** the frame at 2 s, or at duration/2 for clips under 4 s.
 - **Sprite:** 9 frames sampled at the middle of 9 equal bins of the output timeline, with bounded seeks.
   For very short clips the nearest decodable frame repeats. The cells keep the video's aspect ratio with
-  a long edge of 480 px (480×270 for landscape). One AVIF, budget **≤ 120 KB**, checked in Phase 0 on real
-  footage. The geometry for the CSS comes from `spriteGeometry(width, height)`.
+  a long edge of 480 px (480×270 for landscape). One JPEG (mozjpeg q60, stepping down to q50 and q40
+  while above **120 KB**; Phase 0.2). The geometry for the CSS comes from `spriteGeometry(width, height)`.
 
 **Cache and incrementality.** Three fingerprints per video:
 - `source`: the bytes of the source file;
