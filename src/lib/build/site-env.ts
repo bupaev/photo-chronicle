@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseEnv } from "node:util";
+
 /** The production site's origin: what the build uses unless `CHRONICLE_SITE_URL` names another. */
 export const DEFAULT_SITE_URL = "https://photo.paulbu.com";
 
@@ -32,14 +36,31 @@ export function parseNoindex(raw: string | undefined): boolean {
   return true;
 }
 
-/** The build's site origin, from the process environment. */
-export function siteUrl(): string {
-  return parseSiteUrl(process.env["CHRONICLE_SITE_URL"]);
+/**
+ * The value of one of the two deployment variables: the process environment first, then the `.env` of
+ * `CHRONICLE_ENV_DIR` (the e2e run points it at an empty folder) or of the working directory, the way
+ * `chronicle-paths.ts` finds its own settings, so that `pnpm build` and `astro dev` agree with
+ * `pnpm deploy` about the site. Only these two names are taken from the file.
+ */
+function deploymentSetting(name: "CHRONICLE_SITE_URL" | "CHRONICLE_NOINDEX"): string | undefined {
+  const fromProcess = process.env[name];
+  if (fromProcess !== undefined) return fromProcess;
+  try {
+    const dir = process.env["CHRONICLE_ENV_DIR"]?.trim() || process.cwd();
+    return parseEnv(readFileSync(resolve(dir, ".env"), "utf8"))[name];
+  } catch {
+    return undefined; // no .env file
+  }
 }
 
-/** Whether the build is a noindex deployment, from the process environment. */
+/** The build's site origin. */
+export function siteUrl(): string {
+  return parseSiteUrl(deploymentSetting("CHRONICLE_SITE_URL"));
+}
+
+/** Whether the build is a noindex deployment. */
 export function noindexDeployment(): boolean {
-  return parseNoindex(process.env["CHRONICLE_NOINDEX"]);
+  return parseNoindex(deploymentSetting("CHRONICLE_NOINDEX"));
 }
 
 /** The body of robots.txt: the normal one points to the sitemap; a noindex deployment disallows everything. */

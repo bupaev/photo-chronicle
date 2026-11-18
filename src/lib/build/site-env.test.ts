@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { DEFAULT_SITE_URL, parseNoindex, parseSiteUrl, robotsTxt } from "./site-env";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_SITE_URL, noindexDeployment, parseNoindex, parseSiteUrl, robotsTxt, siteUrl } from "./site-env";
 
 describe("parseSiteUrl", () => {
   it("defaults to the production site when unset or blank", () => {
@@ -64,5 +67,46 @@ describe("robotsTxt", () => {
     const body = robotsTxt("https://demo.example.com", true);
     expect(body).toBe("User-agent: *\nDisallow: /\n");
     expect(body).not.toContain("Sitemap");
+  });
+});
+
+describe("siteUrl and noindexDeployment read .env", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  function envDir(text: string | null): string {
+    const dir = mkdtempSync(join(tmpdir(), "site-env-"));
+    if (text !== null) writeFileSync(join(dir, ".env"), text);
+    return dir;
+  }
+
+  it("takes the two settings from the .env of CHRONICLE_ENV_DIR", () => {
+    delete process.env["CHRONICLE_SITE_URL"];
+    delete process.env["CHRONICLE_NOINDEX"];
+    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_SITE_URL=https://demo.example.com\nCHRONICLE_NOINDEX=1\nCHRONICLE_AUDIENCE=full\n");
+    expect(siteUrl()).toBe("https://demo.example.com");
+    expect(noindexDeployment()).toBe(true);
+    expect(process.env["CHRONICLE_AUDIENCE"]).toBeUndefined(); // nothing else is taken
+  });
+
+  it("lets the process environment win, and an empty folder leave the defaults", () => {
+    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_SITE_URL=https://demo.example.com\nCHRONICLE_NOINDEX=1\n");
+    process.env["CHRONICLE_SITE_URL"] = "https://other.example.com";
+    process.env["CHRONICLE_NOINDEX"] = "";
+    expect(siteUrl()).toBe("https://other.example.com");
+    expect(noindexDeployment()).toBe(false);
+    delete process.env["CHRONICLE_SITE_URL"];
+    delete process.env["CHRONICLE_NOINDEX"];
+    process.env["CHRONICLE_ENV_DIR"] = envDir(null);
+    expect(siteUrl()).toBe(DEFAULT_SITE_URL);
+    expect(noindexDeployment()).toBe(false);
+  });
+
+  it("still rejects a bad value from the file", () => {
+    delete process.env["CHRONICLE_NOINDEX"];
+    process.env["CHRONICLE_ENV_DIR"] = envDir("CHRONICLE_NOINDEX=true\n");
+    expect(() => noindexDeployment()).toThrow("CHRONICLE_NOINDEX");
   });
 });
