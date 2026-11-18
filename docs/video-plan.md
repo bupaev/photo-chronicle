@@ -156,6 +156,28 @@ and also `cat2017usa`.
   without audio, 60 fps, a source smaller than 1080p. These are covered by the synthetic fixtures in
   Phase A.
 
+**0.3, delivery from the host (2026-11-18).** A synthetic MP4 (60 s, 1080p, 31 MB, no personal data)
+was uploaded by hand to `media/_probe/` and `media-private/_probe/` in one FTP session (18 s for both),
+tested, and removed. All requests were sent one at a time, 2 s apart.
+- **Public, through the hCDN:** HEAD 200 with `Accept-Ranges: bytes`. `bytes=0-1`, a middle range and a
+  suffix range give 206 with the right `Content-Range`. A range past the end gives 416. The first
+  requests were `MISS`, the repeats `HIT`: the CDN caches the file and serves ranges from it. A full
+  download ran at 9.4 MB/s with 0.12 s to the first byte. **The CDN is fine for public MP4; no bypass
+  is needed.**
+- **Private, through the gate** (Range support, commit b56a624, deployed): signed out, both a plain
+  request and a ranged one give 404 with `private, no-store`.
+- **Real Safari** (the owner, macOS and iOS): both copies, the private one signed in, start, seek
+  quickly and survive leaving the page in the middle of playback.
+- **No size limit for private videos** is needed at this scale: the stream is read in 64 KiB chunks
+  and stops when the client leaves.
+- **An incident:** one request timed out at the TCP connect while the site was up. check-host.net then
+  showed photos.paulbu.com unreachable from two of eight European nodes for a minute while paulbu.com
+  answered everywhere, and a single request from this machine a minute later got 200. It was a brief
+  hCDN edge fault, not an IP block. The rule stays: on a connect timeout, stop and check from outside
+  before sending anything more.
+
+**Phase 0 is complete.** Phase A can start.
+
 ## Phase 0: verify the assumptions before any schema change
 
 These checks run without changing any code that is committed. They take one evening.
