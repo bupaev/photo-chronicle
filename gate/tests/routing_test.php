@@ -1,0 +1,103 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../dev/rewrite.php';
+
+/** What the htaccess does with a request: 'gate', 'static' or 'forbidden'. */
+function route(string $method, string $path, ?string $cookie = null): string
+{
+    static $rules = null;
+    $rules ??= dev_rewrite_parse((string) file_get_contents(__DIR__ . '/../htaccess'));
+    return dev_rewrite_route($rules, $method, $path, $cookie);
+}
+
+const SESSION = '__Host-pc_session=abc.def';
+
+gate_test('routing: login, logout and private media always go to the gate, cookie or not', function () {
+    foreach ([null, SESSION, 'a=1'] as $cookie) {
+        foreach (['GET', 'POST', 'HEAD', 'PUT'] as $method) {
+            assert_same('gate', route($method, '/login', $cookie), "$method /login");
+            assert_same('gate', route($method, '/logout', $cookie), "$method /logout");
+            assert_same('gate', route($method, '/media/private/2026/x.avif', $cookie), "$method private media");
+        }
+        assert_same('gate', route('GET', '/media/private', $cookie));
+        assert_same('gate', route('GET', '/media/private/', $cookie));
+    }
+});
+
+gate_test('routing: private media is routed by the decoded path, so encoding does not get round it', function () {
+    foreach (['/media/%70rivate/x.avif', '/%6dedia/private/x.avif', '/media%2Fprivate/x.avif', '/%6D%65%64%69%61/%70%72%69%76%61%74%65/x.avif'] as $path) {
+        assert_same('gate', route('GET', $path), $path);
+    }
+});
+
+gate_test('routing: public media and the favicon are never the gate', function () {
+    foreach ([null, SESSION] as $cookie) {
+        foreach (['/media/2026/a.avif', '/media/u/abcdefghijklmnopqrstuv/2026/a.avif', '/media/', '/favicon.svg'] as $path) {
+            assert_same('static', route('GET', $path, $cookie), $path);
+        }
+    }
+    // Look-alikes are not the exceptions.
+    assert_same('gate', route('GET', '/media', SESSION), 'no slash: not the media folder');
+    assert_same('gate', route('GET', '/mediaX/a.avif', SESSION));
+    assert_same('gate', route('GET', '/favicon.svg.html', SESSION));
+    assert_same('static', route('GET', '/media/privateX/a.avif', SESSION), 'a different folder, a public one');
+});
+
+gate_test('routing: everything else is the gate only when the session cookie is there', function () {
+    foreach (['/', '/photo/abc/', '/albums/', '/data/search.json', '/_astro/x.js', '/u/abcdefghijklmnopqrstuv/', '/login/', '/search/?q=x', '/robots.txt'] as $path) {
+        assert_same('static', route('GET', $path), "$path without a cookie");
+        assert_same('static', route('GET', $path, 'theme=dark'), "$path with another cookie");
+        assert_same('gate', route('GET', $path, SESSION), "$path with the session");
+    }
+});
+
+gate_test('routing: recognises the session cookie among others, and nothing that only looks like it', function () {
+    foreach (['__Host-pc_session=x', 'pc_session=x', 'a=1; __Host-pc_session=x', 'a=1;__Host-pc_session=x', 'a=1;  pc_session=x; b=2', 'pc_session=', 'pc_session=x; a=1'] as $cookie) {
+        assert_same('gate', route('GET', '/', $cookie), $cookie);
+    }
+    foreach (['xpc_session=1', 'my_pc_session=1', 'a=pc_session=1', '__Host-pc_session', 'pc_sessions=1', 'PC_SESSION=1', '', 'a=1'] as $cookie) {
+        assert_same('static', route('GET', '/', $cookie), $cookie);
+    }
+});
+
+gate_test('routing: dotfiles, php of any case, the gate sources and the secrets are forbidden', function () {
+    foreach ([
+        '/.env', '/.git/config', '/.htaccess', '/a/.hidden', '/.ssh/id_rsa', '/%2eenv', '/%2e%2e/x',
+        '/shell.php', '/a/b/shell.php', '/SHELL.PHP', '/x.Php', '/x.php5', '/x.php8', '/x.phtml', '/x.phar', '/x.inc', '/x.pht', '/x.phps',
+        '/gate/lib/handler.php', '/gate/anything', '/users.json', '/data/users.json', '/config.php', '/a/config.php',
+    ] as $path) {
+        foreach ([null, SESSION] as $cookie) {
+            assert_same('forbidden', route('GET', $path, $cookie), $path);
+        }
+    }
+    assert_same('static', route('GET', '/.well-known/acme-challenge/token'), 'certificate validation still works');
+    assert_same('static', route('GET', '/gate.php'), 'the gate itself is left alone (no rewrite loop)');
+    assert_same('static', route('GET', '/gate.php', SESSION));
+});
+
+gate_test('routing: the interpreter refuses what it cannot evaluate', function () {
+    foreach ([
+        'RewriteRule ^a$ b [R=301]', 'RewriteRule ^a$ b', 'RewriteMap x txt:y', 'RewriteBase /',
+        'RewriteCond %{HTTP_HOST} ^x$', 'RewriteCond %{HTTP_COOKIE} x [OR]', 'RewriteOptions inherit', 'RewriteRule ^a$ - [E=X:1]',
+    ] as $line) {
+        $threw = false;
+        $rules = null;
+        try {
+            $rules = dev_rewrite_parse($line . "\n");
+            dev_rewrite_route($rules, 'GET', '/a', null);
+        } catch (RuntimeException $e) {
+            $threw = true;
+        }
+        assert_true($threw, $line);
+    }
+});
+
+gate_test('routing: the htaccess sets the headers the plan needs', function () {
+    $text = (string) file_get_contents(__DIR__ . '/../htaccess');
+    assert_true(str_contains($text, 'Header set Cache-Control "no-cache"'));
+    assert_true(str_contains($text, 'Header merge Vary "Cookie"'));
+    assert_true(str_contains($text, 'Header set X-Robots-Tag "noindex, nofollow"'));
+    assert_true(str_contains($text, 'DirectoryIndex index.html'));
+    assert_true(preg_match('/^\s*Options\b/m', $text) !== 1, 'Options needs AllowOverride Options: a 500 on hosts that deny it');
+});

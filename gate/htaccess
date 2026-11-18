@@ -1,0 +1,67 @@
+# Photo Chronicle: rules of the public docroot (public_html/.htaccess on the server).
+#
+# Which requests go to PHP (gate.php, the login gate) and which Apache serves as plain files:
+#
+#   always the gate    POST /login, POST /logout (and GET, which just redirects), and everything
+#                      under /media/private/ (the private photos' files, which are not in the docroot)
+#   never the gate     public media (/media/ except /media/private/) and /favicon.svg: they are the
+#                      same for everybody and are the bulk of the traffic
+#   the gate if the    every other request that carries the session cookie: the gate checks it and
+#   cookie is there    serves the FULL site (private pages and data) at the same URL, or, if the
+#                      cookie is not valid, clears it and serves the public file
+#   Apache otherwise   everything else is a static file of the public site
+#
+# The RewriteRule and RewriteCond lines below are the ONE definition of that routing: the local test
+# server (gate/dev-router.php) reads this very file with a small interpreter (gate/dev/rewrite.php,
+# which refuses any directive it does not know) instead of keeping a second copy. Keep to
+# RewriteCond %{HTTP_COOKIE} / %{REQUEST_METHOD} and the flags L, F and NC, or extend the interpreter
+# and its tests (gate/tests/routing_test.php) together.
+
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# The gate itself is never rewritten again (no loop).
+RewriteRule ^gate\.php$ - [L]
+
+# Never served from the docroot, whatever else is there: dotfiles and dot-folders (except
+# .well-known, which certificate validation needs), PHP of any kind (gate.php is handled above),
+# the gate's sources and secrets if someone uploaded them here by mistake.
+RewriteRule (^|/)\.(?!well-known/) - [F,L]
+# NC: Apache maps handlers by extension without regard to case, so "x.PHP" is PHP too.
+RewriteRule \.(php[0-9]*|phps|pht|phtml|phar|inc)$ - [F,L,NC]
+RewriteRule ^gate/ - [F,L]
+RewriteRule (^|/)(users\.json|config\.php)$ - [F,L]
+
+# The login form posts here; /login/ (with the slash) is the static page of the public site.
+RewriteRule ^(login|logout)$ gate.php [L]
+
+# Private photos: always PHP, which answers 404 to anyone without a valid session.
+RewriteRule ^media/private(/|$) gate.php [L]
+
+# Public media and the favicon: never PHP, signed in or not.
+RewriteRule ^(media/|favicon\.svg$) - [L]
+
+# Any other request with the session cookie (the name with the __Host- prefix on https, the plain
+# one only on the local http test server).
+RewriteCond %{HTTP_COOKIE} (^|;\s*)(__Host-)?pc_session=
+RewriteRule ^ gate.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+# Public pages and data are the same URLs as the full site's: a browser that cached one before
+# signing in must ask again afterwards, and a cache must key on the cookie.
+<FilesMatch "\.(html|json)$">
+  Header set Cache-Control "no-cache"
+  Header merge Vary "Cookie"
+</FilesMatch>
+<FilesMatch "\.(xml|svg)$">
+  Header set Cache-Control "max-age=3600"
+</FilesMatch>
+# Unlisted sections are reachable by their secret link only: never indexed.
+<If "%{REQUEST_URI} =~ m#^/(u|media/u)/#">
+  Header set X-Robots-Tag "noindex, nofollow"
+</If>
+Header always set X-Frame-Options "DENY"
+</IfModule>
