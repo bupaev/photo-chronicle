@@ -11,58 +11,23 @@
  * Exit code 1 when the plan has deletions that must happen now, or when a rollback would restore a
  * path that is no longer public (so it cannot be missed in a script); 2 when it cannot run.
  */
-import { createHash } from "node:crypto";
-import { copyFile, lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { chronicleIndexSchema } from "../src/lib/schema.ts";
-import { emptyManifest, forbiddenInRollback, parseManifest, planPublish, renderScript } from "./publish-lib/plan.ts";
-import type { Manifest } from "./publish-lib/plan.ts";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { forbiddenInRollback, parseManifest, planPublish, renderScript } from "./publish-lib/plan.ts";
+import { currentTree, previousManifest, publishPlaces, readIndex, recordManifest } from "./publish-lib/tree.ts";
 
-const out = resolve(process.env["CHRONICLE_OUT_DIR"]?.trim() || ".chronicle");
-const dist = resolve(process.env["CHRONICLE_DIST_DIR"]?.trim() || "dist");
-const manifestPath = join(out, "published-manifest.json");
+const places = publishPlaces();
+const { out, dist, manifestPath } = places;
 const planDir = join(out, "publish-plan");
-
-async function walk(root: string, prefix = ""): Promise<string[]> {
-  const entries = await readdir(join(root, prefix), { withFileTypes: true });
-  const files: string[] = [];
-  for (const entry of entries) {
-    const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-    if (entry.isSymbolicLink()) continue; // `preview:local` links the media folder in
-    if (entry.isDirectory()) files.push(...(await walk(root, relative)));
-    else files.push(relative);
-  }
-  return files;
-}
-
-/** The public tree as the docroot will see it: dist/ (without a linked media) and `.chronicle/media` under `media/`. */
-async function currentTree(): Promise<Manifest> {
-  const files: Record<string, string> = {};
-  for (const file of await walk(dist)) {
-    files[file] = createHash("sha256").update(await readFile(join(dist, file))).digest("hex");
-  }
-  // Media names carry a hash of their bytes (immutable), so the size is the fingerprint.
-  const mediaRoot = join(out, "media");
-  for (const file of await walk(mediaRoot).catch(() => [])) {
-    files[`media/${file}`] = `size:${(await lstat(join(mediaRoot, file))).size}`;
-  }
-  return { version: 1, recordedAt: new Date().toISOString(), files };
-}
-
-async function previous(): Promise<Manifest> {
-  const text = await readFile(manifestPath, "utf8").catch(() => null);
-  return text === null ? emptyManifest() : parseManifest(text);
-}
 
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
-  const raw = await readFile(join(out, "index.json"), "utf8").catch(() => null);
-  if (raw === null) {
+  const index = await readIndex(places);
+  if (index === null) {
     console.error(`publish:plan: no index at ${join(out, "index.json")}; run "pnpm pipeline" first.`);
     return 2;
   }
-  const index = chronicleIndexSchema.parse(JSON.parse(raw));
-  const tree = await currentTree().catch(() => null);
+  const tree = await currentTree(places).catch(() => null);
   if (tree === null) {
     console.error(`publish:plan: no build at ${dist}; run "pnpm build" first.`);
     return 2;
@@ -83,14 +48,12 @@ async function main(): Promise<number> {
   }
 
   if (args.includes("--record")) {
-    const old = await readFile(manifestPath, "utf8").catch(() => null);
-    if (old !== null) await copyFile(manifestPath, join(out, `published-manifest.${Date.now()}.json`));
-    await writeFile(manifestPath, `${JSON.stringify(tree, null, 2)}\n`);
+    await recordManifest(places, tree);
     console.log(`publish:plan: recorded ${Object.keys(tree.files).length} files as published (${manifestPath}).`);
     return 0;
   }
 
-  const plan = planPublish(await previous(), tree, index);
+  const plan = planPublish((await previousManifest(places)).manifest, tree, index);
   await mkdir(planDir, { recursive: true });
   const lines = (paths: readonly string[]) => (paths.length === 0 ? "" : `${paths.join("\n")}\n`);
   const media = plan.upload.filter((path) => path.startsWith("media/"));
