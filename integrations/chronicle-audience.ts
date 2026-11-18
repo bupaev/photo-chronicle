@@ -28,6 +28,11 @@ export function chronicleAudience(): AstroIntegration {
         const dev = command === "dev";
         const audience = currentAudience(dev);
         if (audience === "share") {
+          // `astro preview` serves a built folder as it is, with no gate in front: a share (private photos for
+          // one guest) is built by `pnpm share` and served by the gate, never by Astro's own servers.
+          if (command !== "build") {
+            throw new Error(`CHRONICLE_AUDIENCE=share is for \`astro build\` (pnpm share) only, not \`astro ${command}\`: a share is served by the gate.`);
+          }
           // The folder Astro will really write to; and the share must be there, unexpired, before anything is built.
           assertShareBuildOutDir(fileURLToPath(config.outDir));
           loadShare(process.env, Math.floor(Date.now() / 1000));
