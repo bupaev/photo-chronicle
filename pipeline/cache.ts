@@ -28,6 +28,17 @@ const cacheEntrySchema = z.object({
    */
   sourceSize: z.number().int().nonnegative().optional(),
   sourceMtimeMs: z.number().optional(),
+  /**
+   * What only a video has. `settingsHash` is its encoding fingerprint; `metadataHash` is the fingerprint of
+   * the catalogue values and the mapping, and `source` says where the metadata in `photo` and `facts` came
+   * from: a run without the catalogue keeps the values of `catalogue` and holds back `unmatched`.
+   */
+  video: z
+    .object({
+      metadataHash: z.string(),
+      source: z.enum(["catalogue", "unmatched"]),
+    })
+    .optional(),
 });
 
 const cacheSchema = z.object({
@@ -97,7 +108,46 @@ export function decideCache(input: CacheDecisionInput): CacheDecision {
   return { action: "reuse" };
 }
 
-/** All variant paths of a photo, relative to the media root. */
+type VideoCacheDecision =
+  | { action: "reuse" }
+  | { action: "refresh-metadata" }
+  | { action: "repair" }
+  | {
+      action: "encode";
+      reason: "forced" | "new" | "source-changed" | "encoding-changed" | "rendition-missing";
+    };
+
+type VideoCacheInput = {
+  entry: CacheEntry | undefined;
+  sourceHash: string;
+  /** Fingerprint of the encoding identity (recipe, preset, quality, filters, ffmpeg version). */
+  encodingHash: string;
+  metadataHash: string;
+  force: boolean;
+  /** Every rendition file of the cached video exists. */
+  renditionPresent: boolean;
+  /** The poster variants and the sprite exist (and are not empty). */
+  extrasPresent: boolean;
+};
+
+/**
+ * The three fingerprints of a video. Re-encode: the source or the encoding changed, or the rendition is
+ * gone. Repair: the rendition is fine but a poster file or the sprite is missing; they are made again
+ * from it. Metadata refresh: only the catalogue values or the mapping changed. Otherwise reuse.
+ */
+export function decideVideoCache(input: VideoCacheInput): VideoCacheDecision {
+  const { entry } = input;
+  if (input.force) return { action: "encode", reason: "forced" };
+  if (!entry?.video) return { action: "encode", reason: "new" };
+  if (entry.sourceHash !== input.sourceHash) return { action: "encode", reason: "source-changed" };
+  if (entry.settingsHash !== input.encodingHash) return { action: "encode", reason: "encoding-changed" };
+  if (!input.renditionPresent) return { action: "encode", reason: "rendition-missing" };
+  if (!input.extrasPresent) return { action: "repair" };
+  if (entry.video.metadataHash !== input.metadataHash) return { action: "refresh-metadata" };
+  return { action: "reuse" };
+}
+
+/** All variant paths of a photo (a video's poster too), relative to the media root; `artifactsOf` has every file. */
 export function variantPaths(photo: Photo): string[] {
   return [
     ...photo.variants.avif.map((variant) => variant.path),

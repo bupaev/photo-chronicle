@@ -1,13 +1,13 @@
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { mediaDiskPath } from "../src/lib/media-spec.ts";
+import { artifactsOf, mediaDiskPath } from "../src/lib/media-spec.ts";
 import type { Visibility } from "../src/lib/media-spec.ts";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
 import type { ChronicleIndex, Person, Photo } from "../src/lib/schema.ts";
 import { auditCollections } from "./audit.ts";
 import { buildCollections, buildIndex, parseCollections } from "./collections.ts";
 import type { ParsedCollection } from "./collections.ts";
-import { loadCache, variantPaths } from "./cache.ts";
+import { loadCache } from "./cache.ts";
 import type { Cache } from "./cache.ts";
 import { createExifReader } from "./exif-reader.ts";
 import type { ExifReader } from "./exif-reader.ts";
@@ -24,6 +24,14 @@ import { NO_PLACEMENT, processPhoto } from "./photo-step.ts";
 import { applyMoves } from "./photo-step.ts";
 import type { PhotoContext, PhotoDeps, PhotoOutcome, Placement } from "./photo-step.ts";
 import { mapPool } from "./pool.ts";
+import { LightroomCatalogError, openLightroomCatalogs } from "./lightroom-catalog.ts";
+import type { LightroomCatalogs } from "./lightroom-catalog.ts";
+import { processVideo } from "./video-step.ts";
+import type { VideoContext, VideoRuntime } from "./video-step.ts";
+import { encodingIdentity } from "./video-plan.ts";
+import { checkVideoTools } from "./video-tools.ts";
+import { createTagAuditor } from "./video-validate.ts";
+import type { TakenAtInput } from "./video-taken-at.ts";
 import { findDuplicateAlbumIds, findDuplicateIds, scanContentRoot } from "./scan.ts";
 import type { SourcePhoto } from "./scan.ts";
 
@@ -37,6 +45,8 @@ export type PipelineConfig = {
   peopleFile?: string;
   /** `CHRONICLE_SECRET`: the key of the unlisted slugs. Never logged. */
   secret?: string;
+  /** `CHRONICLE_LIGHTROOM_CATALOGS`: the root of the Lightroom catalogues, for the metadata of videos. Optional. */
+  lightroomCatalogs?: string;
 };
 
 export type Logger = {
@@ -59,6 +69,25 @@ export const defaultDeps: PipelineDeps = {
   createExifReader,
 };
 
+type OkOutcome = Extract<PhotoOutcome, { kind: "ok" }>;
+
+function videoReport(successes: readonly OkOutcome[]): VideoReport {
+  const videos = successes.filter((s) => s.photo.kind === "video");
+  const count = (mode: OkOutcome["mode"]) => videos.filter((s) => s.mode === mode).length;
+  return {
+    total: videos.length,
+    encoded: count("processed"),
+    reused: count("reused"),
+    refreshed: count("refreshed"),
+    repaired: count("repaired"),
+    encodeMs: videos.reduce((sum, s) => sum + (s.encodeMs ?? 0), 0),
+    needsReview: videos
+      .filter((s) => s.photo.visibilityReasons.includes(NEEDS_REVIEW))
+      .map((s) => s.photo.file)
+      .sort(),
+  };
+}
+
 /** What the owner needs to see after a run about who may see what (printed to the console only). */
 type AccessReport = {
   counts: Record<Visibility, number>;
@@ -68,9 +97,23 @@ type AccessReport = {
   needsReview: string[];
 };
 
+/** What a run did with videos; all zero when the content root has none. */
+type VideoReport = {
+  total: number;
+  encoded: number;
+  reused: number;
+  refreshed: number;
+  repaired: number;
+  /** Time spent encoding (rendition, poster and sprite) in this run. */
+  encodeMs: number;
+  /** Source files held back as private because no Lightroom catalogue could vouch for them. */
+  needsReview: string[];
+};
+
 export type PipelineResult = {
   index: ChronicleIndex;
   access: AccessReport;
+  videos: VideoReport;
   processed: number;
   reused: number;
   /** Photos whose metadata was re-read because the mapping changed; media untouched. */
@@ -250,6 +293,102 @@ async function processPhotos(
   });
 }
 
+
+/** Stands in for the catalogues when the root cannot be read (a drive that is not mounted): every lookup is "unavailable". */
+function unreadableCatalogues(reason: string): LightroomCatalogs {
+  return {
+    entries: [],
+    lookupVideo: () => ({ status: "unavailable", catalogue: "root", reason }),
+    close: () => undefined,
+  };
+}
+
+/**
+ * Prepares the video work: checks ffmpeg (a clear error when it is missing or lacks an encoder), opens the
+ * Lightroom catalogues (lazily read, closed by `closeVideos`) and the tag auditor. Only called when the
+ * content root has videos.
+ */
+async function startVideos(
+  config: PipelineConfig,
+  log: Logger,
+  neighbours: VideoRuntime["neighbours"],
+): Promise<VideoRuntime> {
+  const tools = await checkVideoTools().catch((error: unknown) => {
+    throw new PipelineError(
+      `Cannot process videos: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
+  let catalogues: LightroomCatalogs | undefined;
+  if (config.lightroomCatalogs !== undefined) {
+    try {
+      catalogues = openLightroomCatalogs(config.lightroomCatalogs, {
+        contentDir: config.contentDir,
+        log: (message) => log.info(message),
+      });
+    } catch (error) {
+      if (!(error instanceof LightroomCatalogError)) throw error;
+      log.info(`Lightroom catalogues: ${error.message}`);
+      catalogues = unreadableCatalogues(error.message);
+    }
+  } else {
+    log.info("CHRONICLE_LIGHTROOM_CATALOGS is not set: videos without cached catalogue values stay private (needs-review)");
+  }
+  return {
+    tools,
+    identity: encodingIdentity(tools.ffmpegVersion),
+    auditor: createTagAuditor(),
+    catalogues,
+    neighbours,
+    now: new Date(),
+    tempDir: join(config.outDir, ".video-tmp"),
+    info: (message) => log.info(message),
+  };
+}
+
+async function closeVideos(runtime: VideoRuntime): Promise<void> {
+  runtime.catalogues?.close();
+  await runtime.auditor.close();
+  await rm(runtime.tempDir, { recursive: true, force: true });
+}
+
+/** Videos one at a time (ffmpeg uses every core), with progress lines. */
+async function processVideos(
+  videos: readonly SourcePhoto[],
+  placements: ReadonlyMap<string, Placement>,
+  context: VideoContext,
+  log: Logger,
+): Promise<PhotoOutcome[]> {
+  const outcomes: PhotoOutcome[] = [];
+  for (const [index, source] of videos.entries()) {
+    const placement =
+      source.dirName === null ? NO_PLACEMENT : (placements.get(source.dirName) ?? NO_PLACEMENT);
+    const outcome = await processVideo(source, placement, context);
+    const progress = `[video ${index + 1}/${videos.length}]`;
+    if (outcome.kind === "failed") log.info(`${progress} FAILED ${source.file}: ${outcome.message}`);
+    else log.info(`${progress} ${outcome.mode.padEnd(9)} ${source.file}${outcome.encodeMs === undefined ? "" : ` (${(outcome.encodeMs / 1000).toFixed(1)} s)`}`);
+    outcomes.push(outcome);
+  }
+  return outcomes;
+}
+
+/** `takenAt` and `utcOffset` of the successful photos of each folder, for a video's capture offset. */
+function neighbourLookup(
+  sources: readonly SourcePhoto[],
+  outcomes: readonly PhotoOutcome[],
+): VideoRuntime["neighbours"] {
+  const dirOf = new Map(sources.map((source) => [source.id, source.dirName]));
+  const byDir = new Map<string | null, TakenAtInput["neighbours"][number][]>();
+  for (const outcome of outcomes) {
+    if (outcome.kind !== "ok" || outcome.photo.kind !== "photo") continue;
+    const dir = dirOf.get(outcome.photo.id) ?? null;
+    byDir.set(dir, [
+      ...(byDir.get(dir) ?? []),
+      { takenAt: outcome.photo.takenAt, utcOffset: outcome.photo.utcOffset },
+    ]);
+  }
+  return (dirName) => byDir.get(dirName) ?? [];
+}
+
 /**
  * One run: scan the content root, parse the collections, process the photos, write the cache,
  * build and write the index, prune stale media. Orchestration only; the per-photo work is in
@@ -298,12 +437,27 @@ export async function runPipeline(
   };
   let outcomes: PhotoOutcome[];
   try {
-    outcomes = await processPhotos(scan.photos, placements, context, config, log);
+    const photoOutcomes = await processPhotos(scan.photos, placements, context, config, log);
+    outcomes = photoOutcomes;
+    if (scan.videos.length > 0) {
+      const runtime = await startVideos(config, log, neighbourLookup(scan.photos, photoOutcomes));
+      try {
+        const videoOutcomes = await processVideos(
+          scan.videos,
+          placements,
+          { ...context, runtime },
+          log,
+        );
+        outcomes = [...photoOutcomes, ...videoOutcomes];
+      } finally {
+        await closeVideos(runtime);
+      }
+    }
   } finally {
     await exif.close();
   }
 
-  const failures = outcomes.flatMap((outcome) =>
+  const failures: Extract<PhotoOutcome, { kind: "failed" }>[] = outcomes.flatMap((outcome) =>
     outcome.kind === "failed" ? [outcome] : [],
   );
   const successes = outcomes.flatMap((outcome) =>
@@ -313,26 +467,38 @@ export async function runPipeline(
   // Written even when photos failed, so that the successful work is not redone. A photo whose files still
   // have to be renamed (its visibility or year changed) keeps its previous cache entry when the run fails:
   // the files have not moved, and the entry must keep describing where they are.
-  const failed = failures.length > 0;
-  const newCache: Cache = {
-    version: 1,
-    entries: Object.fromEntries(
-      successes.flatMap((s) => {
-        if (!failed || s.moves.length === 0) return [[s.photo.id, s.entry] as const];
-        const before = cache.entries[s.photo.id];
-        return before === undefined ? [] : [[s.photo.id, before] as const];
-      }),
-    ),
+  const entries: Cache["entries"] = {};
+  const keepPrevious = (id: string): void => {
+    const before = cache.entries[id];
+    if (before === undefined) delete entries[id];
+    else entries[id] = before;
   };
-  if (!failed) {
-    // Every photo succeeded: only now are the files that changed side or year moved, right before the index.
-    for (const success of successes) await applyMoves(config.outDir, success.moves);
+  for (const s of successes) {
+    entries[s.photo.id] = s.entry;
+    if (failures.length > 0 && s.moves.length > 0) keepPrevious(s.photo.id);
   }
+  if (failures.length === 0) {
+    // Every photo succeeded: only now are the files that changed side or year moved, right before the index.
+    // An item whose files cannot all be found fails on its own, before any of its files is renamed.
+    for (const success of successes) {
+      try {
+        await applyMoves(config.outDir, success.moves);
+      } catch (error) {
+        failures.push({
+          kind: "failed",
+          file: success.photo.file,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        keepPrevious(success.photo.id);
+      }
+    }
+  }
+  const newCache: Cache = { version: 1, entries };
   await writeFileAtomic(cachePath, `${JSON.stringify(newCache)}\n`, { mode: 0o600 });
 
   if (failures.length > 0) {
     throw new PipelineError(
-      `${failures.length} photo(s) failed; index.json was not updated`,
+      `${failures.length} photo(s) or video(s) failed; index.json was not updated`,
       failures.map((f) => `${f.file}: ${f.message}`),
     );
   }
@@ -340,7 +506,7 @@ export async function runPipeline(
   const photos = successes.map((s) => s.photo);
   const photosByDir = new Map<string, Photo[]>();
   const photoById = new Map(photos.map((photo) => [photo.id, photo]));
-  for (const source of scan.photos) {
+  for (const source of [...scan.photos, ...scan.videos]) {
     const photo = photoById.get(source.id);
     if (source.dirName === null || !photo || !placements.has(source.dirName)) continue;
     photosByDir.set(source.dirName, [...(photosByDir.get(source.dirName) ?? []), photo]);
@@ -376,7 +542,9 @@ export async function runPipeline(
   );
 
   // Each root is pruned on its own; a file is kept only in the root its photo's visibility names.
-  const keepPaths = photos.flatMap((photo) => variantPaths(photo).map(mediaDiskPath));
+  const keepPaths = photos.flatMap((photo) =>
+    artifactsOf(photo).map((artifact) => mediaDiskPath(artifact.path)),
+  );
   const pruned = [
     await pruneMedia(join(config.outDir, "media"), new Set(keepPaths.flatMap(inRoot("media")))),
     await pruneMedia(
@@ -389,12 +557,14 @@ export async function runPipeline(
     (id) => !(id in newCache.entries),
   ).length;
 
+  const photoSuccesses = successes.filter((s) => s.photo.kind === "photo");
   return {
     index,
     access: accessReport(photos, facts, people),
-    processed: successes.filter((s) => s.mode === "processed").length,
-    reused: successes.filter((s) => s.mode === "reused").length,
-    refreshed: successes.filter((s) => s.mode === "refreshed").length,
+    videos: videoReport(successes),
+    processed: photoSuccesses.filter((s) => s.mode === "processed").length,
+    reused: photoSuccesses.filter((s) => s.mode === "reused").length,
+    refreshed: photoSuccesses.filter((s) => s.mode === "refreshed").length,
     removed,
     removedFiles: pruned.reduce((sum, result) => sum + result.removedFiles.length, 0),
     warnings,

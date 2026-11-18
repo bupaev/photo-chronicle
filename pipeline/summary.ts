@@ -1,3 +1,4 @@
+import { artifactsOf } from "../src/lib/media-spec.ts";
 import type { ChronicleIndex } from "../src/lib/schema.ts";
 import type { PipelineResult } from "./pipeline.ts";
 
@@ -50,14 +51,54 @@ function variantStats(index: ChronicleIndex): SizeStat[] {
     .sort((a, b) => order(a.label) - order(b.label));
 }
 
+/** The video lines of the summary; nothing when the content root has no videos. */
+function videoLines(result: PipelineResult): string[] {
+  const { videos, index } = result;
+  if (videos.total === 0) return [];
+  const records = index.photos.flatMap((record) => (record.kind === "video" ? [record] : []));
+  const renditionBytes = records.reduce(
+    (sum, record) => sum + record.video.sources.reduce((inner, source) => inner + source.bytes, 0),
+    0,
+  );
+  const parts = [
+    `${videos.total} total`,
+    `${videos.encoded} encoded`,
+    `${videos.reused} reused from cache`,
+    ...(videos.refreshed > 0 ? [`${videos.refreshed} metadata-only refreshed`] : []),
+    ...(videos.repaired > 0 ? [`${videos.repaired} poster/sprite repaired`] : []),
+  ];
+  return [
+    `  videos:      ${parts.join(", ")}`,
+    `  video files: ${formatBytes(renditionBytes)} of renditions, encode time ${formatDuration(videos.encodeMs)}`,
+    ...(videos.needsReview.length === 0
+      ? []
+      : [
+          `  videos to review (${videos.needsReview.length}): no Lightroom catalogue vouched for them, held back as private until you fix it:`,
+          ...videos.needsReview.map((file) => `    - ${file}`),
+        ]),
+  ];
+}
+
 export function formatSummary(result: PipelineResult): string {
   const { index } = result;
   const stats = variantStats(index);
-  const total = stats.reduce((sum, stat) => sum + stat.totalBytes, 0);
+  const photoCount = index.photos.filter((record) => record.kind === "photo").length;
+  const mediaFiles = index.photos.reduce((sum, record) => sum + artifactsOf(record).length, 0);
+  const total =
+    stats.reduce((sum, stat) => sum + stat.totalBytes, 0) +
+    index.photos.reduce(
+      (sum, record) =>
+        sum +
+        (record.kind === "video"
+          ? record.video.sources.reduce((inner, source) => inner + source.bytes, 0)
+          : 0),
+      0,
+    );
   const lines = [
     "",
     "Summary",
-    `  photos:      ${index.photos.length} total, ${result.processed} processed, ${result.reused} reused from cache, ${result.removed} removed${result.refreshed > 0 ? `, ${result.refreshed} metadata-only refreshed` : ""}`,
+    `  photos:      ${photoCount} total, ${result.processed} processed, ${result.reused} reused from cache, ${result.removed} removed${result.refreshed > 0 ? `, ${result.refreshed} metadata-only refreshed` : ""}`,
+    ...videoLines(result),
     `  albums:      ${index.albums.length}`,
     `  stories:     ${index.stories.length}`,
     `  visibility:  ${result.access.counts.public} public, ${result.access.counts.unlisted} unlisted, ${result.access.counts.private} private`,
@@ -70,10 +111,10 @@ export function formatSummary(result: PipelineResult): string {
     ...(result.access.needsReview.length === 0
       ? []
       : [
-          `  needs review (${result.access.needsReview.length}): ambiguous people metadata, held back as private until you fix it:`,
+          `  needs review (${result.access.needsReview.length}): ambiguous metadata, held back as private until you fix it:`,
           ...result.access.needsReview.map((file) => `    - ${file}`),
         ]),
-    `  media files: ${stats.reduce((sum, stat) => sum + stat.count, 0)} (${result.removedFiles} stale files deleted)`,
+    `  media files: ${mediaFiles} (${result.removedFiles} stale files deleted)`,
     "  variants:",
     ...stats.map(
       (stat) =>

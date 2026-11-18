@@ -16,10 +16,7 @@ export function defaultConcurrency(cpuCount: number = availableParallelism()): n
   return Math.max(1, Math.floor(cpuCount / 2));
 }
 
-/**
- * Root folder of the Lightroom catalogues (`CHRONICLE_LIGHTROOM_CATALOGS`), optional: it is only
- * needed for videos. Kept apart from `PipelineConfig` until the video steps use it.
- */
+/** Root folder of the Lightroom catalogues (`CHRONICLE_LIGHTROOM_CATALOGS`), optional: it is only needed for videos. */
 export function parseLightroomCatalogsRoot(
   env: Record<string, string | undefined>,
   cwd: string = process.cwd(),
@@ -60,7 +57,9 @@ export function parseConfig(
   }
 
   const secret = env["CHRONICLE_SECRET"]?.trim();
+  const lightroomCatalogs = parseLightroomCatalogsRoot(env, cwd);
   return {
+    ...(lightroomCatalogs === undefined ? {} : { lightroomCatalogs }),
     contentDir: resolve(cwd, contentDir),
     peopleFile: join(resolve(cwd, contentDir), PEOPLE_FILE_NAME),
     ...(secret ? { secret } : {}),

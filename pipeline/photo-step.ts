@@ -60,14 +60,16 @@ export type PhotoContext = {
 };
 
 /** Disk paths relative to the output folder. */
-type MediaMove = { from: string; to: string };
+export type MediaMove = { from: string; to: string };
 
 export type PhotoOutcome =
   | {
       kind: "ok";
       photo: Photo;
       entry: CacheEntry;
-      mode: "processed" | "reused" | "refreshed";
+      mode: "processed" | "reused" | "refreshed" | "repaired";
+      /** Milliseconds spent encoding a video (the rendition, poster and sprite); absent for photos and cached videos. */
+      encodeMs?: number;
       /**
        * Renames of already encoded files that this photo's record assumes (`media/` to `media-private/`, another
        * year ...). Not done yet: the run does them when every photo has succeeded, right before the index is
@@ -77,7 +79,7 @@ export type PhotoOutcome =
     }
   | { kind: "failed"; file: string; message: string };
 
-type PhotoParts = {
+export type PhotoParts = {
   source: SourcePhoto;
   placement: Placement;
   sourceHash: string;
@@ -91,8 +93,12 @@ type PhotoParts = {
   people: PeopleRegistry;
 };
 
-/** The one place a `Photo` record is put together, whichever way its parts were obtained. */
-function assemblePhoto(parts: PhotoParts): Photo {
+/**
+ * The fields every record has, photo or video: the one place they are put together, whichever way the
+ * parts were obtained. A video's poster frame fills `variants` and `thumbhash`, its size is the
+ * rendition's displayed size.
+ */
+export function assembleBase(parts: PhotoParts) {
   const { source, placement, size, facts, resolved, people } = parts;
   const personNames = [...facts.names, ...people.entries.map((entry) => entry.name)];
   const faces = facts.faces.map(({ name, ...rectangle }) => ({
@@ -100,7 +106,6 @@ function assemblePhoto(parts: PhotoParts): Photo {
     ...rectangle,
   }));
   return {
-    kind: "photo",
     id: source.id,
     file: source.file,
     albumId: placement.albumId,
@@ -118,6 +123,11 @@ function assemblePhoto(parts: PhotoParts): Photo {
     sourceHash: parts.sourceHash,
     variants: parts.variants,
   };
+}
+
+/** The one place a `Photo` record is put together, whichever way its parts were obtained. */
+function assemblePhoto(parts: PhotoParts): Photo {
+  return { kind: "photo", ...assembleBase(parts) };
 }
 
 /** The parts of a cached photo that are kept when only its folder or metadata changes. */
@@ -161,9 +171,9 @@ async function readMetadata(source: SourcePhoto, exif: ExifReader): Promise<Mapp
 }
 
 /** Where a photo's files go: the audience prefix and the year of its capture time. */
-type Target = { prefix: string; year: string };
+export type Target = { prefix: string; year: string };
 
-function targetOf(resolved: Resolved, takenAt: string): Target {
+export function targetOf(resolved: Resolved, takenAt: string): Target {
   return {
     prefix: mediaDirPrefix(resolved.visibility, resolved.unlistedSlug),
     year: takenAt.slice(0, 4),
@@ -205,14 +215,13 @@ async function encodeAndWrite(
  * then renamed (no re-encoding), by `applyMoves`, once every photo of the run has succeeded. If that
  * is interrupted the cached paths no longer all exist and the next run encodes the photo again.
  */
-function relocateVariants(
+export function relocateVariants(
   variants: Photo["variants"],
   target: Target,
 ): { variants: Photo["variants"]; moves: MediaMove[] } {
   const moves: MediaMove[] = [];
-  const move = <T extends Variant>(variant: T): T => {
-    const file = pathWithoutPrefix(variant.path).slice(5);
-    const path = `${target.prefix}${target.year}/${file}`;
+  const move = <T extends { path: string }>(variant: T): T => {
+    const path = relocatedPath(variant.path, target);
     if (path === variant.path) return variant;
     moves.push({ from: mediaDiskPath(variant.path), to: mediaDiskPath(path) });
     return { ...variant, path };
@@ -220,9 +229,31 @@ function relocateVariants(
   return { variants: { avif: variants.avif.map(move), jpeg: move(variants.jpeg) }, moves };
 }
 
-/** Does the renames `relocateVariants` planned (no re-encoding). */
+/** The path of a media file (`[prefix/]<year>/<file>`) under another audience prefix and year. */
+export function relocatedPath(path: string, target: Target): string {
+  return `${target.prefix}${target.year}/${pathWithoutPrefix(path).slice(5)}`;
+}
+
+async function isFile(path: string): Promise<boolean> {
+  return stat(path).then((info) => info.isFile(), () => false);
+}
+
+/**
+ * Does the renames `relocateVariants` planned (no re-encoding). Every source file is checked first, so
+ * that a video, which has many files, is moved whole or not at all; a rename already done (its target
+ * is there and its source is not) is skipped, which makes a repeated move safe.
+ */
 export async function applyMoves(outDir: string, moves: readonly MediaMove[]): Promise<void> {
-  for (const { from, to } of moves) await moveFile(outDir, from, to);
+  const pending: MediaMove[] = [];
+  const missing: string[] = [];
+  for (const move of moves) {
+    if (await isFile(join(outDir, move.from))) pending.push(move);
+    else if (!(await isFile(join(outDir, move.to)))) missing.push(move.from);
+  }
+  if (missing.length > 0) {
+    throw new Error(`cannot move media that is missing: ${missing.join(", ")}`);
+  }
+  for (const { from, to } of pending) await moveFile(outDir, from, to);
 }
 
 /** Encodes every variant and the placeholder of a photo and assembles its record. */

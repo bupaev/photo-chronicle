@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { decideCache, loadCache, trustedSourceHash } from "./cache.ts";
+import { decideCache, decideVideoCache, loadCache, trustedSourceHash } from "./cache.ts";
 import type { CacheEntry } from "./cache.ts";
 
 const facts = { names: [], faces: [], privateKeyword: false, keywords: [], regionsUnreadable: false };
@@ -144,5 +144,48 @@ describe("loadCache after the schema of a photo changed", () => {
   it("drops the whole cache when a required field is missing: every photo is encoded again", async () => {
     // What adding a required field to the photo schema does to an existing cache.json.
     expect(await load((stored) => delete stored["thumbhash"])).toEqual([]);
+  });
+});
+
+describe("decideVideoCache", () => {
+  const videoEntry = {
+    sourceHash: "a",
+    settingsHash: "enc",
+    mappingVersion: 4,
+    video: { metadataHash: "meta", source: "catalogue" },
+  } as unknown as CacheEntry;
+  const input = {
+    entry: videoEntry,
+    sourceHash: "a",
+    encodingHash: "enc",
+    metadataHash: "meta",
+    force: false,
+    renditionPresent: true,
+    extrasPresent: true,
+  };
+
+  it("reuses a video whose three fingerprints and files are intact", () => {
+    expect(decideVideoCache(input)).toEqual({ action: "reuse" });
+  });
+
+  it("refreshes only the metadata when the catalogue values changed", () => {
+    expect(decideVideoCache({ ...input, metadataHash: "other" })).toEqual({ action: "refresh-metadata" });
+  });
+
+  it("encodes a new video, and one whose entry has no video part", () => {
+    expect(decideVideoCache({ ...input, entry: undefined })).toEqual({ action: "encode", reason: "new" });
+    expect(decideVideoCache({ ...input, entry: { ...videoEntry, video: undefined } })).toEqual({ action: "encode", reason: "new" });
+  });
+
+  it("encodes again when the source or the encoding changed, or the rendition is gone", () => {
+    expect(decideVideoCache({ ...input, sourceHash: "b" })).toEqual({ action: "encode", reason: "source-changed" });
+    expect(decideVideoCache({ ...input, encodingHash: "other" })).toEqual({ action: "encode", reason: "encoding-changed" });
+    expect(decideVideoCache({ ...input, renditionPresent: false })).toEqual({ action: "encode", reason: "rendition-missing" });
+    expect(decideVideoCache({ ...input, force: true })).toEqual({ action: "encode", reason: "forced" });
+  });
+
+  it("repairs a missing poster or sprite from the rendition, before refreshing metadata", () => {
+    expect(decideVideoCache({ ...input, extrasPresent: false })).toEqual({ action: "repair" });
+    expect(decideVideoCache({ ...input, extrasPresent: false, metadataHash: "other" })).toEqual({ action: "repair" });
   });
 });

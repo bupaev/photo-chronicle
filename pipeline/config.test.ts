@@ -46,6 +46,14 @@ describe("parseConfig", () => {
     });
   });
 
+  it("reads the Lightroom catalogues root only when it is set", () => {
+    expect(parseConfig([], env, "/repo").lightroomCatalogs).toBeUndefined();
+    expect("lightroomCatalogs" in parseConfig([], env, "/repo")).toBe(false);
+    expect(
+      parseConfig([], { ...env, CHRONICLE_LIGHTROOM_CATALOGS: "cats" }, "/repo").lightroomCatalogs,
+    ).toBe("/repo/cats");
+  });
+
   it("requires the content dir", () => {
     expect(() => parseConfig([], {}, "/repo")).toThrow(ConfigError);
   });
