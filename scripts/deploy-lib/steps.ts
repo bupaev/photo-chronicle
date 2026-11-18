@@ -42,6 +42,8 @@ export type Op =
   /** `soft`: a failed move is reported and the script goes on (the caller has a fallback). */
   | { op: "mv"; source: string; target: string; soft?: true }
   | { op: "chmod"; mode: "600" | "644" | "700"; remote: string }
+  /** Removes the `.in.*` temporary names an interrupted upload left in the year folders of `remote` (`media` or `media-private`), and nothing else. */
+  | { op: "rm-temp"; remote: string }
   /** Removes the folders of <private>/shares/ that are not live shares; resolved against a remote listing (`pruneShareOps`). */
   | { op: "prune-shares"; keep: string[] };
 
@@ -183,6 +185,7 @@ export function buildSteps(input: DeployInput): Step[] {
       title: "Public media (add only)",
       ops: [
         ...immutable("media"),
+        { op: "rm-temp", remote: `${docroot}/media` },
         { op: "mirror", local: { kind: "chronicle-media" }, remote: `${docroot}/media`, delete: false, ignoreTime: true },
       ],
     });
@@ -205,6 +208,7 @@ export function buildSteps(input: DeployInput): Step[] {
       ops: [
         mkdir(`${priv}/media-private`),
         { op: "chmod", mode: "700", remote: `${priv}/media-private` },
+        { op: "rm-temp", remote: `${priv}/media-private` },
         { op: "mirror", local: { kind: "chronicle-media-private" }, remote: `${priv}/media-private`, delete: false, ignoreTime: true },
       ],
     });
@@ -381,6 +385,9 @@ export function checkSteps(steps: readonly Step[], config: DeployConfig): string
           } else if (!shareFolder(op.source) || !shareFolder(op.target)) bad("a rename is only for folders directly inside shares/, or one media file between media/ and media-private/");
           break;
         }
+        case "rm-temp":
+          if (op.remote !== `${docroot}/media` && op.remote !== `${priv}/media-private`) bad("temporary leftovers are only cleaned in media/ and media-private/");
+          break;
         case "chmod": {
           const allowed =
             op.mode === "700" ? [priv, `${priv}/state`, `${priv}/media-private`]

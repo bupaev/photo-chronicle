@@ -132,6 +132,10 @@ export function renderOp(op: Op, places: LocalPlaces, mode: RenderMode): string 
       return op.soft ? `(${move} || echo ${quote("  (not moved: not there, or not possible)")})` : move;
     }
     case "chmod": return `chmod ${op.mode} ${quote(op.remote)}`;
+    // Only names that start with `.in.` (the temporary name of `lftpSettings`), in the year folders `<root>/<year>/` and
+    // `<root>/u/<slug>/<year>/`. Soft: with nothing to remove the glob leaves `rm` without arguments, which lftp reports as usage.
+    case "rm-temp": return [`${op.remote}/*/.in.*`, `${op.remote}/u/*/*/.in.*`]
+      .map((pattern) => `(glob -f rm -f ${quote(pattern)} || echo "  (no temporary leftovers)")`).join(" && ");
     case "prune-shares": throw new Error("prune-shares has to be resolved against the remote listing first.");
   }
 }
@@ -159,6 +163,7 @@ export function describeOp(op: Op): string {
     case "rm": return `remove ${op.recursive ? "folder " : ""}${op.remote}`;
     case "mv": return `rename ${op.source} -> ${op.target}`;
     case "chmod": return `chmod ${op.mode} ${op.remote}`;
+    case "rm-temp": return `remove leftover .in.* temporary files under ${op.remote}`;
     case "prune-shares": return `remove the folders in shares/ that are not one of the ${op.keep.length} live share(s)`;
   }
 }

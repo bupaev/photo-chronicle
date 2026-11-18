@@ -318,6 +318,21 @@ describe("pruneShareOps", () => {
   });
 });
 
+describe("buildSteps: leftovers of interrupted uploads", () => {
+  it("are swept before the media mirrors, in media/ and media-private/ only", () => {
+    const steps = buildSteps(input);
+    for (const [id, remote] of [["public-media", "public_html/media"], ["private-media", "chronicle-private/media-private"]] as const) {
+      const list = steps.find((step) => step.id === id)?.ops ?? [];
+      const sweep = list.findIndex((op) => op.op === "rm-temp" && op.remote === remote);
+      expect(sweep).toBeGreaterThan(-1);
+      expect(sweep).toBeLessThan(list.findIndex((op) => op.op === "mirror"));
+    }
+    for (const remote of ["public_html", "public_html/photo", "chronicle-private/site", "public_html/media/2026"]) {
+      expect(checkSteps([{ id: "x", title: "x", ops: [{ op: "rm-temp", remote }] }], config)).toHaveLength(1);
+    }
+  });
+});
+
 describe("buildSteps: a waiting file whose record went private", () => {
   const photo = (id: string, visibility: "public" | "private") => ({
     id,

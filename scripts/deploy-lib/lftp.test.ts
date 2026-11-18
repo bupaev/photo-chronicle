@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { closeSync, openSync, writeSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -65,6 +66,7 @@ describe("renderOp", () => {
       [{ op: "mv", source: "a", target: "b" }, 'mv "a" "b"'],
       [{ op: "mv", source: "a", target: "b", soft: true }, '(mv "a" "b" || echo "  (not moved: not there, or not possible)")'],
       [{ op: "chmod", mode: "600", remote: "c" }, 'chmod 600 "c"'],
+      [{ op: "rm-temp", remote: "public_html/media" }, '(glob -f rm -f "public_html/media/*/.in.*" || echo "  (no temporary leftovers)") && (glob -f rm -f "public_html/media/u/*/*/.in.*" || echo "  (no temporary leftovers)")'],
     ];
     for (const [op, text] of ops) expect(renderOp(op, places, dry)).toBe(text);
   });
@@ -318,6 +320,66 @@ describe.skipIf(!hasLftp)("the lftp session", () => {
     for (const entry of await readdir(join(remote, "media/2026"))) names.push(entry);
     expect(names.sort()).toEqual(["clip-1.sprite.abcd1234.jpg", "clip-1.video.abcd1234.mp4"]);
     expect((await readFile(join(remote, "media", name))).equals(bytes)).toBe(true);
+  });
+
+  it("never shows a partial upload under its real name, and the next deploy completes it and sweeps the leftover", async () => {
+    // The source is a FIFO that delivers some bytes and then stalls, so lftp is in the middle of the transfer when it is killed.
+    const fifoDir = join(root, "fifo");
+    await mkdir(fifoDir, { recursive: true });
+    const fifo = join(fifoDir, "clip-1.video.abcd1234.mp4");
+    execFileSync("mkfifo", [fifo]);
+    const remote = join(root, "interrupted");
+    const year = join(remote, "media/2026");
+    await mkdir(year, { recursive: true });
+    const writer = openSync(fifo, "r+"); // read-write: opening a FIFO this way does not wait for a reader
+    const script = [...lftpSettings(3).filter((line) => line.startsWith("set xfer:")), `open file:${remote}`, `put "${fifo}" -o "media/2026/clip-1.video.abcd1234.mp4"`].join("; ");
+    const child = spawn("lftp", ["--norc", "-c", script], { stdio: "ignore" });
+    const closed = new Promise<void>((done) => child.on("close", () => done()));
+    try {
+      writeSync(writer, Buffer.alloc(200_000, 1));
+      // Wait until the temporary file has the bytes (polling, no fixed wait).
+      const deadline = Date.now() + 10_000;
+      let partial = 0;
+      while (partial === 0 && Date.now() < deadline) {
+        partial = await stat(join(year, ".in.clip-1.video.abcd1234.mp4")).then((info) => info.size, () => 0);
+        if (partial === 0) await new Promise((resume) => setTimeout(resume, 20));
+      }
+      expect(partial).toBeGreaterThan(0);
+      expect(await readdir(year)).toEqual([".in.clip-1.video.abcd1234.mp4"]); // never the real name while the transfer runs
+      child.kill("SIGKILL"); // the interruption
+      await closed;
+    } finally {
+      closeSync(writer);
+      child.kill("SIGKILL");
+    }
+    expect(await readdir(year)).toEqual([".in.clip-1.video.abcd1234.mp4"]); // still no real name after the interruption
+
+    // The next deploy: the cleanup removes the leftover (and only `.in.*` names), then the mirror brings the whole file.
+    const source = join(root, "src2");
+    const bytes = Buffer.alloc(300_000, 9);
+    await mkdir(join(source, "2026"), { recursive: true });
+    await writeFile(join(source, "2026/clip-1.video.abcd1234.mp4"), bytes);
+    await mkdir(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026"), { recursive: true });
+    await writeFile(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026/.in.other.mp4"), "x");
+    await writeFile(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026/keep.mp4"), "x");
+    await writeFile(join(year, "in.not-a-temp"), "x");
+    await writeFile(join(year, "plain.mp4"), "x");
+    await writeFile(join(remote, "media/.in.top-level"), "x"); // not in a year folder: outside the cleanup
+    const lftp = start(remote);
+    expect(await lftp.login()).toEqual({ ok: true });
+    const settings = lftpSettings(3).filter((line) => line.startsWith("set xfer:"));
+    const sweep = renderOp({ op: "rm-temp", remote: "media" }, places, { dryRun: false, verbose: false, parallel: 2 });
+    const swept = await lftp.run([...settings, sweep, `mirror -R --parallel=2 --no-perms --ignore-time "${source}" "media"`]);
+    expect(swept.ok).toBe(true);
+    // Nothing left to sweep is fine too (the second run of the same step).
+    const again = await lftp.run([sweep]);
+    expect(again.ok).toBe(true);
+    expect(again.output).toContain("no temporary leftovers");
+    expect(await lftp.close()).toBe(0);
+    expect((await readdir(year)).sort()).toEqual(["clip-1.video.abcd1234.mp4", "in.not-a-temp", "plain.mp4"]);
+    expect((await readFile(join(year, "clip-1.video.abcd1234.mp4"))).equals(bytes)).toBe(true);
+    expect((await readdir(join(remote, "media/u/SLUGSLUGSLUGSLUGSLUGSL/2026"))).sort()).toEqual(["keep.mp4"]);
+    expect(await readdir(join(remote, "media"))).toContain(".in.top-level");
   });
 
   it("reports a root it cannot reach as a failed login, without retrying", async () => {
