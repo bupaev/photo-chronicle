@@ -43,10 +43,6 @@ await step("pipeline", () =>
 await step("build", () =>
   execFileSync("pnpm", ["exec", "astro", "build"], { cwd: ROOT, env, stdio: "inherit" }),
 );
-// The main safeguard of access control: nothing private may be in what was just built.
-await step("check:leaks", () =>
-  execFileSync(process.execPath, ["scripts/check-leaks.ts"], { cwd: ROOT, env, stdio: "inherit" }),
-);
 // The full build is scanned by nobody: it is private by design and served only behind the gate.
 const fullEnv = { ...process.env, ...E2E_FULL_ENV, CHRONICLE_CONTENT_DIR: CONTENT_DIR };
 await step("build (full)", () =>
@@ -78,3 +74,13 @@ await writeShares(sharesFile, {
     record.id === GATE_SHARES[3].id ? { ...record, created: now - 20 * 86_400, expires: now - 3_600 } : record,
   ),
 });
+
+// The main safeguard of access control: nothing private may be in what was just built. It runs last, with
+// the shares in place, so that it also proves a share's id and pages are not in the public build.
+await step("check:leaks", () =>
+  execFileSync(process.execPath, ["scripts/check-leaks.ts"], {
+    cwd: ROOT,
+    env: { ...env, CHRONICLE_SHARES_FILE: sharesFile, CHRONICLE_SHARES_DIST_DIR: places.distRoot },
+    stdio: "inherit",
+  }),
+);

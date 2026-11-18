@@ -67,6 +67,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {isShareBuild(import.meta.env.DEV) && <meta name="chronicle-build" content="share" />}
     {(unlisted || gatedBuild || noindex) && <meta name="robots" content="noindex, nofollow" />}
     {unlisted ? (
       <meta name="referrer" content="no-referrer" />

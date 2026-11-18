@@ -199,6 +199,9 @@ export function isGateFile(file: string): boolean {
 }
 
 /** A folder of the share builds' root (`dist-shares`) inside the public site: the whole build was copied there. */
+/** The marker every page of a share build carries (`base-layout.astro`); no page of the public build has it. */
+export const SHARE_BUILD_MARKER = '<meta name="chronicle-build" content="share">';
+
 export function isShareBuildPath(file: string): boolean {
   return file.split("/").some((part) => part === "dist-shares" || part === ".dist-e2e-shares");
 }
@@ -221,9 +224,17 @@ export function shareIdsIn(text: string): string[] {
 
 /** A share id in a published file's text, or, when `text` is undefined, in its name (an id is a capability: it must never be published). */
 export function scanShareIds(file: string, text: string | undefined, ids: readonly string[]): Leak[] {
+  const subject = text === undefined ? file : text;
+  // As written, and with the escapes undone (`\u0041`, `%41`, `&#65;`): an id spelled in a way a browser reads back must not slip by.
+  const forms = [subject, decoded(subject)];
   return ids.flatMap((id) =>
-    id.length >= 16 && (text === undefined ? file : text).includes(id) ? [{ kind: "share-id" as const, file, needle: id }] : [],
+    id.length >= 16 && forms.some((form) => form.includes(id)) ? [{ kind: "share-id" as const, file, needle: id }] : [],
   );
+}
+
+/** The text with every known share id replaced, so that a report (a file name included) never repeats one. */
+export function redactShareIds(text: string, ids: readonly string[]): string {
+  return ids.reduce((result, id) => (id.length >= 16 ? result.split(id).join("<share id>") : result), text);
 }
 
 /** Leaks of the gate and of secrets in the text of one published file. */

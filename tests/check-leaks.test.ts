@@ -104,10 +104,11 @@ function write(base: "dist" | "out", file: string, text: string | Buffer): void 
   writeFileSync(path, text);
 }
 
-function run(): { code: number; output: string } {
+function run(extraEnv: Record<string, string> = {}): { code: number; output: string } {
   try {
     const output = execFileSync(process.execPath, [SCRIPT], {
       env: {
+        ...extraEnv,
         PATH: process.env["PATH"] ?? "",
         CHRONICLE_OUT_DIR: join(root, "out"),
         CHRONICLE_DIST_DIR: join(root, "dist"),
@@ -237,16 +238,34 @@ describe("check:leaks", () => {
       expect(run().output).not.toContain(SHARE_LIVE);
     });
 
-    it("fails on a page of a share build copied into dist, and passes a different page at the same address", () => {
-      const page = '<!doctype html><meta name="robots" content="noindex, nofollow"><h1>Shared album</h1>';
-      mkdirSync(join(root, "dist-shares", SHARE_LIVE, "site", "album", "x"), { recursive: true });
-      writeFileSync(join(root, "dist-shares", SHARE_LIVE, "site", "album", "x", "index.html"), page);
-      write("dist", "album/x/index.html", "<!doctype html><h1>Public album</h1>");
+    it("fails on a page that carries the mark of a share build, and passes the public login page", () => {
+      write("dist", "login/index.html", '<!doctype html><meta name="robots" content="noindex, nofollow"><form action="/login"></form>');
       expect(run().code).toBe(0);
-      write("dist", "album/x/index.html", page);
+      write("dist", "album/x/index.html", '<!doctype html><meta name="chronicle-build" content="share"><h1>Shared album</h1>');
       const { code, output } = run();
       expect(output).toMatch(/album\/x\/index\.html: share-build/);
       expect(code).toBe(1);
+    });
+
+    it("reads the store named by CHRONICLE_SHARES_FILE too", () => {
+      const other = "Zm9vYmFyYmF6cXV4MTIzNA".slice(0, 21) + "A";
+      writeFileSync(join(root, "elsewhere.json"), store(other));
+      write("dist", "k.html", other);
+      expect(run().code).toBe(0);
+      expect(run({ CHRONICLE_SHARES_FILE: join(root, "elsewhere.json") })).toMatchObject({ code: 1 });
+    });
+
+    it("finds an id that is escaped or percent-encoded, and never prints one, a file name included", () => {
+      write("dist", "e1.html", SHARE_LIVE.replace("k9", "\\u006b9"));
+      write("dist", "e2.html", `?s=${SHARE_DEV.replace("Gh", "%47h")}`);
+      write("dist", "e3.html", `&#${SHARE_LIVE.charCodeAt(0)};${SHARE_LIVE.slice(1)}`);
+      write("dist", `s/${SHARE_LIVE}/index.html`, "x");
+      const { code, output } = run();
+      expect(code).toBe(1);
+      for (const name of ["e1", "e2", "e3"]) expect(output).toMatch(new RegExp(`${name}\\.html: share-id`));
+      expect(output).not.toContain(SHARE_LIVE);
+      expect(output).not.toContain(SHARE_DEV);
+      expect(output).toContain("<share id>");
     });
   });
 
