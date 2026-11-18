@@ -25,6 +25,8 @@ function paths_fixture(): array
     file_put_contents($site . '/.git/config', 'x');
     file_put_contents($site . '/.well-known/x.txt', 'x');
     file_put_contents($site . '/Caps.HTML', 'CAPS');
+    file_put_contents($site . '/users.json', '{"users":{}}');          // an upload mistake: json is an allowed type
+    file_put_contents($site . '/data/Users.JSON', '{"users":{}}');
     file_put_contents($outside . '/secret.html', 'OUTSIDE');
     file_put_contents($evil . '/leak.html', 'EVIL');
     symlink($outside . '/secret.html', $site . '/link-out.html');       // a file link that leaves the root
@@ -102,7 +104,7 @@ gate_test('paths: hostile requests are all not found, and never reach a file out
         '/.env', '/.git/config', '/.git/', '/.well-known/x.txt', '/photo/.hidden', '/%2eenv', '/%2egit/config',
         // extensions that are not on the allowlist
         '/shell.php', '/page.html.php', '/UPPER.PHP', '/archive.bak', '/noextension', '/gate.php', '/config.php', '/users.json.php',
-        '/shell.php/', '/shell.php/x', '/shell.php%00.html', '/index.html.php', '/index.html.',
+        '/users.json', '/data/Users.JSON', '/data/users.json?x=1', '/shell.php/', '/shell.php/x', '/shell.php%00.html', '/index.html.php', '/index.html.',
         // links out of the root (file, folder, same-prefix sibling), and a link whose real name is not allowed
         '/link-out.html', '/linkdir/secret.html', '/sibling/leak.html', '/disguised.html',
         // not a path

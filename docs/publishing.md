@@ -226,6 +226,9 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
    rsync -av .chronicle-private/config.php .chronicle-private/users.json HOST:chronicle-private/
    ssh HOST 'chmod 600 ~/chronicle-private/config.php ~/chronicle-private/users.json'
    ```
+
+   Over FTP the permissions are whatever the client sets: set 600 on both files (File Manager,
+   Permissions) after every upload.
 7. **Upload the docroot files:** the public site as in [the upload order](#the-upload-order), plus
    `.chronicle-private/gate.php` as `public_html/gate.php` and `gate/htaccess` as
    `public_html/.htaccess`. The `.htaccess` includes the cache rules of [Cache headers](#cache-headers)

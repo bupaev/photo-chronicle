@@ -315,6 +315,11 @@ from another site.
   which is no CSRF risk (it has no victim's cookie).
 - **Unlisted media** (`/media/u/<slug>/`) stays public static files, secret by its address as before;
   signed-in visitors reach those photos through the same URLs. Phase 3 does not change that.
+- **A cache in front of the site** (a CDN, a server-level page cache) must honour `Cache-Control:
+  private, no-store` and `Vary: Cookie`; the gate cannot know that one does not. Do not switch on a
+  caching layer for the site without testing a signed-in and an anonymous request against it.
+- **File permissions after an FTP upload** are the client's default (often 644), not the 600 the CLI
+  writes; set `config.php` and `users.json` to 600 and `chronicle-private/` to 700 on the server.
 - **The client address** is `REMOTE_ADDR`. Behind a proxy that makes it the proxy's address, set
   `CHRONICLE_GATE_CLIENT_IP_HEADER` to a header the host sets itself; a header a visitor can set
   must never be named there.

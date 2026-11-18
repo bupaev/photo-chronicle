@@ -13,7 +13,8 @@ declare(strict_types=1);
  * The defences, in the order they apply:
  *   1. the path is decoded exactly once; a '%' left over means it was encoded twice: refused
  *   2. no NUL or other control character, no backslash, valid UTF-8 only
- *   3. no empty segment ('//'), no segment that starts with a dot ('.', '..', dotfiles)
+ *   3. no empty segment ('//'), no segment that starts with a dot ('.', '..', dotfiles), and never
+ *      the users file by name (its place is outside every root; this is for the day someone uploads it into one)
  *   4. the extension must be on the allowlist (so .php, .htaccess, .map, .bak ... are never served)
  *   5. realpath() of the file must be inside realpath() of the root (a symlink pointing out of the
  *      root is therefore refused), it must be a regular file, and its real name must be allowed too
@@ -93,6 +94,10 @@ function gate_parse_path(string $uri): ?array
         if ($segment === '' || $segment[0] === '.') {
             return null;
         }
+    }
+    // The users file holds password hashes; json is an allowed type, so name it explicitly.
+    if ($segments !== [] && strtolower(end($segments)) === 'users.json') {
+        return null;
     }
     return ['segments' => $segments, 'trailing' => $trailing];
 }
