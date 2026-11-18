@@ -29,6 +29,8 @@ import { publicAuthorAttributions } from "../src/i18n/en.ts";
 import { loadPeople } from "../pipeline/people.ts";
 import { buildNeedles, describe as describeLeak, redactShareIds } from "./leaks.ts";
 import { scanShareBuilds } from "./gate-lib/share-scan.ts";
+import { dirtyTree } from "./deploy-lib/git-state.ts";
+import type { DeployRecord } from "./deploy-lib/git-state.ts";
 import { requireProductionEnv } from "./deploy-lib/production-env.ts";
 import { checkBuildMatchesEnv } from "./deploy-lib/build-check.ts";
 import { missingPublicMedia, planMedia } from "./deploy-lib/media.ts";
@@ -73,6 +75,16 @@ async function main(): Promise<number> {
   const siteUrl = readSiteUrl();
   const noindex = noindexDeployment();
 
+  // Only committed code goes up: the hash that is recorded must name the code that made the site.
+  const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
+  const dirty = dirtyTree(execFileSync("git", ["status", "--porcelain", "--ignored=no"], { encoding: "utf8" }));
+  if (dirty.length > 0) {
+    const list = dirty.slice(0, 10).map((line) => `  ${line}`).join("\n");
+    const message = `the git tree is not clean (${dirty.length} change(s)); commit first, then deploy:\n${list}${dirty.length > 10 ? "\n  ..." : ""}`;
+    if (!args.dryRun) throw new Error(`Refusing to deploy: ${message}`);
+    console.log(`deploy: WARNING (dry run only): ${message}`);
+  }
+
   // Fail early, before a long build: the tool and the password must be there.
   let password = "";
   if (!offline) {
@@ -83,7 +95,7 @@ async function main(): Promise<number> {
     }
     password = await readFtpPassword(config.user);
   }
-  console.log(`deploy: ${siteUrl}, noindex ${noindex ? "ON" : "off"}, to ${config.host} (FTPS, port 21)${args.dryRun ? ", DRY RUN" : ""}`);
+  console.log(`deploy: commit ${commit}${dirty.length > 0 ? " (dirty)" : ""}, ${siteUrl}, noindex ${noindex ? "ON" : "off"}, to ${config.host} (FTPS, port 21)${args.dryRun ? ", DRY RUN" : ""}`);
 
   if (!args.skipBuild) {
     for (const command of BUILD) {
@@ -198,6 +210,9 @@ async function main(): Promise<number> {
 
   // Only after everything went through: remember this tree as the published one, and what now waits.
   await recordManifest(publish, tree);
+  await mkdir(publish.stateDir, { recursive: true });
+  const record: DeployRecord = { commit, deployedAt: now.toISOString() };
+  await writeFile(join(publish.stateDir, "last-deploy.json"), `${JSON.stringify(record, null, 2)}\n`);
   await recordPrivate(publish, privateNow);
   await mkdir(publish.stateDir, { recursive: true });
   await writeFile(laterPath, `${JSON.stringify(waiting, null, 2)}\n`);
