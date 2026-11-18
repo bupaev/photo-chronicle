@@ -7,6 +7,10 @@
  * `/u/<slug>/` pages; and, in the public media folder, any file that does not belong to a public
  * or an unlisted photo. An unlisted photo's id and hash may appear inside its own section.
  *
+ * It also checks that the public build is only the public site: no PHP and no code or markup of the
+ * login gate (the full build's sign-out form, `pc_session`, the users file, the gate's folders), and
+ * none of the secrets of this installation (the unlisted-links key, the session secret).
+ *
  * It does not trust the audience filter, it checks its output: a bug in the filter, a new page that
  * reads the index in some other way, or a person's name typed into a photo caption all show up here.
  * Pure over the data it is given (`scanText`, `findMediaLeaks`); `check-leaks.ts` reads the files.
@@ -23,7 +27,9 @@ type LeakKind =
   | "access-key"
   | "unlisted-slug"
   | "media-file"
-  | "private-root";
+  | "private-root"
+  | "gate-code"
+  | "secret";
 
 export type Leak = {
   kind: LeakKind;
@@ -159,6 +165,33 @@ function containsName(haystack: string, form: string): boolean {
     }
     from = at + 1;
   }
+}
+
+/**
+ * What belongs to the login gate or to the full build, not to the public site: PHP, the password and
+ * session functions, the full build's sign-out form (the marker of a page of `dist-full/`), the
+ * session cookie, the users file and the private folders. The public login page names `/login`
+ * only, which is not matched.
+ */
+const GATE_CODE =
+  /<\?php|password_verify|password_hash|sodium_crypto|hash_hmac|\$argon2id\$|session_secret|pc_session|users\.json|chronicle-private|dist-full|action=["']?\/logout/;
+
+/** A file that has no place in the public site whatever it contains: PHP, `.htaccess`, the users file. */
+export function isGateFile(file: string): boolean {
+  const name = file.split("/").at(-1) ?? file;
+  return /\.(?:php\d*|phtml|phar|inc)$/i.test(name) || name.startsWith(".ht") || name === "users.json";
+}
+
+/** Leaks of the gate and of secrets in the text of one published file. */
+export function scanGate(file: string, text: string, secrets: readonly string[]): Leak[] {
+  const leaks: Leak[] = [];
+  const code = GATE_CODE.exec(text);
+  if (code) leaks.push({ kind: "gate-code", file, needle: code[0] });
+  // Secrets are matched as they are: a key that someone encoded first is beyond what a scan can know.
+  for (const secret of secrets) {
+    if (secret.length >= 16 && text.includes(secret)) leaks.push({ kind: "secret", file, needle: "a secret of .env" });
+  }
+  return leaks;
 }
 
 /** Leaks in the text of one published file; `file` is relative to the dist folder. */

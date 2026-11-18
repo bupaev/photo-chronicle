@@ -167,6 +167,16 @@ describe("check:leaks", () => {
     ["a stray file in the public media folder", () => write("out", "media/2026/stray.avif", "x"), /stray\.avif: media-file/],
     ["a private file in a real dist/media folder", () => write("dist", "media/2026/secret-photo.w1.22222222.jpg", "x"), /dist\/media\/2026\/secret-photo\.w1\.22222222\.jpg: media-file/],
     ["a media-private folder inside dist", () => write("dist", "media-private/2026/x.avif", "x"), /media-private\/2026\/x\.avif: private-root/],
+    ["a php file of the gate", () => write("dist", "gate.php", "<?php echo 1;"), /gate\.php: gate-code/],
+    ["a php file in a folder, any case", () => write("dist", "a/b/x.PHP", "x"), /x\.PHP: gate-code/],
+    ["an .htaccess", () => write("dist", ".htaccess", "RewriteEngine On"), /\.htaccess: gate-code/],
+    ["the users file", () => write("dist", "data/users.json", "{}"), /users\.json: gate-code/],
+    ["php code inside a text file", () => write("dist", "m.txt", "<?php password_verify($a, $b);"), /m\.txt: gate-code/],
+    ["the sign-out form of the full build", () => write("dist", "n.html", '<form method=post action=/logout><button>Sign out</button></form>'), /n\.html: gate-code/],
+    ["the sign-out form with quotes", () => write("dist", "n2.html", '<form action="/logout" method="post">'), /n2\.html: gate-code/],
+    ["the session cookie's name", () => write("dist", "o.js", 'document.cookie="__Host-pc_session=x"'), /o\.js: gate-code/],
+    ["a reference to the private folder", () => write("dist", "p.json", '"~/chronicle-private/users"'), /p\.json: gate-code/],
+    ["a page that says it is from dist-full", () => write("dist", "q.html", "<!-- dist-full/index.html -->"), /q\.html: gate-code/],
   ];
 
   it.each(cases)("fails on %s", (_name, plant, expected) => {
@@ -174,6 +184,32 @@ describe("check:leaks", () => {
     const { code, output } = run();
     expect(output).toMatch(expected);
     expect(code).toBe(1);
+  });
+
+  it("passes the public login page, which names /login and nothing of the gate's code", () => {
+    write("dist", "login/index.html", '<form method="post" action="/login"><input name="password" type="password" autocomplete="current-password"></form>');
+    expect(run().code).toBe(0);
+  });
+
+  it("fails on a secret of .env in the public site, and never prints it", () => {
+    const secret = "s3cret-value-that-is-long-enough-0123456789";
+    write("dist", "r.js", `var k="${secret}"`);
+    write("dist", "s.txt", "an unrelated short text");
+    for (const name of ["CHRONICLE_SECRET", "CHRONICLE_SESSION_SECRET"]) {
+      try {
+        execFileSync(process.execPath, [SCRIPT], {
+          env: { PATH: process.env["PATH"] ?? "", CHRONICLE_OUT_DIR: join(root, "out"), CHRONICLE_DIST_DIR: join(root, "dist"), [name]: secret },
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        expect.unreachable(`${name} in dist must fail`);
+      } catch (error) {
+        const failure = error as { status: number; stderr: string };
+        expect(failure.status).toBe(1);
+        expect(failure.stderr).toContain("r.js: secret");
+        expect(failure.stderr).not.toContain(secret);
+      }
+    }
   });
 
   it("does not follow the media symlink of preview:local and does not report it", () => {

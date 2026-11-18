@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import { en } from "../src/i18n/en.ts";
 import { chronicleIndexSchema } from "../src/lib/schema.ts";
 import { loadPeople } from "../pipeline/people.ts";
-import { describe, findMediaLeaks, buildNeedles, isTextFile, scanText } from "./leaks.ts";
+import { describe, findMediaLeaks, buildNeedles, isGateFile, isTextFile, scanGate, scanText } from "./leaks.ts";
 import type { Leak } from "./leaks.ts";
 
 const verbose = process.argv.includes("--verbose");
@@ -57,6 +57,11 @@ async function main(): Promise<number> {
     return 2;
   }
 
+  // The keys of this installation: not even a copy of one may be in the public site.
+  const secrets = [process.env["CHRONICLE_SECRET"], process.env["CHRONICLE_SESSION_SECRET"]].flatMap((value) =>
+    value?.trim() ? [value.trim()] : [],
+  );
+
   const leaks: Leak[] = [];
   let scanned = 0;
   for (const file of distFiles) {
@@ -64,9 +69,14 @@ async function main(): Promise<number> {
       leaks.push({ kind: "private-root", file, needle: "media-private" });
       continue;
     }
+    if (isGateFile(file)) {
+      leaks.push({ kind: "gate-code", file, needle: file });
+      continue;
+    }
     if (!isTextFile(file)) continue;
     scanned += 1;
-    leaks.push(...scanText(file, await readFile(join(dist, file), "utf8"), needles));
+    const text = await readFile(join(dist, file), "utf8");
+    leaks.push(...scanText(file, text, needles), ...scanGate(file, text, secrets));
   }
 
   // The media folder that gets uploaded: the pipeline's, and dist/media when it is a real folder.
