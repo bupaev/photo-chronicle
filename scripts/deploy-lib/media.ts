@@ -43,3 +43,18 @@ export function planMedia(
     .sort();
   return { toPrivate, toPublic, privateLater };
 }
+
+/**
+ * Media files the index publishes (public and unlisted photos, every variant) that are not in the tree about
+ * to be published. With such a gap `pnpm deploy` stops: the plan would take the missing files of a photo that
+ * is still published for superseded ones and queue them for removal.
+ */
+export function missingPublicMedia(
+  photos: readonly { visibility: string; variants: { avif: readonly { path: string }[]; jpeg: { path: string } } }[],
+  treeFiles: ReadonlySet<string>,
+): string[] {
+  return photos
+    .filter((photo) => photo.visibility !== "private")
+    .flatMap((photo) => [...photo.variants.avif, photo.variants.jpeg].map((variant) => `media/${variant.path}`))
+    .filter((path) => !treeFiles.has(path));
+}

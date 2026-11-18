@@ -30,7 +30,7 @@ import { loadPeople } from "../pipeline/people.ts";
 import { buildNeedles, describe as describeLeak, redactShareIds } from "./leaks.ts";
 import { scanShareBuilds } from "./gate-lib/share-scan.ts";
 import { checkBuildMatchesEnv } from "./deploy-lib/build-check.ts";
-import { planMedia } from "./deploy-lib/media.ts";
+import { missingPublicMedia, planMedia } from "./deploy-lib/media.ts";
 import { planPublish } from "./publish-lib/plan.ts";
 import { readIfExists } from "./publish-lib/tree.ts";
 import { currentPrivateMedia, currentTree, migrateLegacyState, previousManifest, publishPlaces, readIndex, readPrivateRecord, recordManifest, recordPrivate } from "./publish-lib/tree.ts";
@@ -112,6 +112,9 @@ async function main(): Promise<number> {
   const tree = await currentTree(publish).catch(() => null);
   if (tree === null) throw new Error('No public build in dist/: run "pnpm build" first (or deploy without --skip-build).');
   if (!(await isDirectory(places.distFull))) throw new Error('No dist-full/: run "pnpm build:full" first (or deploy without --skip-build).');
+  // Every published media file must be in the tree: a missing `.chronicle/media` would otherwise queue live files for removal.
+  const gaps = missingPublicMedia(index.photos, new Set(Object.keys(tree.files)));
+  if (gaps.length > 0) throw new Error(`${gaps.length} media file(s) of published photos are missing from ${places.media}: run "pnpm pipeline" (or deploy without --skip-build).`);
   const { manifest: previous, recorded } = await previousManifest(publish);
   const plan = planPublish(previous, tree, index);
 

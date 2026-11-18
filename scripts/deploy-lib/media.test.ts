@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MEDIA_REL, planMedia } from "./media.ts";
+import { MEDIA_REL, missingPublicMedia, planMedia } from "./media.ts";
 
 const set = (...items: string[]) => new Set(items);
 const A = "2026/a.w800.aaaaaaaa.avif";
@@ -39,5 +39,14 @@ describe("planMedia", () => {
     expect(planMedia(set("media/2026/x.txt", "media/u/AAAAAAAAAAAAAAAAAAAAAA/2026/a.w1.aaaaaaaa.avif"), set(), set(), set("2026/x.txt", "../2026/a.w1.aaaaaaaa.avif")).toPrivate).toEqual([]);
     expect(MEDIA_REL.test(A)).toBe(true);
     expect(MEDIA_REL.test("2026/a/b.w1.aaaaaaaa.avif")).toBe(false);
+  });
+});
+
+describe("missingPublicMedia", () => {
+  const photo = (visibility: string, path: string) => ({ visibility, variants: { avif: [{ path }], jpeg: { path: `${path}.jpg` } } });
+  it("lists the published files the tree lacks, and ignores private photos", () => {
+    const photos = [photo("public", "2026/a"), photo("unlisted", "u/x/2026/b"), photo("private", "private/2026/c")];
+    expect(missingPublicMedia(photos, new Set(["media/2026/a", "media/2026/a.jpg", "media/u/x/2026/b"]))).toEqual(["media/u/x/2026/b.jpg"]);
+    expect(missingPublicMedia(photos, new Set())).toHaveLength(4);
   });
 });
