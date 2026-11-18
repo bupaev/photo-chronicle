@@ -1,5 +1,8 @@
 node_modules/
 dist/
+dist-full/
+.dist-e2e-full/
+.chronicle-private/
 .astro/
 .chronicle/
 .env

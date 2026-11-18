@@ -119,6 +119,8 @@ export function chronicleMedia(): AstroIntegration {
       },
       "astro:build:done": async ({ dir }) => {
         if (process.env["CHRONICLE_LINK_MEDIA"] !== "1") return;
+        // The full build is served by the gate, which has its own media routes; it links nothing.
+        if (currentAudience(false) === "full") return;
         const outDir = fileURLToPath(dir);
         const link = join(outDir, "media");
         await mkdir(outDir, { recursive: true });

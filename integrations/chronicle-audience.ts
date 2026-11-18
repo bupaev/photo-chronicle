@@ -1,21 +1,29 @@
+import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
-import { currentAudience } from "../src/lib/build/audience.ts";
+import { assertFullBuildOutDir, currentAudience } from "../src/lib/build/audience.ts";
 
 /**
- * The guard of the local "see everything" mode. `CHRONICLE_AUDIENCE=full` lets `astro dev` show
- * private photos; a build refuses to start with any value but `public` (a full build belongs
- * behind the login gate of a later phase). `lib/build/chronicle.ts` checks again when it loads
- * the data, and `pnpm check:leaks` scans what a build produced.
+ * The guard of the "see everything" modes. `CHRONICLE_AUDIENCE=full` lets `astro dev` show private
+ * photos, and lets `pnpm build:full` build the site that is served behind the login gate, but only
+ * into a folder that is not the public `dist/` (`assertFullBuildOutDir`). It is checked here against
+ * the output folder Astro actually resolved, and again by `lib/build/chronicle.ts` when it loads
+ * the data; `pnpm check:leaks` scans what the public build produced.
  */
 export function chronicleAudience(): AstroIntegration {
   return {
     name: "chronicle-audience",
     hooks: {
-      "astro:config:setup": ({ command, logger }) => {
-        const audience = currentAudience(command === "dev");
-        if (audience === "full") {
+      "astro:config:setup": ({ command, config, logger }) => {
+        const dev = command === "dev";
+        const audience = currentAudience(dev);
+        if (audience !== "full") return;
+        if (dev) {
           logger.warn("PRIVATE PREVIEW: private and unlisted photos are shown. Never deploy this.");
+          return;
         }
+        // The folder Astro will really write to, not only what the environment says.
+        assertFullBuildOutDir(fileURLToPath(config.outDir));
+        logger.warn("FULL BUILD: private and unlisted photos are included. Deploy behind the gate only, never as the public site.");
       },
     },
   };

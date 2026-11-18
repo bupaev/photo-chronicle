@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:full": "CHRONICLE_AUDIENCE=full CHRONICLE_DIST_DIR=dist-full astro build",
     "preview": "astro preview",
     "preview:local": "CHRONICLE_LINK_MEDIA=1 astro build && astro preview",
     "pipeline": "node --env-file-if-exists=.env pipeline/cli.ts",

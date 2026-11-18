@@ -15,7 +15,8 @@ original brief (historical).
 - `pnpm dev` — Astro dev server (serves `.chronicle/media` at `/media`); the owner runs it on port 4321, never start another
 - `pnpm pipeline` — process the content root into `.chronicle/` (incremental; `--force`, `--verbose`, `--concurrency N`)
 - `pnpm pipeline:test-metadata` — owner's local fixtures only (`pipeline/fixtures/`); the tests use only its argument builder
-- `pnpm build` — static build to `dist/` (no media)
+- `pnpm build` — static public build to `dist/` (no media)
+- `pnpm build:full` — the full build (private and unlisted photos included, `noindex`, no sitemap) to `dist-full/`; it is served only behind the login gate and refuses to write into `dist/`
 - `pnpm preview` — preview `dist/`; `pnpm preview:local` — build with `dist/media` linked to the media folder, then preview
 - `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys, export-level only; allowlist `scripts/check-dead.allowlist.json`). `astro check` needs a pipeline output: `.chronicle/`, or `node e2e/prepare.ts` and `CHRONICLE_OUT_DIR=.chronicle-e2e`
 - `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, private files in the public media folder. Run it before publishing; the e2e preparation and CI run it
@@ -30,8 +31,8 @@ original brief (historical).
 
 Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR` (private photos, never modify
 anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`, `CHRONICLE_SECRET` (key of the unlisted links; required
-when a folder is unlisted). `CHRONICLE_AUDIENCE=full` is for `pnpm dev` only (shows private photos locally);
-a build refuses it.
+when a folder is unlisted). `CHRONICLE_AUDIENCE=full` is for `pnpm dev` (shows private photos locally) and `pnpm build:full`;
+a build refuses it unless the output folder is its own, never `dist/`.
 
 ## Layers (import boundaries and globals enforced by `pnpm lint`)
 

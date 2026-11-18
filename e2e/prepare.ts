@@ -3,7 +3,8 @@
  *
  *   1. the synthetic content root (`e2e/.content`, rebuilt only when its generator changed),
  *   2. the pipeline over it into `.chronicle-e2e/` (incremental, so re-runs take a moment),
- *   3. a static build against that output into `.dist-e2e/`, with its media folder linked in.
+ *   3. a static build against that output into `.dist-e2e/`, with its media folder linked in,
+ *   4. the full build (private and unlisted photos, for the login gate) into `.dist-e2e-full/`.
  *
  * `playwright.config.ts` runs this before it starts `astro preview`; it is also fine to run by
  * hand (`node e2e/prepare.ts`). The owner's `.env`, `.chronicle/` and `dist/` are never read or
@@ -13,7 +14,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { E2E_ENV, ROOT } from "./env.ts";
+import { E2E_ENV, E2E_FULL_ENV, ROOT } from "./env.ts";
 import { CONTENT_DIR, ensureContent } from "./fixtures/build-content.ts";
 
 function step<T>(label: string, work: () => T): T {
@@ -38,4 +39,9 @@ step("build", () =>
 // The main safeguard of access control: nothing private may be in what was just built.
 step("check:leaks", () =>
   execFileSync(process.execPath, ["scripts/check-leaks.ts"], { cwd: ROOT, env, stdio: "inherit" }),
+);
+// The full build is scanned by nobody: it is private by design and served only behind the gate.
+const fullEnv = { ...process.env, ...E2E_FULL_ENV, CHRONICLE_CONTENT_DIR: CONTENT_DIR };
+step("build (full)", () =>
+  execFileSync("pnpm", ["exec", "astro", "build"], { cwd: ROOT, env: fullEnv, stdio: "inherit" }),
 );

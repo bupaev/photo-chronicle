@@ -4,6 +4,9 @@
   "exclude": [
     "dist",
     ".dist-e2e",
+    ".dist-e2e-full",
+    "dist-full",
+    ".chronicle-private",
     ".chronicle",
     ".chronicle-e2e",
     "e2e/.content",

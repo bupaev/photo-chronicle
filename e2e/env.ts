@@ -20,3 +20,16 @@ export const E2E_ENV = {
   CHRONICLE_LINK_MEDIA: "1",
   PUBLIC_MEDIA_BASE: "/media",
 } as const;
+
+/**
+ * The environment of the full build (`pnpm build:full` in miniature): the same content and
+ * folders as `E2E_ENV`, the full audience, and an output folder and cache of their own. It is the
+ * site the login gate serves to a signed-in visitor. Nothing is linked into it.
+ */
+export const E2E_FULL_ENV = {
+  ...E2E_ENV,
+  CHRONICLE_AUDIENCE: "full",
+  CHRONICLE_DIST_DIR: join(ROOT, ".dist-e2e-full"),
+  CHRONICLE_CACHE_DIR: join(ROOT, "node_modules", ".astro-e2e-full"),
+  CHRONICLE_LINK_MEDIA: "0",
+} as const;
