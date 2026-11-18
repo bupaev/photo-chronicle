@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+import type { DeployConfig } from "./config.ts";
+import { buildSteps, checkSteps, pruneShareOps } from "./steps.ts";
+import type { DeployInput, Op, Step } from "./steps.ts";
+
+const config: DeployConfig = { host: "203.0.113.7", user: "u1", docroot: "public_html", privateDir: "chronicle-private" };
+const A = "AAAAAAAAAAAAAAAAAAAAAA";
+const B = "BBBBBBBBBBBBBBBBBBBBBA";
+
+const input: DeployInput = {
+  config,
+  dist: { dirs: ["_astro", "data", "photo", "album", "story", "albums", "stories", "search", "map", "login", "u", ".well-known", "media"], files: ["index.html", "sitemap-index.xml", "robots.txt", "sitemap-0.xml", "favicon.svg", ".DS_Store"] },
+  media: true,
+  mediaPrivate: true,
+  shareIds: [A, B],
+  privateFiles: ["config.php", "users.json", "shares.json", "gate.php"],
+  deleteNow: ["photo/old/index.html", "media/2026/old.w1.aaaaaaaa.avif"],
+  deleteLater: ["_astro/old.js"],
+};
+
+const ops = (steps: Step[]) => steps.flatMap((step) => step.ops);
+const ids = (steps: Step[]) => steps.map((step) => step.id);
+
+describe("buildSteps: the order of docs/publishing.md", () => {
+  const steps = buildSteps(input);
+
+  it("deletes for privacy first, then the private side, then the public side, then permissions", () => {
+    expect(ids(steps)).toEqual([
+      "delete-now", "prune-shares",
+      "private-root", "private-media", "private-site", "private-share-1", "private-share-2", "private-gate", "private-files",
+      "public-media", "public-assets", "public-pages", "public-gate",
+      "permissions", "permissions-state", "delete-later",
+    ]);
+  });
+
+  it("removes the privacy deletions from the docroot and nothing else", () => {
+    expect(steps[0]?.ops).toEqual([
+      { op: "rm", remote: "public_html/photo/old/index.html", recursive: false },
+      { op: "rm", remote: "public_html/media/2026/old.w1.aaaaaaaa.avif", recursive: false },
+    ]);
+  });
+
+  it("uploads each share to <id>.new, removes the old folder and renames", () => {
+    expect(steps.find((step) => step.id === "private-share-2")?.ops).toEqual([
+      { op: "mirror", local: { kind: "dist-share", id: B }, remote: `chronicle-private/shares/${B}.new`, delete: true, ignoreTime: false },
+      { op: "rm", remote: `chronicle-private/shares/${B}`, recursive: true },
+      { op: "mv", source: `chronicle-private/shares/${B}.new`, target: `chronicle-private/shares/${B}` },
+    ]);
+  });
+
+  it("uploads the private files after the share builds, and the record last of them", () => {
+    const put = steps.find((step) => step.id === "private-files")?.ops.map((op) => (op.op === "put" ? op.remote : ""));
+    expect(put).toEqual(["chronicle-private/config.php", "chronicle-private/users.json", "chronicle-private/shares.json"]);
+  });
+
+  it("orders the pages: detail pages, data, index pages, then the files of the top level with the sitemap last", () => {
+    const pages = steps.find((step) => step.id === "public-pages")?.ops.map((op) => (op.op === "mirror" || op.op === "put" ? op.remote : ""));
+    expect(pages).toEqual([
+      "public_html/photo", "public_html/album", "public_html/story", "public_html/u", "public_html/data",
+      "public_html/albums", "public_html/login", "public_html/map", "public_html/search", "public_html/stories",
+      "public_html/favicon.svg", "public_html/index.html", "public_html/robots.txt",
+      "public_html/sitemap-0.xml", "public_html/sitemap-index.xml",
+    ]);
+  });
+
+  it("mirrors with deletion only inside the page folders, never media or _astro", () => {
+    const deleting = ops(steps).filter((op): op is Extract<Op, { op: "mirror" }> => op.op === "mirror" && op.delete).map((op) => op.remote);
+    expect(deleting).toEqual([
+      "chronicle-private/site", `chronicle-private/shares/${A}.new`, `chronicle-private/shares/${B}.new`, "chronicle-private/gate/lib",
+      "public_html/photo", "public_html/album", "public_html/story", "public_html/u", "public_html/data",
+      "public_html/albums", "public_html/login", "public_html/map", "public_html/search", "public_html/stories",
+    ]);
+  });
+
+  it("puts gate.php and .htaccess last on the public side, and sets the permissions", () => {
+    expect(ops(steps.filter((step) => step.id === "public-gate"))).toEqual([
+      { op: "put", local: { kind: "private-file", name: "gate.php" }, remote: "public_html/gate.php" },
+      { op: "put", local: { kind: "gate-file", name: "htaccess" }, remote: "public_html/.htaccess" },
+    ]);
+    expect(steps.find((step) => step.id === "permissions")?.ops).toEqual([
+      { op: "chmod", mode: "700", remote: "chronicle-private" },
+      { op: "chmod", mode: "700", remote: "chronicle-private/media-private" },
+      { op: "chmod", mode: "600", remote: "chronicle-private/config.php" },
+      { op: "chmod", mode: "600", remote: "chronicle-private/users.json" },
+      { op: "chmod", mode: "600", remote: "chronicle-private/shares.json" },
+      { op: "chmod", mode: "644", remote: "public_html/gate.php" },
+    ]);
+    expect(steps.find((step) => step.id === "permissions-state")).toMatchObject({ tolerateFailure: true });
+  });
+
+  it("adds the cache rules to media/ and _astro/", () => {
+    const puts = ops(steps).filter((op) => op.op === "put" && op.local.kind === "gate-file" && op.local.name === "htaccess-immutable");
+    expect(puts.map((op) => (op.op === "put" ? op.remote : ""))).toEqual(["public_html/media/.htaccess", "public_html/_astro/.htaccess"]);
+  });
+
+  it("skips what is not there and keeps the rest", () => {
+    const small = buildSteps({
+      ...input, media: false, mediaPrivate: false, shareIds: [], deleteNow: [], deleteLater: [],
+      privateFiles: ["config.php", "gate.php"], dist: { dirs: ["photo"], files: ["index.html"] },
+    });
+    expect(ids(small)).toEqual(["private-root", "private-site", "private-gate", "private-files", "public-pages", "public-gate", "permissions", "permissions-state"]);
+    expect(small.find((step) => step.id === "permissions")?.ops.map((op) => (op.op === "chmod" ? op.remote : ""))).toEqual([
+      "chronicle-private", "chronicle-private/config.php", "public_html/gate.php",
+    ]);
+  });
+
+  it("does not prune share folders when shares.json is not local: the live list is unknown", () => {
+    const steps2 = buildSteps({ ...input, privateFiles: ["config.php", "gate.php"] });
+    expect(ids(steps2)).not.toContain("prune-shares");
+  });
+
+  it("works with other folder names", () => {
+    const custom = buildSteps({ ...input, config: { ...config, docroot: "domains/x/public_html", privateDir: "priv" } });
+    expect(checkSteps(custom, { ...config, docroot: "domains/x/public_html", privateDir: "priv" })).toEqual([]);
+    expect(ops(custom).some((op) => op.op === "put" && op.remote === "domains/x/public_html/gate.php")).toBe(true);
+  });
+});
+
+describe("buildSteps: refusals", () => {
+  it("needs config.php and gate.php", () => {
+    expect(() => buildSteps({ ...input, privateFiles: ["users.json"] })).toThrow("gate:config");
+  });
+
+  it.each(["dist-full", "dist-shares", "media-private", "state", "shares", "users.json", "config.php", "x.php"])("refuses %s at the top of dist/", (name) => {
+    expect(() => buildSteps({ ...input, dist: { dirs: [name], files: [] } })).toThrow("dist/ has");
+    expect(() => buildSteps({ ...input, dist: { dirs: [], files: [name] } })).toThrow("dist/ has");
+  });
+
+  it("refuses an unusual file name in dist/", () => {
+    expect(() => buildSteps({ ...input, dist: { dirs: ['a"b'], files: [] } })).toThrow("unusual name");
+  });
+
+  it("refuses a malformed share id", () => {
+    expect(() => buildSteps({ ...input, shareIds: ["../x"] })).toThrow("share id");
+  });
+
+  it("refuses a privacy deletion that leaves the docroot or hits the gate's files", () => {
+    expect(() => buildSteps({ ...input, deleteNow: ["../chronicle-private/config.php"] })).toThrow("rules");
+    expect(() => buildSteps({ ...input, deleteNow: [".htaccess"] })).toThrow("gate's own files");
+    expect(() => buildSteps({ ...input, deleteNow: ["gate.php"] })).toThrow("gate's own files");
+    expect(() => buildSteps({ ...input, deleteNow: ['photo/a"b'] })).toThrow("unsafe");
+  });
+});
+
+describe("checkSteps: the remote paths of every step", () => {
+  const ok = (op: Op): string[] => checkSteps([{ id: "t", title: "t", ops: [op] }], config);
+  const mirror = (local: Extract<Op, { op: "mirror" }>["local"], remote: string, del = false): Op => ({ op: "mirror", local, remote, delete: del, ignoreTime: false });
+
+  it("passes the step lists of many different inputs", () => {
+    const variants: Partial<DeployInput>[] = [
+      {}, { media: false }, { shareIds: [] }, { deleteNow: [] }, { deleteLater: [] }, { mediaPrivate: false },
+      { dist: { dirs: [], files: [] } }, { privateFiles: ["config.php", "gate.php"] },
+    ];
+    for (const variant of variants) expect(checkSteps(buildSteps({ ...input, ...variant }), config)).toEqual([]);
+  });
+
+  it("never sends the full build, the private media or a share to the docroot", () => {
+    expect(ok(mirror({ kind: "dist-full" }, "public_html"))).not.toEqual([]);
+    expect(ok(mirror({ kind: "dist-full" }, "public_html/site", true))).not.toEqual([]);
+    expect(ok(mirror({ kind: "chronicle-media-private" }, "public_html/media"))).not.toEqual([]);
+    expect(ok(mirror({ kind: "chronicle-media-private" }, "public_html/media-private"))).not.toEqual([]);
+    expect(ok(mirror({ kind: "dist-share", id: A }, `public_html/s/${A}`, true))).not.toEqual([]);
+    expect(ok(mirror({ kind: "gate-lib" }, "public_html/gate/lib"))).not.toEqual([]);
+    expect(ok({ op: "put", local: { kind: "private-file", name: "users.json" }, remote: "public_html/users.json" })).not.toEqual([]);
+    expect(ok({ op: "put", local: { kind: "private-file", name: "config.php" }, remote: "public_html/config.php" })).not.toEqual([]);
+    expect(ok({ op: "put", local: { kind: "private-file", name: "shares.json" }, remote: "public_html/shares.json" })).not.toEqual([]);
+  });
+
+  it("never sends public files into the private folder", () => {
+    expect(ok(mirror({ kind: "dist-dir", name: "photo" }, "chronicle-private/photo"))).not.toEqual([]);
+    expect(ok(mirror({ kind: "chronicle-media" }, "chronicle-private/media"))).not.toEqual([]);
+    expect(ok({ op: "put", local: { kind: "private-file", name: "gate.php" }, remote: "chronicle-private/gate.php" })).not.toEqual([]);
+  });
+
+  it("sends nothing to a place outside the two folders, or with a path that climbs", () => {
+    expect(ok(mirror({ kind: "dist-dir", name: "photo" }, "other/photo"))).not.toEqual([]);
+    expect(ok(mirror({ kind: "dist-dir", name: "photo" }, "public_html/../photo"))).not.toEqual([]);
+    expect(ok(mirror({ kind: "dist-dir", name: "photo" }, "/public_html/photo"))).not.toEqual([]);
+    expect(ok({ op: "mkdir", remote: "public_html2" })).not.toEqual([]);
+    expect(ok({ op: "rm", remote: "chronicle-privateX/a", recursive: false })).not.toEqual([]);
+  });
+
+  it("never deletes inside media or _astro or at the root of the docroot", () => {
+    expect(ok(mirror({ kind: "chronicle-media" }, "public_html/media", true))).not.toEqual([]);
+    expect(ok(mirror({ kind: "dist-dir", name: "_astro" }, "public_html/_astro", true))).not.toEqual([]);
+    expect(ok(mirror({ kind: "chronicle-media-private" }, "chronicle-private/media-private", true))).not.toEqual([]);
+    expect(ok(mirror({ kind: "dist-dir", name: "media" }, "public_html/media"))).not.toEqual([]);
+    expect(ok({ op: "rm", remote: "public_html", recursive: true })).not.toEqual([]);
+    expect(ok({ op: "rm", remote: "public_html/media", recursive: true })).not.toEqual([]);
+  });
+
+  it("allows a recursive removal only of a folder directly in shares/", () => {
+    expect(ok({ op: "rm", remote: `chronicle-private/shares/${A}`, recursive: true })).toEqual([]);
+    expect(ok({ op: "rm", remote: "chronicle-private/shares", recursive: true })).not.toEqual([]);
+    expect(ok({ op: "rm", remote: `chronicle-private/shares/${A}/site`, recursive: true })).not.toEqual([]);
+    expect(ok({ op: "rm", remote: "chronicle-private/site", recursive: true })).not.toEqual([]);
+    expect(ok({ op: "mv", source: "chronicle-private/site", target: "public_html/site" })).not.toEqual([]);
+  });
+
+  it("allows only the documented permissions", () => {
+    expect(ok({ op: "chmod", mode: "700", remote: "chronicle-private" })).toEqual([]);
+    expect(ok({ op: "chmod", mode: "644", remote: "public_html/gate.php" })).toEqual([]);
+    expect(ok({ op: "chmod", mode: "777", remote: "chronicle-private" } as unknown as Op)).not.toEqual([]);
+    expect(ok({ op: "chmod", mode: "644", remote: "chronicle-private/config.php" })).not.toEqual([]);
+    expect(ok({ op: "chmod", mode: "700", remote: "public_html" })).not.toEqual([]);
+  });
+});
+
+describe("pruneShareOps", () => {
+  it("removes the folders of shares that are not live, and their leftovers, and nothing else", () => {
+    expect(pruneShareOps(config, [A, `${A}.new`, B, `${B}.new`, "CCCCCCCCCCCCCCCCCCCCCA.new", "notes", ".", "..", `${A}x`], [A])).toEqual([
+      { op: "rm", remote: `chronicle-private/shares/${B}`, recursive: true },
+      { op: "rm", remote: `chronicle-private/shares/${B}.new`, recursive: true },
+      { op: "rm", remote: "chronicle-private/shares/CCCCCCCCCCCCCCCCCCCCCA.new", recursive: true },
+    ]);
+  });
+
+  it("produces operations that pass the rules", () => {
+    const resolved = pruneShareOps(config, [B, `${B}.new`], []);
+    expect(checkSteps([{ id: "p", title: "p", ops: resolved }], config)).toEqual([]);
+  });
+});
