@@ -303,14 +303,22 @@ run as "no obviously dead exports", not as proof.
 The gate is PHP (`gate/`, 8.1 or newer; the live host's version is the target), tested with PHP
 installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Composer.
 
-- `pnpm users add <login>` (once; password asked without echo, 12+ characters) writes
-  `.chronicle-private/users.json`. `pnpm gate:config` is for the live host (it needs the `.env` values
-  in [publishing.md](publishing.md#the-login-gate)); `gate:dev` makes its own config.
+- `pnpm users --dev add <login>` (once; password asked without echo, 12+ characters) writes
+  `.chronicle-private-dev/users.json`, the dev gate's own store; `pnpm users add <login>` (without
+  `--dev`) is the live host's `.chronicle-private/users.json` and is never read by `gate:dev`.
+  `pnpm gate:config` is for the live host (it needs the `.env` values in
+  [publishing.md](publishing.md#the-login-gate)); `gate:dev` makes its own config.
 - `pnpm gate:dev` builds the public site and the full site into `.gate-dev/` (not `dist/`), and serves
   them with `php -S 127.0.0.1:4403 -t .gate-dev/public gate/dev-router.php`: the same gate code as on
-  the host, the same routing, with the real content from `.env`. Sign in at `/login/` with the user you
-  made. It uses the session secret of `.env` or a random one for the run. Chromium and Firefox keep
-  the Secure cookie on `127.0.0.1`; Safari does not. Stop with Ctrl-C.
+  the host, the same routing, with the real content from `.env`. Sign in at `/login/` with the dev user you
+  made. It has its own session secret (`.chronicle-private-dev/session-secret`, made on the first run;
+  or `CHRONICLE_DEV_SESSION_SECRET`) and **refuses to start with the production `CHRONICLE_SESSION_SECRET`
+  or `CHRONICLE_SECRET`**, so a cookie of the local gate is worth nothing on the live one. Chromium and
+  Firefox keep the Secure cookie on `127.0.0.1`; Safari does not. Stop with Ctrl-C.
+- `CHRONICLE_AUDIENCE=full pnpm dev` (and a preview of the full build) listens on `127.0.0.1` only,
+  prints a warning banner, and refuses `--host` or `server.host`. A full build must write exactly into
+  the full-build root (`dist-full/`, or `CHRONICLE_FULL_DIST_DIR`), which may not be a link or lie in
+  `dist/`, `public/` or the media folder.
 - **The routing is `gate/htaccess` and nothing else.** `gate/dev-router.php` reads that file with
   `gate/dev/rewrite.php`, a small interpreter that throws on any directive it does not know, so
   local routing cannot silently differ from what Apache does. Add a rule there and a row to
@@ -318,7 +326,7 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
 - **Where things are:** `gate/lib/*.php` (the code, one concern per file: `token`, `next`, `paths`,
   `users`, `config`, `ratelimit`, `http`, `handler`), `gate/gate.php` (the entry point written by
   `gate:config`), `gate/htaccess`, `gate/dev/` and `gate/dev-router.php` (local only, never
-  deployed), `gate/tests/` (the PHP tests), `scripts/users.ts`, `scripts/gate-config.ts`,
+  deployed), `gate/tests/` (the PHP tests), `scripts/users.ts`, `scripts/gate-config.ts`, `scripts/publish-plan.ts` (`publish-lib/`), `scripts/secret-new.ts`,
   `scripts/gate-dev.ts` with `scripts/gate-lib/`, `src/lib/safe-next.ts` and `src/pages/login/`.
 - **Tests.** `pnpm test:php` runs `gate/tests/run.php`, a tiny harness (no PHPUnit: nothing to
   install, a hundred lines, a failing warning is a failing test). `pnpm test` runs it too through
@@ -332,7 +340,7 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
   build, with the e2e full build as the private site and a private folder made for the run in
   `.chronicle-e2e/gate/` (`e2e/gate-server.ts`), and runs `e2e/gate/*.spec.ts` in the `gate` project
   (Chromium). The tests run in parallel from one address, so the test server takes the client address
-  from the `X-E2E-Client-IP` header (the gate's `client_ip_header` option) and each test sends its own;
+  from the `X-E2E-Client-IP` header (the gate's `client_ip_header` option, trusted from the local machine as the "proxy") and each test sends its own;
   the default of `REMOTE_ADDR` is covered by the PHP tests. Raw requests use node's `http`, which
   sends paths verbatim (`%2e%2e`, `%00`), and the specs make their own tokens from the documented
   format. The `.htaccess` headers and LiteSpeed are not exercised.
@@ -405,3 +413,18 @@ folders). Keep these files while the owner's content root depends on them.
   `chore`, `perf`.
 - Nothing from the owner's content root is ever committed; generated folders (`.chronicle/`,
   `.chronicle-e2e/`, `.dist-e2e/`, `e2e/.content/`, `dist/`) are gitignored.
+
+## Secrets, the publish plan and the WebKit run
+
+- `pnpm secret:new` prints a fresh random key for `CHRONICLE_SECRET` (the pipeline refuses one shorter
+  than 32 bytes or with an obvious pattern, without printing it); `pnpm secret:new -- --hex` makes the
+  hex form `CHRONICLE_SESSION_SECRET` wants. They must differ.
+- `pnpm publish:plan` (see [publishing.md](publishing.md#the-publish-plan)) needs a build and the
+  pipeline output; its tests are in `scripts/publish-lib/plan.test.ts`.
+- An index written before the current access-control policy, or one without an explicit `visibility`,
+  fails `astro build`, `astro check` and `pnpm check:leaks`: run `pnpm pipeline` (a policy change
+  re-reads the metadata without re-encoding). `pnpm check:leaks --skip-metadata` skips the ExifTool
+  read of every media file (slow on a large library) and is for quick local runs only.
+- `pnpm test:e2e:webkit-gate` runs the gate specs in WebKit, best effort: WebKit does not store the
+  Secure `__Host-` cookie on plain `http://127.0.0.1`, so the specs that drive a signed-in browser fail
+  there while the raw-HTTP ones pass (measured: 15 passed, 8 failed). It is not part of `pnpm test:e2e`.

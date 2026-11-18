@@ -178,16 +178,26 @@ the content root, not the server, is the backup.
   file in `media/` that does not belong there.
 - The upload order does not change: `media/u/<slug>/` is new media (step 1), `dist/u/` is part of the
   detail pages (step 3).
-- `public/robots.txt` disallows `/u/`. Also tell the host not to index them, in the site root `.htaccess`
-  (untested against the live host, like the rest of this file):
+- `public/robots.txt` does **not** disallow `/u/`: a crawler that may not fetch a page cannot see its
+  `noindex`. The pages carry `<meta name="robots" content="noindex, nofollow">`, and `gate/htaccess` adds
+  `X-Robots-Tag: noindex, nofollow` to everything under `/u/` and `/media/u/` (pages and media), and
+  `Cache-Control: no-cache` to the pages under `/u/` (untested against the live host, like the rest of
+  this file):
 
   ```apache
   <IfModule mod_headers.c>
     <If "%{REQUEST_URI} =~ m#^/(u|media/u)/#">
       Header set X-Robots-Tag "noindex, nofollow"
     </If>
+    <If "%{REQUEST_URI} =~ m#^/u/#">
+      Header set Cache-Control "no-cache"
+    </If>
   </IfModule>
   ```
+- Private and unlisted media are served by this site: if `PUBLIC_MEDIA_BASE` points to another origin
+  (a CDN) while the build has any unlisted or private photo, the build fails. Keep `/media`.
+- Make `CHRONICLE_SECRET` with `pnpm secret:new` (32 random bytes); the pipeline refuses a short or
+  patterned one.
 - Rotating `CHRONICLE_SECRET` renames every unlisted section: the old `u/` folders become unreferenced
   and are deleted by the usual rule (late), which is also when the old links stop working.
 
@@ -233,7 +243,10 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
 2. **Secrets and settings in the local `.env`** ([.env.example](../.env.example)):
    `CHRONICLE_SESSION_SECRET` (`openssl rand -hex 32`, not the unlisted key `CHRONICLE_SECRET`),
    `CHRONICLE_SITE_ORIGIN=https://photo.paulbu.com` and `CHRONICLE_GATE_PRIVATE_DIR` (the absolute
-   path of `chronicle-private/` on the server; File Manager or SSH shows the home path). Do not commit `.env`.
+   path of `chronicle-private/` on the server; File Manager or SSH shows the home path). Only if the site
+   sits behind a proxy that makes `REMOTE_ADDR` the proxy's: `CHRONICLE_GATE_CLIENT_IP_HEADER` and
+   `CHRONICLE_GATE_TRUSTED_PROXIES` together (the header counts only from those addresses, last entry).
+   Do not commit `.env`. `pnpm secret:new -- --hex` makes the session secret.
 3. **Make the two files that belong to this installation:** `pnpm gate:config` writes
    `.chronicle-private/config.php` (mode 600) and `.chronicle-private/gate.php`. It never prints the
    secret.
@@ -250,8 +263,10 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
    ssh HOST 'chmod 600 ~/chronicle-private/config.php ~/chronicle-private/users.json'
    ```
 
-   Over FTP the permissions are whatever the client sets: set 600 on both files (File Manager,
-   Permissions) after every upload.
+   Over FTP the permissions are whatever the client sets: set 600 on both files and 700 on
+   `chronicle-private/`, `state/` and `media-private/` (File Manager, Permissions) after every upload.
+   **Do not use plain FTP over the internet** (the password and the files travel in clear): use SFTP or
+   rsync over SSH, or FTPS.
 7. **Upload the docroot files:** the public site as in [the upload order](#the-upload-order), plus
    `.chronicle-private/gate.php` as `public_html/gate.php` and `gate/htaccess` as
    `public_html/.htaccess`. The `.htaccess` includes the cache rules of [Cache headers](#cache-headers)
@@ -264,8 +279,8 @@ The public build and the media go as before. In addition, with the same pipeline
 
 ```
 pnpm pipeline
-pnpm build && pnpm check:leaks          # the public site: nothing private, no gate code
-pnpm build:full                         # dist-full/: everything, noindex, no sitemap
+pnpm build && pnpm check:leaks          # the public site: nothing private, no gate code, no symlinks, media without metadata
+pnpm build:full                         # dist-full/: everything, noindex, no sitemap (only into dist-full/)
 ```
 
 1. **Private media** `.chronicle/media-private/` to `chronicle-private/media-private/`: add only, and
@@ -293,14 +308,19 @@ photo that appears in the full site's data needs its files in `media-private/` a
 
 `users.json` is the only thing that changes for users: nothing is in a database, and nothing
 happens until you upload it. Keep a dated copy outside the repository if you like; it contains
-hashes, not passwords.
+hashes, not passwords. **Never restore an old copy after a revoke:** the session generation ids (`epoch`)
+are random per user and per revocation, so an old file brings back the old ids and with them every
+cookie that was issued under them. A `users.json` of the earlier format (version 1) is upgraded by the
+next `pnpm users` command with fresh ids, which signs everybody out once; `pnpm users` writes the file
+with mode 600 and replaces it atomically. Permissions on the server: `chronicle-private/` 700,
+`config.php` and `users.json` 600, `state/` 700 (the gate creates it).
 
 ### Checks after the first upload and after any change of the gate
 
 Replace the host. Each expected answer is a statement about the gate; a different one is a finding.
 
 ```
-curl -sI https://photo.paulbu.com/ | head                       # 200, Cache-Control: no-cache, Vary: Cookie (a signed-in page: private, no-cache)
+curl -sI https://photo.paulbu.com/ | head                       # 200, Cache-Control: no-cache, Vary: Cookie (a signed-in page: private, no-cache; private media: private, max-age=31536000, immutable)
 curl -si https://photo.paulbu.com/media/private/2025/x.avif      # 404, body "Not found" (PHP answered)
 curl -sI https://photo.paulbu.com/gate/lib/handler.php           # 403 or 404, never source
 curl -sI https://photo.paulbu.com/.htaccess                      # 403
@@ -360,6 +380,14 @@ is on for those URLs: switch the cache off for the site in hPanel (Caching) and 
 - **A bad full build:** upload the archived previous `dist-full/` to `chronicle-private/site/` in the
   usual order; the private media is immutable and still there under the retention rule.
 - **Never** "fix" an incident by copying `dist-full/` or `media-private/` into the docroot.
+
+### If the host refuses `Options`
+
+`gate/htaccess` starts with `Options -Indexes -MultiViews`. A host that does not allow `Options` in
+`.htaccess` (`AllowOverride` without `Options`) answers 500 to the whole site: remove that line and
+check by hand that `https://photo.paulbu.com/_astro/` and `/data/` are not listed (`curl -s` shows an
+index page if they are); ask the host to disable directory listing otherwise. The `<FilesMatch>` and
+`<If>` deny rules do not depend on it or on `mod_rewrite`.
 
 ## Inode budget
 

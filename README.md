@@ -47,11 +47,14 @@ visitors by a small PHP login gate in front of a second, full build (`pnpm build
 | `pnpm format` | Prettier |
 | `pnpm test` | Vitest: unit and drift tests, and the PHP tests of the login gate |
 | `pnpm test:php` | Only the PHP tests of the login gate (`php` 8.1 or newer) |
-| `pnpm users add\|remove\|list\|revoke <login>` | The login gate's users (`.chronicle-private/users.json`) |
+| `pnpm users [--dev] add\|remove\|list\|revoke <login>` | The login gate's users (`.chronicle-private/users.json`; `--dev`: the local gate's own store) |
+| `pnpm secret:new` | Print a random key for `CHRONICLE_SECRET` (`--hex`: for the session secret) |
+| `pnpm publish:plan` | Lists to upload, to delete now (privacy) and to delete later; `--record`, `--rollback <manifest>` |
 | `pnpm gate:config` | Write the gate's `config.php` and `gate.php` from `.env` |
 | `pnpm gate:dev` | The site with its login gate on this machine (`php -S`, port 4403) |
 | `pnpm test:e2e` | Playwright end-to-end tests (Chromium, touch) against generated synthetic content (first run: `pnpm exec playwright install chromium`) |
 | `pnpm test:e2e:webkit` | WebKit smoke run of the dialog, focus, preference, bfcache and zoom specs (`pnpm exec playwright install webkit`) |
+| `pnpm test:e2e:webkit-gate` | The login gate's specs in WebKit, best effort (the Secure cookie on http fails some) |
 | `pnpm test:e2e:ui` | The same in Playwright's UI mode |
 
 ## Documentation

@@ -13,23 +13,24 @@ original brief (historical).
 ## Commands
 
 - `pnpm dev` — Astro dev server (serves `.chronicle/media` at `/media`); the owner runs it on port 4321, never start another
+- `pnpm secret:new` — prints a random key for `CHRONICLE_SECRET` (`--hex` for the session secret)
 - `pnpm pipeline` — process the content root into `.chronicle/` (incremental; `--force`, `--verbose`, `--concurrency N`)
 - `pnpm pipeline:test-metadata` — owner's local fixtures only (`pipeline/fixtures/`); the tests use only its argument builder
 - `pnpm build` — static public build to `dist/` (no media)
-- `pnpm build:full` — the full build (private and unlisted photos included, `noindex`, no sitemap) to `dist-full/`; it is served only behind the login gate and refuses to write into `dist/`
+- `pnpm build:full` — the full build (private and unlisted photos included, `noindex`, no sitemap) to `dist-full/`; it is served only behind the login gate and writes only into the configured full-build root
 - `pnpm publish:plan` — compares the public tree with the previous published manifest: lists to upload, to delete NOW (privacy) and to delete later; `--record` after the upload, `--rollback <manifest>` before a rollback ([docs/publishing.md](docs/publishing.md#the-publish-plan))
 - `pnpm preview` — preview `dist/`; `pnpm preview:local` — build with `dist/media` linked to the media folder, then preview
 - `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys, export-level only; allowlist `scripts/check-dead.allowlist.json`). `astro check` needs a pipeline output: `.chronicle/`, or `node e2e/prepare.ts` and `CHRONICLE_OUT_DIR=.chronicle-e2e`
-- `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, private files in the public media folder. Run it before publishing; the e2e preparation and CI run it
+- `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, private files in the public media folder. It also rejects symlinks and special files and reads every public media file's metadata (`--skip-metadata` skips that). Run it before publishing; the e2e preparation and CI run it
 - `pnpm test:php` — the PHP tests of the login gate (`gate/tests/`; `pnpm test` runs them too; needs `php`)
-- `pnpm users add|remove|list|revoke <login>` — the gate's users in `.chronicle-private/users.json`; `pnpm gate:config` writes `config.php` and `gate.php` from `.env`; `pnpm gate:dev` runs the whole site behind the gate on port 4403 ([docs/development.md](docs/development.md#run-the-login-gate-locally))
+- `pnpm users [--dev] add|remove|list|revoke <login>` — the gate's users in `.chronicle-private/users.json` (`--dev`: `.chronicle-private-dev/`, the dev gate's own store); `pnpm gate:config` writes `config.php` and `gate.php` from `.env`; `pnpm gate:dev` runs the whole site behind the gate on port 4403 ([docs/development.md](docs/development.md#run-the-login-gate-locally))
 - `pnpm lint` — ESLint (incl. import boundaries) and Stylelint
 - `pnpm format` — Prettier
 - `pnpm test` — Vitest (unit tests, drift tests in `tests/`)
 - `pnpm test:e2e` — Playwright (Chromium and a 375 px touch project) against a synthetic content set it
   generates, builds and serves itself (port 4400). It does not touch `.chronicle/`, `dist/` or the content
   root, reads no repository `.env` (Astro's env folder is an empty one), and fails a test on any request to
-  a non-local origin; shell variables are inherited. It also starts a `php -S` test server (port 4401, `gate/dev-router.php`) for the login gate's specs (`e2e/gate/`; needs `php`). `pnpm test:e2e:webkit` is a smoke run in WebKit;
+  a non-local origin; shell variables are inherited. It also starts a `php -S` test server (port 4401, `gate/dev-router.php`) for the login gate's specs (`e2e/gate/`; needs `php`). `pnpm test:e2e:webkit` is a smoke run in WebKit (`test:e2e:webkit-gate`: the gate specs, best effort);
   `pnpm test:e2e:ui` is UI mode. Install browsers once with `pnpm exec playwright install chromium webkit`.
 
 Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR` (private photos, never modify
@@ -63,6 +64,7 @@ a build refuses it unless the output folder is its own, never `dist/`.
   photos, albums and stories only from `src/lib/build/chronicle.ts` (`getPhotos()` …), which applies
   `src/lib/audience.ts`. Never read the content collection or filter on `visibility`, `people`, `faces` or
   `unlistedSlug` anywhere else (`tests/audience-choke-point.test.ts`).
+- The index must carry the current access-control policy version and an explicit `visibility` everywhere (no default to public); the owner's name is public only inside the author attribution string (`publicAuthorAttributions` in `src/i18n/en.ts`, an owner's decision); the same name anywhere else in `dist/` is a leak.
 - Private photos' files live in `media-private/` and are never uploaded. People's names, ids and private
   paths must not reach `dist/`: run `pnpm check:leaks` after every `pnpm build`.
 - **The login gate** (`gate/`, PHP 8.1 target, no dependencies) serves the full build to signed-in visitors

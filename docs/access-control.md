@@ -10,6 +10,7 @@ real harm, so the design is deliberately simple and every part of it can be chec
 photo, one filter, separate folders for the files, and a scan of what was built.
 
 - [Threat model](#threat-model)
+- [Decisions](#decisions)
 - [The rules](#the-rules)
 - [The people registry](#the-people-registry)
 - [Media separation](#media-separation)
@@ -19,9 +20,30 @@ photo, one filter, separate folders for the files, and a scan of what was built.
 - [The secret and its rotation](#the-secret-and-its-rotation)
 - [Previewing everything locally](#previewing-everything-locally)
 - [The login gate (phase 2)](#the-login-gate-phase-2)
+- [Review findings and what was done](#review-findings-and-what-was-done)
 - [Phases](#phases)
 
 ## Threat model
+
+This is a small personal photo site. It is undesirable for the whole internet to see every photo, but
+nothing here is to be kept secret at any cost: there is no banking, medical or similar data. The model
+is calibrated to that, with user experience and loading speed first. **The aim:** keep private photos
+and private people out of the PUBLIC site, out of search engines, and away from casual access (a
+visitor, a crawler, a guessed URL, a person who reads the page source or the data files), and make an
+accidental public exposure (a wrong upload, a missed keyword, a stale file left on the server) hard.
+The realistic risk that someone attacks the site is low, so it does not trade speed or convenience
+for protection against a determined attacker.
+
+**Deliberately NOT protected** (accepted; see also the [residual risks](#what-the-gate-protects-against-and-what-it-does-not)):
+
+- a **determined attacker** with time, resources or access to the hosting account;
+- a **stolen or shared device**, forensic access to a browser's disk cache or storage, malware on a
+  family member's phone: private media is cached by the browser on purpose (hashed, immutable, for
+  speed), and signing out clears only the recent searches and the trail of pages, not the HTTP cache;
+- **a holder of a valid cookie** (30 days, until `pnpm users revoke` and an upload of `users.json`) and
+  **anyone who has an account**, who sees everything private and unlisted;
+- **anyone who has an unlisted link**; it is a secret URL, not a login;
+- **the owner's machine, the content root and the FTP/SSH password**.
 
 **Protected:** private photos, the people in them, and the unlisted albums and stories, against
 anyone who only has the public site: visitors, crawlers, someone who guesses ids or URLs, someone
@@ -34,7 +56,7 @@ tags, not the media files.
 
 - **Unlisted is secret-URL security.** `/u/<slug>/` is 22 characters of an HMAC (132 bits): it
   cannot be guessed, but anyone who has the link can open it, and can pass it on. It is not listed
-  or indexed (`noindex`, `robots.txt`, no sitemap, `no-referrer`), but there is no login and no
+  or indexed (`noindex` in the page and `X-Robots-Tag` on pages and media, no sitemap, `no-referrer`), but there is no login and no
   expiry. Revoking one link means changing the album's `visibility`; revoking all means rotating the
   secret.
 - **Face recognition has limits.** A person Lightroom did not recognise, or a face it found but
@@ -49,6 +71,18 @@ tags, not the media files.
   local build data and are never uploaded.
 - **Metadata of public photos** is published as is (see photo-export.md on location).
 
+## Decisions
+
+- **The owner's name in the site description is intentional and public.** `siteDescription` in
+  `src/i18n/en.ts` ("A personal photo chronicle by …") is rendered in the meta tags of every page. The
+  leak scanner does not exempt "the site's dictionary" any more: it exempts exactly the strings listed
+  in `publicAuthorAttributions` (`src/i18n/en.ts`), declared in that one place. The same name in an alt
+  text, a title, a JSON file, a tag or any other sentence is still reported as a leak (tests:
+  `tests/check-leaks.test.ts`).
+- **No CSP for the HTML, no `no-store` for private media.** A Content-Security-Policy for the pages risks
+  breaking the site for little gain at this threat level. Private media is `private, max-age=31536000,
+  immutable` so that browsing stays fast; the gate refuses it without a valid session.
+
 ## The rules
 
 The pipeline decides, per photo, one `visibility` (`public`, `unlisted`, `private`) with the
@@ -56,8 +90,9 @@ reasons in `visibilityReasons`. The strictest of these wins (private, then unlis
 
 | Source | Result | Reason |
 |---|---|---|
-| Lightroom keyword `private` (any case) | private | `keyword` |
-| A recognised person who is not on the allowlist | private | `person:<id>` |
+| Keyword `private` (any case) in any keyword field (XMP Subject, IPTC Keywords, `WeightedFlatSubject`, `HierarchicalSubject`, at any level of a path) | private | `keyword` |
+| A recognised person who is not on the allowlist: `PersonInImage`, a named face region, or a keyword (at any level of its path) equal to a name of `people.yaml` | private | `person:<id>` |
+| Ambiguous people metadata: `RegionInfo` present but unreadable, or a keyword under a `People` parent that names nobody the photo or the registry knows | private | `needs-review` |
 | The photo's folder has `visibility: private` | private | `album:<id>` / `story:<id>` |
 | The photo's folder has `visibility: unlisted` | unlisted | `album:<id>` / `story:<id>` |
 | Nothing of the above | public | |
@@ -70,9 +105,20 @@ are kept in the index (for the future People section) and nothing else.
 silent public.
 
 **People** are read from Lightroom's face recognition: `XMP-iptcExt:PersonInImage` and the names of
-`XMP-mwg-rs` face regions. Lightroom also writes the names as ordinary keywords; the pipeline takes
-every person name (matched ignoring case and Unicode form) and the keyword `private` out of `tags`,
-so a name never becomes a tag. In Lightroom's export keep **"Remove Person Info" unchecked** (see
+`XMP-mwg-rs` face regions, and from keywords equal to a name of `people.yaml` (people exported only as
+keywords get the same allowlist rule). Lightroom also writes the names as ordinary keywords. Every keyword
+field is read into ONE normalised union (each keyword once, as a path `Parent|Child|Leaf`); the private
+check and the published `tags` both come from that union, so they cannot disagree. A tag is the leaf of a
+keyword, and a keyword is dropped from the tags when it is `private`, when its leaf or any level of its
+path is a person's name, or when it is filed under a `People` parent, so a name never becomes a tag.
+**`needs-review`:** metadata that cannot be classified is held back as private, not guessed as public; the
+end of `pnpm pipeline` lists these photos (their file names) so you can fix the metadata or add the person
+to `people.yaml`.
+
+**The index** carries `accessPolicy` (the version of these rules, `ACCESS_POLICY_VERSION` in
+`src/lib/schema.ts`) and an explicit `visibility` on every photo, album and story. The site, the leak
+check and the publish plan refuse an older or incomplete index instead of reading a missing `visibility`
+as public; the pipeline's own cache tolerates old records because it decides visibility again on every run. In Lightroom's export keep **"Remove Person Info" unchecked** (see
 photo-export.md).
 
 The pipeline never modifies the source JPEGs. Visibility, people and face regions (normalised
@@ -128,8 +174,12 @@ Each unlisted album or story is a self-contained section: the album or story at 
 photos at `/u/<slug>/photo/<id>/`, the media from `media/u/<slug>/`. Previous, next, the filmstrip
 and Back stay inside it, and only its unlisted photos are in it (a private one is left out). The pages
 carry `noindex, nofollow` and a `no-referrer` policy, no canonical URL, and no links to the public
-timeline or map; "copy link" copies the secret URL. `robots.txt` disallows `/u/`; the sitemap skips
-it; the host should add an `X-Robots-Tag` ([publishing.md](publishing.md#unlisted-sections-and-private-media)).
+timeline or map; "copy link" copies the secret URL. `robots.txt` does NOT disallow `/u/`
+(a crawler that may not fetch a page cannot see its `noindex`); the pages say `noindex, nofollow` themselves
+and the host adds an `X-Robots-Tag` to pages and to `media/u/`; the sitemap skips them; unlisted pages
+revalidate (`Cache-Control: no-cache`) so that rotating the secret is seen at once
+([publishing.md](publishing.md#unlisted-sections-and-private-media)). A build with unlisted or private
+media and a `PUBLIC_MEDIA_BASE` on another origin fails: those files must be served by this site.
 
 `unlistedSlug = base64url(HMAC-SHA256(CHRONICLE_SECRET, "unlisted:" + albumOrStoryId))`, the first
 22 characters, computed by the pipeline.
@@ -148,26 +198,37 @@ It reads every HTML, JSON, XML, JS, CSS and text file of `dist/` and fails, with
 - in the public media folder (and `dist/media` if it is a real folder), any file that does not
   belong to a public or an unlisted photo.
 
+- a symbolic link (except `dist/media` linked to the pipeline's media folder by `preview:local`), a
+  socket, pipe or device anywhere in `dist/` or the media folder, and a file in `dist/` whose type the
+  site never produces;
+- any file in the public media folder that carries EXIF, XMP, IPTC, GPS or maker metadata (every file is
+  read with `exiftool-vendored`; `--skip-metadata` skips this slow step for a quick local run).
+
 Names, ids and slugs are masked in the report (`--verbose` shows them). The one exception to the
-name scan is the exact strings of the site's own dictionary (`src/i18n/en.ts`): the owner's name in the
-site description is published on purpose. `tests/check-leaks.test.ts` plants each kind of leak and
+name scan is the author attribution: exactly the strings of `publicAuthorAttributions`
+([Decisions](#decisions)). The text scanner cannot see what a name-free value reveals (counts, dates,
+dimensions, colours of a hidden photo): a differential build of the site without every private input was
+considered and declined as disproportionate here (see the table below). `tests/check-leaks.test.ts` plants each kind of leak and
 proves it is caught.
 
 ## The secret and its rotation
 
-`CHRONICLE_SECRET` in `.env` ([.env.example](../.env.example)). It is required as soon as a folder is
-unlisted; the pipeline fails with a clear message otherwise and never prints it. Rotating it changes
+`CHRONICLE_SECRET` in `.env` ([.env.example](../.env.example)); `pnpm secret:new` prints a good one (32
+random bytes). It is required as soon as a folder is unlisted; the pipeline fails with a clear message
+otherwise, and also when it is shorter than 32 bytes or obviously patterned, and never prints it. Rotating it changes
 every slug: **all unlisted links stop working** (the new pages are under new addresses; the old
 files are pruned). That is the way to revoke all of them. Do not commit it.
 
 ## Previewing everything locally
 
 `CHRONICLE_AUDIENCE=full pnpm dev` makes the dev server show private photos too, with a red
-**PRIVATE PREVIEW** bar on every page, so you can check them. A build with that audience is
-refused unless it goes into a folder of its own: see [the two builds](#the-two-builds). It is
-guarded three ways: the Astro
-integration refuses a full build whose output folder is `dist/` or has no "full" in its name, the data module throws outside
-`astro dev` and `pnpm build:full` (below), and `pnpm check:leaks` would catch the result. In this
+**PRIVATE PREVIEW** bar on every page, so you can check them. The dev server (and a preview) with that audience listens on 127.0.0.1 only, prints a banner,
+and refuses `--host`. A build with that audience is refused unless it goes into the configured
+full-build root: see [the two builds](#the-two-builds). It is guarded three ways: the Astro integration
+refuses a full build whose output folder is not exactly that root (compared by real path, no symbolic
+link anywhere in it, never inside `dist/`, `public/` or the media folder), the data module throws outside
+`astro dev` and `pnpm build:full` (below), and `pnpm check:leaks` would catch the result. The dev media
+middleware resolves every file with `realpath` and does not follow a link out of its folder. In this
 mode the thumbnails of the lists that the browser builds by itself are found by a dev-only
 lookup in all media roots.
 
@@ -188,10 +249,10 @@ cookie and decides which of two complete builds to serve. Deployment is in
 | Public | `pnpm build` | `dist/` | public photos only, a sitemap, a "Sign in" link in the settings, `/login/` | the public docroot |
 | Full | `pnpm build:full` | `dist-full/` | everything (public, unlisted, private), `noindex, nofollow` on every page, no sitemap, "Signed in" and "Sign out" in the settings | `~/chronicle-private/site/`, **outside** the docroot |
 
-`CHRONICLE_AUDIENCE=full` is allowed in a build only when the output folder is not `dist/` and its
-name contains "full" (`assertFullBuildOutDir`, checked by the Astro integration against the folder
-Astro really resolved and again where the data is loaded), so a typo cannot turn into a public full
-site. `pnpm check:leaks` scans `dist/` only, and now also fails on PHP, `.htaccess`, the users file,
+`CHRONICLE_AUDIENCE=full` is allowed in a build only when the output folder is exactly the configured
+full-build root (`dist-full/`, or `CHRONICLE_FULL_DIST_DIR`; `assertFullBuildOutDir`, checked by the Astro
+integration against the folder Astro really resolved and again where the data is loaded), so a typo cannot
+turn into a public full site. `pnpm check:leaks` scans `dist/` only, and now also fails on PHP, `.htaccess`, the users file,
 the full build's sign-out form, the session cookie's name and any copy of `CHRONICLE_SECRET` or
 `CHRONICLE_SESSION_SECRET` in it, so a mixed-up upload of the wrong folder shows up before it is
 published. Private media (`media-private/`) is never in either build: the gate serves it from its
@@ -223,8 +284,10 @@ subdomain cannot set or replace it. The signature is checked in constant time (`
 the payload is parsed; a token is accepted only if it is unexpired, the user still exists in
 `users.json` and the token's `epoch` equals the user's current one. **Revoking is changing the
 epoch** (`pnpm users revoke <login>`, then upload `users.json`): every cookie of that user stops
-working at once. A removed and re-added login never gets an old epoch back (epochs start at the
-creation time). The secret is at least 32 random bytes of hex in `config.php`; the gate refuses to
+working at once. The epoch is a random 128-bit generation id (32 hex digits, `users.json` version 2; a
+version 1 file is upgraded with fresh ids, which signs everybody out), so a removed and re-added login
+never gets an old one back. **Restoring an old `users.json` restores its old ids and revives the tokens
+issued under them: never do that after a revoke.** The secret is at least 32 random bytes of hex in `config.php`; the gate refuses to
 run without it.
 
 ### Login and logout
@@ -233,15 +296,24 @@ run without it.
   site origin; without a usable `Origin` (absent, or `null`, which the browser sends from our own
   no-referrer pages) it must carry `Sec-Fetch-Site: same-origin`. This stops login CSRF.
 - Passwords are Argon2id hashes (19 MiB, 2 passes; made by `pnpm users`, checked with PHP's
-  `password_verify`, or libsodium where PHP has no Argon2). An unknown login is verified against a
+  `password_verify`, or libsodium where PHP has no Argon2). The gate accepts only a well-formed
+  Argon2id string with exactly these parameters and refuses the file otherwise. An unknown login is verified against a
   dummy hash of the same cost, so the time of a failure does not say which logins exist. A wrong
   login, a wrong password and a malformed request all get the same redirect to `/login/?error=1`.
 - Failures are counted per client address (an IPv6 address by its /64) and per login in small files
-  with `flock`; five in 15 minutes give HTTP 429 with `Retry-After`, checked before the password is
-  looked at. A success clears that login's count, not the address's.
+  with `flock`, admission and the recording of a failure under one lock per key. **An address** is
+  throttled after five failures in 15 minutes (HTTP 429 with `Retry-After`). **A login is never locked
+  out:** after two failures it must wait 2, 4, 8 ... seconds between attempts, at most 30, so the owner
+  gets in from his own address while a guesser spread over many addresses is slowed to a few tries a
+  minute. Both are checked before the password is looked at; a refused attempt records nothing. A
+  success clears that login's count, not the address's. State is bounded: idle files (a window plus a
+  minute) are swept by modification time across all files, at most 5000 files exist, and a new key is
+  refused with HTTP 503 beyond that; every write is checked. The client address is `REMOTE_ADDR`; a header
+  (`CHRONICLE_GATE_CLIENT_IP_HEADER`) is believed only from the proxies in
+  `CHRONICLE_GATE_TRUSTED_PROXIES`, and then only its last entry.
 - `next` is accepted only as a same-origin absolute path (one leading slash, a short character
-  allowlist, nothing that percent-decodes to `//`, a backslash or a control character, never
-  `/login` or `/logout`); anything else is `/`. The same table runs against the PHP and the browser
+  allowlist, no malformed percent escape or invalid UTF-8, nothing that percent-decodes to `//`, a
+  backslash or a control character, never `/login` or `/logout`); anything else is `/`. The same table runs against the PHP and the browser
   mirror (`gate/tests/next-cases.json`).
 - `POST /logout` clears the cookie (same attributes, already expired). It is a plain form, no
   script: the Origin check and `SameSite=Lax` already stop a foreign page from signing anyone out,
@@ -257,10 +329,26 @@ ico, webmanifest; the private media folder takes the image types only); `realpat
 require it to be inside the real root, with the separator in the prefix test, a regular file whose
 real name is also allowed (so a symlink out of the root, or onto a `.php`, is a 404). `/x` becomes
 a 301 to `/x/` only where `x/index.html` exists. Everything else is a 404 (the build's own
-`404.html` when there is one). Every response carries `X-Robots-Tag: noindex, nofollow`,
-`Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and
-`Vary: Cookie`; pages and data are `private, no-store`, hashed assets and media
-`private, max-age=31536000, immutable`; SVG gets a sandboxing CSP.
+`404.html` when there is one). After `realpath` the dot-segment, `users.json` and extension rules are applied again to the resolved
+path, so a link inside the root cannot reach a dotfile or a disallowed name. Every response carries
+`X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY`, `Vary: Cookie` and `X-LiteSpeed-Cache-Control: no-cache`; pages and data are
+`private, no-cache` (the browser keeps them and revalidates, an `ETag` gets a 304, so back and forward
+and prefetch stay fast; `private` keeps shared caches out), errors and redirects `private, no-store`,
+hashed assets and private media `private, max-age=31536000, immutable`; SVG gets a sandboxing CSP.
+`gate.php` installs its error handling (`display_errors=0`, a handler that answers a plain 500) before
+any `require`, so a failure never prints a path or source.
+
+**Host cache.** `gate/htaccess` adds `[E=cache-control:no-cache]` to every rule that routes to PHP and
+`CacheDisable`/`CacheLookup` in `<IfModule LiteSpeed>`; it also sets `Options -Indexes -MultiViews`, deny
+rules that work without `mod_rewrite` (backup files, json outside `data/`, the private folders' names),
+HSTS (HTTPS only) and a minimal `Permissions-Policy`. The acceptance test on a disposable deployment is
+in [publishing.md](publishing.md#host-cache-acceptance-test-litespeed).
+
+**Browser state.** Signing out (a plain form post) clears only what holds private traces: the recent
+searches (`pc:search-recents`) and the trail of pages (`pc:photo-trail`), by a small script as the form
+is submitted. It does not clear the HTTP cache or the view preferences. Signed-in HTML is not `no-store`,
+so the back/forward cache stays on; after sign-out the cookie-less revalidation gets the public file.
 
 ### Where each control lives
 
@@ -272,7 +360,7 @@ a 301 to `/x/` only where `x/index.html` exists. Everything else is a 404 (the b
 | Session valid (user exists, epoch) | `gate/lib/handler.php` `gate_session_login` |
 | Origin check (login CSRF) | `gate/lib/handler.php` `gate_origin_ok` |
 | Password check, timing equalisation | `gate/lib/handler.php` `gate_login`, `gate/lib/users.php` `gate_verify_password`, `GATE_DUMMY_HASH` |
-| Rate limit | `gate/lib/ratelimit.php` |
+| Rate limit (address throttle, login delay, bounded state) | `gate/lib/ratelimit.php` |
 | Open redirect | `gate/lib/next.php` `gate_safe_next` (mirror: `src/lib/safe-next.ts`) |
 | Path to file | `gate/lib/paths.php` `gate_parse_path`, `gate_resolve_file`, `gate_confine` |
 | Response headers, redirect and header-injection guards | `gate/lib/http.php` |
@@ -297,9 +385,9 @@ from another site.
   shared computer is outside what a cookie can defend. Logging out only clears that browser.
 - **Anyone with an account sees everything** private and unlisted, including family members. There
   are no per-user rights in this phase.
-- **Lockout by an attacker.** Five wrong tries for a login lock that login for 15 minutes for
-  everyone, the owner included; the address limit stops one machine, not a distributed attempt. The
-  cost is a short wait; the alternative (never locking) is worse.
+- **A distributed guesser** is slowed (a login waits up to 30 s between attempts, an address is
+  throttled) but not stopped; with an Argon2id hash and a long password that is enough at this threat
+  level. While a guesser keeps a login busy the owner may have to retry a few times (no lock-out).
 - **Shared hosting.** Other accounts on the same server may be able to read files the web server can
   (`users.json` holds hashes, `config.php` the secret) unless permissions are tight; the files are
   written with mode 600 and the private folder is outside the docroot, but the host's isolation is
@@ -308,7 +396,7 @@ from another site.
   `password_verify` with Argon2id or `sodium`); a change of version in hPanel can break the gate. It
   fails closed (a 500, never the full site).
 - **Rate-limit state is files** on a shared disk: enough for one family, not a defence against a
-  flood. Typing many random logins creates small files; they are swept after a window.
+  flood. Random logins create small files; they are swept after a window and capped (503 beyond).
 - **Time of check, time of use.** The gate resolves a path and then reads it; someone who can write
   inside the roots could swap a link in between. Only the owner can write there.
 - **`Origin` and `Sec-Fetch-Site`** are enforced by browsers. A scripted client can send anything,
@@ -316,17 +404,42 @@ from another site.
 - **Unlisted media** (`/media/u/<slug>/`) stays public static files, secret by its address as before;
   signed-in visitors reach those photos through the same URLs. Phase 3 does not change that.
 - **A cache in front of the site** (a CDN, a server-level page cache) must honour `Cache-Control:
-  private, no-store` and `Vary: Cookie`; the gate cannot know that one does not. Do not switch on a
-  caching layer for the site without testing a signed-in and an anonymous request against it.
+  private` and `Vary: Cookie`; the gate asks LiteSpeed's cache not to store anything, but cannot know
+  that another layer does not. Do not switch on a caching layer without the acceptance test.
+- **Browser cache after sign out.** Private media stays in the browser's HTTP cache (hashed, immutable,
+  for speed) on the device that viewed it: not cleared by sign-out (a stolen or shared device is not
+  in the model).
 - **File permissions after an FTP upload** are the client's default (often 644), not the 600 the CLI
   writes; set `config.php` and `users.json` to 600 and `chronicle-private/` to 700 on the server.
 - **The client address** is `REMOTE_ADDR`. Behind a proxy that makes it the proxy's address, set
-  `CHRONICLE_GATE_CLIENT_IP_HEADER` to a header the host sets itself; a header a visitor can set
-  must never be named there.
+  `CHRONICLE_GATE_CLIENT_IP_HEADER` AND `CHRONICLE_GATE_TRUSTED_PROXIES`; the header counts only from
+  those addresses and only its last entry. A wrong list makes the limiter count the proxy as one client.
 - **What only the live host can show** (never run against it): LiteSpeed's handling of the rewrite
   rules, that `Origin` and the cookie reach PHP, the `__Host-` cookie on the real domain, PHP's
   version and `password_verify` there. The checklist in [publishing.md](publishing.md#the-login-gate)
   has the commands.
+
+## Review findings and what was done
+
+An adversarial review (Codex) of 777957c found no session forgery and no path-confinement bypass, and
+rated a public deployment HIGH risk for the reasons below. Each finding with its fix, or the reason it was
+accepted at this threat level ([model](#threat-model)).
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | Publication keeps old media and pages; rollback can restore disclosed paths; the pipeline prunes locally only | Fixed: `pnpm publish:plan` lists uploads, deletions to do NOW (privacy) and later ones from a recorded manifest; `--rollback` refuses restoring non-public paths ([publishing.md](publishing.md#the-publish-plan)). No upload automation, by design |
+| 2 | Missing `visibility` read as public; only some keyword fields read; person keywords ignored; ambiguous metadata published | Fixed: policy version and explicit visibility required, `HierarchicalSubject` and one keyword union, keywords equal to registry names count as people, `needs-review` holds ambiguous photos as private |
+| 3 | Host page cache could store audience-dependent responses | Fixed: LiteSpeed flags, directives and header on every gate response; acceptance test documented. Only the live host can confirm |
+| 4 | Private media `immutable` and browser state survive logout; bfcache | Changed by the owner's decision: media stays `private, immutable` for speed (accepted risk: stolen or shared device); sign-out clears the recent searches and the trail; pages revalidate (`private, no-cache`) instead of `no-store` |
+| 5 | Directory listing, stray files, symlink to a dotfile | Fixed: `Options -Indexes -MultiViews`, deny rules without `mod_rewrite`, recheck on the resolved path |
+| 6 | Rate limit race, unbounded state, hard lock-out, spoofable client address | Fixed: one lock per key, bounded and swept state, per-login delay (max 30 s), trusted-proxy-only header. **Accepted:** no global semaphore on concurrent Argon2 verifications (small personal site; per-key locks bound a single guesser) |
+| 7 | Users CLI races, predictable epochs, `gate:dev` sharing the production secret | Fixed: random 128-bit generation ids, separate dev store and secret that refuses the production key, exclusive random temp files, 0600/0700. **Accepted:** no cross-process lock on `users.json` (one owner edits it locally) |
+| 8 | Full build could be written next to or through public folders | Fixed: exact full-build root by real path, no links, `127.0.0.1` only for the full dev server, realpath in the media middleware |
+| 9 | Weak unlisted secret, `/u/` in robots.txt, cross-origin media | Fixed: 32-byte minimum with an obvious-pattern check and `pnpm secret:new`, `robots.txt` open and `X-Robots-Tag` plus meta robots, unlisted pages revalidate, cross-origin media with protected photos fails the build |
+| 10 | Gate error output, hash format, `next` parsing, headers | Fixed: bootstrap error handling first, PHC check, aligned `next` table, HSTS, Permissions-Policy. **Accepted:** no CSP for HTML (risk of breaking the site for little gain); no cross-origin browser e2e for login CSRF (the Origin / `Sec-Fetch-Site` check has PHP unit tests) |
+| 11 | Leak check blind to symlinks, file types, media metadata, derived leaks | Fixed (a) and (b): symlinks and special files, media metadata read with ExifTool. **Accepted:** (c) no differential double build (derived leaks such as counts or dimensions are not checked) |
+| 12 | Weak hostile/404 tests; no WebKit | Fixed: exact 403/404, both audiences' 404 checked (neither build has a 404 page), WebKit project run once: raw-HTTP specs pass, signed-in browser specs fail on the `__Host-` Secure cookie over http (limitation, no HTTPS proxy) |
+| 13 | Login page dark theme | Not reproduced in Chromium or WebKit at 1440 and 375 px (computed colours were already themed); hardened with theme tokens (fields, caret, autofill, label contrast) and a contrast test in both themes |
 
 ## Phases
 
