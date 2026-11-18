@@ -20,7 +20,7 @@ Media is produced outside the Astro build and synced to the server separately.
 
 ```
 pnpm install
-cp .env.example .env        # set CHRONICLE_CONTENT_DIR to your content root
+cp .env.example .env        # local work only: set CHRONICLE_CONTENT_DIR to your content root
 pnpm pipeline               # photos -> .chronicle/ (incremental; the first run encodes everything)
 pnpm dev                    # http://localhost:4321, media served at /media
 ```
@@ -29,6 +29,11 @@ pnpm dev                    # http://localhost:4321, media served at /media
 media folder so a production build can be checked locally. Private photos are shown to signed-in
 visitors by a small PHP login gate in front of a second, full build (`pnpm build:full`):
 [docs/access-control.md](docs/access-control.md), [docs/publishing.md](docs/publishing.md#the-login-gate).
+
+Settings live in two files. `.env` is for work on this computer: the content root and the output
+folder. `.env.production` is for the live site: its address, the gate's secret, FTP and, while it is
+tested, `CHRONICLE_NOINDEX=1`. Only `pnpm run deploy`, `pnpm gate:config` and the share and leak tools
+read it ([.env.production.example](.env.production.example)).
 
 ## Workflow: publish and share photos
 
@@ -109,8 +114,8 @@ photos for all persons until it stops. Do not share photos that must stay secret
 | `pnpm share [--dev] add\|list\|extend\|revoke\|prune ...` | Share links for people without an account (`.chronicle-private/shares.json`) |
 | `pnpm build:shares [--dev]` | Rebuild every active share from the current index |
 | `pnpm check:leaks` | Scan `dist/` and the share builds for anything private (run after `pnpm build`) |
-| `pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later]` | Build and publish over FTPS with lftp (alias `pnpm ship`; password from the macOS Keychain; [docs/publishing.md](docs/publishing.md#deploying-with-pnpm-deploy)) |
-| `pnpm gate:config` | Write the gate's `config.php` and `gate.php` from `.env` |
+| `pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later]` | Build and publish over FTPS with lftp (alias `pnpm ship`; needs `.env.production`; only committed code; password from the macOS Keychain; [docs/publishing.md](docs/publishing.md#deploying-with-pnpm-deploy)) |
+| `pnpm gate:config` | Write the gate's `config.php` and `gate.php` from `.env.production` |
 | `pnpm gate:dev` | The site with its login gate on this machine (`php -S`, port 4403) |
 | `pnpm test:e2e` | Playwright end-to-end tests (Chromium, touch) against generated synthetic content (first run: `pnpm exec playwright install chromium`) |
 | `pnpm test:e2e:webkit` | WebKit smoke run of the dialog, focus, preference, bfcache and zoom specs (`pnpm exec playwright install webkit`) |
