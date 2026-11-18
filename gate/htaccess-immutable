@@ -1,0 +1,6 @@
+# Photo Chronicle: cache rule of the folders whose file names change when their bytes do
+# (media/ and _astro/). Uploaded by `pnpm deploy` as media/.htaccess and _astro/.htaccess
+# (docs/publishing.md, "Cache headers"). Untested against the live host.
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>
