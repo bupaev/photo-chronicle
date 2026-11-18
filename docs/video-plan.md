@@ -117,6 +117,45 @@ and also `cat2017usa`.
 - **Opening the catalogues:** each catalogue is opened once per pipeline run, only when a video needs it,
   read-only, with its schema checked.
 
+**0.2, the ffmpeg recipe on the real clips (2026-11-18).** ffmpeg 9.0.2 (Homebrew), on the four
+"Original" exports. The recipe in [Pipeline](#pipeline) passed on all of them:
+
+| Clip | Source | Output | Time | Size |
+|---|---|---|---|---|
+| Sony, landscape, 7 s | HEVC Main 10, 3840×2160, 23.976 fps | 1920×1080, 23.976 CFR | 4 s | 7.6 MB |
+| Sony, portrait, 5 s | HEVC Main 10, 2160×3840 | 1080×1920 | 2 s | 2.6 MB |
+| Pixel, rotated 90°, 6.6 s | HEVC full range, VFR ~30 fps | 1080×1920, 30 CFR | 2 s | 4.5 MB |
+| Pixel, night, 19.9 s | HEVC full range, VFR ~24.4 fps | 1920×1080, 30 CFR | 8 s | 17.6 MB |
+
+- **Rotation:** autorotate bakes the matrix into the pixels. The output has no rotation side data
+  (exiftool `Rotation: 0`), and the frame stands upright.
+- **Range and depth:** `in_range=auto:out_range=tv` plus `format=yuv420p` converts full range and
+  10 bit correctly. The night frame has the same brightness as the source (source luma max 253 →
+  output 233, as 219/255 scaling predicts) and looks the same side by side.
+- **CFR:** every output packet has the same duration (ffprobe), `r_frame_rate` = `avg_frame_rate`.
+- **VFR source:** the night clip averages 24.4 fps. `fps=25` and `fps=30` give the same size within 1 %
+  (duplicated frames cost almost nothing in H.264). Rule: if the source is VFR (`r_frame_rate` ≠
+  `avg_frame_rate`), use 30; otherwise the source rate capped at 30.
+- **Metadata:** with `-map_metadata -1 -map_metadata:s -1 -dn -fflags +bitexact`, exiftool `-a -G1`
+  shows only zero dates and the handler names. No GPS, `Keys`, `UserData`, XMP, make or model. A byte
+  scan of the outputs for "Pixel", "Google", "Sony", "ILCE", ISO 6709 coordinates and `mett` finds
+  nothing. `+bitexact` removes the `Lavf` encoder tag. The x264 settings string stays in the stream; it
+  holds encoder settings only.
+- **`moov` before `mdat`:** yes, on all outputs (`ftyp`, `moov`, …).
+- **Quality and size:** CRF 23 gives 4–9 Mbit/s for these clips; snow and night noise are the worst
+  case. CRF 26 makes the night clip 35 % smaller (11.4 MB) with SSIM 0.982 against CRF 23. **Default:
+  CRF 23**, one constant in the encoding identity, so changing it later re-encodes everything once.
+  CRF 21 (the first draft) was not used: larger files for no visible gain on a phone or laptop.
+- **Sprite:** 9 frames at the centres of 9 equal slices, cells with a 480 px long edge, a 3×3 grid
+  (1440×810 or 810×1440). mozjpeg via sharp: q60 gives 80–110 KB, q50 gives 68–94 KB; AVIF q45 gives
+  52–70 KB. **JPEG q60, stepping down to q50 and q40 while above 120 KB.** JPEG because a CSS
+  background sprite needs no fallback.
+- **Speed:** 2–8 s per clip on this Mac with `-preset slow`. A full re-encode of a few hundred short
+  clips takes minutes, not hours.
+- **Not yet covered:** HDR (no HDR clip in the test set; `zscale` is still needed only then), clips
+  without audio, 60 fps, a source smaller than 1080p. These are covered by the synthetic fixtures in
+  Phase A.
+
 ## Phase 0: verify the assumptions before any schema change
 
 These checks run without changing any code that is committed. They take one evening.
@@ -239,23 +278,25 @@ longer tuple, and the existing reload path handles it. A stale tab is tested.
   change, and that the result does not depend on the build machine's time zone.
 
 **Encoding** (system ffmpeg and ffprobe; a capability check at start: version, `libx264`, `aac`, and
-`zscale` + `tonemap` when an HDR source is present). This is the recipe to check in Phase 0:
+`zscale` + `tonemap` when an HDR source is present). The recipe, proven in Phase 0.2:
 
 ```
 ffmpeg -nostdin -i in
   -map 0:V:0 -map 0:a:<chosen>?            # real video stream; audio = default track, else first usable
   -map_metadata -1 -map_metadata:s -1 -map_chapters -1 -dn -sn
-  -vf "<hdr chain if HDR>,scale=W:H:flags=lanczos,setsar=1,fps='min(source_fps,30)'"
-  -c:v libx264 -profile:v high -preset slow -crf 21 -maxrate 8M -bufsize 16M -pix_fmt yuv420p
-  -color_primaries bt709 -color_trc bt709 -colorspace bt709
-  -c:a aac -b:a 128k -ac 2
+  -vf "<hdr chain if HDR>,fps=<F>,scale=w=W:h=H:flags=lanczos:in_range=auto:out_range=tv,format=yuv420p,setsar=1"
+  -c:v libx264 -profile:v high -level:v 4.1 -preset slow -crf 23 -maxrate 8M -bufsize 16M -g <2×F>
+  -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv
+  -c:a aac -b:a 128k -ac 2 -ar 48000
   -movflags +faststart -fflags +bitexact out.tmp.mp4
 ```
+
+The arguments are passed as an array (no shell), so `?` and `:` need no quoting.
 
 - **W and H are computed in TypeScript.** Start from the displayed (rotated) size, fit it inside
   1920×1080 or 1080×1920, never larger than the source, square pixels, rounded down to even numbers.
   ffmpeg's autorotate stays on, and the output is checked for no leftover rotation matrix.
-- **Frame rate:** constant frame rate, the source rate capped at 30. If the rate metadata is missing or
+- **Frame rate (F):** constant frame rate, the source rate capped at 30; a VFR source gets 30. If the rate metadata is missing or
   is nonsense, 30 is used.
 - **HDR → SDR:** a linear-light chain with `zscale` + `tonemap`, outputting BT.709. If the source is
   HDR and the filters are missing, the error says what to do (`brew install ffmpeg-full`, or export SDR
