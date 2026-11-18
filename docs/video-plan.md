@@ -25,6 +25,98 @@ deleted.
   forgotten keyword is an accepted risk: the owner does not publish videos that compromise people.
   photo-export.md says this; the access-policy version does not change.
 
+## Phase 0 findings (so far)
+
+**0.1, the first export (2026-11-18).** Four clips in "20260112 - Verschneites Berlin", exported from
+Lightroom as "Original":
+- two Sony clips, previously converted with ffmpeg: HEVC Main 10, 3840×2160 and 2160×3840, 23.976 fps,
+  SDR BT.709, no rotation;
+- two Pixel 9 Pro clips: HEVC Main, 3840×2160, full-range `yuvj420p`, a rotation matrix of 90° on one,
+  variable frame rate (about 29.99 fps on average), a third data stream (`MetaHandle`), and GPS in
+  `UserData`, plus `Keys` make and model.
+
+What the metadata shows:
+- **None of the files carries Lightroom metadata.** There is no XMP, no keywords, no title or caption,
+  and no sidecar file. The keywords "Private" and a person's name, which the owner typed in Lightroom on
+  two clips, are not in the exported files. An "Original" export copies the camera file as it is. So the
+  privacy rule cannot see them, and **the "private" clip would be published**. The metadata has to come
+  another way (see the next steps).
+- **Dates.** QuickTime `CreateDate` is UTC for both cameras: the Sony clip's 13:34 is 14:34 Berlin time,
+  next to the photos at 14:22–14:32 (+01:00). The capture offset is not in the files. It has to come from
+  the photos of the same folder or from the owner's time zone setting.
+- **The recipe must handle:**
+  - full-range input (`yuvj420p` → limited range);
+  - the 10-bit input (→ `yuv420p`);
+  - the rotation matrix;
+  - VFR (→ CFR);
+  - a data stream (`-dn`);
+  - GPS in `UserData`.
+
+**0.1b, the H.264 export (2026-11-18).** The same Pixel clip, with keywords and IPTC set in Lightroom,
+was exported as H.264 and as Original.
+- **The H.264 export still carries no keywords, title, description or IPTC.** Its XMP holds only
+  technical `xmpDM` fields.
+- It also **loses GPS**, and its `CreateDate` is the export time, not the capture time.
+- The Original export is byte-for-byte the camera file, again with no Lightroom metadata.
+
+So Lightroom Classic does not write catalogue metadata into exported videos at all. The owner keeps only
+re-encoded HEVC archives, not camera originals. The **pipeline's source is the "Original" export**: one
+generation of re-encoding, 4K HEVC → 1080p H.264, and no Lightroom H.264 step in between. Dates and GPS
+come from that file. Keywords, title, caption and privacy must come from outside the file:
+- **A.** Per-video entries in the album or story markdown (privacy, people, title, caption).
+- **B.** Lightroom's "Save Metadata to File", which writes an `.xmp` sidecar beside the catalogue's copy,
+  copied along by hand.
+- **C.** Read-only lookup in the Lightroom catalogue (`.lrcat`, SQLite): match the video by original file
+  name and capture time, and read keywords, title, caption and GPS as they are in Lightroom.
+
+B is not possible: "Save Metadata to File" is disabled for video in Lightroom Classic 16.
+
+**0.1c, a probe of the catalogue (2026-11-18).** Read-only, with the owner's 2026 catalogue.
+- **Size.** The `.lrcat` file is 530 MB and holds 40 234 images, DB version 1504001. The 73 GB in the
+  folder are previews (`*.lrdata`), which we never read.
+- **Speed.** A lookup by original file name over `AgLibraryFile` → `Adobe_images`, with keywords
+  (`AgLibraryKeywordImage`/`AgLibraryKeyword`) and caption (`AgLibraryIPTC`), took **about 20 ms**.
+- **The full XMP is in the catalogue.** `Adobe_AdditionalMetadata.xmp` is zlib data behind a 4-byte
+  length. Decoded with Node's built-in `node:sqlite` and `zlib`, with no new dependency, it holds
+  `dc:title`, the description, keywords and IPTC fields (Category, Scene), exactly as Lightroom shows them.
+
+So the pipeline can read **the same XMP as for photos** from the catalogue and run it through the
+existing metadata mapping. It depends on only three tables and one column of the catalogue, which have
+not changed for many Lightroom versions.
+
+The safeguards:
+- the catalogue is opened read-only (`immutable`), and the file is never written;
+- at start the pipeline checks the schema (the tables and columns it needs, and the DB version). An
+  unknown version or a missing column stops it with a clear error, never with silently missing privacy
+  data;
+- a video found in the content root but not in the catalogue is private with the reason `needs-review`;
+- it is matched by original name and capture time; an ambiguous match makes the video private;
+- per-video overrides in the album or story markdown (option A) remain as a fallback.
+
+**Decision (owner, 2026-11-18): C, the catalogue, with A as the override.**
+
+**Choosing the catalogue by year.** The owner keeps one catalogue folder per year, or per range of
+years, under one root: `~/Pictures/Catalogs/cat2007-14`, `cat2015`, … `cat2023-25`, `cat2026`,
+and also `cat2017usa`.
+- **Configuration:** `CHRONICLE_LIGHTROOM_CATALOGS=<root>` in the local `.env`.
+- **Folder rule:** a top-level folder named `cat<YYYY>[-<YY|YYYY>][suffix]` covers that year or that range
+  of years. `cat2017usa` covers 2017 together with `cat2017`.
+- **The current catalogue of a folder** is the most recently modified `*.lrcat` directly inside it. Older
+  upgrade copies such as `-v13` and `-v13-4` sit beside it. Subfolders (`Backups`, `Old Lightroom
+  Catalogs`, `Corrupt Catalogs`) are ignored.
+- **Lookup order** for a video:
+  1. the catalogues covering its capture year;
+  2. the neighbouring year, because the QuickTime date is UTC and a New Year's Eve clip can fall into the
+     other year;
+  3. all the others.
+
+  The first unique match wins. No match, or matches in two catalogues, makes the video private with the
+  reason `needs-review`, listed in the pipeline summary.
+- **Overrides:** an optional file `catalogs.yaml` in the content root can name an explicit catalogue for
+  a year, for unusual layouts.
+- **Opening the catalogues:** each catalogue is opened once per pipeline run, only when a video needs it,
+  read-only, with its schema checked.
+
 ## Phase 0: verify the assumptions before any schema change
 
 These checks run without changing any code that is committed. They take one evening.
