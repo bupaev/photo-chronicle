@@ -336,6 +336,16 @@ function gate_site(array $config, array $request, int $now): array
             return gate_text(404, 'Not found', [], $cookies);
         }
         $found = gate_resolve_file($config['private_media_dir'], $rest, GATE_MEDIA_TYPES, false);
+        if ($found['kind'] === 'file' && $login === null) {
+            // The list was checked against the NAME that was asked for; a link inside the folder could make an
+            // allowed name stand for another file. The file that is really served (after realpath, which
+            // gate_resolve_file has confined to the folder) must be in the list as well.
+            $rootReal = realpath($config['private_media_dir']);
+            $real = $rootReal === false ? '' : substr($found['file'], strlen($rootReal) + 1);
+            if (!in_array($real, $share['media'] ?? [], true)) {
+                return gate_text(404, 'Not found', [], $cookies);
+            }
+        }
         return $found['kind'] === 'file'
             ? gate_file($found, true, $cookies)
             : gate_text(404, 'Not found', [], $cookies);

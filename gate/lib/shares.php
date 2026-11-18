@@ -31,6 +31,9 @@ const GATE_SHARE_ID_PATTERN = '/\A[A-Za-z0-9_-]{21}[AQgw]\z/';
 const GATE_SHARES_MAX_BYTES = 1048576;
 const GATE_SHARE_MEDIA_MAX_BYTES = 8388608;
 
+/** 90 days, the longest a share lasts, and a day of slack. */
+const GATE_SHARE_MAX_SECONDS = 91 * 86400;
+
 /** What a private media file of a share looks like: `<year>/<id>.w<edge>.<hash8>.<avif|jpg>`, as the index writes it. */
 const GATE_SHARE_MEDIA_PATTERN = '/\A[0-9]{4}\/[^\/\x00-\x1f\x7f\\\\]+\.w[0-9]+\.[0-9a-f]{8}\.(?:avif|jpg)\z/';
 
@@ -85,9 +88,13 @@ function gate_share_read_json(string $file, int $maxBytes, string $what, bool $m
  * list when the file is missing or in any way malformed (one bad record spoils the whole file: the
  * CLI never writes one, so a bad file is a bad upload and none of it can be trusted).
  *
+ * A record that ends more than 91 days from now is invalid too: the CLI never makes one (90 days at most,
+ * one day of slack for a clock that differs a little), so a far-future expiry is a hand edit or a bug,
+ * and "no perpetual links" holds even for a file that was edited.
+ *
  * @return list<array{id: string, path: string, expires: int}>
  */
-function gate_load_shares(string $file): array
+function gate_load_shares(string $file, int $now): array
 {
     $data = gate_share_read_json($file, GATE_SHARES_MAX_BYTES, 'shares.json', true);
     if ($data === null) {
@@ -103,7 +110,7 @@ function gate_load_shares(string $file): array
         $id = is_array($record) ? ($record['id'] ?? null) : null;
         $path = is_array($record) ? ($record['path'] ?? null) : null;
         $expires = is_array($record) ? ($record['expires'] ?? null) : null;
-        if (!is_string($id) || !gate_share_id_valid($id) || !is_string($path) || !is_int($expires) || $expires <= 0) {
+        if (!is_string($id) || !gate_share_id_valid($id) || !is_string($path) || !is_int($expires) || $expires <= 0 || $expires > $now + GATE_SHARE_MAX_SECONDS) {
             gate_share_log('shares.json', 'an invalid record');
             return [];
         }
@@ -161,7 +168,7 @@ function gate_find_share(array $config, string $id, int $now): ?array
         return null;
     }
     $found = null;
-    foreach (gate_load_shares($config['shares_file']) as $share) {
+    foreach (gate_load_shares($config['shares_file'], $now) as $share) {
         if (hash_equals($share['id'], $id)) {
             $found = $share;
         }

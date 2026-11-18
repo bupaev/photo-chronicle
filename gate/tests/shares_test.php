@@ -539,3 +539,38 @@ gate_test('shares: config: places and cookie names, with defaults next to config
     config_fails(['session_secret' => TEST_SECRET_HEX, 'site_origin' => TEST_ORIGIN, 'shares_dir' => 'relative'], 'shares_dir');
     config_fails(['session_secret' => TEST_SECRET_HEX, 'site_origin' => TEST_ORIGIN, 'shares_file' => ''], 'shares_file');
 });
+
+gate_test('shares: a link inside the media folder cannot make a listed name serve an unlisted file', function () {
+    $gate = make_share_gate();
+    $folder = $gate['private'] . '/media-private/2026';
+    file_put_contents($folder . '/secret-2.w400.abcd1234.avif', 'NOT FOR THIS SHARE');
+    unlink($folder . '/shared-1.w400.abcd1234.avif');
+    symlink($folder . '/secret-2.w400.abcd1234.avif', $folder . '/shared-1.w400.abcd1234.avif');
+    $response = with_share($gate, '/media/private/' . SHARE_ALLOWED_MEDIA, SHARE_A);
+    assert_same(404, $response['status']);
+    assert_same("Not found\n", body_of($response));
+    // A session may still load any file of the folder, as before.
+    assert_same('NOT FOR THIS SHARE', body_of(with_share($gate, '/media/private/' . SHARE_ALLOWED_MEDIA, null, signed_in($gate))));
+    // And a link to another file that IS in the list is fine: the real file is what is checked.
+    unlink($folder . '/shared-1.w400.abcd1234.avif');
+    file_put_contents($folder . '/real.w400.abcd1234.avif', 'REAL');
+    symlink($folder . '/real.w400.abcd1234.avif', $folder . '/shared-1.w400.abcd1234.avif');
+    assert_same(404, with_share($gate, '/media/private/' . SHARE_ALLOWED_MEDIA, SHARE_A)['status'], 'real.w400 is not listed');
+    file_put_contents($gate['config']['shares_dir'] . '/' . SHARE_A . '/media.json', json_encode(['version' => 1, 'files' => [SHARE_ALLOWED_MEDIA, '2026/real.w400.abcd1234.avif']]));
+    assert_same('REAL', body_of(with_share($gate, '/media/private/' . SHARE_ALLOWED_MEDIA, SHARE_A)));
+});
+
+gate_test('shares: a far-future expiry is no valid share (90 days and a day of slack at most), logged without the id', function () {
+    $gate = make_share_gate();
+    set_shares($gate, [share_record(SHARE_A, NOW + 91 * 86400)]);
+    assert_same(303, get($gate, '/s/' . SHARE_A)['status'], 'the longest the CLI makes, with the slack');
+    foreach ([91 * 86400 + 1, 365 * 86400, 100 * 365 * 86400] as $seconds) {
+        set_shares($gate, [share_record(SHARE_A, NOW + $seconds)]);
+        $log = logged_during(function () use ($gate) {
+            assert_same(404, get($gate, '/s/' . SHARE_A)['status']);
+            assert_same('PUBLIC HOME', body_of(with_share($gate, '/', SHARE_A)));
+        });
+        assert_true(str_contains($log, 'shares.json ignored'), 'logged');
+        assert_true(!str_contains($log, SHARE_A), 'no id in the log');
+    }
+});
