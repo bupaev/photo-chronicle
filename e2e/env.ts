@@ -30,6 +30,8 @@ export const E2E_FULL_ENV = {
   ...E2E_ENV,
   CHRONICLE_AUDIENCE: "full",
   CHRONICLE_DIST_DIR: join(ROOT, ".dist-e2e-full"),
+  /** The configured full-build root: the full build must write exactly here (`assertFullBuildOutDir`). */
+  CHRONICLE_FULL_DIST_DIR: join(ROOT, ".dist-e2e-full"),
   CHRONICLE_CACHE_DIR: join(ROOT, "node_modules", ".astro-e2e-full"),
   CHRONICLE_LINK_MEDIA: "0",
 } as const;

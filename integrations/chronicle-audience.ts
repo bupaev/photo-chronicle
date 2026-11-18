@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
-import { assertFullBuildOutDir, currentAudience } from "../src/lib/build/audience.ts";
+import { assertFullBuildOutDir, currentAudience, fullAudienceHost } from "../src/lib/build/audience.ts";
 
 /**
  * The guard of the "see everything" modes. `CHRONICLE_AUDIENCE=full` lets `astro dev` show private
@@ -13,12 +13,17 @@ export function chronicleAudience(): AstroIntegration {
   return {
     name: "chronicle-audience",
     hooks: {
-      "astro:config:setup": ({ command, config, logger }) => {
+      "astro:config:setup": ({ command, config, logger, updateConfig }) => {
         const dev = command === "dev";
         const audience = currentAudience(dev);
         if (audience !== "full") return;
-        if (dev) {
-          logger.warn("PRIVATE PREVIEW: private and unlisted photos are shown. Never deploy this.");
+        if (dev || command === "preview") {
+          // Bound to this machine, whatever the command line says, and loud about it.
+          updateConfig({ server: { host: fullAudienceHost(config.server.host) } });
+          logger.warn("=======================================================================");
+          logger.warn("PRIVATE PREVIEW: private and unlisted photos are shown, on 127.0.0.1 only.");
+          logger.warn("Never deploy this, never expose this port.");
+          logger.warn("=======================================================================");
           return;
         }
         // The folder Astro will really write to, not only what the environment says.

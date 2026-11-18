@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, readdir, rm, stat, symlink } from "node:fs/promises";
+import { mkdir, readdir, realpath, rm, stat, symlink } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,12 +36,29 @@ export function resolveMediaFile(root: string, requestPath: string): string | nu
   return file.startsWith(root + sep) ? file : null;
 }
 
+/**
+ * Whether `file` really lies inside `root`: both are resolved with `realpath`, so a symbolic link
+ * inside the media folder that points out of it (to the index, to another photo folder, to a
+ * secret) is not followed.
+ */
+export async function realInside(root: string, file: string): Promise<boolean> {
+  try {
+    const [realRoot, realFile] = await Promise.all([realpath(root), realpath(file)]);
+    return realFile.startsWith(realRoot + sep);
+  } catch {
+    return false;
+  }
+}
+
+/** A file to try and the root it must really be inside. */
+type Candidate = { root: string; file: string };
+
 /** Where to look for a request: the public root, and nothing else. */
-type Finder = (requestPath: string) => Promise<string[]>;
+type Finder = (requestPath: string) => Promise<Candidate[]>;
 
 const publicOnly = (root: string): Finder => async (requestPath) => {
   const file = resolveMediaFile(root, requestPath);
-  return file ? [file] : [];
+  return file ? [{ root, file }] : [];
 };
 
 /**
@@ -55,12 +72,16 @@ const everything = (mediaRoot: string, privateRoot: string): Finder => async (re
   const roots = [mediaRoot, privateRoot, ...sections.map((slug) => join(mediaRoot, "u", slug))];
   const bare = requestPath.replace(/^\/(?:private|u\/[A-Za-z0-9_-]{22})\//, "/");
   return roots.flatMap((root) =>
-    [requestPath, bare].flatMap((path) => resolveMediaFile(root, path) ?? []),
+    [requestPath, bare].flatMap((path) => {
+      const file = resolveMediaFile(root, path);
+      return file ? [{ root, file }] : [];
+    }),
   );
 };
 
-async function firstFile(candidates: readonly string[]): Promise<{ file: string; size: number } | null> {
-  for (const file of candidates) {
+async function firstFile(candidates: readonly Candidate[]): Promise<{ file: string; size: number } | null> {
+  for (const { root, file } of candidates) {
+    if (!(await realInside(root, file))) continue;
     const info = await stat(file).catch(() => null);
     if (info?.isFile()) return { file, size: info.size };
   }

@@ -39,7 +39,7 @@ const base = { ...process.env };
 // folders and Astro caches, so the owner's `dist/` and `dist-full/` stay as they are.
 for (const [label, env] of [
   ["public build", { ...base, CHRONICLE_DIST_DIR: publicDir, CHRONICLE_CACHE_DIR: join(work, "cache-public"), CHRONICLE_LINK_MEDIA: "1" }],
-  ["full build", { ...base, CHRONICLE_DIST_DIR: fullDir, CHRONICLE_CACHE_DIR: join(work, "cache-full"), CHRONICLE_AUDIENCE: "full", CHRONICLE_LINK_MEDIA: "0" }],
+  ["full build", { ...base, CHRONICLE_DIST_DIR: fullDir, CHRONICLE_FULL_DIST_DIR: fullDir, CHRONICLE_CACHE_DIR: join(work, "cache-full"), CHRONICLE_AUDIENCE: "full", CHRONICLE_LINK_MEDIA: "0" }],
 ] as const) {
   console.log(`[gate:dev] ${label} into ${env.CHRONICLE_DIST_DIR}`);
   execFileSync("pnpm", ["exec", "astro", "build"], { cwd: root, env, stdio: "inherit" });
