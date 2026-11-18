@@ -499,8 +499,8 @@ first and check the result with the curl lists of [the login gate](#checks-after
 pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--delete-later]
 ```
 
-`pnpm deploy` on its own is a **pnpm built-in** (it deploys a workspace package), so the script needs
-`pnpm run deploy`; `pnpm ship` is the same script under a name pnpm does not use.
+`pnpm deploy` on its own is a **built-in command of pnpm** (it deploys a workspace package), so the script needs
+`pnpm run deploy`; `pnpm ship` is the same script under a name the package manager does not use.
 
 ### Set up once
 
