@@ -204,6 +204,18 @@ tested, and removed. All requests were sent one at a time, 2 s apart.
 
 **Phase 0 is complete.** Phase A can start.
 
+**Phase A status (2026-11-18).** Done: the record with `kind`, `artifactsOf` and every consumer on it,
+the tuple's `duration` with the tolerant decoder, the catalogue reader, the video step (probe, encode,
+validate, poster, sprite, cache outcomes, moves, prune, repair), dev-server Range, the MP4 leak check.
+On the owner's content: 6 clips encoded in 30.5 s; 4 matched in `cat2026`; the clip with the `private`
+keyword is private; the two test exports that are not in the catalogue are private `needs-review`; a
+second run refreshes metadata only, in 0.5 s; the public renditions carry no location or device tags.
+- **Found on real data:** for a video Lightroom stores the file's UTC instant as the capture time, so it
+  is used as wall time only when it differs from that instant (an edit by the owner).
+- **Open (not blocking B and C):** duration limits and the free-disk check, `--video-preset`, the Apple
+  Live Photo identifier check, per-video overrides in the album or story markdown, and the HDR
+  tone-map branch (this Mac's ffmpeg has no `zscale`; only the error message is tested).
+
 ## Phase 0: verify the assumptions before any schema change
 
 These checks run without changing any code that is committed. They take one evening.
