@@ -143,7 +143,7 @@ async function loadCollections(
     throw new PipelineError("Invalid album markdown, nothing was written", parsed.errors);
   }
   const duplicates = [
-    ...findDuplicateIds(scan.photos).map(
+    ...findDuplicateIds([...scan.photos, ...scan.videos]).map(
       (d) => `Duplicate photo id "${d.id}": ${d.files.join(" and ")}`,
     ),
     ...findDuplicateAlbumIds(parsed.collections).map(
@@ -277,8 +277,9 @@ export async function runPipeline(
   );
   const albumCount = parsed.collections.filter((c) => c.kind === "album").length;
   log.info(
-    `Found ${scan.photos.length} photos, ${albumCount} albums and ${parsed.collections.length - albumCount} stories in ${config.contentDir}`,
+    `Found ${scan.photos.length} photos, ${scan.videos.length} videos, ${albumCount} albums and ${parsed.collections.length - albumCount} stories in ${config.contentDir}`,
   );
+  for (const info of scan.infos) log.info(info);
 
   const cachePath = join(config.outDir, "cache.json");
   const cache = await loadCache(cachePath);

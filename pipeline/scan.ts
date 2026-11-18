@@ -11,19 +11,31 @@ import { parseFolderName } from "./folder-name.ts";
 /** The people registry's file name in the content root. */
 export const PEOPLE_FILE_NAME = "people.yaml";
 
-type FileKind = "photo" | "ignored" | "unsupported";
+type FileKind = "photo" | "video" | "ignored" | "unsupported";
+
+/** Extensions of video containers. Whether a file has a real video stream is decided by ffprobe later. */
+const VIDEO_EXTENSIONS: ReadonlySet<string> = new Set([".mp4", ".mov", ".m4v"]);
+
+/** Image extensions whose stem next to a `.mov` makes it the companion clip of a Live Photo. */
+const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
+  ".jpg", ".jpeg", ".heic", ".heif", ".png", ".tif", ".tiff", ".dng", ".webp",
+]);
 
 function isMarkdownFile(name: string): boolean {
   return !name.startsWith(".") && name.toLowerCase().endsWith(".md");
 }
 
-/** Photos are .jpg/.jpeg; dotfiles and markdown are ignored silently; the rest is unsupported. */
+/**
+ * Photos are .jpg/.jpeg and videos .mp4/.mov/.m4v (by extension only: the video stream is checked by
+ * ffprobe in the video step); dotfiles and markdown are ignored silently; the rest is unsupported.
+ */
 export function classifyFile(name: string): FileKind {
   if (name.startsWith(".")) return "ignored";
   // The people registry (`people.ts`) lives in the content root.
   if (name === PEOPLE_FILE_NAME) return "ignored";
   const extension = extname(name).toLowerCase();
   if (extension === ".jpg" || extension === ".jpeg") return "photo";
+  if (VIDEO_EXTENSIONS.has(extension)) return "video";
   if (isMarkdownFile(name)) return "ignored";
   return "unsupported";
 }
@@ -48,15 +60,21 @@ export type AlbumFolder = {
   markdownFile: string | null;
 };
 
+/** A video file; the same shape as a photo (id, path, folder), the kind is the list it is in. */
+type SourceVideo = SourcePhoto;
+
 type ScanResult = {
   photos: SourcePhoto[];
+  videos: SourceVideo[];
+  /** Notes that are not problems (a skipped Live Photo companion); printed as info lines. */
+  infos: string[];
   albumFolders: AlbumFolder[];
   warnings: string[];
 };
 
 type DuplicateId = { id: string; files: string[] };
 
-export function findDuplicateIds(photos: readonly SourcePhoto[]): DuplicateId[] {
+export function findDuplicateIds(photos: readonly { id: string; file: string }[]): DuplicateId[] {
   const byId = new Map<string, string[]>();
   for (const photo of photos) {
     byId.set(photo.id, [...(byId.get(photo.id) ?? []), photo.file]);
@@ -79,6 +97,23 @@ export function findDuplicateAlbumIds(
     .map(([id, names]) => ({ id, files: names }));
 }
 
+function stemOf(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return (dot > 0 ? name.slice(0, dot) : name).toLowerCase();
+}
+
+/**
+ * Whether a `.mov` is the companion clip of a Live Photo: an image with the same stem (case
+ * ignored) is in the same folder. The still is the content; nothing is published for the clip.
+ */
+export function isLivePhotoCompanion(fileName: string, siblings: readonly string[]): boolean {
+  if (extname(fileName).toLowerCase() !== ".mov") return false;
+  const stem = stemOf(fileName);
+  return siblings.some(
+    (name) => !name.startsWith(".") && IMAGE_EXTENSIONS.has(extname(name).toLowerCase()) && stemOf(name) === stem,
+  );
+}
+
 async function readDirectory(path: string) {
   const entries = await readdir(path, { withFileTypes: true });
   return entries.sort((a, b) => a.name.localeCompare(b.name, "en"));
@@ -86,6 +121,8 @@ async function readDirectory(path: string) {
 
 export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
   const photos: SourcePhoto[] = [];
+  const videos: SourceVideo[] = [];
+  const infos: string[] = [];
   const albumFolders: AlbumFolder[] = [];
   const warnings: string[] = [];
 
@@ -98,9 +135,10 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
     directory: string | null,
     albumDirName: string | null,
     fileName: string,
+    into: SourcePhoto[] = photos,
   ) => {
     const file = directory === null ? fileName : `${directory}/${fileName}`;
-    photos.push({
+    into.push({
       id: photoIdFromFileName(fileName),
       file,
       absolutePath: join(contentDir, ...file.split("/")),
@@ -109,11 +147,30 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
     });
   };
 
-  for (const entry of await readDirectory(contentDir)) {
+  /** Adds a video unless it is a Live Photo's companion clip (then an info line says so). */
+  const addVideo = (
+    directory: string | null,
+    albumDirName: string | null,
+    fileName: string,
+    siblings: readonly string[],
+  ) => {
+    if (isLivePhotoCompanion(fileName, siblings)) {
+      infos.push(
+        `${directory === null ? fileName : `${directory}/${fileName}`}: Live Photo companion clip, skipped`,
+      );
+      return;
+    }
+    addPhoto(directory, albumDirName, fileName, videos);
+  };
+
+  const rootEntries = await readDirectory(contentDir);
+  const rootNames = rootEntries.filter((entry) => !entry.isDirectory()).map((entry) => entry.name);
+  for (const entry of rootEntries) {
     if (entry.name.startsWith(".")) continue;
     if (!entry.isDirectory()) {
       const kind = classifyFile(entry.name);
       if (kind === "photo") addPhoto(null, null, entry.name);
+      if (kind === "video") addVideo(null, null, entry.name, rootNames);
       if (kind === "unsupported")
         warnings.push(`${entry.name}: unsupported file type, skipped`);
       continue;
@@ -147,6 +204,7 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
       }
     }
 
+    const childNames = children.filter((child) => child.isFile()).map((child) => child.name);
     for (const child of children) {
       if (child.name.startsWith(".")) continue;
       const path = `${entry.name}/${child.name}`;
@@ -156,9 +214,12 @@ export async function scanContentRoot(contentDir: string): Promise<ScanResult> {
       }
       const kind = classifyFile(child.name);
       if (kind === "photo") addPhoto(entry.name, parsed ? entry.name : null, child.name);
+      if (kind === "video") {
+        addVideo(entry.name, parsed ? entry.name : null, child.name, childNames);
+      }
       if (kind === "unsupported")
         warnings.push(`${path}: unsupported file type, skipped`);
     }
   }
-  return { photos, albumFolders, warnings };
+  return { photos, videos, infos, albumFolders, warnings };
 }

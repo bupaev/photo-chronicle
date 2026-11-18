@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   classifyFile,
+  isLivePhotoCompanion,
   findDuplicateAlbumIds,
   findDuplicateIds,
   scanContentRoot,
@@ -32,10 +33,30 @@ describe("classifyFile", () => {
     expect(classifyFile(".hidden.jpg")).toBe("ignored");
   });
 
+  it("recognises videos by extension, case-insensitively", () => {
+    expect(classifyFile("a.mp4")).toBe("video");
+    expect(classifyFile("a.MOV")).toBe("video");
+    expect(classifyFile("a.m4v")).toBe("video");
+    expect(classifyFile(".hidden.mp4")).toBe("ignored");
+  });
+
   it("flags everything else as unsupported", () => {
     expect(classifyFile("a.png")).toBe("unsupported");
-    expect(classifyFile("clip.mov")).toBe("unsupported");
+    expect(classifyFile("clip.avi")).toBe("unsupported");
     expect(classifyFile("noext")).toBe("unsupported");
+  });
+});
+
+describe("Live Photo companions", () => {
+  it("is a .mov with the stem of an image in the same folder, case ignored", () => {
+    expect(isLivePhotoCompanion("IMG_1.MOV", ["IMG_1.jpg", "IMG_1.MOV"])).toBe(true);
+    expect(isLivePhotoCompanion("img_1.mov", ["IMG_1.HEIC"])).toBe(true);
+  });
+
+  it("is not a .mp4, a .mov without a still, or a clip next to a dotfile", () => {
+    expect(isLivePhotoCompanion("IMG_1.mp4", ["IMG_1.jpg"])).toBe(false);
+    expect(isLivePhotoCompanion("IMG_2.mov", ["IMG_1.jpg"])).toBe(false);
+    expect(isLivePhotoCompanion("IMG_1.mov", [".IMG_1.jpg"])).toBe(false);
   });
 });
 
@@ -92,6 +113,26 @@ describe("scanContentRoot", () => {
       });
       expect(byId["c"]).toMatchObject({ file: "c.jpg", dirName: null });
       expect(warnings.some((warning) => warning.startsWith("misc:"))).toBe(true);
+    });
+  });
+
+  it("lists videos, and skips a Live Photo companion with an info line", async () => {
+    await withRoot(async (root) => {
+      await mkdir(join(root, "20260910 - Berlin"));
+      const dir = join(root, "20260910 - Berlin");
+      await writeFile(join(dir, "clip.mp4"), "x");
+      await writeFile(join(dir, "still.jpg"), "x");
+      await writeFile(join(dir, "still.mov"), "x");
+      await writeFile(join(dir, "other.mov"), "x");
+      const { photos, videos, infos, warnings } = await scanContentRoot(root);
+      expect(photos.map((entry) => entry.id)).toEqual(["still"]);
+      expect(videos.map((entry) => entry.id)).toEqual(["clip", "other"]);
+      expect(videos[0]).toMatchObject({
+        file: "20260910 - Berlin/clip.mp4",
+        dirName: "20260910 - Berlin",
+      });
+      expect(infos).toEqual(["20260910 - Berlin/still.mov: Live Photo companion clip, skipped"]);
+      expect(warnings).toEqual([]);
     });
   });
 });
