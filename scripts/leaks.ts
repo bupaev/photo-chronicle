@@ -1,0 +1,219 @@
+/**
+ * The leak scanner behind `pnpm check:leaks` (docs/access-control.md). After a build it looks in
+ * everything the site would publish for what must not be there: the id and the hash of every
+ * non-public photo, every person's name and id (also in NFC and NFD form, in another case,
+ * transliterated, as a slug, percent-encoded and JSON- or HTML-escaped), the `media-private/`
+ * paths, the keys `faces` and `visibilityReasons`, every unlisted slug outside its own
+ * `/u/<slug>/` pages; and, in the public media folder, any file that does not belong to a public
+ * or an unlisted photo. An unlisted photo's id and hash may appear inside its own section.
+ *
+ * It does not trust the audience filter, it checks its output: a bug in the filter, a new page that
+ * reads the index in some other way, or a person's name typed into a photo caption all show up here.
+ * Pure over the data it is given (`scanText`, `findMediaLeaks`); `check-leaks.ts` reads the files.
+ */
+import { transliterate } from "../pipeline/ids.ts";
+import type { ChronicleIndex } from "../src/lib/schema.ts";
+
+type LeakKind =
+  | "photo-id"
+  | "photo-hash"
+  | "person-name"
+  | "person-id"
+  | "private-media-path"
+  | "access-key"
+  | "unlisted-slug"
+  | "media-file"
+  | "private-root";
+
+export type Leak = {
+  kind: LeakKind;
+  /** The file, relative to the folder that was scanned. */
+  file: string;
+  /** What was found; masked by `describe` unless the report is verbose. */
+  needle: string;
+};
+
+type Needles = {
+  /** Lowercase id of each non-public photo, and the unlisted section it may appear in (none for a private one). */
+  photoIds: ReadonlyMap<string, string | undefined>;
+  /** The same for the hash8 of the media files. */
+  hashes: ReadonlyMap<string, string | undefined>;
+  /** Lowercase names in every form worth matching, with the person they belong to. */
+  names: ReadonlyMap<string, string>;
+  personIds: ReadonlySet<string>;
+  /** Unlisted slugs. */
+  slugs: ReadonlySet<string>;
+};
+
+/** The unlisted section a file or media path is in (`u/<slug>/…`), if any. */
+function sectionOf(file: string): string | undefined {
+  return /^u\/([A-Za-z0-9_-]{22})\//.exec(file)?.[1];
+}
+
+const TOKEN = /[\p{L}\p{N}_-]+/gu;
+const NAME_CHAR = /[\p{L}\p{N}]/u;
+const PRIVATE_MEDIA_PATH = /media-private|(?<![\p{L}\p{N}_-])private\/\d{4}\//u;
+const ACCESS_KEY = /visibilityReasons|(?<![\p{L}\p{N}_$])faces["']?\s*:/u;
+
+/** Every form of a name worth looking for, lowercase; escapes are undone in `decoded`. */
+function nameForms(name: string): string[] {
+  const nfc = name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  const latin = transliterate(nfc);
+  const forms = new Set([nfc, latin, latin.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")]);
+  return [...forms].filter((form) => form.length >= 3);
+}
+
+/** The text with JSON `\uXXXX`, percent-encoded and HTML numeric escapes turned into characters. */
+function decoded(text: string): string {
+  return text
+    .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+      try {
+        return decodeURIComponent(run);
+      } catch {
+        return run;
+      }
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
+    .replace(/&nbsp;/gi, " ");
+}
+
+const hashOf = (path: string) => /\.([0-9a-f]{8})\.(?:avif|jpg)$/.exec(path)?.[1];
+
+/** What to look for, from the index (every photo, person and unlisted collection) and the registry's names. */
+export function buildNeedles(index: ChronicleIndex, registryNames: readonly string[] = []): Needles {
+  const variantsOf = (photo: ChronicleIndex["photos"][number]) => [
+    ...photo.variants.avif,
+    photo.variants.jpeg,
+  ];
+  const publicHashes = new Set<string>();
+  for (const photo of index.photos) {
+    if (photo.visibility !== "public") continue;
+    for (const variant of variantsOf(photo)) {
+      const hash = hashOf(variant.path);
+      if (hash) publicHashes.add(hash);
+    }
+  }
+  const hidden = index.photos.filter((photo) => photo.visibility !== "public");
+  const sectionOfPhoto = (photo: ChronicleIndex["photos"][number]) =>
+    photo.visibility === "unlisted" ? sectionOf(photo.variants.jpeg.path) : undefined;
+  const hashes = new Map<string, string | undefined>();
+  for (const photo of hidden) {
+    for (const variant of variantsOf(photo)) {
+      const hash = hashOf(variant.path);
+      // A photo with the same bytes as a public one shares its hash: that is not a leak.
+      if (hash && !publicHashes.has(hash)) hashes.set(hash, sectionOfPhoto(photo));
+    }
+  }
+  const names = new Map<string, string>();
+  const personIds = new Set<string>();
+  for (const person of index.people) {
+    personIds.add(person.id.toLowerCase());
+    for (const form of nameForms(person.name)) names.set(form, person.id);
+  }
+  for (const name of registryNames) {
+    for (const form of nameForms(name)) if (!names.has(form)) names.set(form, name);
+  }
+  const slugs = new Set(
+    [...index.albums, ...index.stories].flatMap((entry) =>
+      entry.unlistedSlug === undefined ? [] : [entry.unlistedSlug],
+    ),
+  );
+  return {
+    photoIds: new Map(hidden.map((photo) => [photo.id.toLowerCase(), sectionOfPhoto(photo)])),
+    hashes,
+    names,
+    personIds,
+    slugs,
+  };
+}
+
+/** Whether `form` occurs in `haystack` as a whole word (not inside a longer run of letters or digits). */
+function containsName(haystack: string, form: string): boolean {
+  let from = 0;
+  for (;;) {
+    const at = haystack.indexOf(form, from);
+    if (at === -1) return false;
+    const before = haystack[at - 1];
+    const after = haystack[at + form.length];
+    if (
+      (before === undefined || !NAME_CHAR.test(before)) &&
+      (after === undefined || !NAME_CHAR.test(after))
+    ) {
+      return true;
+    }
+    from = at + 1;
+  }
+}
+
+/** Leaks in the text of one published file; `file` is relative to the dist folder. */
+export function scanText(file: string, text: string, needles: Needles): Leak[] {
+  const leaks: Leak[] = [];
+  const add = (kind: LeakKind, needle: string) => {
+    if (!leaks.some((leak) => leak.kind === kind && leak.needle === needle)) {
+      leaks.push({ kind, file, needle });
+    }
+  };
+
+  const normalized = text.normalize("NFC");
+  const own = sectionOf(file);
+  // An unlisted photo may be named inside its own section, and nowhere else.
+  const allowedHere = (section: string | undefined) => section !== undefined && section === own;
+  for (const view of [normalized.toLowerCase(), decoded(normalized).toLowerCase()]) {
+    for (const token of view.match(TOKEN) ?? []) {
+      if (needles.photoIds.has(token) && !allowedHere(needles.photoIds.get(token))) {
+        add("photo-id", token);
+      }
+      if (needles.hashes.has(token) && !allowedHere(needles.hashes.get(token))) {
+        add("photo-hash", token);
+      }
+      if (needles.personIds.has(token)) add("person-id", token);
+    }
+    for (const [form, owner] of needles.names) {
+      if (containsName(view, form)) add("person-name", owner);
+    }
+  }
+  // Slugs are case-sensitive (base64url), so they are matched on the original text.
+  for (const token of normalized.match(TOKEN) ?? []) {
+    if (needles.slugs.has(token) && token !== own) add("unlisted-slug", token);
+  }
+  const privatePath = PRIVATE_MEDIA_PATH.exec(text);
+  if (privatePath) add("private-media-path", privatePath[0]);
+  const key = ACCESS_KEY.exec(text);
+  if (key) add("access-key", key[0]);
+  return leaks;
+}
+
+/**
+ * Files of a published media folder (relative paths) that no public or unlisted photo owns: a
+ * private photo's file, or anything else that should not be uploaded.
+ */
+export function findMediaLeaks(
+  files: readonly string[],
+  index: ChronicleIndex,
+  where: string,
+): Leak[] {
+  const allowed = new Set(
+    index.photos
+      .filter((photo) => photo.visibility !== "private")
+      .flatMap((photo) => [...photo.variants.avif, photo.variants.jpeg].map((variant) => variant.path)),
+  );
+  return files
+    .filter((file) => !file.split("/").some((part) => part.startsWith(".")))
+    .filter((file) => !allowed.has(file))
+    .map((file): Leak => ({ kind: "media-file", file: `${where}/${file}`, needle: file }));
+}
+
+/** One line per leak; names, ids and slugs are masked unless `verbose`, so that a log never repeats them. */
+export function describe(leak: Leak, verbose: boolean): string {
+  const personal = ["person-name", "person-id", "photo-id", "unlisted-slug"].includes(leak.kind);
+  const shown =
+    verbose || !personal ? leak.needle : `${leak.needle.slice(0, 2)}… (${leak.needle.length} characters)`;
+  return `${leak.file}: ${leak.kind}: ${shown}`;
+}
+
+/** Whether a path inside dist is a file the scanner reads as text. */
+export function isTextFile(file: string): boolean {
+  return /\.(?:html?|json|xml|js|mjs|cjs|css|txt|svg|map|webmanifest)$/i.test(file);
+}

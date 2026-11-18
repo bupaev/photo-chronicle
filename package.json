@@ -16,6 +16,7 @@
     "pipeline": "node --env-file-if-exists=.env pipeline/cli.ts",
     "check": "astro check && tsc --noEmit && pnpm check:dead",
     "check:dead": "node scripts/check-dead.ts",
+    "check:leaks": "node --env-file-if-exists=.env scripts/check-leaks.ts",
     "lint": "eslint && stylelint \"**/*.{css,scss,astro}\"",
     "format": "prettier --write .",
     "test": "vitest run --passWithNoTests",

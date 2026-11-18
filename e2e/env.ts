@@ -15,6 +15,8 @@ export const E2E_ENV = {
   CHRONICLE_CACHE_DIR: join(ROOT, "node_modules", ".astro-e2e"),
   /** An empty folder: Vite/Astro read their `.env*` files from here, not from the repository. */
   CHRONICLE_ENV_DIR: join(ROOT, ".chronicle-e2e", "env"),
+  /** A fixed test key for the unlisted slugs; not a real secret. */
+  CHRONICLE_SECRET: "e2e-test-secret-not-a-real-key",
   CHRONICLE_LINK_MEDIA: "1",
   PUBLIC_MEDIA_BASE: "/media",
 } as const;

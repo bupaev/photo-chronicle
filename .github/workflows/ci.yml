@@ -35,6 +35,13 @@ jobs:
       # preparation also proves that the pipeline and a production build work.
       - name: Prepare the synthetic content, pipeline output and a production build
         run: node e2e/prepare.ts
+      # The preparation ran `pnpm check:leaks` on that build; this runs it once more on its own.
+      - name: Nothing private in the build
+        run: node scripts/check-leaks.ts
+        env:
+          CHRONICLE_OUT_DIR: .chronicle-e2e
+          CHRONICLE_DIST_DIR: .dist-e2e
+          CHRONICLE_CONTENT_DIR: e2e/.content
       - name: Types and dead exports
         run: pnpm check
         env:

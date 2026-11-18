@@ -1,0 +1,202 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ChronicleIndex, Photo } from "../src/lib/schema";
+
+/**
+ * `pnpm check:leaks` must catch each kind of leak. Each case plants one into a temporary dist (or
+ * media folder) next to a clean build of a small fictitious index, and runs the real script.
+ * Names are fictitious; the NFD and Cyrillic cases prove the matching is not byte-for-byte.
+ */
+
+const SCRIPT = join(import.meta.dirname, "../scripts/check-leaks.ts");
+const SLUG_A = "AAAAAAAAAAAAAAAAAAAAAA";
+const SLUG_B = "BBBBBBBBBBBBBBBBBBBBBB";
+const CYRILLIC = "Цветана Пример";
+
+function photo(
+  id: string,
+  hash: string,
+  visibility: "public" | "unlisted" | "private",
+  slug?: string,
+  extra: Partial<Photo> = {},
+): Photo {
+  const prefix = visibility === "private" ? "private/" : visibility === "unlisted" ? `u/${slug}/` : "";
+  const variant = { width: 1, height: 1, bytes: 1 };
+  return {
+    id,
+    file: `${id}.jpg`,
+    albumId: null,
+    width: 1,
+    height: 1,
+    aspectRatio: 1,
+    takenAt: "2026-01-01T10:00:00",
+    utcOffset: null,
+    tags: [],
+    people: [],
+    visibility,
+    visibilityReasons: [],
+    thumbhash: "AAAA",
+    sourceHash: "0".repeat(64),
+    variants: {
+      avif: [{ ...variant, path: `${prefix}2026/${id}.w1.${hash}.avif` }],
+      jpeg: { ...variant, path: `${prefix}2026/${id}.w1.${hash}.jpg` },
+    },
+    ...extra,
+  };
+}
+
+const index: ChronicleIndex = {
+  version: 2,
+  photos: [
+    photo("pub-one", "11111111", "public"),
+    photo("secret-photo", "22222222", "private", undefined, {
+      people: ["ada-testova"],
+      visibilityReasons: ["person:ada-testova"],
+    }),
+    photo("shared-one", "33333333", "unlisted", SLUG_A, { albumId: "shared-2026-01-01" }),
+    photo("other-one", "44444444", "unlisted", SLUG_B, { storyId: "other-2026-01-01" }),
+  ],
+  albums: [
+    {
+      id: "shared-2026-01-01",
+      dirName: "x",
+      title: "Shared",
+      date: "2026-01-01",
+      photoIds: ["shared-one"],
+      coverId: "shared-one",
+      visibility: "unlisted",
+      unlistedSlug: SLUG_A,
+      type: "event",
+    },
+  ],
+  stories: [
+    {
+      id: "other-2026-01-01",
+      dirName: "y",
+      title: "Other",
+      date: "2026-01-01",
+      photoIds: ["other-one"],
+      coverId: "other-one",
+      visibility: "unlisted",
+      unlistedSlug: SLUG_B,
+      blocks: [],
+    },
+  ],
+  people: [
+    { id: "ada-testova", name: "Ada Testova", public: true },
+    { id: "tsvetana-primer", name: CYRILLIC, public: false },
+  ],
+};
+
+let root: string;
+
+function write(base: "dist" | "out", file: string, text: string): void {
+  const path = join(root, base, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
+
+function run(): { code: number; output: string } {
+  try {
+    const output = execFileSync(process.execPath, [SCRIPT], {
+      env: {
+        PATH: process.env["PATH"] ?? "",
+        CHRONICLE_OUT_DIR: join(root, "out"),
+        CHRONICLE_DIST_DIR: join(root, "dist"),
+      },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { code: 0, output };
+  } catch (error) {
+    const failure = error as { status: number; stderr: string };
+    return { code: failure.status, output: failure.stderr };
+  }
+}
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "chronicle-leaks-"));
+  write("out", "index.json", JSON.stringify(index));
+  write("out", "media/2026/pub-one.w1.11111111.avif", "x");
+  write("out", `media/u/${SLUG_A}/2026/shared-one.w1.33333333.avif`, "x");
+  write("dist", "index.html", '<a href="/photo/pub-one/"><img src="/media/2026/pub-one.w1.11111111.avif"></a>');
+  write("dist", "data/search.json", '[["pub-one",1,1,"11111111","aaaaaa","2026-01-01T10:00","",["street"]]]');
+  write("dist", "robots.txt", "User-agent: *\nDisallow: /u/\n");
+  write(
+    "dist",
+    `u/${SLUG_A}/index.html`,
+    `<a href="/u/${SLUG_A}/photo/shared-one/"><img src="/media/u/${SLUG_A}/2026/shared-one.w1.33333333.avif"></a>`,
+  );
+  write("dist", `u/${SLUG_B}/index.html`, `<a href="/u/${SLUG_B}/">other</a>`);
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("check:leaks", () => {
+  it("passes a clean build, with an unlisted slug inside its own section", () => {
+    const { code, output } = run();
+    console.log(output);
+    expect(output).toContain("nothing leaks");
+    expect(code).toBe(0);
+  });
+
+  const cases: [string, () => void, RegExp][] = [
+    ["a private photo id", () => write("dist", "index.html", '<a href="/photo/secret-photo/">x</a>'), /index\.html: photo-id/],
+    ["a private photo id inside a json file", () => write("dist", "data/x.json", '["SECRET-PHOTO"]'), /x\.json: photo-id/],
+    ["a person's name", () => write("dist", "photo/pub-one/index.html", "<p>Photo of Ada Testova</p>"), /person-name/],
+    ["a name in another case and in the NFD form", () => write("dist", "a.html", "ЦВЕТАНА ПРИМЕР".normalize("NFD")), /a\.html: person-name/],
+    ["a name transliterated", () => write("dist", "b.html", "tsvetana primer"), /b\.html: person-name/],
+    ["a name as a slug", () => write("dist", "c.html", '<a href="/search/?q=ada-testova">'), /c\.html: person-name|person-id/],
+    ["a name percent-encoded", () => write("dist", "d.html", `?q=${encodeURIComponent(CYRILLIC)}`), /d\.html: person-name/],
+    ["a name JSON-escaped", () => write("dist", "e.json", JSON.stringify(CYRILLIC).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)), /e\.json: person-name/],
+    ["a person id", () => write("dist", "f.json", '{"who":"tsvetana-primer"}'), /f\.json: person-id/],
+    ["a media-private path", () => write("dist", "g.js", 'img.src="/media-private/2026/x.avif"'), /g\.js: private-media-path/],
+    ["a private/ media path", () => write("dist", "g2.json", '"private/2026/x.w1.99999999.avif"'), /g2\.json: private-media-path/],
+    ["a faces key", () => write("dist", "h.json", '{"faces":[{"x":0.1}]}'), /h\.json: access-key/],
+    ["a visibilityReasons key", () => write("dist", "i.js", "p.visibilityReasons"), /i\.js: access-key/],
+    ["a non-public hash8", () => write("dist", "sitemap-0.xml", "<loc>x.22222222.avif</loc>"), /sitemap-0\.xml: photo-hash/],
+    ["an unlisted slug on the public site", () => write("dist", "j.html", `<a href="/u/${SLUG_A}/">`), /j\.html: unlisted-slug/],
+    ["an unlisted slug in the search data", () => write("dist", "data/search.json", `["${SLUG_B}"]`), /search\.json: unlisted-slug/],
+    ["a slug in another section's page", () => write("dist", `u/${SLUG_B}/index.html`, `<a href="/u/${SLUG_A}/">`), new RegExp(`u/${SLUG_B}/index\\.html: unlisted-slug`)],
+    ["a private photo's file in the public media folder", () => write("out", "media/2026/secret-photo.w1.22222222.avif", "x"), /media\/2026\/secret-photo\.w1\.22222222\.avif: media-file/],
+    ["a stray file in the public media folder", () => write("out", "media/2026/stray.avif", "x"), /stray\.avif: media-file/],
+    ["a private file in a real dist/media folder", () => write("dist", "media/2026/secret-photo.w1.22222222.jpg", "x"), /dist\/media\/2026\/secret-photo\.w1\.22222222\.jpg: media-file/],
+    ["a media-private folder inside dist", () => write("dist", "media-private/2026/x.avif", "x"), /media-private\/2026\/x\.avif: private-root/],
+  ];
+
+  it.each(cases)("fails on %s", (_name, plant, expected) => {
+    plant();
+    const { code, output } = run();
+    expect(output).toMatch(expected);
+    expect(code).toBe(1);
+  });
+
+  it("does not follow the media symlink of preview:local and does not report it", () => {
+    symlinkSync(join(root, "out", "media"), join(root, "dist", "media"), "dir");
+    expect(run().code).toBe(0);
+  });
+
+  it("masks names, ids and slugs in the report unless asked", () => {
+    write("dist", "k.html", "Ada Testova and secret-photo");
+    const { output } = run();
+    expect(output).not.toContain("Ada Testova");
+    expect(output).not.toContain("secret-photo");
+  });
+
+  it("does not take a public id that merely contains a private one for a leak", () => {
+    write("dist", "l.html", "secret-photo-2 and mysecret-photo");
+    expect(run().code).toBe(0);
+  });
+
+  it("fails clearly when there is nothing to scan", () => {
+    rmSync(join(root, "dist"), { recursive: true });
+    const { code, output } = run();
+    expect(code).toBe(2);
+    expect(output).toContain("pnpm build");
+  });
+});

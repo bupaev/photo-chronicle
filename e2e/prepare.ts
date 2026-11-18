@@ -35,3 +35,7 @@ step("pipeline", () =>
 step("build", () =>
   execFileSync("pnpm", ["exec", "astro", "build"], { cwd: ROOT, env, stdio: "inherit" }),
 );
+// The main safeguard of access control: nothing private may be in what was just built.
+step("check:leaks", () =>
+  execFileSync(process.execPath, ["scripts/check-leaks.ts"], { cwd: ROOT, env, stdio: "inherit" }),
+);
