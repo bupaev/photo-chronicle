@@ -26,6 +26,8 @@ type RawResponse = {
   /** Every Set-Cookie header, as sent. */
   cookies: string[];
   body: string;
+  /** The body as received, for binary files (a video's bytes). */
+  bytes: Buffer;
 };
 
 type RawOptions = {
@@ -71,14 +73,16 @@ export function raw(path: string, options: RawOptions = {}): Promise<RawResponse
       (response) => {
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
-        response.on("end", () =>
+        response.on("end", () => {
+          const bytes = Buffer.concat(chunks);
           resolve({
             status: response.statusCode ?? 0,
             headers: response.headers,
             cookies: response.headers["set-cookie"] ?? [],
-            body: Buffer.concat(chunks).toString("utf8"),
-          }),
-        );
+            body: bytes.toString("utf8"),
+            bytes,
+          });
+        });
       },
     );
     request.on("error", reject);
