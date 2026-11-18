@@ -67,6 +67,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # The synthetic content has short video clips (e2e/fixtures/build-content.ts), encoded by the pipeline.
+      - name: ffmpeg for the video clips
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+          ffmpeg -hide_banner -encoders | grep -E " (libx264|aac) "
       - name: Run the Chromium and mobile projects
         run: pnpm test:e2e
         env:
@@ -96,6 +103,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps webkit
+      - name: ffmpeg for the video clips
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
       - name: Run the WebKit projects
         run: pnpm test:e2e:webkit
         env:

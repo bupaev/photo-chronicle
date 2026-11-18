@@ -20,6 +20,7 @@ playwright-report/
 blob-report/
 playwright/.cache/
 e2e/.content/
+e2e/.catalogs/
 .chronicle-e2e/
 .dist-e2e/
 dist-shares/

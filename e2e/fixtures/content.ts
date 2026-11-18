@@ -34,6 +34,12 @@ export type FixturePhoto = {
   unnamedFace?: boolean;
   /** The Lightroom keyword `private`. */
   privateKeyword?: boolean;
+  /**
+   * A video: `file` is an `.mp4` in the content root, the descriptive fields come from the synthetic Lightroom
+   * catalogue (the file carries none), and `fileTakenAtUtc` is the UTC instant in the file (it differs from
+   * `takenAt`, which is Lightroom's wall time, so the catalogue's time is the one the pipeline uses).
+   */
+  video?: { seconds: number; fileTakenAtUtc: string };
 };
 
 export type Visibility = "public" | "unlisted" | "private";
@@ -438,6 +444,35 @@ const ACCESS_PHOTOS: readonly FixturePhoto[] = [
   access(131, null, "2025-10-25T10:00:00", { people: [PEOPLE.ada, PEOPLE.boris] }),
 ];
 
+/**
+ * Three short clips in the content root (numbers from 132): one public, one private that a share link
+ * names and one private that no share names (the Range specs of the static server and of the gate).
+ */
+function clip(n: number, name: string, takenAt: string, extra: Partial<FixturePhoto> = {}): FixturePhoto {
+  const date = takenAt.slice(0, 10).replaceAll("-", "");
+  return {
+    n,
+    id: `${date}-${name}`,
+    file: `${date}-${name}.mp4`,
+    folder: null,
+    takenAt,
+    width: 640,
+    height: 360,
+    title: `Clip ${name}`,
+    tags: ["clip"],
+    camera: must(CAMERAS[0], "camera"),
+    // Two hours earlier than the wall time, as UTC.
+    video: { seconds: 2, fileTakenAtUtc: `${takenAt.slice(0, 11)}${two(Number(takenAt.slice(11, 13)) - 2)}${takenAt.slice(13)}Z` },
+    ...extra,
+  };
+}
+
+const CLIPS: readonly FixturePhoto[] = [
+  clip(132, "pub", "2024-02-02T12:00:00"),
+  clip(133, "shared", "2024-02-04T12:00:00", { privateKeyword: true }),
+  clip(134, "closed", "2024-02-05T12:00:00", { privateKeyword: true }),
+];
+
 /** Every generated photo, whoever may see it. */
 export const allPhotos: readonly FixturePhoto[] = [
   ...buildPhotos(),
@@ -445,7 +480,13 @@ export const allPhotos: readonly FixturePhoto[] = [
   ...BIG_CLUSTER,
   ...TIED,
   ...ACCESS_PHOTOS,
+  ...CLIPS,
 ];
+
+/** The clips the Range specs name. */
+export const publicClip: FixturePhoto = must(CLIPS[0], "public clip");
+export const sharedClip: FixturePhoto = must(CLIPS[1], "shared private clip");
+export const closedClip: FixturePhoto = must(CLIPS[2], "private clip no share names");
 
 /** Who may see a photo: the strictest of its own rule (keyword, people) and its folder's. */
 export function visibilityOf(photo: FixturePhoto): Visibility {

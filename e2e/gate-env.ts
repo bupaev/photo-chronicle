@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { E2E_ENV, ROOT } from "./env.ts";
-import { notesStory, privateAlbum, sharedLoosePhoto } from "./fixtures/content.ts";
+import { notesStory, privateAlbum, sharedClip, sharedLoosePhoto } from "./fixtures/content.ts";
 
 /**
  * The login gate under test: `php -S` with `gate/dev-router.php` over the e2e public build, the
@@ -56,6 +56,8 @@ export const GATE_SHARES = [
   { name: "photo", id: "GhKUtXjv5aChySZ3XKHu1w", kind: "photo", target: sharedLoosePhoto.id },
   { name: "story", id: "SSn9AskP7XWv1tfGVR7yPg", kind: "story", target: notesStory.id },
   { name: "expired", id: "bqYL4dGMMbiq_dx6KGOpiA", kind: "album", target: privateAlbum.id },
+  /** A private clip: the Range specs of the share guest (inside the allowlist: this clip; outside: the other private clip). */
+  { name: "clip", id: "tPz7Ls0eQd5rWm3XyV8hNA", kind: "photo", target: sharedClip.id },
 ] as const;
 
 /** The days a share of the test server lasts. */

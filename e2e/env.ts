@@ -19,6 +19,8 @@ export const E2E_ENV = {
   CHRONICLE_SECRET: "e2E-vK3nQ8dLw2YtRz7MbXc4JpHs9UaFg6Te1Aq",
   CHRONICLE_LINK_MEDIA: "1",
   PUBLIC_MEDIA_BASE: "/media",
+  /** The synthetic Lightroom catalogue of the clips (`e2e/fixtures/build-content.ts`): a video is private without one. */
+  CHRONICLE_LIGHTROOM_CATALOGS: join(ROOT, "e2e", ".catalogs"),
 } as const;
 
 /**

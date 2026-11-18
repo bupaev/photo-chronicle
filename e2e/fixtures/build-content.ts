@@ -8,6 +8,9 @@
  *     node e2e/fixtures/build-content.ts [--force]
  */
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import { deflateSync } from "node:zlib";
 import { mkdir, readdir, readFile, rename, rm, writeFile, copyFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +22,15 @@ import type { FixturePhoto } from "./content.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TARGET = join(HERE, "..", ".content");
 const HASH_FILE = join(TARGET, ".fixture-hash");
+/** The synthetic Lightroom catalogue of the clips (`CHRONICLE_LIGHTROOM_CATALOGS` in `e2e/env.ts`), next to the content root. */
+export const CATALOGUES_DIR = join(HERE, "..", ".catalogs");
+
+/** The first line of `ffmpeg -version`: part of the stamp, since a new ffmpeg renames the renditions. */
+function ffmpegVersion(): string {
+  const result = spawnSync("ffmpeg", ["-version"], { encoding: "utf8" });
+  if (result.status !== 0) throw new Error("ffmpeg and ffprobe are needed to generate the e2e clips (brew install ffmpeg; CI installs it).");
+  return result.stdout.split("\n")[0] ?? "";
+}
 
 /** Hash of everything the generated content depends on. */
 async function sourceHash(): Promise<string> {
@@ -28,6 +40,7 @@ async function sourceHash(): Promise<string> {
     markdown.map((name) => join(HERE, "markdown", name)),
   );
   for (const file of files) hash.update(file.slice(HERE.length)).update(await readFile(file));
+  hash.update(ffmpegVersion());
   return hash.digest("hex");
 }
 
@@ -134,6 +147,58 @@ function exifArgs(photo: FixturePhoto): string[] {
   return args;
 }
 
+/** A 640x360 clip of two seconds with a tone, a UTC creation time and nothing else personal. */
+function makeClip(path: string, photo: FixturePhoto): void {
+  const result = spawnSync(
+    "ffmpeg",
+    [
+      "-v", "error", "-y", "-nostdin",
+      "-f", "lavfi", "-i", `testsrc=d=${photo.video?.seconds ?? 2}:s=${photo.width}x${photo.height}:r=30`,
+      "-f", "lavfi", "-i", `sine=d=${photo.video?.seconds ?? 2}`,
+      "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+      "-metadata", `creation_time=${photo.video?.fileTakenAtUtc ?? ""}`,
+      path,
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.status !== 0) throw new Error(`ffmpeg failed for ${photo.file}: ${result.stderr}`);
+}
+
+/** Lightroom's XMP of a video, zlib-compressed behind a length, as the catalogue stores it. */
+function xmpBlob(photo: FixturePhoto): Buffer {
+  const bag = (tag: string, items: string[]) => `<${tag}><rdf:Bag>${items.map((item) => `<rdf:li>${item}</rdf:li>`).join("")}</rdf:Bag></${tag}>`;
+  const keywords = [...photo.tags, ...(photo.privateKeyword ? ["Private"] : [])];
+  const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${photo.title ?? ""}</rdf:li></rdf:Alt></dc:title>${bag("dc:subject", keywords)}</rdf:Description></rdf:RDF></x:xmpmeta>`;
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(Buffer.byteLength(xmp));
+  return Buffer.concat([head, deflateSync(Buffer.from(xmp))]);
+}
+
+/** A tiny Lightroom catalogue of the clips, in the tables the pipeline reads. Keywords: 1 root, 4 Private (1), 5 clip (1). */
+function makeCatalogue(path: string, clips: readonly FixturePhoto[]): void {
+  const db = new DatabaseSync(path);
+  db.exec(`
+    CREATE TABLE AgLibraryFile (id_local INTEGER PRIMARY KEY, baseName, extension);
+    CREATE TABLE Adobe_images (id_local INTEGER PRIMARY KEY, rootFile, captureTime, fileFormat);
+    CREATE TABLE Adobe_AdditionalMetadata (id_local INTEGER PRIMARY KEY, image, xmp BLOB);
+    CREATE TABLE AgLibraryKeywordImage (id_local INTEGER PRIMARY KEY, image, tag);
+    CREATE TABLE AgLibraryKeyword (id_local INTEGER PRIMARY KEY, name, parent);
+    CREATE TABLE AgLibraryIPTC (id_local INTEGER PRIMARY KEY, image, caption);
+    INSERT INTO AgLibraryKeyword VALUES (1, NULL, NULL), (4, 'Private', 1), (5, 'clip', 1);
+  `);
+  clips.forEach((photo, index) => {
+    const id = index + 1;
+    // The catalogue names a video by its file name without the date prefix and the extension.
+    db.prepare("INSERT INTO AgLibraryFile VALUES (?, ?, 'MP4')").run(id, photo.file.replace(/^\d{8}-/, "").replace(/\.mp4$/, ""));
+    db.prepare("INSERT INTO Adobe_images VALUES (?, ?, ?, 'VIDEO')").run(id, id, `${photo.takenAt}.000`);
+    db.prepare("INSERT INTO Adobe_AdditionalMetadata (image, xmp) VALUES (?, ?)").run(id, xmpBlob(photo));
+    db.prepare("INSERT INTO AgLibraryKeywordImage (image, tag) VALUES (?, ?)").run(id, 5);
+    if (photo.privateKeyword) db.prepare("INSERT INTO AgLibraryKeywordImage (image, tag) VALUES (?, ?)").run(id, 4);
+    db.prepare("INSERT INTO AgLibraryIPTC (image, caption) VALUES (?, NULL)").run(id);
+  });
+  db.close();
+}
+
 async function generate(directory: string): Promise<void> {
   await mkdir(directory, { recursive: true });
   for (const folder of Object.values(folders)) {
@@ -159,6 +224,7 @@ async function generate(directory: string): Promise<void> {
     await Promise.all(
       allPhotos.map(async (photo) => {
         const path = join(folderPath(directory, photo), photo.file);
+        if (photo.video) return makeClip(path, photo);
         await sharp(Buffer.from(artwork(photo))).jpeg({ quality: 85 }).toFile(path);
         await exiftool.write(path, {}, { writeArgs: exifArgs(photo) });
       }),
@@ -166,6 +232,10 @@ async function generate(directory: string): Promise<void> {
   } finally {
     await exiftool.end();
   }
+  // The clips' descriptive fields: Lightroom writes none into a video, so the pipeline reads them from a catalogue.
+  await rm(CATALOGUES_DIR, { recursive: true, force: true });
+  await mkdir(join(CATALOGUES_DIR, "cat2024"), { recursive: true });
+  makeCatalogue(join(CATALOGUES_DIR, "cat2024", "cat2024.lrcat"), allPhotos.filter((photo) => photo.video !== undefined));
 }
 
 /** Builds the content unless it is current; returns whether it was rebuilt. */
