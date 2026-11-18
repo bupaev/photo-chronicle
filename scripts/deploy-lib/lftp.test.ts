@@ -30,6 +30,15 @@ describe("the script", () => {
     expect(script.split("\n").at(-3)).toBe('rm -f "x"');
   });
 
+  it("moves to the FTP root right after logging in, fatally even when failures are tolerated", () => {
+    // The host logs in inside the docroot: relative paths must not resolve from there.
+    for (const tolerate of [false, true]) {
+      const lines = renderScript(config, ['rm -f "x"'], tolerate).split("\n");
+      const open = lines.indexOf(openCommand(config));
+      expect(lines[open + 1]).toBe("cd / || exit 9");
+    }
+  });
+
   it("can ignore failures for a step that may fail", () => {
     expect(renderScript(config, [], true)).toContain("set cmd:fail-exit false");
     expect(renderScript(config, [], true)).not.toContain("set cmd:fail-exit true");

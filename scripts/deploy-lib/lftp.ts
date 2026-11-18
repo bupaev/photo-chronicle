@@ -73,6 +73,11 @@ export const LFTP_SETTINGS: readonly string[] = [
 
 const FTP_PORT = 21;
 
+/** Moves to the FTP root right after logging in; see renderScript. */
+/** The exit code of a script that could not reach the FTP root: fatal even for a step that tolerates failures. */
+export const FTP_ROOT_FAILED = 9;
+const FTP_ROOT_COMMAND = `cd / || exit ${FTP_ROOT_FAILED}`;
+
 /** A word of an lftp script. The paths are checked (`steps.ts`) to hold no quote, backslash or line break. */
 function quote(text: string): string {
   return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
@@ -129,7 +134,11 @@ export function describeOp(op: Op): string {
 
 export function renderScript(config: DeployConfig, commands: readonly string[], tolerateFailure = false): string {
   const settings = tolerateFailure ? LFTP_SETTINGS.map((line) => (line === "set cmd:fail-exit true" ? "set cmd:fail-exit false" : line)) : LFTP_SETTINGS;
-  return [...settings, openCommand(config), ...commands, "bye", ""].join("\n");
+  // Every remote path of the step list is relative to the FTP root (the website folder that holds the
+  // docroot and the private folder). The host logs in with the DOCROOT as the current folder, so
+  // without this the private folder would be created inside the docroot. Its own exit code keeps
+  // this fatal even for a step that tolerates failures (deploy.ts).
+  return [...settings, openCommand(config), FTP_ROOT_COMMAND, ...commands, "bye", ""].join("\n");
 }
 
 /** The names in `cls -1` output (one per line, directories possibly with a trailing slash). */

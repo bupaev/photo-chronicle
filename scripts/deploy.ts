@@ -21,7 +21,7 @@ import { parseDeployConfig } from "./deploy-lib/config.ts";
 import type { DeployConfig } from "./deploy-lib/config.ts";
 import { readFtpPassword } from "./deploy-lib/keychain.ts";
 import { RETENTION_DAYS, dueLater, emptyLater, mergeLater, parseLater, withoutPaths } from "./deploy-lib/later.ts";
-import { describeOp, localPlaces, parseListing, redact, renderOp, renderScript, runLftp } from "./deploy-lib/lftp.ts";
+import { FTP_ROOT_FAILED, describeOp, localPlaces, parseListing, redact, renderOp, renderScript, runLftp } from "./deploy-lib/lftp.ts";
 import type { LocalPlaces } from "./deploy-lib/lftp.ts";
 import { buildSteps, checkSteps, pruneShareOps } from "./deploy-lib/steps.ts";
 import type { Op, PrivateFile, Step } from "./deploy-lib/steps.ts";
@@ -199,6 +199,12 @@ async function runSteps({ steps, config, places, args, password, show, shareIds,
     if (args.verbose && !args.dryRun) for (const op of toRun) show(`  ${describeOp(op)}`);
     const result = await runLftp(renderScript(config, toRun.map((op) => renderOp(op, places, mode)), step.tolerateFailure === true || args.dryRun), password);
     for (const text of [result.stdout, result.stderr]) if (text.trim() !== "") show(text.trimEnd().split("\n").map((line) => `  ${line}`).join("\n"));
+    // A step that may fail (chmod of a folder the gate has not made yet) only warns; not reaching the
+    // FTP root is never tolerated.
+    if (result.code !== 0 && step.tolerateFailure === true && result.code !== FTP_ROOT_FAILED && !args.dryRun) {
+      show(`  (step ${position + 1} may fail; skipped)`);
+      continue;
+    }
     if (result.code !== 0) {
       console.error(redact(`deploy: step ${position + 1} failed (lftp exit ${result.code}). Nothing was recorded; it is safe to run the deploy again.${args.verbose ? "" : " --verbose shows more."}`, { shareIds, password }));
       return 1;
