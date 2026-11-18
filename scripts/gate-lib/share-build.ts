@@ -1,9 +1,11 @@
 /**
  * Builds one share: the public site plus the shared item, with `CHRONICLE_AUDIENCE=share`, into
  * `<shares root>/<id>/site/`, and writes `<shares root>/<id>/media.json` next to it (outside the
- * folder the gate serves): the private media files this share may load. Everything the build prints is
+ * folder the gate serves): the private media files this share may load, and the hash of the index it was built from
+ * (`pnpm deploy` refuses a build that is not from the current index). Everything the build prints is
  * kept back and shown only when it fails, with the id taken out: a build log must not hold one.
  */
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { readFile, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -30,6 +32,26 @@ export function sharePlaces(dev: boolean, env: NodeJS.ProcessEnv = process.env, 
     sharesFile: join(staging, "shares.json"),
     distRoot: resolve(cwd, env["CHRONICLE_SHARES_DIST_DIR"]?.trim() || "dist-shares"),
   };
+}
+
+/** What a share build was made from: the hash of the `index.json` it read (`media.json` carries it as `indexHash`). */
+export function indexFingerprint(indexText: string): string {
+  return createHash("sha256").update(indexText).digest("hex");
+}
+
+/**
+ * Why a share build must not be deployed, or null when it was made from `fingerprint`'s index. A build made
+ * before this check existed has no hash and counts as stale: rebuild it once with `pnpm build:shares`.
+ */
+export function staleShareBuild(mediaJson: string | null, fingerprint: string): string | null {
+  if (mediaJson === null) return "has no media.json";
+  try {
+    const data: unknown = JSON.parse(mediaJson);
+    const hash = typeof data === "object" && data !== null && "indexHash" in data ? data.indexHash : undefined;
+    return hash === fingerprint ? null : "was built from another state of the index";
+  } catch {
+    return "has a media.json that cannot be read";
+  }
 }
 
 /** `<root>/<id>`, which holds `site/` and `media.json`. The id is checked: it becomes a path. */
@@ -59,9 +81,15 @@ export async function buildShare(
   const env = { ...process.env, ...extraEnv };
   // The index the build will read: the same folder, from the same environment.
   const indexPath = join(resolve(cwd, env["CHRONICLE_OUT_DIR"]?.trim() || ".chronicle"), "index.json");
-  const index = chronicleIndexSchema.parse(JSON.parse(await readFile(indexPath, "utf8")));
+  const indexText = await readFile(indexPath, "utf8");
+  const index = chronicleIndexSchema.parse(JSON.parse(indexText));
   // Before any build: the target must exist (the same function the build asks).
-  const report = describeShare(index, record.kind, record.target);
+  let report: Built;
+  try {
+    report = describeShare(index, record.kind, record.target);
+  } catch (error) {
+    throw new Error(`${error instanceof Error ? error.message : String(error)} If the ${record.kind} is gone for good (or unlisted on purpose), end the share: "pnpm share list" shows it, "pnpm share revoke <share id>" removes it.`);
+  }
 
   // Built into a staging folder, from a one-record store of its own, and swapped in only when everything
   // worked: a failed build (or a failed `extend`) leaves the share's current build, and the real store, as
@@ -88,7 +116,7 @@ export async function buildShare(
       },
       maxBuffer: 64 * 1024 * 1024,
     });
-    await writePrivateFile(join(staging, "media.json"), `${JSON.stringify({ version: 1, files: report.privateMedia }, null, 2)}\n`);
+    await writePrivateFile(join(staging, "media.json"), `${JSON.stringify({ version: 1, indexHash: indexFingerprint(indexText), files: report.privateMedia }, null, 2)}\n`);
   } catch (error) {
     await rm(staging, { recursive: true, force: true });
     const output = error instanceof Error && "stdout" in error && "stderr" in error ? `${String(error.stdout)}\n${String(error.stderr)}` : String(error);

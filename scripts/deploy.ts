@@ -13,7 +13,7 @@ import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseNoindex, parseSiteUrl } from "../src/lib/build/site-env.ts";
 import { isActive } from "../src/lib/shares.ts";
-import { sharePlaces } from "./gate-lib/share-build.ts";
+import { indexFingerprint, sharePlaces, staleShareBuild } from "./gate-lib/share-build.ts";
 import { readShares } from "./gate-lib/shares-store.ts";
 import { parseDeployArgs } from "./deploy-lib/args.ts";
 import type { DeployArgs } from "./deploy-lib/args.ts";
@@ -122,6 +122,12 @@ async function main(): Promise<number> {
   const live = sharesFile.shares.filter((share) => isActive(share, Math.floor(now.getTime() / 1000)));
   const missing = (await Promise.all(live.map(async (share) => ((await isDirectory(join(places.distShares, share.id, "site"))) ? null : share.id)))).filter((id) => id !== null);
   if (missing.length > 0) throw new Error(`${missing.length} live share(s) have no build in dist-shares/: run "pnpm build:shares" (or deploy without --skip-build).`);
+
+  // A share build must come from the index that is about to be published (also with --skip-build): an older one
+  // keeps removed or newly hidden photos in the share.
+  const fingerprint = indexFingerprint((await readIfExists(join(publish.out, "index.json"))) ?? "");
+  const stale = (await Promise.all(live.map(async (share) => staleShareBuild(await readIfExists(join(places.distShares, share.id, "media.json")), fingerprint)))).filter((reason) => reason !== null);
+  if (stale.length > 0) throw new Error(`${stale.length} live share build(s) are not from the current index (${[...new Set(stale)].join("; ")}): run "pnpm build:shares" (or deploy without --skip-build).`);
 
   // The share builds are scanned like the public site (the shared item's own photos allowed) before they go up.
   const contentDir = process.env["CHRONICLE_CONTENT_DIR"]?.trim();

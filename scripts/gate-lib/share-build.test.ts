@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sharePath } from "../../src/lib/shares.ts";
 import type { ShareRecord } from "../../src/lib/shares.ts";
-import { buildShare, removeShareBuild } from "./share-build.ts";
+import { buildShare, indexFingerprint, removeShareBuild, staleShareBuild } from "./share-build.ts";
 
 const ID = "Zm9vYmFyYmF6cXV4MTIzNA".slice(0, 21) + "A";
 const NOW = Math.floor(Date.now() / 1000);
@@ -77,5 +77,24 @@ describe("buildShare", () => {
     mkdirSync(join(places.distRoot, `${ID}.staging`));
     await removeShareBuild(places.distRoot, ID);
     expect(readdirSync(places.distRoot)).toEqual([]);
+  });
+});
+
+describe("share build freshness", () => {
+  const hash = indexFingerprint("index text");
+  it("accepts a build made from the same index and refuses any other", () => {
+    expect(staleShareBuild(JSON.stringify({ version: 1, indexHash: hash, files: [] }), hash)).toBeNull();
+    expect(staleShareBuild(JSON.stringify({ version: 1, indexHash: indexFingerprint("older"), files: [] }), hash)).toMatch(/another state/);
+    expect(staleShareBuild(JSON.stringify({ version: 1, files: [] }), hash)).toMatch(/another state/);
+    expect(staleShareBuild(null, hash)).toMatch(/no media.json/);
+    expect(staleShareBuild("{nope", hash)).toMatch(/cannot be read/);
+  });
+
+  it("writes the hash of the index into media.json, and a revoke hint when the target is gone", async () => {
+    const { cwd, places, env } = project(`mkdir -p "$CHRONICLE_DIST_DIR"`);
+    await buildShare(record, places, env, cwd);
+    const written = JSON.parse(readFileSync(join(places.distRoot, ID, "media.json"), "utf8"));
+    expect(written.indexHash).toBe(indexFingerprint(readFileSync(join(cwd, "out", "index.json"), "utf8")));
+    await expect(buildShare({ ...record, target: "gone", path: sharePath("album", "gone") }, places, env, cwd)).rejects.toThrow("pnpm share revoke");
   });
 });
