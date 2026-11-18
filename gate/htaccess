@@ -98,8 +98,15 @@ CacheLookup public off
   Header set Cache-Control "max-age=3600"
 </FilesMatch>
 # Unlisted sections are reachable by their secret link only: never indexed.
+# Pages AND media: robots.txt does not block /u/ (a crawler that may not fetch a page cannot see its
+# noindex), so this header and the pages' meta robots are what keep them out of search engines.
 <If "%{REQUEST_URI} =~ m#^/(u|media/u)/#">
   Header set X-Robots-Tag "noindex, nofollow"
+</If>
+# An unlisted page is always revalidated, so that rotating CHRONICLE_SECRET (new pages, old ones
+# deleted) is seen at once; its media stay immutable (the names carry the secret slug).
+<If "%{REQUEST_URI} =~ m#^/u/#">
+  Header set Cache-Control "no-cache"
 </If>
 Header always set X-Frame-Options "DENY"
 </IfModule>

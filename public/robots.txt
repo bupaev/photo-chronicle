@@ -1,4 +1,3 @@
 User-agent: *
-Disallow: /u/
 
 Sitemap: https://photo.paulbu.com/sitemap-index.xml

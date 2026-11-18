@@ -2,7 +2,9 @@ import { getCollection } from "astro:content";
 import { publicView, unlistedSections } from "@/lib/audience";
 import type { UnlistedSection } from "@/lib/audience";
 import type { Album, Photo, Story } from "@/lib/schema";
+import { mediaBase } from "@/lib/media";
 import { currentAudience } from "./audience";
+import { assertSameOriginMedia } from "./media-origin";
 
 /**
  * The data every page and endpoint uses. It is what `publicView` leaves of the index (and the
@@ -43,12 +45,15 @@ async function load(): Promise<Chronicle> {
   const audience = currentAudience(import.meta.env.DEV);
   const view = publicView(entry.data, audience);
   for (const message of view.omitted) console.warn(`[audience] ${message}`);
+  const sections = unlistedSections(entry.data);
+  // Private and unlisted media are served by this site, never by another origin.
+  assertSameOriginMedia(mediaBase(), sections.length > 0 || view.photos.some((photo) => photo.visibility !== "public"));
   // Collection order is not guaranteed, so sort here.
   return {
     photos: [...view.photos].sort(compareByTakenAtDesc),
     albums: [...view.albums].sort(newestFirst),
     stories: [...view.stories].sort(newestFirst),
-    sections: unlistedSections(entry.data),
+    sections,
   };
 }
 

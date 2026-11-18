@@ -118,6 +118,8 @@ gate_test('routing: the htaccess sets the headers the plan needs', function () {
     assert_true(str_contains($text, 'Header set Cache-Control "no-cache"'));
     assert_true(str_contains($text, 'Header merge Vary "Cookie"'));
     assert_true(str_contains($text, 'Header set X-Robots-Tag "noindex, nofollow"'));
+    assert_true(str_contains($text, '=~ m#^/(u|media/u)/#'), 'X-Robots-Tag covers the unlisted pages and media');
+    assert_true(preg_match('/<If "%\{REQUEST_URI\} =~ m#\^\/u\/#">\s*Header set Cache-Control "no-cache"/', $text) === 1, 'unlisted pages revalidate');
     assert_true(str_contains($text, 'DirectoryIndex index.html'));
     // No directory listing and no content negotiation, and the deny rules do not depend on mod_rewrite.
     assert_true(preg_match('/^Options -Indexes -MultiViews$/m', $text) === 1);

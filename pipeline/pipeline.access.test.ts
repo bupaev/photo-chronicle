@@ -17,7 +17,7 @@ import type { RawExif } from "./photo-metadata.ts";
  */
 
 const silent = { info: () => undefined, verbose: () => undefined };
-const SECRET = "test-secret-not-real";
+const SECRET = "tEst-kB7mQ2xVn9Lp4RzC8wYd3JfHs6UaGe5Tq1";
 const ADA = "Ada Testova";
 const BORIS = "Boris Primerov";
 
@@ -320,6 +320,15 @@ describe("access control in the pipeline", () => {
     }
   });
 
+  it("refuses a weak CHRONICLE_SECRET without printing it", async () => {
+    const weak = "hunter2-hunter2-hunter2-hunter2-hunter2";
+    const failure = await runPipeline({ ...config, secret: weak }, silent, deps()).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(PipelineError);
+    expect((failure as PipelineError).message).toContain("too weak");
+    expect(JSON.stringify([(failure as PipelineError).message, (failure as PipelineError).details])).not.toContain("hunter2");
+    expect(await exists(out("index.json"))).toBe(false);
+  });
+
   it("fails clearly, without printing the secret, when a folder is unlisted and there is no secret", async () => {
     const withoutSecret: PipelineConfig = { ...config };
     delete withoutSecret.secret;
@@ -332,7 +341,7 @@ describe("access control in the pipeline", () => {
   it("changes every unlisted slug when the secret changes", async () => {
     await runPipeline(config, silent, deps());
     const first = (await readIndex()).albums[0]?.unlistedSlug;
-    await runPipeline({ ...config, secret: "another-secret" }, silent, deps());
+    await runPipeline({ ...config, secret: "aNother-zP5wJ8nQd2LxVc7RbKm4YtHs9UeFg3Ta6" }, silent, deps());
     const index = await readIndex();
     expect(index.albums[0]?.unlistedSlug).not.toBe(first);
     expect(photoOf(index, "20260106-shared").variants.jpeg.path).toContain(index.albums[0]?.unlistedSlug ?? "?");

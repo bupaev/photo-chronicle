@@ -145,7 +145,9 @@ test.describe("the public site", () => {
   });
 
   test("does not index the unlisted sections: robots.txt and the sitemap", async ({ request }) => {
-    expect(await text(request, "/robots.txt")).toMatch(/Disallow: \/u\//);
+    // /u/ is NOT disallowed: a crawler that may not fetch a page cannot see its noindex. The pages say
+    // noindex themselves (meta robots, asserted below) and the host adds X-Robots-Tag.
+    expect(await text(request, "/robots.txt")).not.toMatch(/Disallow:\s*\/u/);
     expect(await text(request, "/sitemap-0.xml")).not.toContain("/u/");
   });
 

@@ -14,6 +14,7 @@ import type { ExifReader } from "./exif-reader.ts";
 import { pruneMedia, writeFileAtomic } from "./fs-utils.ts";
 import { loadPeople, normalizeName, PeopleError } from "./people.ts";
 import type { PeopleRegistry } from "./people.ts";
+import { unlistedSecretProblem } from "./secret.ts";
 import { NEEDS_REVIEW, unlistedSlug } from "./visibility.ts";
 import { hashSource } from "./hash.ts";
 import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.ts";
@@ -187,6 +188,12 @@ function withUnlistedSlugs(
         ...unlisted.map((collection) => `unlisted: ${collection.dirName}`),
       ],
     );
+  }
+  const problem = unlisted.length > 0 && secret ? unlistedSecretProblem(secret) : undefined;
+  if (problem !== undefined) {
+    throw new PipelineError(`CHRONICLE_SECRET is too weak (${problem}); nothing was written`, [
+      "Make a key with `pnpm secret:new` and set it in .env: the unlisted links are derived from it.",
+    ]);
   }
   return collections.map((collection) =>
     collection.visibility === "unlisted" && secret
