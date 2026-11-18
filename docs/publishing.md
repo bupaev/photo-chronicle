@@ -1,9 +1,8 @@
 # Publishing
 
 How a new state of the site gets onto the static host without a visitor, or a browser that still
-holds the previous state, meeting a half-published one. There is no deployment automation yet
-(see the roadmap in [architecture.md](architecture.md#10-status-and-roadmap)); this is the
-procedure a person follows, written for a shared host that takes FTP or rsync, with `dist/` and
+holds the previous state, meeting a half-published one. `pnpm run deploy` ([below](#deploying-with-pnpm-deploy)) does all of this over FTPS; the rest of this file
+is the procedure it follows and the one to follow by hand, written for a shared host that takes FTP or rsync, with `dist/` and
 `media/` uploaded separately. Nothing here has been run against the live host: the commands and the
 `.htaccess` are starting points to try, and are marked where that matters.
 
@@ -15,6 +14,8 @@ procedure a person follows, written for a shared host that takes FTP or rsync, w
 - [Unlisted sections and private media](#unlisted-sections-and-private-media)
 - [The login gate](#the-login-gate)
 - [Share links](#share-links)
+- [Deploying with pnpm deploy](#deploying-with-pnpm-deploy)
+- [Demo / staging deployment](#demo--staging-deployment)
 - [Inode budget](#inode-budget)
 - [Recovery assumptions of the pipeline](#recovery-assumptions-of-the-pipeline)
 - [Before publishing: the checklist](#before-publishing-the-checklist)
@@ -444,8 +445,8 @@ is why the folder is swapped and the record is not touched); or delete the old f
 extend` and `pnpm build:shares` build into a staging folder and swap it in locally, so `dist-shares/<id>/` is
 always a clean copy to upload. A **release that changes who may see what** (a visibility, `people.yaml`, a
 keyword) rebuilds and replaces every active share before, or with, the public upload; until a share is
-replaced it can be switched off by uploading `shares.json` without its record. There is no upload
-automation.
+replaced it can be switched off by uploading `shares.json` without its record. `pnpm run deploy` does the
+swap for every active share ([below](#deploying-with-pnpm-deploy)).
 
 ### After the pipeline changes the index
 
@@ -485,6 +486,122 @@ In a browser: open the link, look at the cookie (`__Host-pc_share`, expires with
 and its private photos, the line "Shared with you until …"; then revoke a test share, upload `shares.json`
 and reload: the public site, and the link says it is not valid. What only the live host can show: that the
 cookie reaches PHP and the `^s/` rule is honoured by LiteSpeed (they have not been run there).
+
+## Deploying with pnpm deploy
+
+One command builds the site and publishes it to the shared host over FTPS with
+[lftp](https://lftp.yar.ru/) (`brew install lftp`), in the order of [the upload order](#the-upload-order)
+and with the rules of [deleting](#deleting-privacy-first-the-rest-late). The host has no SSH, so this
+replaces the manual uploads above. **Nothing here has been run against the live host**; use `--dry-run`
+first and check the result with the curl lists of [the login gate](#checks-after-the-first-upload-and-after-any-change-of-the-gate).
+
+```
+pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--delete-later]
+```
+
+`pnpm deploy` on its own is a **pnpm built-in** (it deploys a workspace package), so the script needs
+`pnpm run deploy`; `pnpm ship` is the same script under a name pnpm does not use.
+
+### Set up once
+
+1. In `.env` (see [.env.example](../.env.example)): `CHRONICLE_FTP_HOST` (today an IP address),
+   `CHRONICLE_FTP_USER`, and, if they differ from the defaults, `CHRONICLE_FTP_DOCROOT` (`public_html`) and
+   `CHRONICLE_FTP_PRIVATE` (`chronicle-private`). Both are folders of the FTP root, which is the website's
+   folder: the docroot is the web-served one, the private folder lies next to it, outside it. The deploy
+   refuses a private folder that is inside the docroot. The gate settings of
+   [the login gate](#one-time-setup) (`CHRONICLE_SESSION_SECRET`, `CHRONICLE_SITE_ORIGIN`,
+   `CHRONICLE_GATE_PRIVATE_DIR`) are needed too, and a demo also sets `CHRONICLE_SITE_URL` and
+   `CHRONICLE_NOINDEX=1` ([below](#demo--staging-deployment)): `pnpm run deploy` reads `.env`, so the builds it
+   starts get them.
+2. **Put the password in the macOS Keychain**, once, yourself (it asks for the password and does not echo it;
+   the password is never in a file, an argument or the output of the deploy):
+
+   ```
+   security add-generic-password -s photo-chronicle-ftp -a "$CHRONICLE_FTP_USER" -w
+   ```
+
+   (Replace `$CHRONICLE_FTP_USER` with the user if the variable is not in your shell. Without the item the
+   deploy stops before it builds anything and prints this command with your user. Change the password later
+   with the same command and `-U`.) The deploy reads it with `security find-generic-password ... -w` and hands it
+   to lftp through lftp's environment (`LFTP_PASSWORD`, `open --env-password`); the lftp script goes in on
+   standard input, so the password and the share ids are on no command line.
+3. `pnpm users add <login>` for the first user, as in [the login gate](#one-time-setup). `pnpm gate:config` is
+   run by the deploy.
+
+### The connection and the certificate
+
+Port 21 with **explicit TLS**, never plain FTP: `ftp:ssl-force true` (a server that does not offer TLS is an
+error, not a fallback), `ftp:ssl-protect-data true` (the file transfers are encrypted too) and
+`ftp:ssl-auth TLS`. The certificate **chain is verified** (`ssl:verify-certificate yes`) but the **host name is
+not** (`ssl:check-hostname no`): the host is addressed by its IP address, and its certificate is issued for
+`*.hstgr.io`, which can never match an IP address. Verifying the chain still rejects an unknown or forged
+certificate; what it no longer proves is that the IP is the one in the certificate, which is the case for any
+address-based connection. If the host name ever becomes a `*.hstgr.io` name, remove that line. lftp runs with
+`--norc` and with its own logs off (`xfer:log`, history), so nothing about the transfers is written to your home
+folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA bundle in `LFTP_SETTINGS`
+(`scripts/deploy-lib/lftp.ts`).
+
+### What a deploy does
+
+1. **Build** (not with `--skip-build`): `pnpm pipeline`, `pnpm build`, `pnpm check:leaks` (a failure aborts, nothing is
+   uploaded), `pnpm build:full`, `pnpm build:shares`, `pnpm gate:config`. Any failure aborts. It prints one
+   line with the site URL and whether `noindex` is on, before anything is uploaded.
+2. **Plan**, with [the publish plan](#the-publish-plan): the tree is compared with the manifest of the last
+   deploy for the "delete now" (privacy) and "delete later" lists. It prints counts only (`--verbose` lists).
+   With **no recorded manifest** the remote is treated as unknown: no privacy deletion can be computed, and
+   stale files in public media are never deleted (media and `_astro/` are add-only in every case). The pages
+   and data folders are still mirrored with deletion, but only inside the folders this build has.
+3. **Upload**, each step one lftp session with `mirror -R --parallel=8 --no-perms` (new or changed files only):
+   1. Privacy deletions: "delete now" from the docroot, and the folders of **revoked and expired shares**
+      (those of `chronicle-private/shares/` that `shares.json` does not list as live; without a local
+      `shares.json` nothing is removed, and a listing that fails for any reason but a missing folder aborts the deploy).
+   2. The private side: `media-private/` (add only), the full site to `chronicle-private/site/` (mirror with
+      deletion), each live share to `chronicle-private/shares/<id>.new`, then the old folder is removed and
+      `.new` renamed ([a share is deployed as a whole folder](#a-share-is-deployed-as-a-whole-folder): every deploy
+      replaces every live share, and a share is invalid for the moment between the removal and the rename), `gate/lib/`, then
+      `config.php`, `users.json` and `shares.json` from `.chronicle-private/` (each only if it exists).
+   3. The public side: `media/` and `_astro/` (add only; each with the small cache `.htaccess` of
+      [cache headers](#cache-headers), kept as `gate/htaccess-immutable`), then the folders of `dist/` in the order
+      detail pages, data, index pages (each mirrored with deletion, so a removed page goes), then the files of
+      its top level (the sitemap last), and last `gate.php` and `.htaccess`. Only the folders the build
+      has are mirrored: whatever else is in the docroot (the host's own files, `.well-known/`) is left alone.
+      A page is re-sent whenever its modification time is newer, which after a rebuild is all of them.
+   4. Permissions: 700 on `chronicle-private`, its `media-private` and, if the gate has made it, `state`; 600 on
+      `config.php`, `users.json` and `shares.json`; 644 on `gate.php`.
+4. **Record** (only after every step went through): the tree becomes the published manifest, as with
+   `pnpm publish:plan --record`, and the "delete later" paths are remembered in `.chronicle/deploy-later.json`.
+
+A step that fails stops the run; nothing is recorded, and running the deploy again is safe (the steps are
+idempotent). `--verbose` shows what lftp reports.
+
+**Never uploaded**, enforced by a check on every step (`checkSteps` in `scripts/deploy-lib/steps.ts`, with tests):
+the content root, `.chronicle/` except `media/` (and `media-private/` into the private folder), `dist-full/`
+anywhere but `chronicle-private/site/`, `media-private/` anywhere but `chronicle-private/media-private/`, a share's
+build anywhere but its own folder, and any deletion inside `media/`, `_astro/` or the root of the docroot.
+`dist/` holding a private name at its top level (`dist-full`, `shares`, `users.json`, a `.php` file ...) aborts the deploy.
+
+### Dry run
+
+`--dry-run` lists the steps and what each would do and **does not connect** (it needs no Keychain item and
+changes nothing, including the record). `--dry-run --connect` connects read-only and lets lftp print what each
+mirror would transfer or delete; other operations (removals, renames, permissions) are only described.
+
+### Delete later
+
+Superseded assets (`_astro/*` that no page uses, older encodings of a published photo) stay on the server for
+**seven days**, because old pages and open tabs name them. Each deploy remembers them in
+`.chronicle/deploy-later.json`. `pnpm run deploy --delete-later` also removes those that are at least seven days old and still
+unused, and forgets them; without the flag they stay. There is no other way they are deleted, and nothing in
+`media/` is ever deleted by a mirror.
+
+### After the first deploy
+
+Run the checks of [the login gate](#checks-after-the-first-upload-and-after-any-change-of-the-gate) and
+[the share checks](#checks), and look at `curl -I` of one file per class ([cache headers](#cache-headers)).
+Not verified against the live host, in the order they might surprise: that lftp can verify the chain, that
+`mkdir -p` and `rm -f` on an existing or missing folder are quiet on this FTP server, that it sets the
+modification times of uploaded files (if not, files are re-sent more often than needed), and the permissions
+(look at them in the File Manager).
 
 ## Demo / staging deployment
 
