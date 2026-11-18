@@ -13,6 +13,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".mp4": "video/mp4",
 };
 
 type Next = (error?: unknown) => void;
@@ -56,7 +57,7 @@ type Candidate = { root: string; file: string };
 /** Where to look for a request: the public root, and nothing else. */
 type Finder = (requestPath: string) => Promise<Candidate[]>;
 
-const publicOnly = (root: string): Finder => async (requestPath) => {
+export const publicOnly = (root: string): Finder => async (requestPath) => {
   const file = resolveMediaFile(root, requestPath);
   return file ? [{ root, file }] : [];
 };
@@ -88,6 +89,33 @@ async function firstFile(candidates: readonly Candidate[]): Promise<{ file: stri
   return null;
 }
 
+/** What a `Range` header asks of a file of `size` bytes. */
+type RangeRequest =
+  | { kind: "full" }
+  | { kind: "partial"; start: number; end: number }
+  | { kind: "unsatisfiable" };
+
+/**
+ * Understands only a single `bytes=a-b`, `bytes=a-` or `bytes=-n` (the end is clamped to the file). Anything else,
+ * several ranges, another unit or a malformed header, is answered with the whole file, as the login gate does.
+ */
+export function parseRange(header: string | undefined, size: number): RangeRequest {
+  const match = header === undefined ? null : /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match) return { kind: "full" };
+  const [, first = "", last = ""] = match;
+  if (first === "" && last === "") return { kind: "full" };
+  if (first === "") {
+    const count = Number(last);
+    if (count === 0 || size === 0) return { kind: "unsatisfiable" };
+    return { kind: "partial", start: Math.max(0, size - count), end: size - 1 };
+  }
+  const start = Number(first);
+  const end = last === "" ? size - 1 : Math.min(Number(last), size - 1);
+  if (start >= size) return { kind: "unsatisfiable" };
+  if (end < start) return { kind: "full" };
+  return { kind: "partial", start, end };
+}
+
 async function serveMedia(
   find: Finder,
   req: IncomingMessage,
@@ -101,21 +129,35 @@ async function serveMedia(
   if (!found || !contentType) return notFound(res);
   const { file, size } = found;
 
-  res.statusCode = 200;
   res.setHeader("Content-Type", contentType);
-  res.setHeader("Content-Length", size);
+  res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-  if (req.method === "HEAD") {
+  // No ETag exists, so any If-Range is a mismatch: the whole file.
+  const range =
+    req.headers["if-range"] === undefined ? parseRange(req.headers.range, size) : { kind: "full" as const };
+  if (range.kind === "unsatisfiable") {
+    res.statusCode = 416;
+    res.setHeader("Content-Range", `bytes */${size}`);
     res.end();
     return;
   }
-  createReadStream(file)
+  const partial = range.kind === "partial";
+  res.statusCode = partial ? 206 : 200;
+  const start = partial ? range.start : 0;
+  const end = partial ? range.end : size - 1;
+  if (partial) res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+  res.setHeader("Content-Length", size === 0 ? 0 : end - start + 1);
+  if (req.method === "HEAD" || size === 0) {
+    res.end();
+    return;
+  }
+  createReadStream(file, { start, end })
     .on("error", () => res.destroy())
     .pipe(res);
 }
 
 /** Connect middleware; an unexpected failure goes to `next` instead of a rejected promise. */
-function createMediaHandler(find: Finder) {
+export function createMediaHandler(find: Finder) {
   return (req: IncomingMessage, res: ServerResponse, next: Next): void => {
     serveMedia(find, req, res, next).catch(next);
   };
