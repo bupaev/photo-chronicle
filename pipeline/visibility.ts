@@ -71,7 +71,7 @@ export function resolveVisibility(
     }
   }
   // Ambiguous signals are held back, not published: the owner reads the list at the end of the run.
-  if ((unplaced || facts.regionsUnreadable) && !reasons.includes(NEEDS_REVIEW)) reasons.push(NEEDS_REVIEW);
+  if ((unplaced || facts.regionsUnreadable || facts.needsReview === true) && !reasons.includes(NEEDS_REVIEW)) reasons.push(NEEDS_REVIEW);
 
   let visibility: Visibility = reasons.length > 0 ? "private" : "public";
   if (container && container.visibility !== "public") {

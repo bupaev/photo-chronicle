@@ -56,6 +56,8 @@ export type VideoLookupResult =
       hierarchical: string[];
       caption?: string;
       title?: string;
+      /** Lightroom's capture time: wall time without a zone (`2026-01-12T14:58:58.028`). */
+      captureTime?: string;
     }
   | { status: "not-found" }
   | { status: "ambiguous"; where: string[] }
@@ -454,7 +456,7 @@ export function openLightroomCatalogs(
     lookupVideo({ fileName, captureTimeUtc, year }) {
       const { names, extension } = candidateBaseNames(fileName);
       for (const group of [0, 1, 2]) {
-        const hits: { entry: CatalogEntry; imageId: number }[] = [];
+        const hits: { entry: CatalogEntry; imageId: number; captureTime: string | null }[] = [];
         const unresolved: string[] = [];
         let unavailable: { catalogue: string; reason: string } | undefined;
         for (const entry of entries.filter((e) => rankOf(e, year) === group)) {
@@ -466,7 +468,7 @@ export function openLightroomCatalogs(
           const candidates = findCandidates(opened.db, names, extension);
           const single = candidates.length === 1 ? candidates[0] : undefined;
           const winner = single ?? pickByTime(candidates, captureTimeUtc);
-          if (winner) hits.push({ entry, imageId: winner.imageId });
+          if (winner) hits.push({ entry, imageId: winner.imageId, captureTime: winner.captureTime });
           else if (candidates.length > 1) unresolved.push(entry.label);
         }
         // A catalogue that cannot be read might hold the video (or a second match), so no answer is safe.
@@ -478,6 +480,7 @@ export function openLightroomCatalogs(
             status: "found",
             catalogue: only.entry.label,
             ...readDetails(openedDb(dbFor(only.entry)), only.imageId),
+            ...(only.captureTime ? { captureTime: only.captureTime } : {}),
           };
         }
         return {

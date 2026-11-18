@@ -48,6 +48,8 @@ export type RawExif = {
   regionsUnreadable?: boolean;
   dateTimeOriginal?: RawValue;
   createDate?: RawValue;
+  /** QuickTime:CreationDate, the Apple capture time of a video, with its zone. */
+  creationDate?: RawValue;
   offsetTimeOriginal?: RawValue;
   offsetTimeDigitized?: RawValue;
   make?: RawValue;
@@ -110,6 +112,8 @@ export const photoFactsSchema = z.object({
   keywords: z.array(z.string().min(1)),
   /** RegionInfo was there but unreadable: faces may exist that nothing names (`needs-review`). */
   regionsUnreadable: z.boolean().default(false),
+  /** Held back as `needs-review` for a reason outside the tags: a video no Lightroom catalogue could vouch for. */
+  needsReview: z.boolean().optional(),
 });
 
 export type PhotoFacts = z.infer<typeof photoFactsSchema>;

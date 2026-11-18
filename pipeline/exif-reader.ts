@@ -78,6 +78,7 @@ function toRawExif(tags: TagRecord): RawExif {
     regionsUnreadable: regionsUnreadable(tags["RegionInfo"]),
     dateTimeOriginal: get("DateTimeOriginal"),
     createDate: get("CreateDate"),
+    creationDate: get("CreationDate"),
     offsetTimeOriginal: get("OffsetTimeOriginal"),
     offsetTimeDigitized: get("OffsetTimeDigitized"),
     make: get("Make"),

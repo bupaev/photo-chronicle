@@ -117,3 +117,13 @@ describe("unlistedSlug", () => {
     expect(unlistedSlug("secret-two", "trip-2026-01-01")).not.toBe(slug);
   });
 });
+
+describe("a video the catalogue could not vouch for", () => {
+  it("is private with the reason needs-review, and says so even in a public album", () => {
+    const facts = { names: [], faces: [], privateKeyword: false, keywords: [], regionsUnreadable: false, needsReview: true };
+    expect(resolveVisibility(facts, createRegistry([]), undefined)).toMatchObject({
+      visibility: "private",
+      reasons: ["needs-review"],
+    });
+  });
+});
