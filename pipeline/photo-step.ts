@@ -60,7 +60,7 @@ export type PhotoContext = {
 };
 
 /** Disk paths relative to the output folder. */
-export type MediaMove = { from: string; to: string };
+type MediaMove = { from: string; to: string };
 
 export type PhotoOutcome =
   | {
