@@ -18,12 +18,14 @@ original brief (historical).
 - `pnpm pipeline:test-metadata` — owner's local fixtures only (`pipeline/fixtures/`); the tests use only its argument builder
 - `pnpm build` — static public build to `dist/` (no media)
 - `pnpm build:full` — the full build (private and unlisted photos included, `noindex`, no sitemap) to `dist-full/`; it is served only behind the login gate and writes only into the configured full-build root
+- `pnpm share [--dev] add <album|story|photo> <id> [--days N] [--note text]` | `list` | `extend <share id> --days N` | `revoke <share id>` | `prune` — share links for people without an account: one private or unlisted item behind `/s/<id>`, 14 days by default and 90 at most, in `.chronicle-private/shares.json` (`--dev`: `.chronicle-private-dev/`), each build in `dist-shares/<id>/` (the id is printed only by `add` and `list`; [docs/access-control.md](docs/access-control.md#share-links-phase-3), [docs/publishing.md](docs/publishing.md#share-links))
+- `pnpm build:shares [--dev]` — rebuilds every active share; needed after `pnpm pipeline` changes the index
 - `pnpm publish:plan` — compares the public tree with the previous published manifest: lists to upload, to delete NOW (privacy) and to delete later; `--record` after the upload, `--rollback <manifest>` before a rollback ([docs/publishing.md](docs/publishing.md#the-publish-plan))
 - `pnpm preview` — preview `dist/`; `pnpm preview:local` — build with `dist/media` linked to the media folder, then preview
 - `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys, export-level only; allowlist `scripts/check-dead.allowlist.json`). `astro check` needs a pipeline output: `.chronicle/`, or `node e2e/prepare.ts` and `CHRONICLE_OUT_DIR=.chronicle-e2e`
-- `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, private files in the public media folder. It also rejects symlinks and special files and reads every public media file's metadata (`--skip-metadata` skips that). Run it before publishing; the e2e preparation and CI run it
+- `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, share link ids and anything from `dist-shares/`, private files in the public media folder. It also rejects symlinks and special files and reads every public media file's metadata (`--skip-metadata` skips that). Run it before publishing; the e2e preparation and CI run it
 - `pnpm test:php` — the PHP tests of the login gate (`gate/tests/`; `pnpm test` runs them too; needs `php`)
-- `pnpm users [--dev] add|remove|list|revoke <login>` — the gate's users in `.chronicle-private/users.json` (`--dev`: `.chronicle-private-dev/`, the dev gate's own store); `pnpm gate:config` writes `config.php` and `gate.php` from `.env`; `pnpm gate:dev` runs the whole site behind the gate on port 4403 ([docs/development.md](docs/development.md#run-the-login-gate-locally))
+- `pnpm users [--dev] add|remove|list|revoke <login>` — the gate's users in `.chronicle-private/users.json` (`--dev`: `.chronicle-private-dev/`, the dev gate's own store); `pnpm gate:config` writes `config.php` and `gate.php` from `.env`; `pnpm gate:dev` runs the whole site behind the gate on port 4403 (with the dev store's shares) ([docs/development.md](docs/development.md#run-the-login-gate-locally))
 - `pnpm lint` — ESLint (incl. import boundaries) and Stylelint
 - `pnpm format` — Prettier
 - `pnpm test` — Vitest (unit tests, drift tests in `tests/`)
@@ -36,7 +38,7 @@ original brief (historical).
 Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR` (private photos, never modify
 anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`, `CHRONICLE_SECRET` (key of the unlisted links; required
 when a folder is unlisted). `CHRONICLE_AUDIENCE=full` is for `pnpm dev` (shows private photos locally) and `pnpm build:full`;
-a build refuses it unless the output folder is its own, never `dist/`.
+a build refuses it unless the output folder is its own, never `dist/`. `CHRONICLE_AUDIENCE=share` (with `CHRONICLE_SHARE_ID`) is for `pnpm share` builds only, into `dist-shares/<id>/site`.
 
 ## Layers (import boundaries and globals enforced by `pnpm lint`)
 
@@ -68,9 +70,10 @@ a build refuses it unless the output folder is its own, never `dist/`.
 - Private photos' files live in `media-private/` and are never uploaded. People's names, ids and private
   paths must not reach `dist/`: run `pnpm check:leaks` after every `pnpm build`.
 - **The login gate** (`gate/`, PHP 8.1 target, no dependencies) serves the full build to signed-in visitors
-  ([docs/access-control.md](docs/access-control.md#the-login-gate-phase-2)). It is security code: small and
+  ([docs/access-control.md](docs/access-control.md#the-login-gate-phase-2)) and a share's build to guests with a
+  share link ([phase 3](docs/access-control.md#share-links-phase-3)). It is security code: small and
   explicit, every decision commented with its reason, every hostile case in a test table. `gate/htaccess` is
-  the single definition of routing. Never commit `users.json`, `config.php`, `.chronicle-private/` or `dist-full/`.
+  the single definition of routing. Never commit `users.json`, `shares.json`, `config.php`, `.chronicle-private/`, `dist-full/` or `dist-shares/`.
 - No real names or real photos' ids in the repository, tests, fixtures or logs: the fixtures use fictitious people.
 
 ## Conventions

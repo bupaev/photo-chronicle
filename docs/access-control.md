@@ -1,8 +1,8 @@
 # Access control
 
 Who may see which photo, how the build keeps everything else out of the public site, and how that
-is checked. **Phases 1 and 2 are done** (the public site, and the login gate for the owner and family);
-phase 3 is at the end.
+is checked. **Phases 1, 2 and 3 are done** (the public site, the login gate for the owner and family, and
+share links for people without an account).
 
 The owner exports private photos (of private people) into the same folder as everything else.
 A single leak of a name, a private photo's id or a private media file into the public site is a
@@ -20,6 +20,7 @@ photo, one filter, separate folders for the files, and a scan of what was built.
 - [The secret and its rotation](#the-secret-and-its-rotation)
 - [Previewing everything locally](#previewing-everything-locally)
 - [The login gate (phase 2)](#the-login-gate-phase-2)
+- [Share links (phase 3)](#share-links-phase-3)
 - [Review findings and what was done](#review-findings-and-what-was-done)
 - [Phases](#phases)
 
@@ -42,6 +43,8 @@ for protection against a determined attacker.
   speed), and signing out clears only the recent searches and the trail of pages, not the HTTP cache;
 - **a holder of a valid cookie** (30 days, until `pnpm users revoke` and an upload of `users.json`) and
   **anyone who has an account**, who sees everything private and unlisted;
+- **anyone who has a valid share link** (or its cookie) until the share expires or is revoked: it
+  shows them the one item shared, private photos included ([share links](#share-links-phase-3));
 - **anyone who has an unlisted link**; it is a secret URL, not a login;
 - **the owner's machine, the content root and the FTP/SSH password**.
 
@@ -198,6 +201,10 @@ It reads every HTML, JSON, XML, JS, CSS and text file of `dist/` and fails, with
 - in the public media folder (and `dist/media` if it is a real folder), any file that does not
   belong to a public or an unlisted photo.
 
+- a share link's id (any of the real and the dev store's `shares.json`) in a file, a file name or a
+  script, and anything from the share builds: a `dist-shares` folder, a share's `media.json`, or a page
+  that is byte for byte a page of a share build (every one of them carries `noindex`, so none equals a page
+  of the public site);
 - a symbolic link (except `dist/media` linked to the pipeline's media folder by `preview:local`), a
   socket, pipe or device anywhere in `dist/` or the media folder, and a file in `dist/` whose type the
   site never produces;
@@ -266,9 +273,11 @@ server reads that same file, so there is no second copy to drift:
 | Request | Handled by |
 |---|---|
 | `/login`, `/logout` (any method: POST acts, GET redirects) | the gate, always |
-| anything under `/media/private/` | the gate, always (404 without a valid session) |
+| `/s/…` (a share link) | the gate, always ([share links](#share-links-phase-3)) |
+| anything under `/media/private/` | the gate, always (404 without a valid session, or a share that lists the file) |
 | `/media/` (public and unlisted media) and `/favicon.svg` | Apache, as static files, cookie or not |
 | any other request **with the session cookie** | the gate: serves the file from the full build, or, if the cookie is not valid, clears it and serves the public file |
+| any other request **with the share cookie** (and no valid session) | the gate: serves the file from the share's build, or, if the share is not valid, clears the cookie and serves the public file |
 | any other request without the cookie | Apache, as static files of the public site |
 | dotfiles (not `.well-known`), `.php` in any case (not `gate.php`), `gate/`, `users.json`, `config.php` | refused (403) |
 
@@ -367,6 +376,12 @@ so the back/forward cache stays on; after sign-out the cookie-less revalidation 
 | Configuration and weak-secret refusal | `gate/lib/config.php` |
 | Routing | `gate/htaccess` (read by `gate/dev/rewrite.php` locally) |
 | Argon2id hashes, users, revocation | `scripts/gate-lib/users-store.ts` |
+| Share view (public site plus one item) | `src/lib/audience.ts` `shareView`, loaded by `src/lib/build/chronicle.ts` |
+| Share build only into its own folder | `src/lib/build/audience.ts` `assertShareBuildOutDir`, `integrations/chronicle-audience.ts` |
+| Share records, expiry, revocation | `src/lib/shares.ts`, `scripts/gate-lib/shares-store.ts`, `pnpm share` |
+| Share id, active share, allowlist | `gate/lib/shares.php` `gate_find_share`, `gate_load_shares`, `gate_load_share_media` |
+| `/s/<id>`, share cookie, scoped private media | `gate/lib/handler.php` `gate_share_enter`, `gate_site`; cookies in `gate/lib/http.php` |
+| No share id or share build in the public site | `scripts/leaks.ts` `scanShareIds`, `isShareBuildPath`, `scripts/check-leaks.ts` |
 
 ### What the gate protects against, and what it does not
 
@@ -419,6 +434,89 @@ from another site.
   version and `password_verify` there. The checklist in [publishing.md](publishing.md#the-login-gate)
   has the commands.
 
+## Share links (phase 3)
+
+The owner shares **one** private (or unlisted) album, story or photo with someone who has no account.
+The link is `https://<site>/s/<id>`, valid for 14 days by default and at most 90 (`--days`); there are no
+perpetual links. The guest sees the **public site plus that item**, at the same URLs and with the same
+interface as a signed-in visitor, and nothing else private.
+
+### Design
+
+- **A share is a capability checked against a server-side list**, not a signed token. The id is 128
+  random bits as 22 characters of base64url in its one canonical spelling (the last character is one
+  of `A`, `Q`, `g`, `w`; the gate refuses any other spelling of the same bytes, padding, another length
+  or a percent escape). The list is `shares.json`; **revoking is deleting the record and uploading the
+  file**, which is why a signed token (which would stay valid until it expired) was not used.
+- **What the guest sees.** `shareView` (`src/lib/audience.ts`) is `publicView` plus the target, built with
+  the same helpers: a shared album or story brings **all** its photos, private ones included (the owner
+  shares it deliberately); a shared photo brings just that photo, and its page works even though its
+  album is not visible. People data is stripped as usual (`sanitize`). Unlisted sections are not part of
+  a share view. Pages still get their data only from `src/lib/build/chronicle.ts`; the choke-point test
+  holds. On the shared item's own page a quiet line says "Shared with you until `<date>`" (under the
+  heading of an album or story, in the photo page's toolbar).
+- **The build.** `CHRONICLE_AUDIENCE=share` with `CHRONICLE_SHARE_ID`; the build reads the record
+  (target, path, expiry) from the store itself (`CHRONICLE_SHARES_FILE`), and fails, without naming the id,
+  if the share is unknown, expired or its target is not in the index. It writes only into
+  `dist-shares/<id>/site/` (`assertShareBuildOutDir`: the same isolation rules as the full build, no links,
+  never `dist/`, `public/` or the media folder), has `noindex, nofollow` on every page and no sitemap.
+  Next to `site/`, **outside what the gate serves**, `dist-shares/<id>/media.json` lists the private
+  media files this share may load (paths relative to the private media root). The build never prints an
+  id; `pnpm share` prints it only in `add` and `list`.
+- **The store.** `shares.json` (`{ "version": 1, "shares": [ { id, kind, target, path, created, expires,
+  note? } ] }`), written like `users.json` (a random temporary file, mode 600, one atomic rename).
+  `pnpm share [--dev] add|list|extend|revoke|prune` edits it (`--dev`: `.chronicle-private-dev/`);
+  `pnpm build:shares` builds every active share again (needed after `pnpm pipeline` changes the index).
+  `extend` counts from now and is capped at 90 days from now; `add` says how many of the shared photos are
+  private and why (counts by reason, no names) and warns when the target is public already. On the host the
+  files are `chronicle-private/shares.json` and `chronicle-private/shares/<id>/{site/,media.json}`
+  ([publishing.md](publishing.md#share-links)).
+
+### The gate
+
+- **`GET`/`HEAD /s/<id>`.** The id is parsed strictly. A valid, active share (`expires > now`: the
+  boundary second counts as expired; the record, its `site/` folder and its `media.json` all readable)
+  sets the share cookie and answers 303 to the record's `path` (checked again with `gate_safe_next`, `/`
+  if it is not a safe path). A visitor with a valid **session** is sent to the same place **without** a
+  cookie. An unknown, expired or malformed id is one small `noindex` HTML page with status 404 ("This link
+  is not valid or has expired", a link home) that also clears the share cookie. Other methods: 405.
+- **The share cookie** is `__Host-pc_share` on https and `pc_share` on the local http server (the same
+  mechanism as the session cookie), holds the share's id, and has `Path=/`, `HttpOnly`, `Secure` on https,
+  `SameSite=Lax`, and `Expires` (and `Max-Age`, which a device with a wrong clock respects) set to the
+  share's expiry.
+- **Requests with the share cookie.** A valid session wins and the share cookie is ignored (and left
+  alone). Otherwise a valid, active share serves pages, data and assets from `shares/<id>/site/` by the
+  same rules as the full site (including the fallback of `_astro` files to the public build).
+  `/media/private/<file>` is served only if `<file>` is in that share's `media.json`, else 404; the path
+  rules of [serving files](#serving-files) apply on top. An invalid or expired share cookie is cleared
+  and the visitor gets the public site.
+- **Malformed `shares.json` or `media.json`** is written to the error log (the kind of problem, never the
+  content) and means "no valid share": the public site, and signed-in visitors, work as before. This is
+  deliberately different from `users.json`, whose damage stops the gate: a bad upload of a share file
+  must not take the site down. One bad record spoils the whole file (the CLI never writes one); a share
+  whose build or `media.json` is missing is not valid either. Ids are compared with `hash_equals`, every
+  record, with no early exit.
+- Every response keeps the gate's headers (`noindex`, `no-referrer`, `Vary: Cookie`, the LiteSpeed no-cache
+  header, `private, no-cache`/`no-store`/`immutable` by kind), and `gate/htaccess` routes `^s/` to the gate
+  with `[E=cache-control:no-cache]` and widens the cookie condition to the share cookie.
+
+### Accepted risks (threat model: [above](#threat-model))
+
+- **A forwarded link works for anyone** who has it until it expires or is revoked. That is what a
+  capability link is; the id is unguessable, the point of the expiry and of `revoke` is that it ends.
+- **The cookie lives until the share expires.** It is `HttpOnly`, but whoever uses that browser until then
+  has the share; revoking ends it at the next request after `shares.json` is uploaded.
+- **Guests' browsers keep cached private media** (`private, max-age=31536000, immutable`, for speed),
+  also after the share ends. Same as for signed-in visitors.
+- **One share cookie per browser: the last link opened wins.** A guest with two shares sees the one they
+  opened last; the other works again when they open its link.
+- **The guest can pass on what they see** (a photo they saved, an address in the share's site); a share does
+  not stop people from copying what they were deliberately shown.
+- **The id is in the owner's terminal output, shell history and the message they send**; the build and the
+  leak check never print it, but the owner's machine is outside the model.
+- **Revoking needs an upload.** Until `shares.json` is on the server the link works; a share's build folder
+  on the host is harmless without its record, and `pnpm share prune` / `revoke` say what to delete.
+
 ## Review findings and what was done
 
 An adversarial review (Codex) of 777957c found no session forgery and no path-confinement bypass, and
@@ -447,5 +545,6 @@ accepted at this threat level ([model](#threat-model)).
 2. **Done: a PHP gate with login** ([above](#the-login-gate-phase-2)): a logged-in owner (or a family
    member) sees the merged site at the same URLs; the private photos are added behind the gate with
    the data of a full audience, and `media-private/` is served by the gate.
-3. **Signed share links:** a private photo or album shared by a signed link, by default for 14 days and
-   revocable. There are no perpetual links for private content.
+3. **Done: share links** ([above](#share-links-phase-3)): a private photo, album or story shared by a link
+   with an expiry (14 days by default, 90 at most), revocable by uploading `shares.json`. There are no
+   perpetual links for private content.

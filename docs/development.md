@@ -315,6 +315,13 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
   or `CHRONICLE_DEV_SESSION_SECRET`) and **refuses to start with the production `CHRONICLE_SESSION_SECRET`
   or `CHRONICLE_SECRET`**, so a cookie of the local gate is worth nothing on the live one. Chromium and
   Firefox keep the Secure cookie on `127.0.0.1`; Safari does not. Stop with Ctrl-C.
+- **Share links.** `pnpm share --dev add album <id>` (or `story`, `photo`) writes
+  `.chronicle-private-dev/shares.json` and builds the share into `dist-shares/<id>/`; `pnpm gate:dev` rebuilds
+  the dev store's active shares with its run and serves them from there, so `http://127.0.0.1:4403/s/<id>` (the
+  link `add` prints) works locally. `pnpm share [--dev] list|extend|revoke|prune` and `pnpm build:shares [--dev]`
+  are described in [publishing.md](publishing.md#share-links); a build prints no share id. A share build is
+  `CHRONICLE_AUDIENCE=share` (refused in `astro dev`), only into `dist-shares/<id>/site`
+  (`CHRONICLE_SHARES_DIST_DIR` for another root).
 - `CHRONICLE_AUDIENCE=full pnpm dev` (and a preview of the full build) listens on `127.0.0.1` only,
   prints a warning banner, and refuses `--host` or `server.host`. A full build must write exactly into
   the full-build root (`dist-full/`, or `CHRONICLE_FULL_DIST_DIR`), which may not be a link or lie in
@@ -324,16 +331,18 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
   local routing cannot silently differ from what Apache does. Add a rule there and a row to
   `gate/tests/routing_test.php` together. What it cannot show is the host's Apache or LiteSpeed.
 - **Where things are:** `gate/lib/*.php` (the code, one concern per file: `token`, `next`, `paths`,
-  `users`, `config`, `ratelimit`, `http`, `handler`), `gate/gate.php` (the entry point written by
+  `users`, `shares`, `config`, `ratelimit`, `http`, `handler`), `gate/gate.php` (the entry point written by
   `gate:config`), `gate/htaccess`, `gate/dev/` and `gate/dev-router.php` (local only, never
   deployed), `gate/tests/` (the PHP tests), `scripts/users.ts`, `scripts/gate-config.ts`, `scripts/publish-plan.ts` (`publish-lib/`), `scripts/secret-new.ts`,
-  `scripts/gate-dev.ts` with `scripts/gate-lib/`, `src/lib/safe-next.ts` and `src/pages/login/`.
+  `scripts/gate-dev.ts` with `scripts/gate-lib/`, `scripts/share.ts`, `scripts/build-shares.ts`,
+  `src/lib/shares.ts`, `src/lib/safe-next.ts` and `src/pages/login/`.
 - **Tests.** `pnpm test:php` runs `gate/tests/run.php`, a tiny harness (no PHPUnit: nothing to
   install, a hundred lines, a failing warning is a failing test). `pnpm test` runs it too through
   `tests/gate-php.test.ts`, which also fails if `php` is missing, lints every file, and rejects
   features newer than PHP 8.1. A hostile-input table lives in each of `paths_test.php`,
   `next_test.php` (shared with `tests/safe-next.test.ts` through `gate/tests/next-cases.json`),
-  `token_test.php`, `handler_test.php` and `routing_test.php`. The Node side, including that the
+  `token_test.php`, `handler_test.php`, `shares_test.php` (the share-link cases; the share-id table
+  `gate/tests/share-id-cases.json` is shared with `tests/share-id.test.ts`) and `routing_test.php`. The Node side, including that the
   hashes `pnpm users` makes are accepted by PHP's `password_verify` (asked of the local `php`), is
   in `scripts/gate-lib/*.test.ts`.
 - **E2E.** `pnpm test:e2e` also starts `php -S` on port 4401 with the dev router over the e2e public
@@ -343,7 +352,10 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
   from the `X-E2E-Client-IP` header (the gate's `client_ip_header` option, trusted from the local machine as the "proxy") and each test sends its own;
   the default of `REMOTE_ADDR` is covered by the PHP tests. Raw requests use node's `http`, which
   sends paths verbatim (`%2e%2e`, `%00`), and the specs make their own tokens from the documented
-  format. The `.htaccess` headers and LiteSpeed are not exercised.
+  format. The `.htaccess` headers and LiteSpeed are not exercised. `e2e/prepare.ts` also makes the
+  share links of `e2e/gate/shares.spec.ts` (fictitious ids from `e2e/gate-env.ts`: a private album, a
+  private photo, an unlisted story and an expired share) with the code `pnpm share` uses, into
+  `.chronicle-e2e/shares/` and `.dist-e2e-shares/`.
 - **Adding a gate rule or a hostile case:** put the case in the table of the file that owns the
   decision, make it fail, then change the code. Every security decision in `gate/lib/` has a comment
   that says why.

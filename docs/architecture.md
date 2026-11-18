@@ -124,7 +124,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 |---|---|
 | `schema.ts` | Zod schema of `index.json` and the `Photo`, `Album`, `Story` types. Shared with the pipeline |
 | `media-spec.ts` | Variant sizes, their roles, `variantPath`, scaling. Shared with the pipeline |
-| `audience.ts` | **The audience filter**: `publicView` and `unlistedSections` (see [access-control.md](access-control.md)). The only thing that decides what is visible |
+| `audience.ts` | **The audience filter**: `publicView`, `shareView` and `unlistedSections` (see [access-control.md](access-control.md)). The only thing that decides what is visible |
+| `shares.ts` | The share-link records and `shares.json` (strict format, canonical id, expiry rules); shared with the CLI and, as a mirror, the PHP gate |
 | `media.ts` | Turns variant paths into URLs (`PUBLIC_MEDIA_BASE`), thumbnail URLs and sizes |
 | `preferences-config.ts` | **Single source of truth** for the view preferences (attribute, storage key, values, fallback) |
 | `boot-script.ts` | Source of the inline head script that restores preferences and theme before first paint (generated from the config) |
@@ -148,7 +149,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `chronicle-paths.ts` | Where `index.json` and `media/` are (`CHRONICLE_OUT_DIR`, `.env`) |
 | `index-loader.ts` | Astro content loader that reads `index.json` as one entry; a bad file fails the build; reloads in dev |
 | `chronicle.ts` | `getPhotos`, `getAlbums`, `getStories`, `getUnlistedSections` over the content collection, **after the audience filter**; the only reader of the index |
-| `audience.ts` | Which audience this run builds for (`CHRONICLE_AUDIENCE`; `full` only in `astro dev` and in `pnpm build:full`, which may not write into `dist/`) |
+| `audience.ts` | Which audience this run builds for (`CHRONICLE_AUDIENCE`; `full` only in `astro dev` and in `pnpm build:full`, which may not write into `dist/`; `share` only in `pnpm share` builds, into `dist-shares/<id>/site`) |
+| `share.ts` | The share a `share` build is made for: the record read from the store by `CHRONICLE_SHARE_ID` (unknown or expired fails the build), and the "Shared with you until" notice |
 | `placeholder.ts`, `thumbhash-color.ts` | ThumbHash to a data URL and to an average colour (`thumbhash-color` uses `Buffer`) |
 | `photo-item.ts` | The photo to `GridItem` projection (decodes a ThumbHash), memoised per photo object; `photoAlt` |
 | `search-record.ts`, `map-record.ts` | A `Photo` to its row of `/data/search.json` / `/data/map.json`. Only the encoding side lives here; the formats and the browser decoders are in `lib/search/records.ts` and `lib/map/records.ts` |
@@ -211,6 +213,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 |---|---|
 | `integrations/chronicle-media.ts` | Astro integration: serves `.chronicle/media` at `/media` in dev; links it into `dist/` for `preview:local` |
 | `scripts/check-leaks.ts`, `scripts/leaks.ts` | `pnpm check:leaks`: scans a build for anything private ([access-control.md](access-control.md#the-leak-check)) |
+| `scripts/share.ts`, `scripts/build-shares.ts`, `scripts/gate-lib/shares-store.ts`, `share-args.ts`, `share-build.ts`, `share-report.ts` | `pnpm share` and `pnpm build:shares`: the share-link store, its CLI, the share builds and their `media.json` ([access-control.md](access-control.md#share-links-phase-3)) |
 | `scripts/check-dead.ts` | `pnpm check:dead`: unused exports and dictionary keys (a shallow check; its limits are in its header and in development.md) |
 | `.github/workflows/ci.yml` | The gate on a server: lint, tests, types, end-to-end (Chromium, touch), WebKit smoke. The repository has no remote yet |
 | `tests/` | Source-scan and drift tests (section 8) |

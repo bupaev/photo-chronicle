@@ -14,6 +14,7 @@ procedure a person follows, written for a shared host that takes FTP or rsync, w
 - [Rollback](#rollback)
 - [Unlisted sections and private media](#unlisted-sections-and-private-media)
 - [The login gate](#the-login-gate)
+- [Share links](#share-links)
 - [Inode budget](#inode-budget)
 - [Recovery assumptions of the pipeline](#recovery-assumptions-of-the-pipeline)
 - [Before publishing: the checklist](#before-publishing-the-checklist)
@@ -216,6 +217,8 @@ and the checks at the end are how you find out.
 ├── chronicle-private/                  outside every docroot
 │   ├── config.php                      secret and site origin, mode 600     (pnpm gate:config)
 │   ├── users.json                      logins and password hashes, mode 600 (pnpm users)
+│   ├── shares.json                     the share links, mode 600            (pnpm share)
+│   ├── shares/<id>/site/, media.json   one share's build and its media list (dist-shares/<id>/)
 │   ├── site/                           the full build   (dist-full/)
 │   ├── media-private/                  private photos' files (.chronicle/media-private/)
 │   ├── gate/lib/*.php                  the gate's code  (gate/lib/)
@@ -388,6 +391,85 @@ is on for those URLs: switch the cache off for the site in hPanel (Caching) and 
 check by hand that `https://photo.paulbu.com/_astro/` and `/data/` are not listed (`curl -s` shows an
 index page if they are); ask the host to disable directory listing otherwise. The `<FilesMatch>` and
 `<If>` deny rules do not depend on it or on `mod_rewrite`.
+
+## Share links
+
+A share link (`https://photo.paulbu.com/s/<id>`) shows one private or unlisted album, story or photo to
+someone without an account, for 14 days by default (90 at most): [how it works and what it does not protect
+against](access-control.md#share-links-phase-3). It lives in the same private folder as the gate and uses the
+same PHP; nothing in the public docroot changes except `.htaccess` (one rule and the cookie condition).
+
+**First time, or after updating the gate from before share links:** the gate has a new library
+(`gate/lib/shares.php`) that `gate.php` loads, and the routing has a new rule. So, once:
+
+```
+pnpm gate:config                                   # rewrites gate.php: its list of libraries now has `shares`
+rsync -av gate/lib/ HOST:chronicle-private/gate/lib/
+# upload .chronicle-private/gate.php as public_html/gate.php and gate/htaccess as public_html/.htaccess
+```
+
+Upload the code, `gate.php` and `.htaccess` together and check the gate (the curl commands below) before the
+first link; a `gate.php` that names a library the folder lacks answers `Server error` (the gate fails
+closed, nothing private is shown). `config.php` needs nothing new: the gate looks for `shares.json` and
+`shares/` next to it.
+
+### Make a share
+
+```
+pnpm pipeline                                      # if the content changed
+pnpm share add album <album id> --days 14 --note "for Anna"      # or: story <id>, photo <id>
+```
+
+It builds the share into `dist-shares/<id>/` and prints the link, how many of the shared photos are
+private and why (counts only), and warns if the target is already public. Then, **in this order**:
+
+1. **The private media must be on the server** (`chronicle-private/media-private/`, as in
+   [each release](#each-release)): the share's `media.json` only lists those files, the gate serves them
+   from there.
+2. **The share's build:** `dist-shares/<id>/` (it holds `site/` and `media.json`) to
+   `chronicle-private/shares/<id>/`.
+3. **The record:** `.chronicle-private/shares.json` to `chronicle-private/shares.json`. The link works from
+   this moment. (Permissions 600 on the file, 700 on `chronicle-private/` and `shares/`.)
+
+Never put `dist-shares/` or `shares.json` into the docroot: `pnpm check:leaks` fails on them (and on any share id)
+in `dist/`, and the `.htaccess` refuses the private folders' names.
+
+### After the pipeline changes the index
+
+A share is built from the index of the day it was made. After `pnpm pipeline` (new photos, a changed
+visibility) rebuild every active share and upload the folders again:
+
+```
+pnpm build:shares                                  # every active share; expired ones are skipped
+```
+
+### Extend, revoke, clean up
+
+| Task | How |
+|---|---|
+| See the shares | `pnpm share list`: id, kind, target, note, expiry, active or expired |
+| Extend | `pnpm share extend <id> --days N`: counted from now, at most 90 days from now. It builds the share again (the notice names the date): upload `shares.json` and that share's folder |
+| **Revoke** | `pnpm share revoke <id>` removes the record and the local build. **Upload `shares.json`**: that is the step that ends the link (the cookie of a guest stops working at their next request). Then delete `chronicle-private/shares/<id>/` on the host (harmless without its record, but it holds private pages) |
+| Clean up | `pnpm share prune` removes expired records and their builds. Upload `shares.json`; on the host delete the folders of `chronicle-private/shares/` that `dist-shares/` no longer has |
+
+`--dev` works on every command: the dev store `.chronicle-private-dev/shares.json` is what `pnpm gate:dev`
+serves (its builds are in `dist-shares/` too; `pnpm share --dev` and `pnpm build:shares --dev` never touch
+the live store). **A share expires by itself** (the gate refuses it at the second `expires`), so a forgotten
+upload of `shares.json` after a revoke is the only way a link outlives its owner's decision.
+
+### Checks
+
+```
+curl -si https://photo.paulbu.com/s/AAAAAAAAAAAAAAAAAAAAAA | head -12   # 404 and the small page "This link is not valid or has expired", no-index
+curl -si https://photo.paulbu.com/s/<a real id> | head -12              # 303 to the item, Set-Cookie: __Host-pc_share=..., HttpOnly, Secure, SameSite=Lax, Expires
+curl -sI -H 'Cookie: __Host-pc_share=<a real id>' https://photo.paulbu.com/data/search.json   # 200, more records than the public one
+curl -sI -H 'Cookie: __Host-pc_share=<a real id>' https://photo.paulbu.com/media/private/<year>/<a private file of ANOTHER album>   # 404
+```
+
+In a browser: open the link, look at the cookie (`__Host-pc_share`, expires with the share), the shared item
+and its private photos, the line "Shared with you until …"; then revoke a test share, upload `shares.json`
+and reload: the public site, and the link says it is not valid. What only the live host can show: that the
+cookie reaches PHP and the `^s/` rule is honoured by LiteSpeed (they have not been run there).
 
 ## Inode budget
 
