@@ -49,6 +49,7 @@ function gate_request_from_globals(array $config): array
         'origin' => isset($_SERVER['HTTP_ORIGIN']) ? (string) $_SERVER['HTTP_ORIGIN'] : null,
         'sec_fetch_site' => isset($_SERVER['HTTP_SEC_FETCH_SITE']) ? (string) $_SERVER['HTTP_SEC_FETCH_SITE'] : null,
         'cookie' => is_string($cookie) ? $cookie : null,
+        'if_none_match' => isset($_SERVER['HTTP_IF_NONE_MATCH']) ? (string) $_SERVER['HTTP_IF_NONE_MATCH'] : null,
         'ip' => gate_client_ip($config, $_SERVER),
     ];
 }
@@ -263,23 +264,59 @@ function gate_site(array $config, array $request, int $now): array
     }
     if ($found['kind'] === 'file') {
         $immutable = $segments !== [] && ($segments[0] === '_astro' || $segments[0] === 'media');
-        return gate_file($found, $immutable, $cookies);
+        return gate_file($found, $immutable, $cookies, $request['if_none_match'] ?? null);
     }
     return gate_not_found_page($root, $cookies);
 }
 
-/** A 200 for a file found by gate_resolve_file(). */
-function gate_file(array $found, bool $immutable, array $cookies): array
+/**
+ * A 200 for a file found by gate_resolve_file(), or a 304 when the browser's validator still matches.
+ * Hashed assets and media are immutable; pages and data revalidate (see GATE_CACHE_REVALIDATE).
+ */
+function gate_file(array $found, bool $immutable, array $cookies, ?string $ifNoneMatch = null): array
 {
     $headers = [
         'Content-Type' => $found['type'],
-        'Cache-Control' => $immutable ? GATE_CACHE_IMMUTABLE : GATE_CACHE_NO_STORE,
+        'Cache-Control' => $immutable ? GATE_CACHE_IMMUTABLE : GATE_CACHE_REVALIDATE,
     ];
+    if (!$immutable) {
+        // A weak validator from the real path, the size and the time: another file (the public copy
+        // of the same URL) never has the same one.
+        $etag = gate_etag($found['file']);
+        if ($etag !== null) {
+            $headers['ETag'] = $etag;
+            if ($ifNoneMatch !== null && gate_etag_matches($ifNoneMatch, $etag)) {
+                return gate_response(304, ['Cache-Control' => $headers['Cache-Control'], 'ETag' => $etag], '', null, $cookies);
+            }
+        }
+    }
     if ($found['extension'] === 'svg') {
         // An SVG opened directly is a document that may run script: allow none.
         $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
     return gate_response(200, $headers, '', $found['file'], $cookies);
+}
+
+function gate_etag(string $file): ?string
+{
+    $size = @filesize($file);
+    $time = @filemtime($file);
+    if ($size === false || $time === false) {
+        return null;
+    }
+    return 'W/"' . substr(sha1($file), 0, 8) . '-' . dechex($time) . '-' . dechex($size) . '"';
+}
+
+/** Whether an If-None-Match header (a list of validators, or `*`) names `$etag` (weak comparison). */
+function gate_etag_matches(string $header, string $etag): bool
+{
+    foreach (explode(',', $header) as $candidate) {
+        $candidate = trim($candidate);
+        if ($candidate === '*' || $candidate === $etag || 'W/' . $candidate === $etag) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** The build's own 404.html (with status 404) if it has one, plain text otherwise. */

@@ -35,10 +35,10 @@ RewriteRule ^gate/ - [F,L]
 RewriteRule (^|/)(users\.json|config\.php)$ - [F,L]
 
 # The login form posts here; /login/ (with the slash) is the static page of the public site.
-RewriteRule ^(login|logout)$ gate.php [L]
+RewriteRule ^(login|logout)$ gate.php [L,E=cache-control:no-cache]
 
 # Private photos: always PHP, which answers 404 to anyone without a valid session.
-RewriteRule ^media/private(/|$) gate.php [L]
+RewriteRule ^media/private(/|$) gate.php [L,E=cache-control:no-cache]
 
 # Public media and the favicon: never PHP, signed in or not.
 RewriteRule ^(media/|favicon\.svg$) - [L]
@@ -46,7 +46,20 @@ RewriteRule ^(media/|favicon\.svg$) - [L]
 # Any other request with the session cookie (the name with the __Host- prefix on https, the plain
 # one only on the local http test server).
 RewriteCond %{HTTP_COOKIE} (^|;\s*)(__Host-)?pc_session=
-RewriteRule ^ gate.php [L]
+RewriteRule ^ gate.php [L,E=cache-control:no-cache]
+</IfModule>
+
+# LiteSpeed's page cache (LSCache) must never store or serve a response that depends on who asks.
+# Syntax from https://docs.litespeedtech.com/lscache/devguide/controls/ :
+#  - the rewrite flag [E=cache-control:no-cache] on every rule that routes to the gate (above);
+#  - X-LiteSpeed-Cache-Control: no-cache, which gate.php sends on every response and which overrules
+#    the rewrite settings;
+#  - CacheDisable / CacheLookup, which LiteSpeed reads inside <IfModule LiteSpeed> (other servers skip it).
+# The public site is plain static files, which LSCache does not cache anyway, so switching the page
+# cache off for the whole docroot costs nothing.
+<IfModule LiteSpeed>
+CacheDisable public /
+CacheLookup public off
 </IfModule>
 
 <IfModule mod_headers.c>

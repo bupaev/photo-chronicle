@@ -12,6 +12,12 @@ declare(strict_types=1);
 /** Pages and data: the same URL means something different to every visitor, so nothing is stored. */
 const GATE_CACHE_NO_STORE = 'private, no-store';
 
+/**
+ * Pages and data: the browser may keep them (so back, forward and prefetch stay fast) but must ask
+ * again, which the gate answers with a 304 when nothing changed. `private` keeps shared caches out.
+ */
+const GATE_CACHE_REVALIDATE = 'private, no-cache';
+
 /** Hashed build assets and media: the name changes when the bytes do. Private: a shared cache must not keep them. */
 const GATE_CACHE_IMMUTABLE = 'private, max-age=31536000, immutable';
 
@@ -28,6 +34,11 @@ function gate_base_headers(): array
         'Vary' => 'Cookie',
         'X-Frame-Options' => 'DENY',
         'Cache-Control' => GATE_CACHE_NO_STORE,
+        // LiteSpeed's own cache control (https://docs.litespeedtech.com/lscache/devguide/controls/):
+        // the response of the gate depends on the cookie and must never be stored or served by the
+        // host's page cache, whatever its default or its rules for this URL. This header overrules
+        // the cache settings of the rewrite rules in .htaccess.
+        'X-LiteSpeed-Cache-Control' => 'no-cache',
     ];
 }
 
@@ -102,6 +113,7 @@ function gate_emit(array $response, bool $headOnly): void
     if ($length === false) {
         throw new RuntimeException('file vanished');
     }
+    $notModified = $response['status'] === 304;
     http_response_code($response['status']);
     foreach ($response['headers'] as $name => $value) {
         header($name . ': ' . $value, true);
@@ -109,8 +121,10 @@ function gate_emit(array $response, bool $headOnly): void
     foreach ($response['cookies'] as $cookie) {
         header('Set-Cookie: ' . $cookie, false);
     }
-    header('Content-Length: ' . $length, true);
-    if ($headOnly) {
+    if (!$notModified) {
+        header('Content-Length: ' . $length, true);
+    }
+    if ($headOnly || $notModified) {
         return;
     }
     if ($file !== null) {

@@ -93,6 +93,20 @@ gate_test('routing: the interpreter refuses what it cannot evaluate', function (
     }
 });
 
+gate_test('routing: every rule that sends a request to the gate switches the host cache off for it (LiteSpeed)', function () {
+    $text = (string) file_get_contents(__DIR__ . '/../htaccess');
+    preg_match_all('/^RewriteRule\s+\S+\s+gate\.php\s+(\[[^\]]*\])\s*$/m', $text, $matches);
+    assert_same(3, count($matches[1]), 'login/logout, private media, the session cookie');
+    foreach ($matches[1] as $flags) {
+        assert_true(str_contains($flags, 'E=cache-control:no-cache'), $flags);
+    }
+    assert_true(str_contains($text, "<IfModule LiteSpeed>\nCacheDisable public /\nCacheLookup public off\n</IfModule>"));
+    assert_true(str_contains($text, 'https://docs.litespeedtech.com/lscache/devguide/controls/'));
+    // The dev interpreter reads the flag without error and still routes the same.
+    $rules = dev_rewrite_parse($text);
+    assert_same('gate', dev_rewrite_route($rules, 'POST', '/login', null));
+});
+
 gate_test('routing: the htaccess sets the headers the plan needs', function () {
     $text = (string) file_get_contents(__DIR__ . '/../htaccess');
     assert_true(str_contains($text, 'Header set Cache-Control "no-cache"'));

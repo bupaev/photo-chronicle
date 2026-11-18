@@ -44,15 +44,43 @@ gate_test('handler: every response carries the protective headers', function () 
 gate_test('handler: cache headers by kind of content', function () {
     $gate = make_gate();
     $cookie = signed_in($gate);
-    assert_same('private, no-store', get($gate, '/', $cookie)['headers']['Cache-Control']);
-    assert_same('private, no-store', get($gate, '/data/search.json', $cookie)['headers']['Cache-Control']);
-    assert_same('private, no-store', get($gate, '/photo/secret-1/', $cookie)['headers']['Cache-Control']);
+    // Pages and data: the browser may keep them but must ask again (so back and forward stay fast
+    // with a 304); "private" keeps every shared cache out.
+    assert_same('private, no-cache', get($gate, '/', $cookie)['headers']['Cache-Control']);
+    assert_same('private, no-cache', get($gate, '/data/search.json', $cookie)['headers']['Cache-Control']);
+    assert_same('private, no-cache', get($gate, '/photo/secret-1/', $cookie)['headers']['Cache-Control']);
     assert_same('private, max-age=31536000, immutable', get($gate, '/_astro/full.111.js', $cookie)['headers']['Cache-Control']);
     assert_same('private, max-age=31536000, immutable', get($gate, '/media/private/2026/secret-1.w400.abcd1234.avif', $cookie)['headers']['Cache-Control']);
-    assert_same('private, no-store', get($gate, '/')['headers']['Cache-Control'], 'the public page served by the gate too');
+    assert_same('private, no-cache', get($gate, '/')['headers']['Cache-Control'], 'the public page served by the gate too');
     assert_same('text/html; charset=utf-8', get($gate, '/', $cookie)['headers']['Content-Type']);
     assert_same('application/json; charset=utf-8', get($gate, '/data/search.json', $cookie)['headers']['Content-Type']);
     assert_same('image/avif', get($gate, '/media/private/2026/secret-1.w400.abcd1234.avif', $cookie)['headers']['Content-Type']);
+});
+
+gate_test('handler: every response tells the host cache not to store or serve it (LiteSpeed)', function () {
+    $gate = make_gate();
+    $cookie = signed_in($gate);
+    foreach ([get($gate, '/', $cookie), get($gate, '/'), get($gate, '/nope/', $cookie), get($gate, '/media/private/2026/secret-1.w400.abcd1234.avif', $cookie),
+              get($gate, '/media/private/2026/secret-1.w400.abcd1234.avif'), get($gate, '/_astro/full.111.js', $cookie)] as $i => $response) {
+        assert_same('no-cache', $response['headers']['X-LiteSpeed-Cache-Control'], "response $i");
+        assert_same('Cookie', $response['headers']['Vary'], "response $i");
+    }
+});
+
+gate_test('handler: pages carry an ETag and a matching If-None-Match gets a 304 without a body', function () {
+    $gate = make_gate();
+    $cookie = signed_in($gate);
+    $first = get($gate, '/', $cookie);
+    $etag = $first['headers']['ETag'] ?? '';
+    assert_true($etag !== '', 'an ETag');
+    $again = get($gate, '/', $cookie, ['if_none_match' => $etag]);
+    assert_same(304, $again['status']);
+    assert_same('', body_of($again));
+    assert_same('private, no-cache', $again['headers']['Cache-Control']);
+    assert_same(200, get($gate, '/', $cookie, ['if_none_match' => '"other"'])['status']);
+    assert_same(304, get($gate, '/', $cookie, ['if_none_match' => '"x", ' . $etag])['status']);
+    // Never a 304 for a visitor without a session who sends a validator of a private page: the file is another one.
+    assert_same(200, get($gate, '/', null, ['if_none_match' => $etag])['status']);
 });
 
 // ---- what a visitor gets ---------------------------------------------------------------------

@@ -11,7 +11,7 @@ declare(strict_types=1);
  * something it cannot evaluate breaks the tests instead of silently diverging.
  *
  *   RewriteCond %{HTTP_COOKIE}|%{REQUEST_METHOD} <regex>        (all conditions of a rule must hold)
- *   RewriteRule <regex> <target|-> [L,F,NC]
+ *   RewriteRule <regex> <target|-> [L,F,NC,E=name:value]   (E= sets an environment variable: ignored here)
  *
  * Matching is as in a per-directory context: the URL path is decoded and has no leading slash.
  */
@@ -49,7 +49,7 @@ function dev_rewrite_parse(string $text): array
             continue;
         }
         if ($directive === 'RewriteRule' && count($parts) >= 3 && count($parts) <= 4) {
-            $flags = isset($parts[3]) ? dev_rewrite_flags($parts[3], ['L', 'F', 'NC'], $where) : [];
+            $flags = isset($parts[3]) ? dev_rewrite_flags($parts[3], ['L', 'F', 'NC', 'E'], $where) : [];
             $negate = $parts[1][0] === '!';
             $rules[] = [
                 'pattern' => $negate ? substr($parts[1], 1) : $parts[1],
@@ -74,6 +74,11 @@ function dev_rewrite_flags(string $text, array $allowed, string $where): array
     }
     $flags = explode(',', substr($text, 1, -1));
     foreach ($flags as $flag) {
+        // E=cache-control:no-cache (LiteSpeed's cache flag) only sets an environment variable for the
+        // real server; it never changes which request goes where. No other E= is understood.
+        if (in_array('E', $allowed, true) && preg_match('/\AE=cache-control:no-cache\z/i', $flag) === 1) {
+            continue;
+        }
         if (!in_array($flag, $allowed, true)) {
             throw new RuntimeException("$where: unsupported flag $flag");
         }

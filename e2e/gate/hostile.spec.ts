@@ -132,8 +132,8 @@ test.describe("response headers of the gate", () => {
     const asset = /\/_astro\/[^"']+\.js/.exec(page.body)?.[0];
     const css = /\/_astro\/[^"']+\.css/.exec(page.body)?.[0];
     const targets: [string, string, string][] = [
-      ["/", "text/html; charset=utf-8", "private, no-store"],
-      ["/data/search.json", "application/json; charset=utf-8", "private, no-store"],
+      ["/", "text/html; charset=utf-8", "private, no-cache"],
+      ["/data/search.json", "application/json; charset=utf-8", "private, no-cache"],
       [privateMediaPath(), "image/avif", "private, max-age=31536000, immutable"],
     ];
     if (asset)

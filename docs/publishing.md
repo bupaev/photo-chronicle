@@ -300,7 +300,7 @@ hashes, not passwords.
 Replace the host. Each expected answer is a statement about the gate; a different one is a finding.
 
 ```
-curl -sI https://photo.paulbu.com/ | head                       # 200, Cache-Control: no-cache, Vary: Cookie
+curl -sI https://photo.paulbu.com/ | head                       # 200, Cache-Control: no-cache, Vary: Cookie (a signed-in page: private, no-cache)
 curl -si https://photo.paulbu.com/media/private/2025/x.avif      # 404, body "Not found" (PHP answered)
 curl -sI https://photo.paulbu.com/gate/lib/handler.php           # 403 or 404, never source
 curl -sI https://photo.paulbu.com/.htaccess                      # 403
@@ -321,6 +321,32 @@ starting `[chronicle-gate]`. What only these steps can show, because it depends 
 never been run there: LiteSpeed's treatment of the rewrite rules (the cookie condition and the
 `media/private` rule), that the `Origin` header and the cookie reach PHP, the `__Host-` cookie on the
 real domain, the PHP version and Argon2 support, and the file permissions.
+
+### Host cache acceptance test (LiteSpeed)
+
+Hostinger's LiteSpeed may have a page cache (LSCache) on. The gate answers the same URL differently
+for a signed-in and an anonymous visitor, so no cache may store or serve those answers. Three layers
+([the controls](https://docs.litespeedtech.com/lscache/devguide/controls/)): `[E=cache-control:no-cache]`
+on every rewrite rule that routes to PHP, `X-LiteSpeed-Cache-Control: no-cache` on every PHP response
+(plus `private, no-cache` or `private, no-store` and `Vary: Cookie`), and `CacheDisable`/`CacheLookup`
+in `<IfModule LiteSpeed>`. Nothing here has run on the live host: do this on a **disposable
+deployment** (a subdomain with a copy of the site and a test user) before the real one:
+
+```
+H=https://test.example.com ; C='__Host-pc_session=<a real cookie from signing in>'
+for i in 1 2; do                      # anonymous, signed in, anonymous, again
+  curl -s -D- -o /dev/null $H/                     | grep -iE '^(HTTP|x-litespeed-cache|cache-control)'
+  curl -s -D- -o /dev/null -H "Cookie: $C" $H/     | grep -iE '^(HTTP|x-litespeed-cache|cache-control)'
+done
+curl -s $H/data/search.json | head -c 300          # public data
+curl -s -H "Cookie: $C" $H/data/search.json | head -c 300   # more records: the private photos
+curl -s -o /dev/null -w '%{http_code}\n' $H/media/private/<year>/<a private file>   # 404, anonymous
+```
+
+Expected: no response carries `x-litespeed-cache: hit` (a `miss` or no such header is fine), the
+signed-in answers always differ from the anonymous ones in the same round, and the anonymous
+request after a signed-in one never shows private records. A `hit` on any of them means the cache
+is on for those URLs: switch the cache off for the site in hPanel (Caching) and repeat.
 
 ### Rollback
 
