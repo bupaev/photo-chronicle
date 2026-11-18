@@ -23,3 +23,8 @@ export function chronicleIndexPath(cwd?: string): string {
 export function chronicleMediaDir(cwd?: string): string {
   return resolve(chronicleOutDir(cwd), "media");
 }
+
+/** The separate root of private media (`media-private/`), served in the local full preview only. */
+export function chroniclePrivateMediaDir(cwd?: string): string {
+  return resolve(chronicleOutDir(cwd), "media-private");
+}

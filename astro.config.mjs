@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
+import { chronicleAudience } from "./integrations/chronicle-audience.ts";
 import { chronicleMedia } from "./integrations/chronicle-media.ts";
 
 // The end-to-end tests build into a folder and a cache of their own (e2e/prepare.ts), so that the
@@ -16,5 +17,10 @@ export default defineConfig({
   site: "https://photo.paulbu.com",
   // Only links marked `data-astro-prefetch` are prefetched (the previous and next photo).
   prefetch: { prefetchAll: false, defaultStrategy: "hover" },
-  integrations: [sitemap(), chronicleMedia()],
+  integrations: [
+    chronicleAudience(),
+    // The unlisted sections (`/u/<slug>/`) are reachable by their secret link only.
+    sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/u/") }),
+    chronicleMedia(),
+  ],
 });

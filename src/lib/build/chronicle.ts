@@ -1,7 +1,20 @@
 import { getCollection } from "astro:content";
+import { publicView, unlistedSections } from "@/lib/audience";
+import type { UnlistedSection } from "@/lib/audience";
 import type { Album, Photo, Story } from "@/lib/schema";
+import { currentAudience } from "./audience";
 
-type Chronicle = { photos: Photo[]; albums: Album[]; stories: Story[] };
+/**
+ * The data every page and endpoint uses. It is what `publicView` leaves of the index (and the
+ * unlisted sections), nothing else: pages never see a photo the visitor may not see, so no page
+ * filters on its own (docs/access-control.md).
+ */
+type Chronicle = {
+  photos: Photo[];
+  albums: Album[];
+  stories: Story[];
+  sections: UnlistedSection[];
+};
 
 /** Newest first; ties broken by id so the order is stable. */
 function compareByTakenAtDesc(a: Photo, b: Photo): number {
@@ -26,12 +39,16 @@ async function load(): Promise<Chronicle> {
       'The photo index is missing or unreadable (see the content log above). Run "pnpm pipeline".',
     );
   }
+  // A build is public whatever the environment says: anything else is refused here.
+  const audience = currentAudience(import.meta.env.DEV);
+  const view = publicView(entry.data, audience);
+  for (const message of view.omitted) console.warn(`[audience] ${message}`);
   // Collection order is not guaranteed, so sort here.
-  const { photos, albums, stories } = entry.data;
   return {
-    photos: [...photos].sort(compareByTakenAtDesc),
-    albums: [...albums].sort(newestFirst),
-    stories: [...stories].sort(newestFirst),
+    photos: [...view.photos].sort(compareByTakenAtDesc),
+    albums: [...view.albums].sort(newestFirst),
+    stories: [...view.stories].sort(newestFirst),
+    sections: unlistedSections(entry.data),
   };
 }
 
@@ -41,17 +58,22 @@ function newestFirst(a: { date: string; id: string }, b: { date: string; id: str
   return a.id < b.id ? -1 : 1;
 }
 
-/** All photos, newest first. */
+/** The photos the public site shows, newest first. */
 export async function getPhotos(): Promise<Photo[]> {
   return (await chronicle()).photos;
 }
 
-/** All albums, newest first. */
+/** The albums the public site shows, newest first. */
 export async function getAlbums(): Promise<Album[]> {
   return (await chronicle()).albums;
 }
 
-/** All stories, newest first. */
+/** The stories the public site shows, newest first. */
 export async function getStories(): Promise<Story[]> {
   return (await chronicle()).stories;
+}
+
+/** The unlisted albums and stories: each is a section under `/u/<slug>/`. */
+export async function getUnlistedSections(): Promise<UnlistedSection[]> {
+  return (await chronicle()).sections;
 }

@@ -1,10 +1,11 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rm, stat, symlink } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, symlink } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
-import { chronicleMediaDir } from "../src/lib/build/chronicle-paths.ts";
+import { currentAudience } from "../src/lib/build/audience.ts";
+import { chronicleMediaDir, chroniclePrivateMediaDir } from "../src/lib/build/chronicle-paths.ts";
 
 const CONTENT_TYPES: Record<string, string> = {
   ".avif": "image/avif",
@@ -35,24 +36,53 @@ export function resolveMediaFile(root: string, requestPath: string): string | nu
   return file.startsWith(root + sep) ? file : null;
 }
 
+/** Where to look for a request: the public root, and nothing else. */
+type Finder = (requestPath: string) => Promise<string[]>;
+
+const publicOnly = (root: string): Finder => async (requestPath) => {
+  const file = resolveMediaFile(root, requestPath);
+  return file ? [file] : [];
+};
+
+/**
+ * The local "see everything" preview (`CHRONICLE_AUDIENCE=full`, dev only): a request is looked up
+ * in the public root, the private root and every unlisted section folder, with and without the
+ * audience prefix, so that the pages that name a private file and the browser-built URLs of the
+ * grid (which know only id, year and hash) both find it.
+ */
+const everything = (mediaRoot: string, privateRoot: string): Finder => async (requestPath) => {
+  const sections = await readdir(join(mediaRoot, "u")).catch(() => []);
+  const roots = [mediaRoot, privateRoot, ...sections.map((slug) => join(mediaRoot, "u", slug))];
+  const bare = requestPath.replace(/^\/(?:private|u\/[A-Za-z0-9_-]{22})\//, "/");
+  return roots.flatMap((root) =>
+    [requestPath, bare].flatMap((path) => resolveMediaFile(root, path) ?? []),
+  );
+};
+
+async function firstFile(candidates: readonly string[]): Promise<{ file: string; size: number } | null> {
+  for (const file of candidates) {
+    const info = await stat(file).catch(() => null);
+    if (info?.isFile()) return { file, size: info.size };
+  }
+  return null;
+}
+
 async function serveMedia(
-  root: string,
+  find: Finder,
   req: IncomingMessage,
   res: ServerResponse,
   next: Next,
 ): Promise<void> {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
 
-  const file = resolveMediaFile(root, req.url ?? "/");
-  const contentType = file ? CONTENT_TYPES[extname(file).toLowerCase()] : undefined;
-  if (!file || !contentType) return notFound(res);
-
-  const info = await stat(file).catch(() => null);
-  if (!info?.isFile()) return notFound(res);
+  const found = await firstFile(await find(req.url ?? "/"));
+  const contentType = found ? CONTENT_TYPES[extname(found.file).toLowerCase()] : undefined;
+  if (!found || !contentType) return notFound(res);
+  const { file, size } = found;
 
   res.statusCode = 200;
   res.setHeader("Content-Type", contentType);
-  res.setHeader("Content-Length", info.size);
+  res.setHeader("Content-Length", size);
   res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
   if (req.method === "HEAD") {
     res.end();
@@ -64,9 +94,9 @@ async function serveMedia(
 }
 
 /** Connect middleware; an unexpected failure goes to `next` instead of a rejected promise. */
-function createMediaHandler(root: string) {
+function createMediaHandler(find: Finder) {
   return (req: IncomingMessage, res: ServerResponse, next: Next): void => {
-    serveMedia(root, req, res, next).catch(next);
+    serveMedia(find, req, res, next).catch(next);
   };
 }
 
@@ -81,7 +111,11 @@ export function chronicleMedia(): AstroIntegration {
     hooks: {
       "astro:server:setup": ({ server }) => {
         const root = chronicleMediaDir();
-        server.middlewares.use("/media", createMediaHandler(root));
+        const find =
+          currentAudience(true) === "full"
+            ? everything(root, chroniclePrivateMediaDir())
+            : publicOnly(root);
+        server.middlewares.use("/media", createMediaHandler(find));
       },
       "astro:build:done": async ({ dir }) => {
         if (process.env["CHRONICLE_LINK_MEDIA"] !== "1") return;
