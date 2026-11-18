@@ -279,7 +279,11 @@ export function startLftp(config: DeployConfig, password: string, parallel: numb
       if (result.ok) return { ok: true };
       return { ok: false, kind: isAuthFailure(result.output) ? "auth" : "unreachable", output: result.output };
     },
-    run: (commands, lineHandler) => (commands.length === 0 ? Promise.resolve({ ok: true, output: "", exited: false }) : step(commands, lineHandler)),
+    // Every step starts from the FTP root inside its own group: a `cd` inside `( … )` does not outlive
+    // the group in lftp, and the host logs in INSIDE the docroot, so a step without it would resolve
+    // `chronicle-private/…` under `public_html/` (it did, on 2026-11-18).
+    run: (commands, lineHandler) =>
+      commands.length === 0 ? Promise.resolve({ ok: true, output: "", exited: false }) : step([`cd ${quote(root)}`, ...commands], lineHandler),
     async close() {
       if (!ended) send("bye");
       child.stdin.end();

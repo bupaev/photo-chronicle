@@ -124,9 +124,12 @@ describe.skipIf(!hasLftp)("the steps run by lftp on a local folder", () => {
     }
     return names.sort();
   }
-  /** One session like a real deploy, with the remote host replaced by a folder; `run` is one step. */
+  /**
+   * One session like a real deploy, with the remote host replaced by a folder; `run` is one step. Like
+   * the real host, the session starts INSIDE the docroot: every step must still resolve from the root.
+   */
   function session() {
-    return startLftp(config, "unused", 3, { open: `open file:${remote}`, root: remote });
+    return startLftp(config, "unused", 3, { open: `open file:${join(remote, "public_html")}`, root: remote });
   }
   async function runStep(lftp: ReturnType<typeof session>, commands: string[], tolerate: boolean) {
     const result = await lftp.run(commands);
