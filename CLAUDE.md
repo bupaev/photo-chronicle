@@ -17,6 +17,7 @@ original brief (historical).
 - `pnpm pipeline:test-metadata` — owner's local fixtures only (`pipeline/fixtures/`); the tests use only its argument builder
 - `pnpm build` — static public build to `dist/` (no media)
 - `pnpm build:full` — the full build (private and unlisted photos included, `noindex`, no sitemap) to `dist-full/`; it is served only behind the login gate and refuses to write into `dist/`
+- `pnpm publish:plan` — compares the public tree with the previous published manifest: lists to upload, to delete NOW (privacy) and to delete later; `--record` after the upload, `--rollback <manifest>` before a rollback ([docs/publishing.md](docs/publishing.md#the-publish-plan))
 - `pnpm preview` — preview `dist/`; `pnpm preview:local` — build with `dist/media` linked to the media folder, then preview
 - `pnpm check` — `astro check`, `tsc --noEmit`, `pnpm check:dead` (unused exports and dictionary keys, export-level only; allowlist `scripts/check-dead.allowlist.json`). `astro check` needs a pipeline output: `.chronicle/`, or `node e2e/prepare.ts` and `CHRONICLE_OUT_DIR=.chronicle-e2e`
 - `pnpm check:leaks` — scans `dist/` (after `pnpm build`) for anything private: non-public photo ids and hashes, people's names and ids, `media-private/` paths, stray unlisted slugs, private files in the public media folder. Run it before publishing; the e2e preparation and CI run it

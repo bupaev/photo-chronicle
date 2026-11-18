@@ -9,7 +9,7 @@ procedure a person follows, written for a shared host that takes FTP or rsync, w
 
 - [What is immutable and what is not](#what-is-immutable-and-what-is-not)
 - [The upload order](#the-upload-order)
-- [Deleting: last, and late](#deleting-last-and-late)
+- [Deleting: privacy first, the rest late](#deleting-privacy-first-the-rest-late)
 - [Cache headers](#cache-headers)
 - [Rollback](#rollback)
 - [Unlisted sections and private media](#unlisted-sections-and-private-media)
@@ -31,7 +31,7 @@ procedure a person follows, written for a shared host that takes FTP or rsync, w
 What follows from this: an immutable file can be uploaded at any time and never conflicts with what
 is live; a mutable file is the moment of switching. Every rule below is about doing the
 immutable uploads first, the mutable ones in an order that never links to something absent, and
-the deletions last.
+the deletions of anything non-public first and of the rest late.
 
 ## The upload order
 
@@ -61,30 +61,44 @@ in their path (a constant shared by the encoder and the decoder, `data/v2/…`) 
 changes use new URLs; it needs the routes under `src/pages/data/` to take a parameter, which is why
 it is not done now.
 
-## Deleting: last, and late
+## Deleting: privacy first, the rest late
 
-`pnpm pipeline` prunes the local `.chronicle/media/`: a file the new index does not reference is
-deleted (a photo that was removed, or every file of a photo that was re-encoded under a new
-`hash8`). **Do not copy that deletion to the server at once.** The previous deployment's pages and
-data, cached by browsers and still open in tabs, name the old files; deleting them breaks those
-pages, and breaks a rollback (below).
+`pnpm pipeline` prunes the local `.chronicle/media/` at once. On the server deletions come in two
+kinds, and `pnpm publish:plan` sorts them for you:
 
-- **Rule:** delete a server file only when it is referenced by neither the index you are publishing
-  now nor the index of the previous publication, and not earlier than seven days after it stopped
-  being referenced by the live one. That covers a browser that revalidates its HTML only after a
-  few days, a tab left open over a weekend, and one rollback.
-- Keep a copy of each published `index.json` (a dated file outside the repository is enough) and
-  of each published `dist/`; both are needed for the rule and for rollback.
-- The referenced files of an index:
+- **Delete NOW**: anything that was public and must not be any more: the page and the old media of a
+  photo that became private or unlisted or was removed, a removed unlisted section (also after a
+  rotation of `CHRONICLE_SECRET`), obsolete pages and data files. A privacy change must take effect
+  immediately; the old content is otherwise still public at its old address.
+- **May be deleted later**: ordinary superseded immutable assets: `_astro/*` files no page uses any
+  more and the older encodings of a photo that is still published in the same place. Their old pages
+  and tabs may still name them, so keep them for about seven days.
 
-  ```
-  jq -r '.photos[] | (.variants.avif[].path, .variants.jpeg.path)' index.json | sort
-  ```
+### The publish plan
 
-  The server's own list (`find media -type f`, or `lftp`/`rsync --list-only`) minus the union of the
-  last two such lists is the deletable set. Review it before deleting; a mistake here is the one
-  step that cannot be undone from the repository.
-- Old `_astro/*` files follow the same rule (the ones no retained `dist/` references).
+```
+pnpm build                        # and pnpm check:leaks
+pnpm publish:plan                 # writes .chronicle/publish-plan/: upload*.txt, delete-now.txt,
+                                  # delete-later.txt and publish.sh (a dry-run rsync/ssh script)
+# ... upload as described below ...
+pnpm publish:plan --record        # remember this tree as the published one
+```
+
+It compares the public tree (`dist/` and `.chronicle/media/`) with `.chronicle/published-manifest.json`
+(the tree you recorded after the last upload; the previous one is kept as
+`published-manifest.<time>.json`; the first run has no manifest, so everything is an upload). It exits
+with 1 when `delete-now.txt` is not empty, so a script cannot overlook it. It uploads and deletes
+nothing: `publish.sh` only prints its commands until you run it with `DRY=` (and `HOST`, `DOCROOT`
+set). Do the deletions of `delete-now.txt` **before anything else**, then upload in the order below,
+then `--record`. Over plain FTP, work through the lists with your client's delete and upload; do not
+use plain FTP over the internet (passwords and cookies in clear): SFTP or rsync over SSH.
+
+Changed pages and data are overwritten by the upload itself. The plan covers the public docroot; the
+full site and `media-private/` behind the gate are changed the same way (the files are not public, so
+there is no urgency).
+
+- Keep each published `index.json` and `dist/` archived with its manifest (a dated folder outside the
+  repository); rollback needs the manifest.
 - A bulk change of encoding settings (a new size, a new quality) renames every media file: for the
   retention period the server holds the old *and* the new set (see the inode budget).
 
@@ -134,10 +148,19 @@ file per class with `curl -I`.
 
 ## Rollback
 
-A rollback is publishing the previous state again, with the same order:
+A rollback is publishing the previous state again, with the same order, with one rule:
+**never restore a path that is not public any more.** An archived state may contain the page or the
+media of a photo that you have made private since; putting them back would disclose it again.
 
-1. Upload the archived previous `dist/` pages and data (steps 3 to 5 above; the previous `_astro`
-   files and media are still on the server because of the retention rule).
+```
+pnpm publish:plan --rollback archive/2026-11-01/published-manifest.json
+```
+
+compares the archived manifest with the current index and tree and lists every path the rollback
+would restore that is no longer public (exit code 1). Restore only the paths the check does not
+list; those paths stay off the server. Superseded assets (`_astro/*`, older encodings) may come back.
+
+1. Upload the archived previous `dist/` pages and data (steps 3 to 5 above), minus the listed paths.
 2. Nothing in `media/` needs to be uploaded, as long as the rollback is inside the retention window.
    Check one photo page and one image.
 
@@ -246,7 +269,7 @@ pnpm build:full                         # dist-full/: everything, noindex, no si
 ```
 
 1. **Private media** `.chronicle/media-private/` to `chronicle-private/media-private/`: add only, and
-   delete late by the same rule as [the public media](#deleting-last-and-late). The names are
+   delete late by the same rule as [the public media](#deleting-privacy-first-the-rest-late). The names are
    immutable (`hash8`) just like the public ones.
 2. **The full site** `dist-full/` to `chronicle-private/site/`, in the same order as the public one:
    `_astro/` first, then detail pages, then data, then the index pages; delete late. A signed-in
@@ -376,6 +399,6 @@ What `pnpm pipeline` assumes, and what that means when something is wrong
       tags are searchable and published in `data/search.json`).
 - [ ] The media set is complete: the number of files in `.chronicle/media/` matches the index
       (`jq '[.photos[] | select(.visibility != "private") | (.variants.avif | length) + 1] | add' index.json`).
-- [ ] The previous `dist/` and `index.json` are archived, and the deletable set (see above) is listed.
+- [ ] `pnpm publish:plan` is run; `delete-now.txt` is done first; the previous `dist/`, `index.json` and manifest are archived; `--record` after the upload.
 - [ ] Upload in the order above; open one new and one old page and one image from each state;
       check the headers with `curl -I`.
