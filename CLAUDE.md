@@ -36,9 +36,9 @@ original brief (historical).
   a non-local origin; shell variables are inherited. It also starts a `php -S` test server (port 4401, `gate/dev-router.php`) for the login gate's specs (`e2e/gate/`; needs `php`). `pnpm test:e2e:webkit` is a smoke run in WebKit (`test:e2e:webkit-gate`: the gate specs, best effort);
   `pnpm test:e2e:ui` is UI mode. Install browsers once with `pnpm exec playwright install chromium webkit`.
 
-Configuration is in `.env` (see `.env.example`): `CHRONICLE_CONTENT_DIR` (private photos, never modify
+Configuration is in two files. `.env` (see `.env.example`) is for local development only: `CHRONICLE_CONTENT_DIR` (private photos, never modify
 anything in it), `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE`, `CHRONICLE_SECRET` (key of the unlisted links; required
-when a folder is unlisted). `CHRONICLE_AUDIENCE=full` is for `pnpm dev` (shows private photos locally) and `pnpm build:full`;
+when a folder is unlisted). `.env.production` (see `.env.production.example`) holds the live site's settings (`CHRONICLE_SITE_URL`, `CHRONICLE_NOINDEX`, the session secret, the gate's private dir, the FTP host and user): `pnpm run deploy` and `pnpm gate:config` load it on top of `.env` and refuse to run without it, `pnpm share` prints the live link when it exists; a local tool never takes those keys from `.env` ([docs/publishing.md](docs/publishing.md#the-two-env-files)). The deploy also refuses a dirty git tree and records the commit. `CHRONICLE_AUDIENCE=full` is for `pnpm dev` (shows private photos locally) and `pnpm build:full`;
 a build refuses it unless the output folder is its own, never `dist/`. `CHRONICLE_AUDIENCE=share` (with `CHRONICLE_SHARE_ID`) is for `pnpm share` builds only, into `dist-shares/<id>/site`.
 
 ## Layers (import boundaries and globals enforced by `pnpm lint`)

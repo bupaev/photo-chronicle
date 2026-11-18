@@ -15,7 +15,8 @@ is the procedure it follows and the one to follow by hand, written for a shared 
 - [The login gate](#the-login-gate)
 - [Share links](#share-links)
 - [Deploying with pnpm deploy](#deploying-with-pnpm-deploy)
-- [Demo / staging deployment](#demo--staging-deployment)
+- [The two env files](#the-two-env-files)
+- [Switching to real content](#switching-to-real-content)
 - [Inode budget](#inode-budget)
 - [Recovery assumptions of the pipeline](#recovery-assumptions-of-the-pipeline)
 - [Before publishing: the checklist](#before-publishing-the-checklist)
@@ -261,7 +262,7 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
    newer (the code uses nothing newer than 8.1) and check that `sodium` (or Argon2 in the password
    hashing) is enabled. Under **SSL**, turn on **Force HTTPS**: the session cookie is `Secure`, and a
    plain-http login would never stay signed in. Open `https://photos.paulbu.com/` and check the padlock.
-2. **Secrets and settings in the local `.env`** ([.env.example](../.env.example)):
+2. **Secrets and settings in `.env.production`** ([.env.production.example](../.env.production.example); [the two env files](#the-two-env-files)):
    `CHRONICLE_SESSION_SECRET` (`openssl rand -hex 32`, not the unlisted key `CHRONICLE_SECRET`),
    `CHRONICLE_SITE_URL=https://photos.paulbu.com` (the one setting of the site's origin: the build, the gate's Origin
    check and the share links all use it) and `CHRONICLE_GATE_PRIVATE_DIR` (the absolute
@@ -271,7 +272,7 @@ all of it.) The `.htaccess` also refuses `.php` other than `gate.php`, dotfiles,
    `gate.php` fail every request with "Server error". Only if the site
    sits behind a proxy that makes `REMOTE_ADDR` the proxy's: `CHRONICLE_GATE_CLIENT_IP_HEADER` and
    `CHRONICLE_GATE_TRUSTED_PROXIES` together (the header counts only from those addresses, last entry).
-   Do not commit `.env`. `pnpm secret:new -- --hex` makes the session secret.
+   Do not commit `.env.production`. `pnpm secret:new -- --hex` makes the session secret.
 3. **Make the two files that belong to this installation:** `pnpm gate:config` writes
    `.chronicle-private/config.php` (mode 600) and `.chronicle-private/gate.php`. It never prints the
    secret.
@@ -528,15 +529,14 @@ pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later
 
 ### Set up once
 
-1. In `.env` (see [.env.example](../.env.example)): `CHRONICLE_FTP_HOST` (today an IP address),
+1. In `.env.production` (see [.env.production.example](../.env.production.example) and [the two env files](#the-two-env-files)): `CHRONICLE_FTP_HOST` (today an IP address),
    `CHRONICLE_FTP_USER`, and, if they differ from the defaults, `CHRONICLE_FTP_DOCROOT` (`public_html`) and
    `CHRONICLE_FTP_PRIVATE` (`chronicle-private`). Both are folders of the FTP root, which is the website's
    folder: the docroot is the web-served one, the private folder lies next to it, outside it. The deploy
    refuses a private folder that is inside the docroot. The gate settings of
    [the login gate](#one-time-setup) (`CHRONICLE_SESSION_SECRET`,
-   `CHRONICLE_GATE_PRIVATE_DIR`) are needed too, and a demo also sets `CHRONICLE_SITE_URL` and
-   `CHRONICLE_NOINDEX=1` ([below](#demo--staging-deployment)): `pnpm run deploy` reads `.env`, so the builds it
-   starts get them.
+   `CHRONICLE_GATE_PRIVATE_DIR`) are needed too, with `CHRONICLE_SITE_URL` and, while the site is being tested,
+   `CHRONICLE_NOINDEX=1`: `pnpm run deploy` loads `.env.production` on top of `.env`, so the builds it starts get them.
 2. **Put the password in the macOS Keychain**, once, yourself (it asks for the password and does not echo it;
    the password is never in a file, an argument or the output of the deploy):
 
@@ -567,6 +567,10 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
 
 ### What a deploy does
 
+0. **Only committed code.** The deploy refuses a dirty git tree: any change to a tracked file, or an untracked
+   file under `src/`, `pipeline/`, `gate/`, `scripts/`, `integrations/` or `public/` (untracked
+   files elsewhere are fine; `--dry-run` only warns). It prints the short commit hash it deploys and records it in
+   `last-deploy.json` of the deploy state, so a deployed site can always be tied to its code.
 1. **Build** (not with `--skip-build`): `pnpm pipeline`, `pnpm build`, `pnpm check:leaks` (a failure aborts, nothing is
    uploaded), `pnpm build:full`, `pnpm build:shares`, `pnpm gate:config`. Any failure aborts. It prints one
    line with the site URL and whether `noindex` is on, before anything is uploaded. **With or without
@@ -575,7 +579,8 @@ folder. If lftp cannot verify the chain on your Mac, point `ssl:ca-file` at a CA
    `CHRONICLE_NOINDEX` and `CHRONICLE_SITE_URL`. `CHRONICLE_SITE_URL` is also the gate's origin (`pnpm gate:config`)
    and the base of the share links, so there is no second setting to disagree; the retired `CHRONICLE_SITE_ORIGIN`
    stops every tool with an error while it is set. `pnpm build` and `astro dev` read these two
-   settings from `.env` themselves (from `CHRONICLE_ENV_DIR` when it is set); the shell wins over the file.
+   settings from the process environment only: the deploy starts with `.env.production` loaded, a plain `pnpm build` does not
+   (it is a local build).
    Every live share build must come from the current index (`media.json` records its hash) and, like `dist/`, is
    scanned for leaks (`pnpm check:leaks` does the same): otherwise nothing is uploaded.
 2. **Plan**, with [the publish plan](#the-publish-plan): the tree is compared with the manifest of the last
@@ -667,22 +672,49 @@ Not verified against the live host, in the order they might surprise: that lftp 
 modification times of uploaded files (if not, files are re-sent more often than needed), and the permissions
 (look at them in the File Manager).
 
-## Demo / staging deployment
+## The two env files
 
-For any deployment that is not the real site (a demo on another host name), build with both variables
-set, so that the site names its own host and search engines stay away:
+- **`.env` is for local development only** ([.env.example](../.env.example)): `CHRONICLE_CONTENT_DIR`,
+  `CHRONICLE_OUT_DIR`, `PUBLIC_MEDIA_BASE` and `CHRONICLE_SECRET` (the unlisted links' key, which the local pipeline
+  needs so that the paths it makes are the live ones). Nothing about the live site is in it. `pnpm dev`, `pnpm build`,
+  `pnpm pipeline`, `pnpm gate:dev` and the tests read this file only, and `src/lib/build/chronicle-paths.ts`
+  never takes a key of the live site from it, even if one is put there.
+- **`.env.production` holds everything about the live site** ([.env.production.example](../.env.production.example);
+  git-ignored): `CHRONICLE_SITE_URL=https://photos.paulbu.com`, `CHRONICLE_NOINDEX=1` (while the site is being
+  tested), `CHRONICLE_SESSION_SECRET`, `CHRONICLE_GATE_PRIVATE_DIR`, optionally `CHRONICLE_GATE_CLIENT_IP_HEADER` and
+  `CHRONICLE_GATE_TRUSTED_PROXIES`, and `CHRONICLE_FTP_HOST`, `CHRONICLE_FTP_USER`, `CHRONICLE_FTP_DOCROOT`,
+  `CHRONICLE_FTP_PRIVATE`.
+- `pnpm run deploy` and `pnpm gate:config` load `.env` and then `.env.production` on top, and **refuse to run without
+  `.env.production`** (or without `CHRONICLE_SITE_URL` in it). The builds the deploy starts inherit that
+  environment, so they have the production URL and noindex. `pnpm share` (the link it prints), `pnpm build:shares`,
+  `pnpm check:leaks` (it also looks for the session secret) and `pnpm publish:plan` load it when it exists; `pnpm share`
+  prints a localhost link without it (and with `--dev`).
+- The site URL and noindex are read by `astro build` from the process environment only: a plain `pnpm build` is a
+  local build (default URL, no noindex) and `pnpm run deploy --skip-build` checks that `dist/` matches the production
+  settings. `CHRONICLE_NOINDEX=1` puts `<meta name="robots" content="noindex, nofollow">` on every page, writes no
+  sitemap, and makes `robots.txt` `User-agent: *` / `Disallow: /`; only `1` is accepted. `CHRONICLE_SITE_URL` goes
+  into the canonical and `og:` URLs, the gate's Origin check and the share links (https, no path; default
+  `https://photos.paulbu.com`).
+- **One-time migration** from a single `.env`: move `CHRONICLE_SITE_URL`, `CHRONICLE_NOINDEX`,
+  `CHRONICLE_SESSION_SECRET`, `CHRONICLE_GATE_*` and `CHRONICLE_FTP_*` from `.env` into a new `.env.production`
+  (copy the example), delete `CHRONICLE_SITE_ORIGIN` (it is retired: a tool stops while it is set, in either file),
+  and keep the content, output and media settings and `CHRONICLE_SECRET` in `.env`.
 
-```
-CHRONICLE_SITE_URL=https://demo.example.com CHRONICLE_NOINDEX=1 pnpm build
-```
+## Switching to real content
 
-- `CHRONICLE_SITE_URL` is the demo's origin (https, no path); it goes into the canonical and `og:` URLs.
-  Unset, it is `https://photos.paulbu.com`: a demo built without it points search engines at the real site.
-- `CHRONICLE_NOINDEX=1` puts `<meta name="robots" content="noindex, nofollow">` on every page, writes no
-  sitemap, and makes `robots.txt` `User-agent: *` / `Disallow: /` with no `Sitemap:` line. Only `1` is
-  accepted; any other value fails the build.
-- Both are read by `astro build` from the shell environment, then from `.env` (the full build and the share
-  builds honour them too). The login gate (`pnpm gate:config`) and `pnpm share` take the origin from the same `CHRONICLE_SITE_URL`.
+The site at photos.paulbu.com is the live site; while it carries test content it is noindex. To put the real
+content on it:
+
+1. Replace the content in the content root, then check `people.yaml` and the visibility of everything (a photo
+   with a person who is not on the allowlist is private, `pnpm pipeline` lists the names it does not know).
+2. `pnpm pipeline`, `pnpm build` and `pnpm check:leaks`, then look at the result with `pnpm gate:dev` (the whole site
+   behind the gate, on this machine).
+3. Commit, then `pnpm run deploy` (still noindex) and review the site on the domain. The test photos disappear from
+   the server through the normal deletion rules ([deleting](#deleting-privacy-first-the-rest-late)), which compare with
+   what the last deploy recorded: **never delete `.chronicle-deploy/`**, or the deploy forgets what is on the server.
+4. Clear the Hostinger CDN cache in hPanel, so that nothing of the old content is served from it.
+5. Remove `CHRONICLE_NOINDEX` from `.env.production` and deploy again: the sitemap and the open robots.txt come
+   back and search engines may index the site.
 
 ## Inode budget
 
