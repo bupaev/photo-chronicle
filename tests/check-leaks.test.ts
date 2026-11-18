@@ -104,9 +104,9 @@ function write(base: "dist" | "out", file: string, text: string | Buffer): void 
   writeFileSync(path, text);
 }
 
-function run(extraEnv: Record<string, string> = {}): { code: number; output: string } {
+function run(extraEnv: Record<string, string> = {}, args: string[] = []): { code: number; output: string } {
   try {
-    const output = execFileSync(process.execPath, [SCRIPT], {
+    const output = execFileSync(process.execPath, [SCRIPT, ...args], {
       env: {
         ...extraEnv,
         PATH: process.env["PATH"] ?? "",
@@ -366,6 +366,58 @@ describe("check:leaks", () => {
     const { code, output } = run();
     expect(code).toBe(2);
     expect(output).toContain("pnpm build");
+  });
+});
+
+describe("check:leaks and the share builds", () => {
+  const OTHER_SHARE = SHARE_DEV;
+  const record = (id: string, target: string) => ({ id, kind: "photo", target, path: `/photo/${target}/`, created: 1, expires: 4_000_000_000 });
+  const SITE = join("dist-shares", SHARE_LIVE, "site");
+
+  beforeEach(() => {
+    // A second private photo, which the share does not show.
+    const more: ChronicleIndex = { ...index, photos: [...index.photos, photo("hidden-two", "55555555", "private", undefined, { visibilityReasons: ["keyword"] })] };
+    write("out", "index.json", JSON.stringify(more));
+    mkdirSync(join(root, ".chronicle-private"), { recursive: true });
+    writeFileSync(join(root, ".chronicle-private", "shares.json"), JSON.stringify({ version: 1, shares: [record(SHARE_LIVE, "secret-photo"), record(OTHER_SHARE, "pub-one")] }));
+    write("dist", `../${SITE}/index.html`, '<a href="/photo/pub-one/">pub-one</a><img src="/media/private/2026/secret-photo.w1.22222222.avif"><p>secret-photo</p>');
+  });
+
+  it("passes a share build that shows its own private photo", () => {
+    const { code, output } = run();
+    expect(output).toMatch(/1 share build included/);
+    expect(code).toBe(0);
+  });
+
+  const cases: [string, string, RegExp][] = [
+    ["another private photo's id", "<p>hidden-two</p>", /photo-id/],
+    ["another private photo's hash", '<img src="/media/private/2026/x.w1.55555555.avif">', /photo-hash/],
+    ["a person's name in a caption", `<p>${CYRILLIC}</p>`, /person-name/],
+    ["an unlisted slug", `<a href="/u/${SLUG_A}/">x</a>`, /unlisted-slug/],
+    ["another share's id", `<a href="/s/${OTHER_SHARE}">x</a>`, /share-id/],
+    ["the media-private folder", "<p>media-private/2026/x</p>", /private-media-path/],
+    ["the keys of the access data", '{"faces": []}', /access-key/],
+  ];
+  it.each(cases)("fails on %s", (_name, text, expected) => {
+    write("dist", `../${SITE}/page.html`, text);
+    const { code, output } = run();
+    expect(output).toMatch(expected);
+    expect(output).not.toContain(SHARE_LIVE);
+    expect(output).not.toContain(OTHER_SHARE);
+    expect(code).toBe(1);
+  });
+
+  it("fails on a share whose target is gone, and says to revoke it", () => {
+    writeFileSync(join(root, ".chronicle-private", "shares.json"), JSON.stringify({ version: 1, shares: [record(SHARE_LIVE, "deleted-photo")] }));
+    const { code, output } = run();
+    expect(output).toMatch(/pnpm share revoke/);
+    expect(code).toBe(1);
+  });
+
+  it("never prints a share id, also with --verbose", () => {
+    write("dist", `../${SITE}/page.html`, "<p>hidden-two</p>");
+    const { output } = run({}, ["--verbose"]);
+    expect(output).not.toContain(SHARE_LIVE);
   });
 });
 

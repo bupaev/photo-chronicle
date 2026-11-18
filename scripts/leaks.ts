@@ -52,8 +52,11 @@ export type Leak = {
 type Needles = {
   /** Lowercase id of each non-public photo, and the unlisted section it may appear in (none for a private one). */
   photoIds: ReadonlyMap<string, string | undefined>;
-  /** The same for the hash8 of the media files. */
-  hashes: ReadonlyMap<string, string | undefined>;
+  /**
+   * The same for the hash8 of the media files. The same bytes can belong to several photos (a copy that is
+   * unlisted in one section and private elsewhere), so a hash has every section it may appear in.
+   */
+  hashes: ReadonlyMap<string, ReadonlySet<string | undefined>>;
   /** Lowercase names in every form worth matching, with the person they belong to. */
   names: ReadonlyMap<string, string>;
   personIds: ReadonlySet<string>;
@@ -124,12 +127,12 @@ export function buildNeedles(
   const hidden = index.photos.filter((photo) => photo.visibility !== "public");
   const sectionOfPhoto = (photo: ChronicleIndex["photos"][number]) =>
     photo.visibility === "unlisted" ? sectionOf(photo.variants.jpeg.path) : undefined;
-  const hashes = new Map<string, string | undefined>();
+  const hashes = new Map<string, Set<string | undefined>>();
   for (const photo of hidden) {
     for (const variant of variantsOf(photo)) {
       const hash = hashOf(variant.path);
       // A photo with the same bytes as a public one shares its hash: that is not a leak.
-      if (hash && !publicHashes.has(hash)) hashes.set(hash, sectionOfPhoto(photo));
+      if (hash && !publicHashes.has(hash)) hashes.set(hash, (hashes.get(hash) ?? new Set()).add(sectionOfPhoto(photo)));
     }
   }
   const names = new Map<string, string>();
@@ -267,9 +270,8 @@ export function scanText(file: string, text: string, needles: Needles): Leak[] {
       if (needles.photoIds.has(token) && !allowedHere(needles.photoIds.get(token))) {
         add("photo-id", token);
       }
-      if (needles.hashes.has(token) && !allowedHere(needles.hashes.get(token))) {
-        add("photo-hash", token);
-      }
+      const sections = needles.hashes.get(token);
+      if (sections !== undefined && ![...sections].some(allowedHere)) add("photo-hash", token);
       if (needles.personIds.has(token)) add("person-id", token);
     }
     const withoutCopy = needles.siteText.reduce((rest, copy) => rest.split(copy).join(" "), view);
@@ -286,6 +288,28 @@ export function scanText(file: string, text: string, needles: Needles): Leak[] {
   const key = ACCESS_KEY.exec(text);
   if (key) add("access-key", key[0]);
   return leaks;
+}
+
+/**
+ * The needles for a SHARE build: the photos the share shows (the shared item's own, private ones included)
+ * may be named, their hashes may appear; everything else that is not public is still a leak.
+ */
+export function shareNeedles(needles: Needles, shown: ChronicleIndex["photos"]): Needles {
+  const ids = new Set(shown.map((photo) => photo.id.toLowerCase()));
+  const hashes = new Set(shown.flatMap((photo) => [...photo.variants.avif, photo.variants.jpeg].flatMap((variant) => hashOf(variant.path) ?? [])));
+  return {
+    ...needles,
+    photoIds: new Map([...needles.photoIds].filter(([id]) => !ids.has(id))),
+    hashes: new Map([...needles.hashes].filter(([hash]) => !hashes.has(hash))),
+  };
+}
+
+/** Leaks in a file of a share build: the usual scan, except that a shared private photo's media path is its own business. */
+export function scanShareText(file: string, text: string, needles: Needles, otherShareIds: readonly string[]): Leak[] {
+  const found = scanText(file, text, needles).filter((leak) => leak.kind !== "private-media-path");
+  // The folder of the private media is never named; the paths of the shared photos (`/media/private/<year>/...`) are.
+  if (text.includes("media-private")) found.push({ kind: "private-media-path", file, needle: "media-private" });
+  return [...found, ...scanShareIds(file, text, otherShareIds)];
 }
 
 /**

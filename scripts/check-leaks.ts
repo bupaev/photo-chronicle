@@ -16,6 +16,10 @@ import { loadPeople } from "../pipeline/people.ts";
 import { ExifTool } from "exiftool-vendored";
 import { describe, buildNeedles, findMediaLeaks, isExpectedDistFile, isGateFile, isShareBuildPath, isTextFile, metadataTags, redactShareIds, scanGate, scanShareIds, scanText, SHARE_BUILD_MARKER, shareIdsIn } from "./leaks.ts";
 import type { Leak } from "./leaks.ts";
+import { sharePlaces } from "./gate-lib/share-build.ts";
+import { scanShareBuilds } from "./gate-lib/share-scan.ts";
+import { readShares } from "./gate-lib/shares-store.ts";
+import type { ShareRecord } from "../src/lib/shares.ts";
 
 const verbose = process.argv.includes("--verbose");
 /** Skips the metadata read of every media file (slow on a large library); the rest is checked as always. */
@@ -60,6 +64,13 @@ async function readShareIds(): Promise<string[]> {
   ];
   const texts = await Promise.all(stores.map((store) => readFile(resolve(store), "utf8").catch(() => "")));
   return [...new Set(texts.flatMap(shareIdsIn))];
+}
+
+/** The records of the live and the dev store (the dev gate's shares are built into the same folder). */
+async function readShareRecords(): Promise<ShareRecord[]> {
+  const records: ShareRecord[] = [];
+  for (const dev of [false, true]) records.push(...(await readShares(sharePlaces(dev).sharesFile).catch(() => ({ shares: [] as ShareRecord[] }))).shares);
+  return records;
 }
 
 /** The ExifTool metadata groups of public media files: none may be there (see `metadataTags`). */
@@ -154,16 +165,21 @@ async function main(): Promise<number> {
     leaks.push(...inDist.problems, ...findMediaLeaks(inDist.files, index, "dist/media"), ...(skipMetadata ? [] : await findMetadata(distMedia, inDist.files, "dist/media")));
   }
 
+  // The share builds: the same scan, with the shared item's own photos allowed.
+  const shareScan = await scanShareBuilds(index, needles, await readShareRecords(), sharePlaces(false).distRoot, shareIds);
+  leaks.push(...shareScan.leaks);
+  scanned += shareScan.scanned;
+
   const hidden = index.photos.filter((photo) => photo.visibility !== "public").length;
   if (leaks.length === 0) {
     console.log(
-      `check:leaks: ${scanned} files scanned for ${hidden} non-public photos, ${index.people.length} people, ${needles.slugs.size} unlisted sections and ${shareIds.length} share link${shareIds.length === 1 ? "" : "s"}: nothing leaks.`,
+      `check:leaks: ${scanned} files scanned for ${hidden} non-public photos, ${index.people.length} people, ${needles.slugs.size} unlisted sections and ${shareIds.length} share link${shareIds.length === 1 ? "" : "s"} (${shareScan.builds} share build${shareScan.builds === 1 ? "" : "s"} included): nothing leaks.`,
     );
     return 0;
   }
   console.error(`check:leaks: ${leaks.length} leak(s) in ${dist}${verbose ? "" : " (names and ids masked; --verbose shows them)"}`);
-  // No line of the report repeats a share id, a file name included.
-  for (const leak of leaks) console.error(`  ${verbose ? describe(leak, verbose) : redactShareIds(describe(leak, verbose), shareIds)}`);
+  // No line of the report repeats a share id, a file name included, and --verbose does not change that.
+  for (const leak of leaks) console.error(`  ${redactShareIds(describe(leak, verbose), shareIds)}`);
   return 1;
 }
 

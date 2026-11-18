@@ -25,6 +25,10 @@ import { FTP_ROOT_FAILED, describeOp, localPlaces, parseListing, redact, renderO
 import type { LocalPlaces } from "./deploy-lib/lftp.ts";
 import { buildSteps, checkSteps, pruneShareOps } from "./deploy-lib/steps.ts";
 import type { Op, PrivateFile, Step } from "./deploy-lib/steps.ts";
+import { publicAuthorAttributions } from "../src/i18n/en.ts";
+import { loadPeople } from "../pipeline/people.ts";
+import { buildNeedles, describe as describeLeak, redactShareIds } from "./leaks.ts";
+import { scanShareBuilds } from "./gate-lib/share-scan.ts";
 import { checkBuildMatchesEnv } from "./deploy-lib/build-check.ts";
 import { planMedia } from "./deploy-lib/media.ts";
 import { planPublish } from "./publish-lib/plan.ts";
@@ -118,6 +122,17 @@ async function main(): Promise<number> {
   const live = sharesFile.shares.filter((share) => isActive(share, Math.floor(now.getTime() / 1000)));
   const missing = (await Promise.all(live.map(async (share) => ((await isDirectory(join(places.distShares, share.id, "site"))) ? null : share.id)))).filter((id) => id !== null);
   if (missing.length > 0) throw new Error(`${missing.length} live share(s) have no build in dist-shares/: run "pnpm build:shares" (or deploy without --skip-build).`);
+
+  // The share builds are scanned like the public site (the shared item's own photos allowed) before they go up.
+  const contentDir = process.env["CHRONICLE_CONTENT_DIR"]?.trim();
+  const registry = contentDir ? await loadPeople(join(resolve(contentDir), "people.yaml")) : undefined;
+  const needles = buildNeedles(index, registry?.entries.map((entry) => entry.name), publicAuthorAttributions);
+  const shareIdsAll = sharesFile.shares.map((share) => share.id);
+  const shareScan = await scanShareBuilds(index, needles, live, shares.distRoot, shareIdsAll);
+  if (shareScan.leaks.length > 0) {
+    const lines = shareScan.leaks.slice(0, 20).map((leak) => `  ${redactShareIds(describeLeak(leak, false), shareIdsAll)}`);
+    throw new Error(`${shareScan.leaks.length} leak(s) in the share builds; nothing was uploaded (a stale or wrong build? "pnpm build:shares"; a dead share? "pnpm share revoke"):\n${lines.join("\n")}`);
+  }
 
   const privateFiles: PrivateFile[] = [];
   for (const name of SECRET_FILES) {
