@@ -1,0 +1,33 @@
+// The duration pill of a video (`renderBadge` in src/lib/grid/video.ts): grid tiles, filmstrip,
+// palette rows and story cells. It sits on a photo, so it is dark glass with light text in both
+// themes, with a faint light edge that keeps it visible over a dark poster. The parent must be
+// positioned. Sizes come from the parent's `--badge-size` (font size) and `--badge-inset`.
+.video-badge {
+  position: absolute;
+  inset: auto var(--badge-inset, 8px) var(--badge-inset, 8px) auto;
+  z-index: var(--z-raised);
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+  padding: 0.2em 0.6em 0.2em 0.5em;
+  font-family: var(--font-main);
+  font-size: var(--badge-size, 0.75rem);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: #fff;
+  pointer-events: none;
+  background: rgb(0 0 0 / 62%);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 18%);
+  backdrop-filter: blur(6px);
+
+  // A play triangle, drawn so that no icon has to be loaded for every tile.
+  &::before {
+    width: 0.6em;
+    height: 0.7em;
+    content: "";
+    background: currentcolor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+}

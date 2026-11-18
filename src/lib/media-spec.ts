@@ -89,6 +89,10 @@ export function spritePath(year: string, id: string, hash8: string): string {
   return `${year}/${id}.sprite.${hash8}.jpg`;
 }
 
+/** Cells of a video's sprite: 3 columns by 3 rows, in reading order (the pipeline lays the frames out the same way). */
+export const SPRITE_COLUMNS = 3;
+export const SPRITE_ROWS = 3;
+
 /** Long edge of one sprite cell. */
 export const SPRITE_LONG_EDGE = 480;
 

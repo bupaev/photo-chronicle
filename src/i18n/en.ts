@@ -73,6 +73,11 @@ export const en = {
     /** Shown after a failed attempt; it does not say which of the two was wrong. */
     error: "Wrong login or password.",
   },
+  /** Video items in grids, the filmstrip, the palette and stories. */
+  video: {
+    /** The accessible name of a video's link: `{name}` is the alt text or title, `{duration}` is 0:42. */
+    name: "{name}, video, {duration}",
+  },
   timeline: {
     title: "Timeline",
     /** `{date}` is replaced with the formatted date. */
