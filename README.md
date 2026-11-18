@@ -30,6 +30,62 @@ media folder so a production build can be checked locally. Private photos are sh
 visitors by a small PHP login gate in front of a second, full build (`pnpm build:full`):
 [docs/access-control.md](docs/access-control.md), [docs/publishing.md](docs/publishing.md#the-login-gate).
 
+## Workflow: publish and share photos
+
+Do these steps on your computer. The site gets all its data from the content root.
+
+### Publish an album
+
+1. Export the photos from Lightroom with the settings in [docs/photo-export.md](docs/photo-export.md).
+2. Put the photos in a new album folder in the content root.
+3. Write `album.md` in the album folder: the title, the date, the place and the visibility.
+4. Set the visibility:
+   - `public`: all visitors see the album.
+   - `unlisted`: only the people who have its secret link see it.
+   - `private`: only signed-in people see it.
+   - To make one photo private, add the keyword `private` to it in Lightroom.
+5. Make sure that `people.yaml` in the content root lists each named person. A person with
+   `public: false`, or a person who is not in the list, makes all photos with that person private.
+6. Run `pnpm pipeline`. Read the summary: make sure the number of public and private photos is correct.
+7. Run `pnpm dev` and examine the site at http://localhost:4321. To see the private photos as a
+   signed-in visitor, run `pnpm gate:dev` (http://127.0.0.1:4403).
+8. Commit your code changes. The deploy does not start when the code has changes that are not committed.
+9. Run `pnpm run deploy`. It builds the site, examines it for private data, and uploads only the
+   changed files.
+10. Open https://photos.paulbu.com and examine the album.
+
+To make a photo or an album private later, change the keyword or the visibility, then do steps 6 to 10.
+The deploy removes the public copies first.
+
+### Share photos
+
+| Who sees the photos | What to do |
+|---|---|
+| All visitors (public) | Send the page link. |
+| People with the link (unlisted) | Open the album, click the copy-link button, and send the link. |
+| People with an account (private) | Send the page link. The person signs in at `/login/`. |
+| A person without an account (private) | Make a share link (below). |
+
+To give an account to a person:
+
+1. Run `pnpm users add <login>`. Type the password two times (12 characters or more).
+2. Run `pnpm run deploy`.
+3. Send the login and the password to the person through a safe channel.
+
+To make a share link for a private album, story or photo:
+
+1. Run `pnpm share list` to see the current links.
+2. Run `pnpm share add album <album-id> --days 14 --note "for Anna"`. The default is 14 days.
+   The maximum is 90 days.
+3. Run `pnpm run deploy`.
+4. Send the link that `pnpm share add` shows.
+
+To stop a share link before its end date, run `pnpm share revoke <id>`, then `pnpm run deploy`.
+To make the time longer, run `pnpm share extend <id> --days <n>`, then `pnpm run deploy`.
+
+**CAUTION:** Each person who gets a share link can send it to other persons. The link opens the
+photos for all persons until it stops. Do not share photos that must stay secret.
+
 ## Scripts
 
 | Command | What it does |
