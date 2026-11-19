@@ -119,7 +119,7 @@ photos for all persons until it stops. Do not share photos that must stay secret
 | `pnpm build:shares [--dev]` | Rebuild every active share from the current index |
 | `pnpm check:leaks` | Scan `dist/` and the share builds for anything private (run after `pnpm build`) |
 | `pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later] [--force-login] [--check]` | Build and publish over FTPS with lftp (alias `pnpm ship`; needs `.env.production`; only committed code; password from the macOS Keychain; one FTP session and login, no retries, `CHRONICLE_FTP_PARALLEL` 1 to 4 (default 3); `--force-login` after a refused login, `--check` runs `check:live` afterwards; [docs/publishing.md](docs/publishing.md#deploying-with-pnpm-deploy)) |
-| `pnpm check:live` | A polite check of the live site: about six requests, one second apart; prints a PASS/FAIL table ([docs/publishing.md](docs/publishing.md#the-live-check)) |
+| `pnpm check:live` | A polite check of the live site: at most seven requests (a video range probe when there is a public video), one second apart; prints a PASS/FAIL table ([docs/publishing.md](docs/publishing.md#the-live-check)) |
 | `pnpm gate:config` | Write the gate's `config.php` and `gate.php` from `.env.production` |
 | `pnpm gate:dev` | The site with its login gate on this machine (`php -S`, port 4403) |
 | `pnpm test:e2e` | Playwright end-to-end tests (Chromium, touch) against generated synthetic content (first run: `pnpm exec playwright install chromium`) |

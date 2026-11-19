@@ -1,12 +1,12 @@
 /**
  * `pnpm check:live`: a polite look at the live site after a deploy. A small, FIXED set of requests (at most
- * six), one after the other with a pause between them, none of them attack-shaped: the host's firewall
+ * seven), one after the other with a pause between them, none of them attack-shaped: the host's firewall
  * blocked the owner's IP after bursts of probes against protected paths, so this never asks for `.htaccess`,
  * `chronicle-private`, cross-origin POSTs and the like. Pure: the request list and the verdicts; the script
  * (`scripts/check-live.ts`) does the fetching, and the tests fake the replies.
  *
  * Private paths are taken from the local index, and only the HTTP status is ever printed for them (never the
- * path or the id).
+ * path or the id); the public video's row prints just its label and status too.
  */
 import { robotsTxt } from "../../src/lib/build/site-env.ts";
 
@@ -18,10 +18,14 @@ export type LiveFacts = {
   privatePhotoId: string | null;
   /** The media path of that photo (`private/<year>/<file>`), served only by the gate; null when there is none. */
   privateMediaPath: string | null;
+  /** True when that media path is a private video's rendition: it is asked with `Range: bytes=0-1`. */
+  privateMediaRange: boolean;
+  /** The first source path of the first public video in the index (`<year>/<id>.video.<hash8>.mp4`); null when there is none. */
+  publicVideoPath: string | null;
 };
 
-type ProbeKind = "home" | "robots" | "login" | "private-page" | "private-media" | "gate";
-type Probe = { kind: ProbeKind; label: string; path: string };
+type ProbeKind = "home" | "robots" | "login" | "public-video" | "private-page" | "private-media" | "gate";
+type Probe = { kind: ProbeKind; label: string; path: string; headers?: Record<string, string> };
 
 /** What a probe got back: the status, the headers (names in lower case) and the body. */
 export type Reply = { status: number; headers: Record<string, string>; body: string };
@@ -32,24 +36,56 @@ export const USER_AGENT = "photo-chronicle-check";
 /** The pause between two requests. */
 export const PAUSE_MS = 1000;
 
-type IndexPhoto = { id: string; visibility: string; variants: { jpeg: { path: string } } };
+type IndexPhoto = {
+  id: string;
+  visibility: string;
+  variants: { jpeg: { path: string } };
+  kind?: string;
+  video?: { sources: readonly { path: string }[] };
+};
 
-/** The first private photo of the index (a stable pick), as the page and media paths its requests use. */
-export function privateTargets(photos: readonly IndexPhoto[]): Pick<LiveFacts, "privatePhotoId" | "privateMediaPath"> {
-  const photo = photos.find((candidate) => candidate.visibility === "private" && candidate.variants.jpeg.path.startsWith("private/"));
-  if (photo === undefined) return { privatePhotoId: null, privateMediaPath: null };
-  return { privatePhotoId: photo.id, privateMediaPath: photo.variants.jpeg.path };
+/** The first source path of a video record, when it is one. */
+function videoPathOf(record: IndexPhoto): string | null {
+  return record.kind === "video" ? (record.video?.sources[0]?.path ?? null) : null;
 }
 
-/** The fixed request list; the two private ones only when the index has a private photo. */
+/**
+ * The first private photo of the index (a stable pick), as the page path its request uses; and the media path
+ * of the one private-media request: the first private VIDEO's rendition (asked with a range) when there is
+ * one, otherwise the private photo's JPEG.
+ */
+export function privateTargets(photos: readonly IndexPhoto[]): Pick<LiveFacts, "privatePhotoId" | "privateMediaPath" | "privateMediaRange"> {
+  const photo = photos.find((candidate) => candidate.visibility === "private" && candidate.variants.jpeg.path.startsWith("private/"));
+  if (photo === undefined) return { privatePhotoId: null, privateMediaPath: null, privateMediaRange: false };
+  for (const candidate of photos) {
+    const path = candidate.visibility === "private" ? videoPathOf(candidate) : null;
+    if (path !== null && path.startsWith("private/")) return { privatePhotoId: photo.id, privateMediaPath: path, privateMediaRange: true };
+  }
+  return { privatePhotoId: photo.id, privateMediaPath: photo.variants.jpeg.path, privateMediaRange: false };
+}
+
+/** The first public video's first source path (a stable pick), for the range probe; null when there is none. */
+export function publicVideoTarget(photos: readonly IndexPhoto[]): string | null {
+  for (const candidate of photos) {
+    const path = candidate.visibility === "public" ? videoPathOf(candidate) : null;
+    if (path !== null && !path.startsWith("private/") && !path.startsWith("u/")) return path;
+  }
+  return null;
+}
+
+/** Two bytes of a video: the cheapest honest proof that the host answers ranges. */
+const RANGE_HEADERS = { range: "bytes=0-1" };
+
+/** The fixed request list (at most seven); the video and private ones only when the index has them. */
 export function liveProbes(facts: LiveFacts): Probe[] {
   const probes: Probe[] = [
     { kind: "home", label: "home page", path: "/" },
     { kind: "robots", label: "robots.txt", path: "/robots.txt" },
     { kind: "login", label: "login page", path: "/login/" },
   ];
+  if (facts.publicVideoPath !== null) probes.push({ kind: "public-video", label: "public video, range", path: `/media/${facts.publicVideoPath}`, headers: RANGE_HEADERS });
   if (facts.privatePhotoId !== null) probes.push({ kind: "private-page", label: "private page, no cookie", path: `/photo/${facts.privatePhotoId}/` });
-  if (facts.privateMediaPath !== null) probes.push({ kind: "private-media", label: "private media, no cookie", path: `/media/${facts.privateMediaPath}` });
+  if (facts.privateMediaPath !== null) probes.push({ kind: "private-media", label: "private media, no cookie", path: `/media/${facts.privateMediaPath}`, ...(facts.privateMediaRange ? { headers: RANGE_HEADERS } : {}) });
   probes.push({ kind: "gate", label: "gate.php", path: "/gate.php" });
   return probes;
 }
@@ -73,6 +109,13 @@ export function evaluate(probe: Probe, reply: Reply, facts: LiveFacts): string[]
       return [...expectStatus(200), ...(reply.body === robotsTxt(facts.siteUrl, facts.noindex) ? [] : ["does not match the environment"])];
     case "login":
       return expectStatus(200);
+    case "public-video": {
+      const problems = expectStatus(206);
+      if (!/^bytes 0-1\/\d+$/.test(reply.headers["content-range"] ?? "")) problems.push("content-range is not bytes 0-1/<size>");
+      if (!(reply.headers["content-type"] ?? "").startsWith("video/mp4")) problems.push("content-type is not video/mp4");
+      if (reply.body.length !== 2) problems.push("body is not 2 bytes");
+      return problems;
+    }
     case "private-page":
     case "private-media":
     case "gate":
@@ -86,14 +129,14 @@ export function evaluate(probe: Probe, reply: Reply, facts: LiveFacts): string[]
  */
 export async function runLiveCheck(
   facts: LiveFacts,
-  fetchReply: (path: string) => Promise<Reply>,
+  fetchReply: (path: string, headers?: Record<string, string>) => Promise<Reply>,
   pause: () => Promise<void>,
 ): Promise<Row[]> {
   const rows: Row[] = [];
   for (const [position, probe] of liveProbes(facts).entries()) {
     if (position > 0) await pause();
     try {
-      const reply = await fetchReply(probe.path);
+      const reply = await fetchReply(probe.path, probe.headers);
       const notes = evaluate(probe, reply, facts);
       rows.push({ label: probe.label, status: reply.status, ok: notes.length === 0, notes });
     } catch (error) {

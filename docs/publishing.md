@@ -740,7 +740,7 @@ files are included), deleted later (past the retention period) and waiting.
 ### The live check
 
 `pnpm check:live` (also `pnpm run deploy --check`, after a successful deploy; it is not run by default) makes **at
-most six requests, one after the other with a second between them**, to `CHRONICLE_SITE_URL` from `.env.production`,
+most seven requests, one after the other with a second between them**, to `CHRONICLE_SITE_URL` from `.env.production`,
 with the user agent `photo-chronicle-check`, no redirects followed and no retries:
 
 | Request | Expected |
@@ -748,7 +748,8 @@ with the user agent `photo-chronicle-check`, no redirects followed and no retrie
 | `/` | 200, the `noindex` meta exactly when `CHRONICLE_NOINDEX=1`, canonical = the site URL, `X-Frame-Options`, HSTS |
 | `/robots.txt` | 200, the file the environment asks for |
 | `/login/` | 200 |
-| one private photo's page and one private media file, picked from `.chronicle/index.json` | 404 without a cookie (only the status is printed, never the path or the id; skipped when the index has no private photo) |
+| the first public video's rendition (`/media/<year>/<id>.video.<hash8>.mp4`) with `Range: bytes=0-1` | 206, `Content-Range` `bytes 0-1/<size>`, `Content-Type` `video/mp4`, a 2-byte body (skipped when the index has no public video; only the label and status are printed) |
+| one private photo's page and one private media file, picked from `.chronicle/index.json` | 404 without a cookie (only the status is printed, never the path or the id; skipped when the index has no private photo). The media file is the first private video's rendition, asked with `Range: bytes=0-1`, when there is one; otherwise the photo's JPEG: still one request |
 | `/gate.php` | 404 |
 
 It prints a short PASS/FAIL table and exits 1 on a failure. It never asks for `.htaccess`, `chronicle-private`,
