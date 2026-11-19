@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import type { BrowserContext } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
@@ -182,4 +183,15 @@ export function privateMediaPathOf(photoId: string): string {
     if (file !== undefined) return `/media/private/${year}/${file}`;
   }
   throw new Error(`the e2e content has no private media for ${photoId}`);
+}
+
+/** Signs in as the `viewer` account (an address of its own for the test) and gives the browser context the session cookie. Returns the cookie value. */
+export async function asSession(context: BrowserContext, title: string): Promise<string> {
+  const ip = clientIp(title);
+  const value = await signIn("viewer", ip);
+  await context.addCookies([
+    { name: GATE_COOKIE, value, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" },
+  ]);
+  await context.setExtraHTTPHeaders({ "X-E2E-Client-IP": ip });
+  return value;
 }

@@ -68,11 +68,14 @@ export default defineConfig({
     },
     {
       // A smoke run in WebKit (Safari's engine) of the specs about dialogs, focus, preferences,
-      // the back/forward cache and zoom: the places where the engines differ most. Not the whole
+      // the back/forward cache, zoom and downloads (WebKit has no file picker: the archive is
+      // collected and saved at the end): the places where the engines differ most. Not the whole
       // suite. Install once with `pnpm exec playwright install webkit`.
       name: "webkit",
       use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
-      testMatch: /(settings|shortcuts|preferences|bfcache|zoom|video-player|video-decode)\.spec\.ts$/,
+      testMatch: /(settings|shortcuts|preferences|bfcache|zoom|video-player|video-decode|download)\.spec\.ts$/,
+      // The gate's specs have their own WebKit project below.
+      testIgnore: /[\\/]gate[\\/]/,
     },
     {
       // The login gate's specs in WebKit (login, sign out, the cookie, private media): best effort.

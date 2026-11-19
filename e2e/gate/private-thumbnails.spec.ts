@@ -1,8 +1,8 @@
-import type { BrowserContext, Locator, Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures/test.ts";
 import { allPhotos, privateAlbum, visibilityOf } from "../fixtures/content.ts";
-import { GATE_COOKIE, GATE_SHARES } from "../gate-env.ts";
-import { clientIp, raw, signIn } from "./helpers.ts";
+import { GATE_SHARES } from "../gate-env.ts";
+import { asSession, raw } from "./helpers.ts";
 
 /**
  * Regression: thumbnails that the browser builds from the data files (the filmstrip of an album's
@@ -23,16 +23,6 @@ async function expectLoaded(images: Locator): Promise<void> {
       .poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth))
       .toBeGreaterThan(0);
   }
-}
-
-async function asSession(context: BrowserContext, title: string): Promise<string> {
-  const ip = clientIp(title);
-  const value = await signIn("viewer", ip);
-  await context.addCookies([
-    { name: GATE_COOKIE, value, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" },
-  ]);
-  await context.setExtraHTTPHeaders({ "X-E2E-Client-IP": ip });
-  return value;
 }
 
 async function filmstripOfAlbum(page: Page): Promise<void> {
