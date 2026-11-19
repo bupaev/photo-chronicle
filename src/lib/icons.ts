@@ -42,6 +42,7 @@ const iconPaths = {
   keyboard:
     '<path d="M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01"/><rect x="2" y="4" width="20" height="16" rx="2"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   scaleLarge: '<rect class="icon-body" x="3" y="3" width="18" height="18" rx="5"/>',
   scaleMedium:
     '<rect class="icon-body" x="3" y="3" width="18" height="18" rx="5"/><path d="M3 12h18"/>',

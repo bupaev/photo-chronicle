@@ -24,6 +24,8 @@ type Props = {
   backLabel?: string;
   /** False for a video: no zoom button (zoom is off for videos). */
   zoomable?: boolean;
+  /** The file the Download button saves: its URL, the name it is saved under and the accessible name (with the size). */
+  download?: { href: string; filename: string; label: string };
 };
 
 const {
@@ -36,6 +38,7 @@ const {
   backHref = "/",
   backLabel = en.photo.backLabel,
   zoomable = true,
+  download,
 } = Astro.props;
 
 const settingsLabel = fill(en.photo.settings, {
@@ -50,7 +53,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
   The top bar: Back, search, where the photo was opened from, then a group of tools at the right.
   The controls (`.bar`) sit in the same row on tablet and desktop (previous and next are click
   zones over the empty stage on either side of the photo) and become the fixed bottom bar on
-  mobile: previous, info, copy, next.
+  mobile: previous, info, download, copy, next.
 -->
 <header class="toolbar">
   <a class="back" href={backHref} data-back data-lights-ui aria-label={backLabel}>
@@ -123,6 +126,18 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       >
         <Icon name="zoomIn" />
       </button>
+    )}
+    {download && (
+      <a
+        class="icon-btn tool download"
+        data-lights-ui
+        href={download.href}
+        download={download.filename}
+        title={download.label}
+        aria-label={download.label}
+      >
+        <Icon name="download" />
+      </a>
     )}
     <div class="copy" data-copy>
       <span
@@ -216,7 +231,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
   }
 
   // Tablet and desktop: the tools are a group at the right end of the toolbar, left to right
-  // settings, shortcuts, zoom, copy, info (`order`); adding one is adding a `.tool` with an order.
+  // settings, shortcuts, zoom, download, copy, info (`order`); adding one is adding a `.tool` with an order.
   // Previous and next float over the left and right edges of the page.
   .bar,
   .copy {
@@ -251,12 +266,16 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     order: 4;
   }
 
-  .copy-btn {
+  .download {
     order: 5;
   }
 
-  .info {
+  .copy-btn {
     order: 6;
+  }
+
+  .info {
+    order: 7;
   }
 
   // The copy message sits left of the group.
@@ -375,7 +394,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     }
   }
 
-  // Mobile: previous, info, copy, next in the fixed bottom bar; settings stays at the right end
+  // Mobile: previous, info, download, copy, next in the fixed bottom bar; settings stays at the right end
   // of the toolbar (it is not in the bar), zoom and shortcuts are not offered (touch zooms with gestures).
   @include mixins.mobile {
     .bar {
@@ -383,7 +402,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       inset: auto 0 0;
       z-index: var(--z-chrome);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       align-items: center;
       height: var(--bottom-bar-height);
       padding-bottom: env(safe-area-inset-bottom);
@@ -406,6 +425,7 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     .prev,
     .next,
     .info,
+    .download,
     .copy-btn {
       grid-row: 1;
     }
@@ -418,12 +438,16 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       grid-column: 2;
     }
 
-    .copy-btn {
+    .download {
       grid-column: 3;
     }
 
-    .next {
+    .copy-btn {
       grid-column: 4;
+    }
+
+    .next {
+      grid-column: 5;
     }
 
     .zoom,

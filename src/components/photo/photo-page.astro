@@ -13,6 +13,9 @@ import type { Photo } from "@/lib/schema";
 import { formatDate } from "@/lib/dates";
 import { photoAlt, photoToItem } from "@/lib/build/photo-item";
 import { photoHref } from "@/lib/photo/href";
+import { formatBytes } from "@/lib/download/bytes";
+import { downloadFileName, downloadSource } from "@/lib/download/source";
+import { mediaUrl } from "@/lib/media";
 import { sectionBase, type PhotoCollection } from "@/lib/collection/href";
 import { fill as fillText } from "@/i18n/format";
 
@@ -46,6 +49,14 @@ const description =
     : fill(en.photo.descriptionFallbackWithPlace, { date, place }));
 const jpeg = photoJpeg(photo);
 const canonical = new URL(photoHref(photo.id, "", base), Astro.site).toString();
+// The file the Download button saves: the full JPEG of a photo, the MP4 of a video (same origin, so
+// the `download` attribute names it `<id>.jpg` / `<id>.mp4`).
+const source = downloadSource(photo);
+const download = {
+  href: mediaUrl(source.path),
+  filename: downloadFileName(source),
+  label: fill(source.kind === "video" ? en.download.video : en.download.photo, { size: formatBytes(source.bytes) }),
+};
 const back = section && collection
   ? {
       href: collection.href,
@@ -93,6 +104,7 @@ const back = section && collection
         canonical={canonical}
         hrefBase={base}
         zoomable={zoomable}
+        download={download}
         {...(back ? { backHref: back.href, backLabel: back.label } : {})}
       />
 

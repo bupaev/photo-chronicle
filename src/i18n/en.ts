@@ -333,6 +333,12 @@ export const en = {
     copied: "Link copied",
     failed: "Could not copy",
   },
+  download: {
+    /** The photo page's button; `{size}` is the file size, `1.3 MB`. */
+    photo: "Download JPEG, {size}",
+    video: "Download video, {size}",
+    units: { byte: "B", kilobyte: "KB", megabyte: "MB", gigabyte: "GB" },
+  },
   photo: {
     /** `{title}` is the photo title or its formatted date. */
     pageTitle: "{title} — Photo Chronicle",
