@@ -33,6 +33,7 @@ type Props = {
 
 const { photo, collection, previous, next, wrapsPrevious, wrapsNext, strip, section } =
   Astro.props;
+const zoomable = photo.kind !== "video";
 const base = section ? sectionBase(section.slug) : "";
 
 const title = resolveTitle(photo);
@@ -91,6 +92,7 @@ const back = section && collection
         wrapsNext={wrapsNext}
         canonical={canonical}
         hrefBase={base}
+        zoomable={zoomable}
         {...(back ? { backHref: back.href, backLabel: back.label } : {})}
       />
 
@@ -101,15 +103,17 @@ const back = section && collection
           neighbours={[previous, next].filter((p) => p !== undefined)}
         />
       </main>
-      <button
-        class="icon-btn zoom-exit"
-        type="button"
-        data-zoom-toggle
-        aria-pressed="false"
-        aria-label={en.photo.zoomExit}
-      >
-        <Icon name="close" />
-      </button>
+      {zoomable && (
+        <button
+          class="icon-btn zoom-exit"
+          type="button"
+          data-zoom-toggle
+          aria-pressed="false"
+          aria-label={en.photo.zoomExit}
+        >
+          <Icon name="close" />
+        </button>
+      )}
 
       <Filmstrip
         hrefBase={base}

@@ -22,6 +22,7 @@ test("the rail button opens the settings, Esc closes them and focus returns", as
   await expect(dialog(page).locator("h3")).toHaveText([
     "Appearance",
     "Grid",
+    "Video",
     "Navigation",
     "Account",
   ]);

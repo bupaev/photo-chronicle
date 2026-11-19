@@ -154,6 +154,7 @@ describe("matchShortcut", () => {
           left: "ArrowLeft",
           right: "ArrowRight",
           arrows: "ArrowLeft",
+          space: " ",
         };
         const event = key(named[last] ?? last, {
           ctrlKey: combination.includes("mod"),

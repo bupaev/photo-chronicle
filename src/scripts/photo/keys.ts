@@ -1,12 +1,13 @@
 import { nextLights } from "@/lib/photo/lights";
 import { onShortcut } from "@/scripts/hotkeys";
 import { getPreference, setPreference } from "@/scripts/preferences";
+import type { VideoPlayer } from "@/scripts/photo/video";
 import { KEY_STEP, PAN_STEP, type ZoomController } from "@/scripts/photo/zoom";
 
 /**
  * The photo page's keys, registered with the hotkey dispatcher (which keys they are is in the
  * shortcut registry): previous and next photo, Esc (leave the zoom, then the dim mode, then go
- * back), the info panel, `L` to dim the lights,
+ * back), the info panel, `L` to dim the lights, Space to play or pause a video
  * and, where the page can zoom, the zoom keys and panning with the arrows while zoomed.
  */
 
@@ -27,12 +28,25 @@ function go(direction: "prev" | "next"): void {
     ?.click();
 }
 
-export function setUpKeys(zoom: ZoomController | null): void {
+/** Focus is on something that has a meaning for Space of its own (a button, a link, a field, the player). */
+function onNativeControl(): boolean {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLElement &&
+    active.matches(
+      "button, a[href], input, select, textarea, summary, video, audio, [contenteditable], [role=button], [role=switch]",
+    )
+  );
+}
+
+export function setUpKeys(zoom: ZoomController | null, player: VideoPlayer | null): void {
   const zoomed = (): boolean => zoom?.zoomed() ?? false;
-  const stepping = (): boolean => !zoomed();
+  // Inside the player the arrows seek, as the native controls do.
+  const stepping = (): boolean => !zoomed() && !(player?.hasFocus() ?? false);
 
   onShortcut("previous", () => go("prev"), { when: stepping });
   onShortcut("next", () => go("next"), { when: stepping });
+  if (player) onShortcut("play", () => player.toggle(), { when: () => !onNativeControl() });
   onShortcut("lights", () =>
     setPreference("lights", nextLights(getPreference("lights"))),
   );

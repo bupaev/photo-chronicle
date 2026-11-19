@@ -14,6 +14,8 @@ import {
   osmUrl,
   resolveTitle,
 } from "@/lib/photo/format";
+import { formatDuration } from "@/lib/grid/video";
+import { primarySource } from "@/lib/photo/video-source";
 import { mapHref } from "@/lib/map/config";
 import { facetSearchHref, tagSearchHref } from "@/lib/search/query";
 import type { Photo } from "@/lib/schema";
@@ -36,6 +38,9 @@ const coordinates = photo.gps ? formatCoordinates(photo.gps) : "";
 const hasLocation = place !== "" || photo.gps !== undefined;
 const camera = formatCamera(photo.camera);
 const exposure = formatExposure(photo.exposure);
+// A video: the resolution is the rendition's, and the duration and the sound are facts of their own.
+const video = photo.kind === "video" ? photo.video : undefined;
+const source = video ? primarySource(video) : undefined;
 ---
 
 <aside class="panel" id="info-panel" aria-label={en.photo.details} data-lights-ui>
@@ -113,10 +118,26 @@ const exposure = formatExposure(photo.exposure);
     </dl>
 
     <dl class="facts">
+      {video && (
+        <div class="fact">
+          <dt>{labels.duration}</dt>
+          <dd data-video-duration>{formatDuration(Math.ceil(video.duration))}</dd>
+        </div>
+      )}
       <div class="fact">
         <dt>{labels.size}</dt>
-        <dd>{formatPixelSize(photo.width, photo.height)}</dd>
+        <dd>
+          {source
+            ? formatPixelSize(source.width, source.height)
+            : formatPixelSize(photo.width, photo.height)}
+        </dd>
       </div>
+      {video && (
+        <div class="fact">
+          <dt>{labels.audio}</dt>
+          <dd>{video.hasAudio ? en.photo.audioYes : en.photo.audioNo}</dd>
+        </div>
+      )}
       {camera !== "" && (
         <div class="fact">
           <dt>{labels.camera}</dt>

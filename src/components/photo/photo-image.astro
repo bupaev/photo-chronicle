@@ -1,4 +1,9 @@
 ---
+import { fill } from "@/i18n/format";
+import { en } from "@/i18n/en";
+import { mediaUrl } from "@/lib/media";
+import { formatDuration } from "@/lib/grid/video";
+import { primarySource } from "@/lib/photo/video-source";
 import { photoJpeg, photoSrcset, photoZoomVariant } from "@/lib/photo/image";
 import { placeholderDataUrl } from "@/lib/build/placeholder";
 import { photoSizes } from "@/lib/photo/sizes";
@@ -17,6 +22,9 @@ const { photo, neighbours } = Astro.props;
 const ratio = photo.width / photo.height;
 const alt = photoAlt(photo);
 const zoom = photoZoomVariant(photo);
+const video = photo.kind === "video" ? photo.video : undefined;
+const videoSrc = video ? mediaUrl(primarySource(video).path) : undefined;
+const duration = video ? formatDuration(Math.ceil(video.duration)) : "";
 const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 ---
 
@@ -27,6 +35,7 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
   data-zoom-src={zoom.url}
   data-zoom-width={zoom.width}
   data-zoom-fallback={photoJpeg(photo).url}
+  data-video-src={videoSrc}
 >
   <picture>
     <source
@@ -45,10 +54,36 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
       data-photo-image
     />
   </picture>
+  {video && (
+    <>
+      <span class="video-badge" aria-hidden="true">{duration}</span>
+      <button
+        class="play"
+        type="button"
+        data-video-play
+        aria-label={fill(en.photo.playVideo, { duration })}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z" />
+        </svg>
+      </button>
+      <!-- No src and preload "none": not one byte of the file is fetched before playback is wanted. -->
+      <video
+        class="video"
+        controls
+        playsinline
+        preload="none"
+        hidden
+        aria-label={en.photo.videoPlayer}
+        data-photo-video
+      ></video>
+    </>
+  )}
 </figure>
 
 <style lang="scss">
   @use "../../styles/mixins";
+  @use "../../styles/video-badge";
 
   // The box is exactly as large as the image will be: as much of the free area (a size
   // container, see the page) as fits at the photo's aspect ratio, never beyond its own pixels.
@@ -57,6 +92,10 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
     position: relative;
     width: min(100cqw, calc(100cqh * var(--w) / var(--h)), calc(var(--w) * 1px));
     aspect-ratio: var(--w) / var(--h);
+
+    --badge-inset: 10px;
+    --badge-size: 0.8125rem;
+
     margin: 0;
     background-color: var(--color-contrasty-transparent);
     background-size: 100% 100%;
@@ -89,6 +128,83 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 
   .photo {
     touch-action: pan-y;
+  }
+
+  // A video: the Play button sits over the poster; the player replaces both once playback starts.
+  .play {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(0 0 0 / 55%);
+    border: 2px solid rgb(255 255 255 / 85%);
+    border-radius: 50%;
+    box-shadow: 0 2px 16px rgb(0 0 0 / 35%);
+    backdrop-filter: blur(6px);
+    translate: -50% -50%;
+    -webkit-tap-highlight-color: transparent;
+
+    svg {
+      width: 30px;
+      height: 30px;
+      margin-left: 4px; // the triangle's centre of mass sits left of its box
+      fill: currentcolor;
+    }
+
+    &:hover {
+      background: rgb(0 0 0 / 70%);
+      border-color: #fff;
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+
+    @include mixins.mobile {
+      width: 60px;
+      height: 60px;
+
+      svg {
+        width: 26px;
+        height: 26px;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 150ms ease, scale 150ms ease;
+
+      &:hover {
+        scale: 1.06;
+      }
+    }
+  }
+
+  .video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+
+    // The reset makes media blocks, which would beat the `hidden` attribute.
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  // Playback has started: the poster, the button and the chip give way to the player.
+  .photo[data-video-active] {
+    .play,
+    .video-badge {
+      display: none;
+    }
   }
 
   :global(html[data-zoomed]) .photo {

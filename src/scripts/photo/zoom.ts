@@ -65,6 +65,8 @@ export function createZoom(): ZoomController | null {
   const figure = stage?.querySelector<HTMLElement>("figure.photo") ?? null;
   const image = figure?.querySelector<HTMLImageElement>("img[data-photo-image]") ?? null;
   if (!stage || !figure || !image) return null;
+  // Zoom is off for videos (the player is not an image; its page has swipe only, see video-swipe.ts).
+  if (figure.hasAttribute("data-video-src")) return null;
 
   const root = document.documentElement;
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-zoom-toggle]");

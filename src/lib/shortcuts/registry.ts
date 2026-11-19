@@ -16,6 +16,7 @@ export type NamedKey =
   | "mod"
   | "esc"
   | "enter"
+  | "space"
   | "left"
   | "right"
   | "up"
@@ -87,6 +88,7 @@ export const NAMED_KEYS: readonly NamedKey[] = [
   "mod",
   "esc",
   "enter",
+  "space",
   "left",
   "right",
   "up",
@@ -197,6 +199,13 @@ export const shortcutGroups = [
         id: "info",
         description: "toggleInfo",
         keys: [["i"]],
+        handled: "dispatcher",
+        appliesTo: ["photo"],
+      },
+      {
+        id: "play",
+        description: "playPause",
+        keys: [["space"]],
         handled: "dispatcher",
         appliesTo: ["photo"],
       },

@@ -22,6 +22,8 @@ type Props = {
   /** Where Back leads when it is not the timeline (an unlisted section's album or story), and its name. */
   backHref?: string;
   backLabel?: string;
+  /** False for a video: no zoom button (zoom is off for videos). */
+  zoomable?: boolean;
 };
 
 const {
@@ -33,6 +35,7 @@ const {
   hrefBase = "",
   backHref = "/",
   backLabel = en.photo.backLabel,
+  zoomable = true,
 } = Astro.props;
 
 const settingsLabel = fill(en.photo.settings, {
@@ -108,17 +111,19 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
     >
       <Icon name="info" />
     </button>
-    <button
-      class="icon-btn tool zoom"
-      type="button"
-      data-lights-ui
-      data-zoom-toggle
-      aria-pressed="false"
-      aria-keyshortcuts={ariaKeyShortcuts(shortcutById("zoom-toggle"), false)}
-      aria-label={en.photo.zoom}
-    >
-      <Icon name="zoomIn" />
-    </button>
+    {zoomable && (
+      <button
+        class="icon-btn tool zoom"
+        type="button"
+        data-lights-ui
+        data-zoom-toggle
+        aria-pressed="false"
+        aria-keyshortcuts={ariaKeyShortcuts(shortcutById("zoom-toggle"), false)}
+        aria-label={en.photo.zoom}
+      >
+        <Icon name="zoomIn" />
+      </button>
+    )}
     <div class="copy" data-copy>
       <span
         class="status"

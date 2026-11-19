@@ -16,6 +16,7 @@ test("the bottom bar opens the settings sheet with the same controls", async ({
   await expect(sheet.getByRole("heading", { level: 3 })).toHaveText([
     "Appearance",
     "Grid",
+    "Video",
     "Navigation",
     "Account",
   ]);

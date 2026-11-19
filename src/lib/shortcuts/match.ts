@@ -39,6 +39,7 @@ export type ShortcutMatch = {
 const NAMED: Readonly<Record<string, string>> = {
   Escape: "esc",
   Enter: "enter",
+  " ": "space",
   ArrowLeft: "left",
   ArrowRight: "right",
   ArrowUp: "up",

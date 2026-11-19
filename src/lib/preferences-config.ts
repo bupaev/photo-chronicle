@@ -53,6 +53,17 @@ export const preferenceDefinitions = {
     values: ["normal", "dim"],
     fallback: "normal",
   },
+  /**
+   * "Play videos automatically" (off by default): a video's photo page starts it muted, inline.
+   * Never used in grids; the grid's scrubbing does not read it.
+   */
+  videoAutoplay: {
+    attribute: "data-video-autoplay",
+    storageKey: "pc:video-autoplay",
+    values: ["on", "off"],
+    fallback: "off",
+    on: "on",
+  },
   /** Navigation rail from 769 px: `full` (labels) or `compact` (icons only, 56 px). */
   rail: {
     attribute: "data-rail",

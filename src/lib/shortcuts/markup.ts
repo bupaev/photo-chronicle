@@ -34,6 +34,7 @@ export function keyCap(token: string, apple: boolean): KeyCap {
 const ARIA_KEYS: Partial<Record<NamedKey, string>> = {
   esc: "Escape",
   enter: "Enter",
+  space: "Space",
   left: "ArrowLeft",
   right: "ArrowRight",
   up: "ArrowUp",

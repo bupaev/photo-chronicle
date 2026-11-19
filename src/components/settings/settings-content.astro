@@ -84,6 +84,30 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
     </div>
   </section>
 
+  <section class="group" aria-labelledby={id("video")}>
+    <h3 class="group-title" id={id("video")}>
+      {en.settings.groups.video}
+    </h3>
+    <div class="row">
+      <label class="row-label" for={id("autoplay")}>
+        {labels.videoAutoplay}
+        <span class="row-note" id={id("autoplay-note")}>
+          {labels.videoAutoplayNote}
+        </span>
+      </label>
+      <span class="switch">
+        <input
+          id={id("autoplay")}
+          type="checkbox"
+          role="switch"
+          data-preference="videoAutoplay"
+          aria-describedby={id("autoplay-note")}
+        />
+        <span class="switch-track" aria-hidden="true"></span>
+      </span>
+    </div>
+  </section>
+
   <section class="group" aria-labelledby={id("navigation")}>
     <h3 class="group-title" id={id("navigation")}>
       {en.settings.groups.navigation}
