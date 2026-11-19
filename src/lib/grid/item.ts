@@ -20,7 +20,7 @@ export type GridItem = {
    */
   dir?: string;
   /**
-   * Whole seconds of a video, rounded up, at least 1; absent for a photo. The ninth field of the wire
+   * Whole seconds of a video, rounded to the nearest (as native players show it), at least 1; absent for a photo. The ninth field of the wire
    * tuple (0 when absent).
    */
   duration?: number;

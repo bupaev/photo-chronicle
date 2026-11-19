@@ -312,7 +312,7 @@ type VideoAttachment = {
   A test lists each consumer.
 
 **The wire format.** The grid tuple gains `duration`, after `dir`: 0 for a photo, an integer of at least
-1 for a video (rounded up, so a 0.4 s clip shows 0:01). The grid derives only the **sprite** URL
+1 for a video (rounded to the nearest second, as native players show it; a 0.4 s clip shows 0:01). The grid derives only the **sprite** URL
 (`spriteUrl(item)` from `id`, `takenAt`, `hash8` and `dir`). The player uses the source paths from the
 record, which the build validates.
 

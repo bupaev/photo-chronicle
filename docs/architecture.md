@@ -307,7 +307,7 @@ registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declar
 
 - **Grid tuple** (`lib/grid/tuples.ts`): `[id, width, height, hash8, color, takenAt, alt, dir, duration]` (`dir` is
   the media folder prefix: `""`, `private/` or `u/<slug>/`; `duration` is 0 for a photo, else the
-  seconds of a video rounded up, at least 1; the decoder also accepts the previous 8-field tuple); the
+  seconds of a video rounded to the nearest, at least 1; the decoder also accepts the previous 8-field tuple); the
   compact form of a `GridItem` shipped in per-year files and as the head of other records.
   `decodeTuple` validates what the browser receives.
 - **Search record** (`lib/search/records.ts`): the tuple, then `text` (normalised searchable text),

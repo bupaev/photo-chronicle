@@ -35,7 +35,7 @@ export function clipInfo(clip: FixturePhoto): ClipInfo {
   if (source === undefined) throw new Error(`video ${clip.id} has no rendition`);
   return {
     url: `/media/${source.path}`,
-    duration: mmss(Math.ceil(record.video.duration)),
+    duration: mmss(Math.max(1, Math.round(record.video.duration))),
     width: source.width,
     height: source.height,
     hasAudio: record.video.hasAudio,

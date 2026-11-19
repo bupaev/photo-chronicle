@@ -50,7 +50,7 @@ describe("photoToItem", () => {
     expect(photoAlt({ ...photo, title: undefined })).toBe("Photo taken on 10 September 2026");
   });
 
-  it("gives a photo no duration and a video its length rounded up, at least 1 second", () => {
+  it("gives a photo no duration and a video its length rounded to the nearest second, at least 1", () => {
     expect(photoToItem(photo)).not.toHaveProperty("duration");
     const clip = (duration: number): VideoRecord => ({
       ...photo,
@@ -74,7 +74,8 @@ describe("photoToItem", () => {
     });
     expect(photoToItem(clip(0.4)).duration).toBe(1);
     expect(photoToItem(clip(12)).duration).toBe(12);
-    expect(photoToItem(clip(12.01)).duration).toBe(13);
+    expect(photoToItem(clip(7.007)).duration).toBe(7);
+    expect(photoToItem(clip(12.5)).duration).toBe(13);
     // A video is a cover through its poster: the card image comes from the poster variants (the grid fallback edge).
     expect(cardImage(clip(5), "/media").src).toBe("/media/2026/p1.w800.3f9a1c72.avif");
   });

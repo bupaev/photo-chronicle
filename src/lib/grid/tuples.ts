@@ -5,7 +5,7 @@ import type { GridItem } from "./item";
  * `[id, width, height, hash8, color, takenAt, alt, dir, duration]`: the compact form shipped per year.
  * `dir` is the media folder of a non-public photo (`private/`, `u/<slug>/`), empty for a public one, so
  * the thumbnail's URL is right wherever the browser builds it from the data. `duration` is 0 for a photo
- * and the length of a video in whole seconds, rounded up, at least 1.
+ * and the length of a video in whole seconds, rounded to the nearest, at least 1.
  */
 export type TimelineTuple = [
   id: string,

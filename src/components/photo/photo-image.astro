@@ -24,7 +24,7 @@ const alt = photoAlt(photo);
 const zoom = photoZoomVariant(photo);
 const video = photo.kind === "video" ? photo.video : undefined;
 const videoSrc = video ? mediaUrl(primarySource(video).path) : undefined;
-const duration = video ? formatDuration(Math.ceil(video.duration)) : "";
+const duration = video ? formatDuration(Math.round(video.duration)) : "";
 const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 ---
 

@@ -121,7 +121,7 @@ const source = video ? primarySource(video) : undefined;
       {video && (
         <div class="fact">
           <dt>{labels.duration}</dt>
-          <dd data-video-duration>{formatDuration(Math.ceil(video.duration))}</dd>
+          <dd data-video-duration>{formatDuration(Math.round(video.duration))}</dd>
         </div>
       )}
       <div class="fact">
