@@ -20,7 +20,7 @@
  * Pure over the data it is given (`scanText`, `findMediaLeaks`); `check-leaks.ts` reads the files.
  */
 import { transliterate } from "../pipeline/ids.ts";
-import { artifactsOf } from "../src/lib/media-spec.ts";
+import { artifactsOf, isDownloadPath } from "../src/lib/media-spec.ts";
 import type { ChronicleIndex } from "../src/lib/schema.ts";
 
 type LeakKind =
@@ -349,11 +349,41 @@ const METADATA_GROUP =
   /^(?:IFD\d*|ExifIFD|GPS|InteropIFD|SubIFD\d*|ThumbnailIFD|XMP(?:-.+)?|IPTC|Photoshop|MakerNotes|MPF\d*|Adobe|Canon|Nikon|Sony|Olympus|Panasonic|Pentax|Fuji(?:Film)?|Samsung|Apple|Leica|Ricoh|Sigma|Minolta|Casio|Kodak|Google|DJI)$/;
 
 /** The metadata tags (`Group:Tag`) in an ExifTool `-G1` record. */
-export function metadataTags(record: Readonly<Record<string, unknown>>): string[] {
+function metadataTags(record: Readonly<Record<string, unknown>>): string[] {
   return Object.keys(record).filter((key) => {
     const colon = key.indexOf(":");
     return colon > 0 && METADATA_GROUP.test(key.slice(0, colon));
   });
+}
+
+/**
+ * The metadata tags (`Group:Tag`) a public photo download (`.full.<hash8>.jpg`) may carry: the capture time,
+ * the offset, the credit the owner's export put in the source, and the structural tags of the EXIF block
+ * (`pipeline/exif-segment.ts` writes exactly these). Nothing else: no GPS, camera, lens, serial number,
+ * keywords, title, caption, XMP, IPTC, thumbnail or maker notes.
+ */
+const DOWNLOAD_ALLOWED_TAGS: ReadonlySet<string> = new Set([
+  "IFD0:Artist",
+  "IFD0:Copyright",
+  "ExifIFD:DateTimeOriginal",
+  "ExifIFD:OffsetTimeOriginal",
+  "IFD0:YCbCrPositioning",
+  "ExifIFD:ExifVersion",
+  "ExifIFD:ComponentsConfiguration",
+  "ExifIFD:ColorSpace",
+  "ExifIFD:ExifImageWidth",
+  "ExifIFD:ExifImageHeight",
+]);
+
+/** The metadata tags of a public download that are not on its allowlist (`DOWNLOAD_ALLOWED_TAGS`), from an ExifTool `-G1 -a` record. */
+export function downloadMetadataProblems(record: Readonly<Record<string, unknown>>): string[] {
+  return metadataTags(record).filter((tag) => !DOWNLOAD_ALLOWED_TAGS.has(tag));
+}
+
+/** The metadata problems of a public media file by its name: a download may carry its date and credit, an MP4 follows its own rules, any other file none. */
+export function mediaMetadataProblems(file: string, record: Readonly<Record<string, unknown>>): string[] {
+  if (file.endsWith(".mp4")) return videoMetadataProblems(record);
+  return isDownloadPath(file) ? downloadMetadataProblems(record) : metadataTags(record);
 }
 
 /** Groups (`-G1`) that carry ExifTool's own bookkeeping or the file system, not the file's metadata. */

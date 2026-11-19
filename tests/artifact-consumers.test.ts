@@ -44,8 +44,9 @@ describe("every consumer of a record's files goes through artifactsOf", () => {
     }
   });
 
-  it("the gate's PHP pattern knows the three name shapes of MEDIA_FILE_TAIL", () => {
+  it("the gate's PHP pattern knows the four name shapes of MEDIA_FILE_TAIL", () => {
     const php = read("gate/lib/shares.php");
+    expect(php).toContain("full\\.[0-9a-f]{8}\\.jpg");
     expect(php).toContain("video\\.[0-9a-f]{8}\\.mp4");
     expect(php).toContain("sprite\\.[0-9a-f]{8}\\.jpg");
     expect(read("gate/htaccess")).toMatch(/^AddType video\/mp4 \.mp4$/m);
@@ -136,5 +137,67 @@ describe("the consumers handle a video's rendition and sprite", () => {
 
   it("a share's allowlist: through describeShare, in share-report.test.ts", () => {
     expect(typeof describeShare).toBe("function");
+  });
+});
+
+/** A photo record: poster variants and a download, all under one audience prefix. */
+function still(id: string, visibility: "public" | "unlisted" | "private", hash = "abcd1234", downloadHash = hash) {
+  const prefix = visibility === "private" ? "private/" : visibility === "unlisted" ? `u/${SLUG}/` : "";
+  return {
+    kind: "photo" as const,
+    id,
+    visibility,
+    visibilityReasons: [],
+    people: [],
+    variants: {
+      avif: [{ ...v, path: `${prefix}2026/${id}.w400.${hash}.avif` }],
+      jpeg: { ...v, path: `${prefix}2026/${id}.w2048.${hash}.jpg` },
+    },
+    download: { ...v, path: `${prefix}2026/${id}.full.${downloadHash}.jpg` },
+  };
+}
+const asStills = (...photos: ReturnType<typeof still>[]) =>
+  ({ photos, albums: [], stories: [], people: [] }) as unknown as ChronicleIndex;
+
+describe("the consumers handle a photo's download", () => {
+  it("the deploy patterns accept it, and only in its own shape", () => {
+    expect(MEDIA_REL.test("2026/c.full.abcd1234.jpg")).toBe(true);
+    for (const rel of ["2026/c.full.abcd1234.avif", "2026/c.full.abcd1234.mp4", "2026/c.full.abcd123.jpg", "2026/.in.c.full.abcd1234.jpg", "2026/c.full.jpg"]) expect(MEDIA_REL.test(rel), rel).toBe(false);
+  });
+
+  it("the completeness check names a missing download, and not a private photo's", () => {
+    const tree = new Set(["media/2026/p.w400.abcd1234.avif", "media/2026/p.w2048.abcd1234.jpg"]);
+    expect(missingPublicMedia([still("p", "public")], tree)).toEqual(["media/2026/p.full.abcd1234.jpg"]);
+    expect(missingPublicMedia([still("hidden", "private")], new Set())).toEqual([]);
+    expect(missingPublicMedia([still("shared", "unlisted")], new Set())).toHaveLength(3);
+  });
+
+  it("delete-later waits for an old download, public or private", () => {
+    const state = mergeLater(emptyLater(), ["media/2026/p.full.aaaaaaaa.jpg", "media-private/2026/p.full.aaaaaaaa.jpg"], manifest(), new Date(Date.UTC(2026, 10, 1)));
+    expect(Object.keys(state.entries)).toHaveLength(2);
+    expect(dueLater(state, manifest(), new Date(Date.UTC(2026, 10, 9)))).toHaveLength(2);
+  });
+
+  it("the publish plan: a download under a new name is delete-later, a private photo's is delete-now", () => {
+    const index = asStills(still("p", "public", "aaaaaaaa", "bbbbbbbb"), still("secret", "private", "cccccccc"));
+    const previous = manifest("media/2026/p.full.aaaaaaaa.jpg", "media/2026/secret.full.cccccccc.jpg");
+    const plan = planPublish(previous, manifest("media/2026/p.full.bbbbbbbb.jpg"), index);
+    expect(plan.deleteLater).toEqual(["media/2026/p.full.aaaaaaaa.jpg"]);
+    expect(plan.deleteNow).toEqual(["media/2026/secret.full.cccccccc.jpg"]);
+    expect(plan.upload).toEqual(["media/2026/p.full.bbbbbbbb.jpg"]);
+  });
+
+  it("the leak check knows a private download's hash and file", () => {
+    const index = asStills(still("secret", "private", "dddddddd"), still("open", "public", "eeeeeeee"));
+    const needles = buildNeedles(index);
+    expect(scanText("index.html", "src=x.full.dddddddd.jpg", needles).map((leak) => leak.kind)).toEqual(["photo-hash"]);
+    expect(scanText("index.html", "x.full.eeeeeeee.jpg", needles)).toEqual([]);
+    expect(findMediaLeaks(["2026/open.full.eeeeeeee.jpg", "2026/secret.full.dddddddd.jpg"], index, "media").map((leak) => leak.needle)).toEqual(["2026/secret.full.dddddddd.jpg"]);
+  });
+
+  it("a share's allowlist lists a private photo's download", () => {
+    const album = { id: "closed", dirName: "closed", title: "closed", date: "2026-01-01", photoIds: ["secret"], coverId: "secret", visibility: "private", type: "event" };
+    const index = { ...asStills(still("secret", "private", "dddddddd")), albums: [album] } as unknown as ChronicleIndex;
+    expect(describeShare(index, "album", "closed").privateMedia).toContain("2026/secret.full.dddddddd.jpg");
   });
 });

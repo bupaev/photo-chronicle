@@ -366,6 +366,29 @@ gate_test('shares: private media only if it is in the share\'s media.json', func
     assert_same(404, get($gate, '/media/private/' . SHARE_ALLOWED_MEDIA)['status']);
 });
 
+gate_test('shares: a photo\'s download is served when listed, and only its own name shape is accepted', function () {
+    $download = '2026/shared-1.full.abcd1234.jpg';
+    $gate = make_share_gate();
+    file_put_contents($gate['config']['shares_dir'] . '/' . SHARE_A . '/media.json', json_encode(['version' => 1, 'files' => [SHARE_ALLOWED_MEDIA, $download]]));
+    file_put_contents($gate['private'] . '/media-private/' . $download, 'FULL JPEG BYTES');
+    $hit = with_share($gate, '/media/private/' . $download, SHARE_A);
+    assert_same(200, $hit['status']);
+    assert_same('FULL JPEG BYTES', body_of($hit));
+    // Not listed, another share, no cookie: nothing.
+    file_put_contents($gate['private'] . '/media-private/2026/other-2.full.abcd1234.jpg', 'NOT LISTED');
+    assert_same(404, with_share($gate, '/media/private/2026/other-2.full.abcd1234.jpg', SHARE_A)['status']);
+    assert_same(404, with_share($gate, '/media/private/' . $download, SHARE_B)['status']);
+    assert_same(404, get($gate, '/media/private/' . $download)['status']);
+    // A media.json with a name that is not that shape is refused whole.
+    foreach (['2026/shared-1.full.abcd1234.avif', '2026/shared-1.full.abcd123.jpg', '2026/shared-1.full.ABCD1234.jpg', '2026/shared-1.fullsize.abcd1234.jpg', '2026/shared-1.full.abcd1234.jpg.php', '2026/shared-1.full.jpg'] as $bad) {
+        file_put_contents($gate['config']['shares_dir'] . '/' . SHARE_A . '/media.json', json_encode(['version' => 1, 'files' => [$bad]]));
+        $log = logged_during(function () use ($gate) {
+            assert_same(404, get($gate, '/s/' . SHARE_A)['status']);
+        });
+        assert_true(str_contains($log, 'media.json ignored'), $bad);
+    }
+});
+
 gate_test('shares: a video\'s rendition and sprite are served when listed, and only those name shapes are accepted', function () {
     $video = '2026/clip-1.video.abcd1234.mp4';
     $sprite = '2026/clip-1.sprite.abcd1234.jpg';

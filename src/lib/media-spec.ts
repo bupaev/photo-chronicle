@@ -84,6 +84,19 @@ export function videoRenditionPath(year: string, id: string, hash8: string): str
   return `${year}/${id}.video.${hash8}.mp4`;
 }
 
+/**
+ * `<year>/<id>.full.<hash8>.jpg`: the download of a photo, a full-size JPEG at the source's own size; a prefix
+ * goes in front of it. Its `hash8` is not the variants' (see `downloadHash8` in `pipeline/photo-variants.ts`).
+ */
+export function downloadPath(year: string, id: string, hash8: string): string {
+  return `${year}/${id}.full.${hash8}.jpg`;
+}
+
+/** Whether a media path (or file name) is a photo's download (`.full.<hash8>.jpg`). */
+export function isDownloadPath(path: string): boolean {
+  return /\.full\.[0-9a-f]{8}\.jpg$/.test(path);
+}
+
 /** `<year>/<id>.sprite.<hash8>.jpg`: the 3 by 3 sprite of a video's frames; a prefix goes in front of it. */
 export function spritePath(year: string, id: string, hash8: string): string {
   return `${year}/${id}.sprite.${hash8}.jpg`;
@@ -157,14 +170,16 @@ export function mediaDiskPath(path: string): string {
 /** The part of a record `artifactsOf` reads (the index record satisfies it). */
 export type ArtifactRecord = {
   variants: { avif: readonly { path: string }[]; jpeg: { path: string } };
+  /** A photo's download; a video has none (its download is its rendition). */
+  download?: { path: string };
   video?: { sources: readonly { path: string }[]; sprite: { path: string } };
 };
 
 /** Which media root a file is on: `private` is never published (see `mediaDiskPath`), `public` is. */
 type MediaRoot = "public" | "private";
 
-/** What a file is: an AVIF variant, the JPEG, a video rendition or a video sprite. */
-type ArtifactRole = "avif" | "jpeg" | "video" | "sprite";
+/** What a file is: an AVIF variant, the JPEG, a photo's download, a video rendition or a video sprite. */
+type ArtifactRole = "avif" | "jpeg" | "download" | "video" | "sprite";
 
 /** One file of a record: its path in the index, the media root it is on, and what it is. */
 type Artifact = { path: string; root: MediaRoot; role: ArtifactRole };
@@ -175,14 +190,15 @@ export function mediaRootOf(path: string): MediaRoot {
 }
 
 /**
- * Every media file of a record, with its media root: the AVIF variants (ascending) and the JPEG, then,
- * for a video, its renditions (best first) and its sprite. The single inventory that prune, the share
+ * Every media file of a record, with its media root: the AVIF variants (ascending) and the JPEG, then a
+ * photo's download, then, for a video, its renditions (best first) and its sprite. The single inventory that prune, the share
  * allowlist, the leak check, the deploy and the publish plan must use instead of listing files by hand.
  */
 export function artifactsOf(record: ArtifactRecord): Artifact[] {
   const entries: { path: string; role: ArtifactRole }[] = [
     ...record.variants.avif.map((variant) => ({ path: variant.path, role: "avif" as const })),
     { path: record.variants.jpeg.path, role: "jpeg" },
+    ...(record.download === undefined ? [] : [{ path: record.download.path, role: "download" as const }]),
     ...(record.video === undefined
       ? []
       : [
@@ -195,7 +211,8 @@ export function artifactsOf(record: ArtifactRecord): Artifact[] {
 
 /**
  * The tail of every media file name `artifactsOf` lists, as a regular expression source: a poster variant
- * (`.w<edge>.<hash8>.avif|jpg`), a video rendition (`.video.<hash8>.mp4`) or a sprite (`.sprite.<hash8>.jpg`).
+ * (`.w<edge>.<hash8>.avif|jpg`), a photo's download (`.full.<hash8>.jpg`), a video rendition
+ * (`.video.<hash8>.mp4`) or a sprite (`.sprite.<hash8>.jpg`).
  * Deploy, later.ts and the publish plan build their patterns from it; the gate's PHP pattern mirrors it.
  */
-export const MEDIA_FILE_TAIL = String.raw`\.(?:w\d+\.[0-9a-f]{8}\.(?:avif|jpg)|video\.[0-9a-f]{8}\.mp4|sprite\.[0-9a-f]{8}\.jpg)`;
+export const MEDIA_FILE_TAIL = String.raw`\.(?:w\d+\.[0-9a-f]{8}\.(?:avif|jpg)|full\.[0-9a-f]{8}\.jpg|video\.[0-9a-f]{8}\.mp4|sprite\.[0-9a-f]{8}\.jpg)`;

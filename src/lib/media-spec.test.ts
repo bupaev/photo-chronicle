@@ -5,11 +5,14 @@ import {
   GRID_FALLBACK_EDGE,
   GRID_MAX_EDGE,
   JPEG_LONG_EDGE,
+  MEDIA_FILE_TAIL,
   PHOTO_MAX_EDGE,
   SPRITE_LONG_EDGE,
   THUMBNAIL_EDGE,
   ZOOM_EDGE,
   artifactsOf,
+  downloadPath,
+  isDownloadPath,
   gridEdges,
   mediaDiskPath,
   mediaRootOf,
@@ -125,6 +128,32 @@ describe("artifactsOf", () => {
       ]);
     }
     expect(artifactsOf(record("")).map((artifact) => artifact.role)).toEqual(["avif", "avif", "jpeg"]);
+  });
+
+  it("lists a photo's download after its variants, under the same prefix", () => {
+    for (const prefix of ["", "private/", `u/${SLUG}/`]) {
+      const files = artifactsOf({ ...record(prefix), download: { path: `${prefix}2026/c.full.abcd1234.jpg` } });
+      expect(files.at(-1)).toEqual({
+        path: `${prefix}2026/c.full.abcd1234.jpg`,
+        root: prefix === "private/" ? "private" : "public",
+        role: "download",
+      });
+      expect(files).toHaveLength(4);
+    }
+  });
+
+  it("names a download <year>/<id>.full.<hash8>.jpg, and every artifact name matches MEDIA_FILE_TAIL", () => {
+    expect(downloadPath("2026", "c", "abcd1234")).toBe("2026/c.full.abcd1234.jpg");
+    expect(isDownloadPath("u/x/2026/c.full.abcd1234.jpg")).toBe(true);
+    expect(isDownloadPath("2026/c.w400.abcd1234.jpg")).toBe(false);
+    expect(isDownloadPath("2026/c.full.abcd123.jpg")).toBe(false);
+    const tail = new RegExp(`${MEDIA_FILE_TAIL}$`);
+    for (const name of ["c.full.abcd1234.jpg", "c.w400.abcd1234.avif", "c.video.abcd1234.mp4", "c.sprite.abcd1234.jpg"]) {
+      expect(tail.test(name), name).toBe(true);
+    }
+    for (const name of ["c.full.abcd1234.avif", "c.full.abcd1234.mp4", "c.full.abcd123.jpg", "c.fullsize.abcd1234.jpg"]) {
+      expect(tail.test(name), name).toBe(false);
+    }
   });
 
   it("adds the rendition and the sprite of a video after the poster files", () => {
