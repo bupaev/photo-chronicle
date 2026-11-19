@@ -233,6 +233,10 @@ panel. The real-decode smoke test ran in branded Chrome and macOS WebKit. Found 
 are rounded to the nearest second (as native players show them), and the Play triangle had a double
 optical offset. The UI is English only, like the rest of the dictionary.
 
+**Phase D status (2026-11-19).** Deployed to photos.paulbu.com; `check:live` (now seven requests,
+including a public video Range request and a signed-out private video) passed 7/7. The owner checked
+the real devices: all basic video functions work. Small UI/UX issues remain for the next step.
+
 ## Phase 0: verify the assumptions before any schema change
 
 These checks run without changing any code that is committed. They take one evening.
