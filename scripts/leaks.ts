@@ -71,9 +71,12 @@ type Needles = {
   siteText: readonly string[];
 };
 
-/** The unlisted section a file or media path is in (`u/<slug>/…`), if any. */
+/**
+ * The unlisted section a file or media path is in (`u/<slug>/…`), if any. The section's "Download all"
+ * list (`data/downloads/u/<slug>.json`) is part of it: it names the section's own files and nothing else.
+ */
 function sectionOf(file: string): string | undefined {
-  return /^u\/([A-Za-z0-9_-]{22})\//.exec(file)?.[1];
+  return /^u\/([A-Za-z0-9_-]{22})\//.exec(file)?.[1] ?? /^data\/downloads\/u\/([A-Za-z0-9_-]{22})\.json$/.exec(file)?.[1];
 }
 
 const TOKEN = /[\p{L}\p{N}_-]+/gu;
