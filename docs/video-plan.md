@@ -225,6 +225,14 @@ The interrupted upload is tested with a stalled FIFO and a killed lftp. Notes: `
 suffix range wrongly and sends no `Accept-Ranges` on HEAD, so the suffix range is asserted against the gate only;
 the host's own Range behaviour is a Phase D check (`check:live`).
 
+**Phase C status (2026-11-19).** Done and approved by the owner on the real clips: the grid badge and
+hover scrubbing (mouse only, not under reduced motion), badges in the filmstrip, palette and story
+cells, the player (no MP4 byte before Play, native controls, Space, arrows, zoom off, swipe on touch,
+pause on pagehide), the autoplay preference (muted, off by default), and the video rows of the info
+panel. The real-decode smoke test ran in branded Chrome and macOS WebKit. Found in review: durations
+are rounded to the nearest second (as native players show them), and the Play triangle had a double
+optical offset. The UI is English only, like the rest of the dictionary.
+
 ## Phase 0: verify the assumptions before any schema change
 
 These checks run without changing any code that is committed. They take one evening.
