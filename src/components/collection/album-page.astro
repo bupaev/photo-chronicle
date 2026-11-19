@@ -3,6 +3,7 @@ import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
+import DownloadAll from "@/components/download/download-all.astro";
 import ShareNotice from "@/components/share-notice/share-notice.astro";
 import AppLayout from "@/layouts/app-layout.astro";
 import { contextQuery } from "@/lib/photo/context";
@@ -16,6 +17,7 @@ import { plainText } from "@/lib/html";
 import { truncate } from "@/lib/text";
 import { formatHeading } from "@/lib/collection/headings";
 import { collectionHref, sectionBase } from "@/lib/collection/href";
+import { albumDownloads, downloadFileHref, downloadTotals } from "@/lib/download/file";
 
 type Props = {
   album: Album;
@@ -49,6 +51,9 @@ const canonical = new URL(
   section ? `${base}/` : collectionHref("album", album.id),
   Astro.site,
 ).toString();
+// "Download all": the files of the photos this page shows (the same function makes the data file).
+const downloads = downloadTotals(albumDownloads(album, photos));
+const downloadsUrl = downloadFileHref(section ? { slug: section.slug } : { kind: "album", id: album.id });
 const description =
   album.subtitle ??
   (album.descriptionHtml
@@ -77,6 +82,7 @@ const description =
       <div class="title">
         <h1 class="heading">{formatHeading(album)}</h1>
         <CopyLink url={canonical} />
+        {downloads.count > 0 && <DownloadAll url={downloadsUrl} count={downloads.count} bytes={downloads.bytes} />}
       </div>
       <ShareNotice />
       {album.subtitle && <p class="subtitle">{album.subtitle}</p>}
@@ -92,11 +98,13 @@ const description =
 <script>
   import { setUpCollectionBack } from "@/scripts/collection-back";
   import { setUpCopyLinks } from "@/scripts/copy-link";
+  import { setUpDownloadAll } from "@/scripts/download-all";
   import { setUpGridSizes } from "@/scripts/grid-sizes";
 
   setUpGridSizes();
   setUpCollectionBack();
   setUpCopyLinks();
+  setUpDownloadAll();
 </script>
 
 <style lang="scss">
@@ -104,9 +112,10 @@ const description =
     margin-bottom: 32px;
   }
 
-  // The heading and its copy-link button on one line.
+  // The heading and its buttons on one line (the buttons go below it when it leaves no room).
   .title {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     margin-bottom: 12px;

@@ -1,0 +1,152 @@
+---
+import Icon from "@/components/icon/icon.astro";
+import { en } from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import { formatBytes } from "@/lib/download/bytes";
+
+type Props = {
+  /** Where the list of files is (`/data/downloads/...`), fetched when the visitor clicks. */
+  url: string;
+  /** How many files and how many bytes the page's archive holds (the tooltip; the list itself decides the real archive). */
+  count: number;
+  bytes: number;
+};
+
+const { url, count, bytes } = Astro.props;
+const detail = fill(en.download.allDetail, { count: String(count), size: formatBytes(bytes) });
+---
+
+<!--
+  "Download all" of the album and story headings: one ZIP of everything the page shows
+  (`src/scripts/download-all.ts`). Idle it is the button; while it works the button is the progress
+  (a fill that grows with the bytes written) and Cancel appears beside it; a confirmation or an error
+  is a short line of text. Hidden without JavaScript, where it could do nothing.
+-->
+<div class="download" data-download-all data-download-url={url}>
+  <button class="main" type="button" data-download-main title={detail}>
+    <span class="fill" data-download-fill aria-hidden="true"></span>
+    <Icon name="download" />
+    <span class="label" data-download-label>{en.download.all}</span>
+  </button>
+  <button class="cancel" type="button" data-download-cancel hidden>{en.download.cancel}</button>
+  <span class="status" role="status" aria-live="polite" data-download-status></span>
+</div>
+
+<style lang="scss">
+  @use "../../styles/mixins";
+
+  .download {
+    --hover-bg: var(--tint-hover);
+
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+    font-family: var(--font-main);
+    font-size: var(--text-body-small);
+    font-weight: var(--font-weight-normal);
+  }
+
+  // Without JavaScript (the boot script sets the attribute) the button would do nothing.
+  :global(html:not([data-info-panel])) .download {
+    display: none;
+  }
+
+  .main,
+  .cancel {
+    min-height: 44px;
+    padding-inline: 16px 18px;
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text);
+    cursor: pointer;
+    border-radius: 22px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  // The plate keeps the button readable over a photo (the story's cover) and in the page alike.
+  .main {
+    position: relative;
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--color-background), transparent 35%);
+    border: 1px solid var(--tint-line);
+
+    &:hover {
+      background: var(--hover-bg);
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+
+    // The label and the icon lie over the fill.
+    :global(.icon),
+    .label {
+      position: relative;
+    }
+  }
+
+  // The progress: the accent, scaled from the left by the share of bytes written.
+  .fill {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-accent) 42%, transparent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 200ms linear;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .cancel {
+    background: transparent;
+    border: 0;
+
+    &:hover {
+      background: var(--hover-bg);
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  // The question comes before its two buttons; every other message follows the button.
+  .download[data-download-phase="confirm"] .status {
+    order: -1;
+  }
+
+  .status {
+    color: var(--tint-soft);
+
+    &:empty {
+      display: none;
+    }
+
+    &[data-kind="error"] {
+      color: var(--color-text);
+      text-decoration: underline wavy var(--tint-muted);
+      text-underline-offset: 4px;
+    }
+  }
+
+  // Over the story's cover the message needs its own plate, like the copy-link message.
+  :global(.hero) .status {
+    padding: 4px 12px;
+    background: var(--color-background);
+    border-radius: 16px;
+  }
+
+  @include mixins.mobile {
+    .status {
+      flex-basis: 100%;
+    }
+  }
+</style>

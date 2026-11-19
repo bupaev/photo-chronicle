@@ -59,7 +59,7 @@ export function decodeDownloadFile(value: unknown): DownloadFile | null {
 }
 
 /** One file of the archive: its name inside the folder, where it is fetched from, how big it should be. */
-type ArchiveEntry = { name: string; path: string; bytes: number };
+export type ArchiveEntry = { name: string; path: string; bytes: number };
 
 /** `NN-<id>.<jpg|mp4>`, numbered from 01 in page order (three digits from 100 files, and so on). */
 export function archiveEntries(file: DownloadFile): ArchiveEntry[] {

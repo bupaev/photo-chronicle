@@ -36,7 +36,7 @@ const VERSION_CLASSIC = 20;
 const VERSION_ZIP64 = 45;
 const ZIP64_EXTRA_ID = 0x0001;
 
-type ZipSink = (chunk: Uint8Array) => void | Promise<void>;
+export type ZipSink = (chunk: Uint8Array) => void | Promise<void>;
 
 type ZipOptions = {
   /** Receives the archive in order, chunk by chunk; the writer waits for it before going on. */

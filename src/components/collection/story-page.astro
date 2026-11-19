@@ -1,6 +1,7 @@
 ---
 import BackLink from "@/components/back-link/back-link.astro";
 import CopyLink from "@/components/copy-link/copy-link.astro";
+import DownloadAll from "@/components/download/download-all.astro";
 import ShareNotice from "@/components/share-notice/share-notice.astro";
 import StoryBody from "@/components/story/story-body.astro";
 import { en } from "@/i18n/en";
@@ -11,6 +12,7 @@ import { photoJpeg } from "@/lib/photo/image";
 import type { Photo, Story } from "@/lib/schema";
 import { formatHeading } from "@/lib/collection/headings";
 import { collectionHref, sectionBase } from "@/lib/collection/href";
+import { downloadFileHref, downloadTotals, storyDownloads } from "@/lib/download/file";
 
 type Props = {
   story: Story;
@@ -27,6 +29,9 @@ const canonical = new URL(
   section ? `${sectionBase(section.slug)}/` : collectionHref("story", story.id),
   Astro.site,
 ).toString();
+// "Download all": the files of the photos the text shows (the same function makes the data file).
+const downloads = downloadTotals(storyDownloads(story, photos));
+const downloadsUrl = downloadFileHref(section ? { slug: section.slug } : { kind: "story", id: story.id });
 const hero = largeImage(cover);
 const jpeg = photoJpeg(cover);
 const description =
@@ -72,6 +77,11 @@ const description =
             <div class="copy-link">
               <CopyLink url={canonical} />
             </div>
+            {downloads.count > 0 && (
+              <div class="copy-link">
+                <DownloadAll url={downloadsUrl} count={downloads.count} bytes={downloads.bytes} />
+              </div>
+            )}
           </div>
           <ShareNotice />
           {story.subtitle && <p class="subtitle">{story.subtitle}</p>}
@@ -92,9 +102,11 @@ const description =
 <script>
   import { setUpCollectionBack } from "@/scripts/collection-back";
   import { setUpCopyLinks } from "@/scripts/copy-link";
+  import { setUpDownloadAll } from "@/scripts/download-all";
 
   setUpCollectionBack();
   setUpCopyLinks();
+  setUpDownloadAll();
 </script>
 
 <style lang="scss">
@@ -202,7 +214,8 @@ const description =
 
   .title {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     align-items: center;
   }
 
