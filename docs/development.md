@@ -94,6 +94,10 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    literal.
 5. Add a row to `docs/ui-spec.md` (Keyboard shortcuts) if it is user-visible, and an e2e check in
    `e2e/shortcuts.spec.ts`.
+6. A key that is not a character needs a name: add it to `NamedKey` / `NAMED_KEYS` in the registry, to
+   `NAMED` in `src/lib/shortcuts/match.ts` (what `KeyboardEvent.key` calls it), and to `en.shortcuts.keys`
+   (`space` was added this way). A shortcut that must leave focused controls alone (Space on a button)
+   passes `{ when }` and checks the focus itself, as `photo/keys.ts` does.
 
 ## Add an overlay
 
@@ -369,6 +373,7 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
 |---|---|
 | `pnpm test` | All Vitest tests: unit tests next to the code, drift and source-scan tests in `tests/`, and the PHP tests of the login gate (`pnpm test:php` alone) |
 | `pnpm test:e2e` | Playwright against the synthetic content (below) |
+| `pnpm test:e2e:decode` | The video player specs and the real-decode smoke test in branded Chrome (`chrome` project, defined only where Chrome is installed; `CHRONICLE_E2E_CHROME=0` turns it off). WebKit runs them too |
 | `pnpm test:e2e:ui` | The same in Playwright's UI mode |
 | `pnpm check` | `astro check`, `tsc --noEmit`, `check:dead` |
 | `pnpm lint` | ESLint (including import boundaries) and Stylelint |

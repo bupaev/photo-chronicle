@@ -21,8 +21,8 @@ site writes comes from `src/i18n/en.ts` (Leaflet's zoom control and attribution 
   settings (see "Theme" below); `data-color-scheme` holds the resulting look and
   `data-theme-setting` the setting. Light and Dark are persisted in the `color-scheme` cookie
   (shared with paulbu.com), System is the absence of that cookie; the rest is in `localStorage`
-  (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`, `pc:rail`, `pc:lights`). Defaults:
-  System theme, `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`, rail `full`, lights `normal`.
+  (`pc:grid-scale`, `pc:grid-gap`, `pc:date-grouping`, `pc:info-panel`, `pc:rail`, `pc:lights`, `pc:video-autoplay`). Defaults:
+  System theme, `medium`, spacing position 3 (8 px), grouping `on`, info panel `closed`, rail `full`, lights `normal`, video autoplay `off`.
 - Reading works without JavaScript as far as static HTML goes: the timeline's newest 60 photos, the
   album and story lists and pages, and photo pages with previous/next links and Back are plain
   links. Search, the map, the rest of the timeline, the palette, settings, shortcuts, context
@@ -299,6 +299,35 @@ Desktop / tablet:
   (opening it changes the stage size and resets the zoom). The pure maths (clamp, anchored
   scaling, pan bounds, pinch) is in `src/lib/photo/zoom.ts`. The zoom button is not shown on
   mobile, where gestures do it.
+- **A video** (`kind: "video"`; `photo-image.astro`, `src/scripts/photo/video.ts`). The poster is the same
+  responsive `<picture>`, with the grid's duration badge (`.video-badge`, bottom right) and a real **Play**
+  `<button>` over it: a 72 px (60 px on mobile) dark glass circle with a white triangle, a 3 px accent focus
+  ring, labelled "Play video, 0:42" (`en.photo.playVideo`). The `<video>` (native `controls`, `playsinline`,
+  `preload="none"`) has no `src` until playback is wanted: the click or key handler sets the first source
+  (`mediaUrl`, so private and unlisted prefixes are in the path) and calls `play()` in the same gesture, then
+  the player replaces the poster (`data-video-active` on the figure). Not one byte of the file is fetched
+  before that, and neighbour warming fetches posters only. A file the browser cannot play brings the poster
+  and the button back. After a pointer start the focus returns to the page (so the keys below work); after a
+  keyboard start it goes into the player.
+  - **Keys.** `Space` (registry token `space`, "Play or pause the video") plays and pauses when focus is not on
+    a button, link, field, switch or the player itself, whose native controls keep their own keys (a focused
+    button still activates on Space). `←` and `→` go to the neighbours as before unless focus is in the
+    player (there they seek); `L` still dims; `Esc`, `I` as on a photo.
+  - **No zoom.** No zoom button, no `z + - 0` keys, a click does not zoom. **Swipe** still works on touch
+    (`video-swipe.ts`, the same `swipe.ts` machinery as the photo's gestures, set up apart from zoom): nothing
+    is captured until the move is clearly horizontal, and a touch on the control strip (the bottom 64 px of
+    the player) is never a swipe.
+  - **Leaving.** `pagehide` pauses; a restore from the back/forward cache keeps the playhead and does not play
+    again.
+  - **Autoplay** ("Play videos automatically", the `videoAutoplay` preference, `data-video-autoplay`,
+    `pc:video-autoplay`, off by default; a switch in a "Video" group of the settings panel; no palette row).
+    On: the page attaches the source and calls `play()` muted and inline as it opens; if the browser refuses,
+    the Play button stays. Turning the sound on in the player is remembered for the session
+    (`sessionStorage` `pc:video-sound`) and applied on the next user gesture of the next video page, because
+    a muted autoplay cannot start with sound; muting again is remembered too and applies to a manual Play.
+    Never used in grids.
+  - **Info panel.** Duration, size (the rendition's), sound ("Yes" or "No sound"); camera, lens and exposure
+    only when the clip has them.
 - **Dim mode** (`L`, as in Lightroom). `L` toggles between normal and **dim**. Dim: the page is
   about 80% black whatever the theme and the interface (toolbar, arrows, filmstrip, info panel)
   is at 20% opacity, back to full on hover or keyboard focus, still clickable; the copy message
