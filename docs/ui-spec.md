@@ -577,8 +577,9 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 
 **One file** (photo page): see the Download button above.
 
-**Download all** (album and story pages, the album's and the story's unlisted sections too): a pill button
-with the download icon, "Download all", right of the heading's copy-link button, a tooltip with the number of files and the
+**Download all** (album and story pages, the album's and the story's unlisted sections too): a round icon
+button like the copy-link button and right of it (accessible name "Download all"; while it works it widens
+into a pill whose label is the progress), a tooltip with the number of files and the
 total ("12 files, 344 KB"). It builds ONE ZIP in the browser of everything the visitor can see on that page: photos as
 their full JPEG, videos as their MP4, in the page's order (an album oldest first; a story in the order of its text,
 each photo once), named `NN-<id>.jpg|mp4` (two digits, three from a hundred files) inside a folder named after the album's or story's

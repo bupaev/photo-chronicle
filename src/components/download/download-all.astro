@@ -18,7 +18,7 @@ const detail = fill(en.download.allDetail, { count: String(count), size: formatB
 
 <!--
   "Download all" of the album and story headings: one ZIP of everything the page shows
-  (`src/scripts/download-all.ts`). Idle it is the button; while it works the button is the progress
+  (`src/scripts/download-all.ts`). Idle it is a round icon button like copy-link; while it works it widens into the progress
   (a fill that grows with the bytes written) and Cancel appears beside it; a confirmation or an error
   is a short line of text. Hidden without JavaScript, where it could do nothing.
 -->
@@ -64,7 +64,8 @@ const detail = fill(en.download.allDetail, { count: String(count), size: formatB
     -webkit-tap-highlight-color: transparent;
   }
 
-  // The plate keeps the button readable over a photo (the story's cover) and in the page alike.
+  // Idle it is a round icon button like copy-link beside it (the plate keeps it readable over the
+  // story's cover). While it works it widens into a pill whose label is the progress.
   .main {
     position: relative;
     display: inline-flex;
@@ -74,7 +75,7 @@ const detail = fill(en.download.allDetail, { count: String(count), size: formatB
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     background: color-mix(in srgb, var(--color-background), transparent 35%);
-    border: 1px solid var(--tint-line);
+    border: 0;
 
     &:hover {
       background: var(--hover-bg);
@@ -88,6 +89,26 @@ const detail = fill(en.download.allDetail, { count: String(count), size: formatB
     :global(.icon),
     .label {
       position: relative;
+    }
+  }
+
+  .download:is([data-download-phase="preparing"], [data-download-phase="working"]) .main {
+    border: 1px solid var(--tint-line);
+  }
+
+  .download:not([data-download-phase="preparing"], [data-download-phase="working"]) .main {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    border-radius: 50%;
+
+    // The label stays the accessible name; only the icon shows.
+    .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 
