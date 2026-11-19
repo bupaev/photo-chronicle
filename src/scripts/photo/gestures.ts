@@ -1,4 +1,4 @@
-import { followDistance, swipeAxis, swipeOutcome } from "@/lib/photo/swipe";
+import { swipeAxis } from "@/lib/photo/swipe";
 import {
   distanceBetween,
   midpoint,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/photo/zoom";
 import { activeOverlay } from "@/scripts/overlays/host";
 import { onPageLeave, onPageRestore } from "@/scripts/page-lifecycle";
+import { createSwipe } from "@/scripts/photo/swipe";
 import type { ZoomController } from "@/scripts/photo/zoom";
 
 /**
@@ -22,9 +23,6 @@ const TAP_SLOP = 6;
 const TAP_MS = 500;
 /** A second tap this soon after the first is the same double-tap and does not toggle again. */
 const DOUBLE_TAP_MS = 350;
-const SWIPE_OUT_MS = 160;
-const SPRING_MS = 200;
-const VELOCITY_WINDOW_MS = 100;
 
 type Tracked = {
   x: number;
@@ -35,10 +33,6 @@ type Tracked = {
 };
 type Mode = "idle" | "undecided" | "pan" | "pinch" | "swipe";
 
-function link(direction: "prev" | "next"): HTMLAnchorElement | null {
-  return document.querySelector<HTMLAnchorElement>(`a[rel="${direction}"]:not([hidden])`);
-}
-
 export function setUpGestures(zoom: ZoomController): void {
   const { stage, figure } = zoom;
   const pointers = new Map<number, Tracked>();
@@ -47,49 +41,9 @@ export function setUpGestures(zoom: ZoomController): void {
   let lastTouchToggle = 0;
   let panStart: View = zoom.view();
   let pinchStart: { view: View; mid: Point; distance: number } | undefined;
-  let samples: { x: number; t: number }[] = [];
-  let swipeDx = 0;
-  /** The navigation that follows a swipe out, once the photo has left the stage. */
-  let navigation: number | undefined;
+  const swipe = createSwipe(stage, figure);
 
-  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const point = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
-
-  function setSwipe(distance: number, duration: number): void {
-    figure.style.transition = duration > 0 ? `translate ${duration}ms ease-out` : "none";
-    figure.style.translate = distance === 0 ? "" : `${distance}px 0`;
-  }
-
-  function velocity(): number {
-    const last = samples.at(-1);
-    if (!last) return 0;
-    const from =
-      samples.find((sample) => last.t - sample.t <= VELOCITY_WINDOW_MS) ?? last;
-    return last.t === from.t ? 0 : (last.x - from.x) / (last.t - from.t);
-  }
-
-  function finishSwipe(): void {
-    const previous = link("prev");
-    const next = link("next");
-    const outcome = swipeOutcome(
-      swipeDx,
-      velocity(),
-      figure.offsetWidth,
-      previous !== null,
-      next !== null,
-    );
-    const target = outcome === "next" ? next : outcome === "previous" ? previous : null;
-    if (!target) {
-      setSwipe(0, reducedMotion() ? 0 : SPRING_MS);
-      return;
-    }
-    if (reducedMotion()) {
-      target.click();
-      return;
-    }
-    setSwipe(outcome === "next" ? -stage.offsetWidth : stage.offsetWidth, SWIPE_OUT_MS);
-    navigation = window.setTimeout(() => target.click(), SWIPE_OUT_MS);
-  }
 
   function beginPan(tracked: Tracked): void {
     mode = "pan";
@@ -114,7 +68,7 @@ export function setUpGestures(zoom: ZoomController): void {
     zoom.refreshAvailability();
     if (pointers.size === 2) {
       tap = false;
-      if (mode === "swipe") setSwipe(0, 0);
+      if (mode === "swipe") swipe.snap();
       const [a, b] = [...pointers.values()];
       if (a && b && (zoom.available() || zoom.zoomed())) {
         mode = "pinch";
@@ -129,8 +83,7 @@ export function setUpGestures(zoom: ZoomController): void {
     }
     if (pointers.size > 2) return;
     tap = true;
-    samples = [{ x: event.clientX, t: event.timeStamp }];
-    swipeDx = 0;
+    swipe.begin(event.clientX, event.timeStamp);
     if (zoom.zoomed()) beginPan(tracked);
     else mode = event.pointerType === "mouse" ? "idle" : "undecided";
   });
@@ -172,10 +125,7 @@ export function setUpGestures(zoom: ZoomController): void {
       if (axis === "x") mode = "swipe";
     }
     if (mode === "swipe") {
-      swipeDx = followDistance(dx, link("prev") !== null, link("next") !== null);
-      setSwipe(swipeDx, 0);
-      samples.push({ x: event.clientX, t: event.timeStamp });
-      if (samples.length > 12) samples.shift();
+      swipe.follow(dx, event.clientX, event.timeStamp);
     }
   });
 
@@ -203,8 +153,8 @@ export function setUpGestures(zoom: ZoomController): void {
     mode = "idle";
     tap = false;
     if (wasSwipe) {
-      if (cancelled) setSwipe(0, reducedMotion() ? 0 : SPRING_MS);
-      else finishSwipe();
+      if (cancelled) swipe.cancel();
+      else swipe.finish();
       return;
     }
     if (!wasTap) return;
@@ -226,15 +176,11 @@ export function setUpGestures(zoom: ZoomController): void {
    * follows the link; a page restored from the back/forward cache would show an empty stage.
    */
   function rest(): void {
-    window.clearTimeout(navigation);
+    swipe.rest();
     pointers.clear();
     mode = "idle";
     tap = false;
-    swipeDx = 0;
-    samples = [];
     pinchStart = undefined;
-    figure.style.transition = "";
-    figure.style.translate = "";
     zoom.setDragging(false);
     zoom.reset(false);
   }
