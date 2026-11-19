@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_ENV } from "./e2e/env.ts";
 import { GATE_ORIGIN } from "./e2e/gate-env.ts";
+import { chromeInstalled } from "./e2e/video-player-env.ts";
 
 /**
  * End-to-end tests run against a production build of the synthetic content set
@@ -38,6 +39,21 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
       testIgnore: [/\.mobile\.spec\.ts$/, /[\\/]gate[\\/]/],
     },
+    // Branded Chrome plays H.264 (the bundled Chromium cannot): the real-decode smoke test of the
+    // video player and the player's specs. Only where Chrome is installed; `pnpm test:e2e:decode`.
+    ...(chromeInstalled()
+      ? [
+          {
+            name: "chrome",
+            use: {
+              ...devices["Desktop Chrome"],
+              channel: "chrome",
+              viewport: { width: 1440, height: 900 },
+            },
+            testMatch: /video-(player|decode)\.spec\.ts$/,
+          },
+        ]
+      : []),
     {
       // The login gate: the same site behind `php -S` with gate/dev-router.php (e2e/gate-server.ts).
       name: "gate",
@@ -56,7 +72,7 @@ export default defineConfig({
       // suite. Install once with `pnpm exec playwright install webkit`.
       name: "webkit",
       use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
-      testMatch: /(settings|shortcuts|preferences|bfcache|zoom)\.spec\.ts$/,
+      testMatch: /(settings|shortcuts|preferences|bfcache|zoom|video-player|video-decode)\.spec\.ts$/,
     },
     {
       // The login gate's specs in WebKit (login, sign out, the cookie, private media): best effort.
