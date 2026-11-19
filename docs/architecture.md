@@ -136,6 +136,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `grid/` | The photo grid: `GridItem`, the compact tuple wire format, item and grid markup, `sizes`, gap rules, the scale gesture state machine |
 | `timeline/` | Month grouping, the per-year manifest, month markup, locating a photo across lazily loaded years |
 | `collection/` | Album and story headings, hrefs, membership, story photo order, card `sizes` |
+| `download/` | Downloads: what a record offers (`source.ts`: a photo's `download`, a video's first MP4), the per-collection list and the archive's entry names (`file.ts`), `formatBytes`, CRC-32 (`crc32.ts`), the STORE-only streaming ZIP writer with ZIP64 (`zip.ts`) and `writeArchive` (`archive.ts`: at most three fetches in flight, order kept, abortable; `fetch` and the sink are injected) |
 | `photo/` | Photo page logic: context (`?in=`), neighbours, filmstrip, `srcset`, `sizes`, zoom maths, swipe rules, the Back trail, info formatting |
 | `search/` | Query in the URL, normalisation, matching, records (`/data/search.json`), chips, result paging |
 | `palette/` | What the command palette lists: groups, facets, ranking, recents, markup |
@@ -172,6 +173,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `search.ts` | The results page |
 | `map.ts` | The map page (Leaflet) |
 | `photo/` | The photo page: `index.ts` wires `zoom`, `gestures`, `keys`, `context`, `back`, `sizes`, `warm`, `info`, `info-transition` |
+| `download-all.ts` | "Download all" of the album and story pages: list, question above 500 MB, picker or Blob, progress, Cancel (`[data-download-all]`; markup in `components/download/`) |
 | `copy-link.ts` | The copy-link buttons of the photo, album and story pages (`[data-copy-link]` in a `[data-copy]` group with its live region) |
 | `fetch-json.ts` | Fetch and decode a JSON file |
 
@@ -318,8 +320,20 @@ registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declar
 - **Context** (`/data/context/album/<id>.json`, `.../story/<id>.json`): `{ title, photos }`, the
   photos as tuples in the order the photo page steps through them.
 
+- **Downloads** (`/data/downloads/album/<id>.json`, `.../story/<id>.json`, `.../u/<slug>.json` for an unlisted
+  section; `lib/download/file.ts`): `{ name, items }`, `name` the archive's folder (the id) and `items` the files
+  "Download all" archives as `[id, path, bytes]` in the page's order (an album's `photoIds`, a story's text order,
+  each once). `path` is the media path with its audience prefix (`private/…`, `u/<slug>/…`: `mediaUrl(path)` is the URL),
+  `bytes` the size from the index; the ZIP's names are `NN-<id>.<jpg|mp4>` from it (`archiveEntries`). Fetched only on
+  click, so the grid tuple stays as it is. It is made from the same `getAlbums()` / `getStories()` /
+  `getPhotos()` / `getUnlistedSections()` as the page, so the audience filter has already run: the public
+  build's files hold public items only, the full build's everything, a share build's the shared item's. The
+  leak scan reads them like any other data file (a private id, hash or `private/` path fails it;
+  `sectionOf` in `scripts/leaks.ts` lets `data/downloads/u/<slug>.json` name its own section's files).
+
 Static JSON endpoints (`src/pages/data/`): `timeline/<year>.json`, `search.json`, `palette.json`,
-`map.json`, `context/album/<id>.json`, `context/story/<id>.json`. Search filtering happens in the
+`map.json`, `context/album/<id>.json`, `context/story/<id>.json`, `downloads/album/<id>.json`,
+`downloads/story/<id>.json`, `downloads/u/<slug>.json`. Search filtering happens in the
 browser (fine to about 10,000 photos); the file is shared by the results page and the palette.
 
 ### 5.7 URLs and context navigation
@@ -381,6 +395,19 @@ showing a whole group).
   native `<dialog>` / `popover`.
 - **Localization:** not implemented. All UI strings are in `src/i18n/en.ts`; the default locale will
   have no URL prefix, others `/<lang>/…`.
+
+### 5.9a Downloads
+
+The photo page's Download button is an `<a download href>` to the record's download file (a photo's JPEG, a
+video's MP4), built at build time with `mediaUrl`. "Download all" is client code over three pure pieces:
+`archiveEntries` (names), `writeArchive` (fetching and ordering) and `createZipWriter` (bytes). The ZIP writer
+writes STORED entries with a data descriptor (the CRC is known only after the last byte), so nothing is held
+back and no entry needs seeking; for an entry it decides ZIP64 from the declared size, because the descriptor
+and the local header differ in size, and a file that grows past the classic limit beyond its declared size is an
+error, not a corrupt archive. With `showSaveFilePicker` the sink is the file's writable stream (awaited, so a slow
+disk throttles the reads); without it the chunks are kept and saved as a Blob. No dependency was added.
+`tests/zip-archive.test.ts` checks the output with the system's `unzip -t` (skipped where it is absent), also with a
+lowered ZIP64 threshold; `src/lib/download/zip.test.ts` has its own reader of the central directory.
 
 ### 5.10 The back/forward cache
 

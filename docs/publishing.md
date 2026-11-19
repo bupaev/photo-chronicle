@@ -28,7 +28,7 @@ is the procedure it follows and the one to follow by hand, written for a shared 
 | Media | `media/<year>/<id>.w<edge>.<hash8>.<ext>` (poster variants), `<id>.video.<hash8>.mp4` (a video's rendition), `<id>.sprite.<hash8>.jpg` (its scrub sprite), `<id>.full.<hash8>.jpg` (a photo's download) | **Never.** `hash8` comes from the bytes of the source and the encoding settings, so a name always means the same bytes. A changed photo or setting gets new names. |
 | Build assets | `_astro/*` (JS, CSS, fonts) | **Never.** Astro puts a content hash in every file name. |
 | Pages | `index.html`, `photo/<id>/index.html`, `album/…`, `story/…`, `albums/`, `stories/`, `search/`, `map/` | **Yes.** The same URL shows new content after a rebuild. |
-| Data | `data/*.json`: `search`, `map`, `palette`, `timeline/<year>`, `context/album/<id>`, `context/story/<id>` | **Yes**, and they are *not* versioned: a change of their format reuses the URL. |
+| Data | `data/*.json`: `search`, `map`, `palette`, `timeline/<year>`, `context/album/<id>`, `context/story/<id>`, `downloads/album/<id>`, `downloads/story/<id>`, `downloads/u/<slug>` | **Yes**, and they are *not* versioned: a change of their format reuses the URL. |
 | Site files | `sitemap-index.xml`, `sitemap-0.xml`, `favicon.svg` | Yes. |
 
 What follows from this: an immutable file can be uploaded at any time and never conflicts with what
@@ -715,7 +715,10 @@ poster variants (the media roughly double). One more inode per photo. A change o
 (quality) renames every download once: the old ones wait seven days in **delete later**, so the server briefly
 holds both sets. A private photo's download is in `media-private/` and is never uploaded; a share's guests get it
 from the gate like the other private files, because `media.json` lists it. The public ones carry only the capture time, `Artist` and `Copyright`,
-which `pnpm check:leaks` enforces.
+which `pnpm check:leaks` enforces. "Download all" adds no file: it fetches the downloads above, and the small lists
+(`data/downloads/…`, about 60 bytes an item) travel like the other data files: the public build's name only public files,
+a signed-in visitor's the full build's, a share's the shared item's (see [architecture.md](architecture.md#56-wire-formats)).
+The archive is built in the visitor's browser, so a big album costs the host the bandwidth of its files and nothing more.
 
 ### Video budget
 

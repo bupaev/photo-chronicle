@@ -219,7 +219,7 @@ No navigation rail: the photo gets the whole viewport (`100dvh`).
 Desktop / tablet:
 
 ```
-[← Back] [search]  Old Port · 12 / 56      [zoom] [copy link] [info]
+[← Back] [search]  Old Port · 12 / 56      [zoom] [download] [copy link] [info]
 [‹ zone]            photo (contain)            [zone ›]  │ info panel
                     filmstrip                            │ 340 px, when open
 ```
@@ -268,6 +268,14 @@ Desktop / tablet:
 - **Copy link** copies the canonical URL and confirms in a live region ("Link copied", "Could not
   copy" when the clipboard refuses; the message clears itself after 2.5 s). The same button and
   script (`src/scripts/copy-link.ts`) are on the album and story pages.
+- **Download** (between zoom and copy link) saves the file in a widely supported format: a photo's
+  full-size JPEG (quality 80, the source's own pixels, only the date and credit in its metadata), a video's MP4.
+  It is a plain same-origin link with the `download` attribute, `<a download="<id>.jpg|mp4" href="/media/…">`, so
+  the browser saves it under that clean name, with no script and without JavaScript. Same round icon button as
+  its neighbours (a tray with a down arrow, `download` in `src/lib/icons.ts`); its accessible name and tooltip
+  carry the size, "Download JPEG, 1.3 MB" or "Download video, 17.6 MB" (decimal units, `formatBytes`). A private
+  photo's link points into `/media/private/…`, which the login gate serves to a signed-in visitor and to a share's
+  guest. See [Downloads](#downloads).
 - **Filmstrip**: a fixed strip with a moving outline, 56 px high, in the context's order. It
   holds 7 photos on tablet and desktop and 5 on mobile (`STRIP_CAPACITY`,
   `STRIP_CAPACITY_MOBILE` in `src/lib/photo/strip.ts`). A sequence that fits shows all of it, the
@@ -366,7 +374,7 @@ Desktop / tablet:
   named only while it runs; the cross-document `photo-hero` is not touched); without the API the
   panel changes at once. Mobile: the panel fades and rises 12 px into place (CSS animation; hiding
   is immediate). Reduced motion, and a zoomed photo, change the panel without animation.
-- Mobile: bottom bar with previous, info, copy link, next. With info closed the photo is
+- Mobile: bottom bar with previous, info, download, copy link, next. With info closed the photo is
   vertically centred; with info open the photo sits at the top and the info flows below it
   as a normal scrolling page.
 - Head: title, description, canonical, `og:image` = the JPEG variant (absolute URL).
@@ -401,7 +409,8 @@ through history (the list keeps its scroll position), otherwise it follows the l
 Heading `Title / Place / date` (Dosis, bold, 1.5 rem), the subtitle, the description (max
 900 px, body type), then the photos oldest first in the timeline's justified grid (same markup,
 styles and scale controls, no month headings). A copy-link icon button (the photo toolbar's icon
-and behaviour, copies `/album/<id>/`) sits right of the heading, its confirmation beside it. Photos link to `/photo/<id>/?in=album:<id>`. Head: title,
+and behaviour, copies `/album/<id>/`) sits right of the heading, its confirmation beside it, and then the
+**Download all** button ([Downloads](#downloads)); on a narrow screen the buttons go below a long heading. Photos link to `/photo/<id>/?in=album:<id>`. Head: title,
 description (subtitle, else the start of the text, else a photo count), `og:image` = cover JPEG.
 
 ## Story (`/story/<id>/`)
@@ -416,7 +425,8 @@ description (subtitle, else the start of the text, else a photo count), `og:imag
   Esc goes back as on the album.
   The copy-link button (copies `/story/<id>/`) sits right of the title: the band lets pointer
   events through, the button does not, it fades with the band and becomes unreachable
-  (`visibility: hidden`) at the end of the fade.
+  (`visibility: hidden`) at the end of the fade. **Download all** ([Downloads](#downloads)) follows it
+  in the same way (it has a plate of its own over the cover).
 - **Body**: column of at most 1360 px, 64 px between blocks. *Prose* blocks (max 900 px) use the
   site's content typography (body 1.1 rem). A *layout* block is rows of photos and an optional
   text column; cell widths are the percentages from the index, 16 px gap, row centred, text
@@ -563,6 +573,40 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
   shortcuts do nothing (`data-overlay` on `<html>` names the open overlay, see "Overlays" in
   architecture.md).
 
+## Downloads
+
+**One file** (photo page): see the Download button above.
+
+**Download all** (album and story pages, the album's and the story's unlisted sections too): a pill button
+with the download icon, "Download all", right of the heading's copy-link button, a tooltip with the number of files and the
+total ("12 files, 344 KB"). It builds ONE ZIP in the browser of everything the visitor can see on that page: photos as
+their full JPEG, videos as their MP4, in the page's order (an album oldest first; a story in the order of its text,
+each photo once), named `NN-<id>.jpg|mp4` (two digits, three from a hundred files) inside a folder named after the album's or story's
+id; the archive is `<id>.zip`. What the visitor can see decides what is in it: on the public site public items
+only, behind the login gate everything the signed-in visitor sees, in a share the shared item's. The page does not carry the list: a
+data file per collection (`/data/downloads/album/<id>.json`, `story/<id>.json`, `u/<slug>.json`, see
+[architecture.md](architecture.md#56-wire-formats)) is fetched when the button is clicked.
+
+- **Writing.** Where the browser has `showSaveFilePicker` (Chromium) it asks where to save and writes
+  the archive to that file as the files arrive, so memory stays flat whatever the size. Elsewhere (Safari, Firefox) the
+  pieces are collected into a Blob and saved through a link when the last file is in: a big archive
+  then needs that much memory. At most three files are requested at a time (the one being written and two ahead), and a file is
+  read only when its turn comes, so a slow disk holds the network back. The archive is STORED (JPEG and MP4 do not compress) with
+  CRC-32, UTF-8 names and ZIP64 records where a size or an offset reaches 4 GiB or there are more than 65,535 entries
+  (`src/lib/download/zip.ts`).
+- **States** (one component, `src/components/download/download-all.astro`, one script, `src/scripts/download-all.ts`):
+  *idle*, the button. *Preparing* ("Preparing…", Cancel) while the list is fetched. *Confirm*, only when the total is
+  above 500 MB: a line "12 files, 1.2 GB. Download?" with "Download" and "Cancel", nothing is requested before the
+  answer. *Working*: the button is the progress, its label "Downloading 12 of 48 · 35 MB" (files in the archive, bytes written) and an accent fill growing
+  from the left with the bytes (`scaleX`, 200 ms linear; none under reduced motion), a "Cancel" button beside it; Cancel aborts every request
+  (`AbortController`) and, with a picker, discards the file; focus moves to Cancel and back to the button when it ends. A message
+  follows in the live region and clears itself after 6 s: "Done · 48 files, 35 MB", "Download cancelled", or an error that stays
+  until the next try ("Could not get the list of files", "Could not download 07-<id>.jpg" for the first file the
+  server refuses, "Could not save the archive"). A visitor who closes the file picker is left as they were. The button
+  is hidden without JavaScript (the photo page's link works without it). The page leaving into the back/forward cache cancels.
+- Needs the files to be same-origin (`PUBLIC_MEDIA_BASE` is `/media`): a cross-origin base would make the browser ignore the
+  `download` attribute and CORS would block the archive's fetches.
+
 ## End-to-end tests
 
 `e2e/` holds Playwright Test specs (Chromium desktop at 1440 x 900 and a 375 x 812 touch project,
@@ -571,7 +615,7 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
 spec per flow: timeline loading, keyboard shortcuts dialog, the settings panel (every control, spacing
 per scale, persistence), the compact rail, the timeline deep link and story caption links, photo
 navigation with Back restoring scroll, album and story context, search palette and results, zoom, map,
-swipe, back/forward cache restore, no horizontal overflow and no console errors on every page type.
+swipe, downloads (the photo button, the ZIP of an album and a story with and without a file picker, progress, Cancel, the 500 MB question, errors, signed in and as a share's guest), back/forward cache restore, no horizontal overflow and no console errors on every page type.
 OpenStreetMap tiles are answered by the shared fixture and any other non-local request fails the
 test. A WebKit smoke project covers the dialog, focus, preference and zoom flows. No screenshots or
 baselines are kept.
