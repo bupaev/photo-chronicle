@@ -35,10 +35,14 @@ const photo = (id: string): PhotoRecord => ({
     avif: [variant(`2026/${id}.w400.abcd1234.avif`), variant(`2026/${id}.w800.abcd1234.avif`)],
     jpeg: variant(`2026/${id}.w2048.abcd1234.jpg`),
   },
+  download: variant(`2026/${id}.full.abcd1234.jpg`),
 });
 
+const withoutDownload = (record: PhotoRecord) =>
+  Object.fromEntries(Object.entries(record).filter(([name]) => name !== "download")) as Omit<PhotoRecord, "download">;
+
 const video = (id: string): VideoRecord => ({
-  ...photo(id),
+  ...withoutDownload(photo(id)),
   kind: "video",
   video: {
     duration: 12.4,
@@ -91,8 +95,8 @@ describe("index records", () => {
     expect(parsed.data?.photos.map((entry) => entry.kind)).toEqual(["photo", "video"]);
   });
 
-  it("is format 3 and refuses the previous format with a message that says what to do", () => {
-    expect(INDEX_FORMAT_VERSION).toBe(3);
+  it("is format 4 and refuses the previous format with a message that says what to do", () => {
+    expect(INDEX_FORMAT_VERSION).toBe(4);
     expect(ACCESS_POLICY_VERSION).toBe(2);
     const old = roundTrip({ ...index([photo("still")]), version: 2 });
     expect(old.success).toBe(false);
@@ -102,6 +106,18 @@ describe("index records", () => {
   it("refuses a record without a kind, or a video without its attachment", () => {
     expect(roundTrip(index([without(photo("still"), "kind")])).success).toBe(false);
     expect(roundTrip(index([without(video("clip"), "video")])).success).toBe(false);
+  });
+
+  it("requires a photo's download, in the photo's own folder and audience, and gives a video none", () => {
+    expect(roundTrip(index([without(photo("still"), "download")])).success).toBe(false);
+    expect(roundTrip(index([photo("still")])).success).toBe(true);
+    const wrongName = { ...photo("still"), download: variant("2026/still.w400.abcd1234.jpg") };
+    expect(roundTrip(index([wrongName])).success).toBe(false);
+    const wrongYear = { ...photo("still"), download: variant("2025/still.full.abcd1234.jpg") };
+    expect(roundTrip(index([wrongYear])).success).toBe(false);
+    const wrongAudience = { ...photo("still"), download: variant("private/2026/still.full.abcd1234.jpg") };
+    expect(roundTrip(index([wrongAudience])).success).toBe(false);
+    expect(roundTrip(index([video("clip")])).success).toBe(true);
   });
 
   it("refuses a video with no source, a too short duration or sprite times out of range", () => {
@@ -157,15 +173,25 @@ describe("the pipeline cache's record", () => {
     expect(parsed.data?.kind).toBe("photo");
   });
 
+  it("reads a cached photo that has no download yet, and keeps one that has", () => {
+    const parsed = cachedPhotoSchema.parse(JSON.parse(JSON.stringify(without(photo("still"), "download"))));
+    expect(parsed.kind === "photo" && parsed.download).toBeUndefined();
+    expect(cachedPhotoSchema.parse(JSON.parse(JSON.stringify(photo("still"))))).toEqual(photo("still"));
+  });
+
   it("round-trips a video", () => {
     expect(cachedPhotoSchema.parse(JSON.parse(JSON.stringify(video("clip"))))).toEqual(video("clip"));
   });
 });
 
 describe("artifactsOf on index records", () => {
-  it("returns for a photo exactly the files the pipeline lists today", () => {
+  it("returns for a photo its variants and its download", () => {
     const still = photo("still");
-    expect(artifactsOf(still).map((artifact) => artifact.path)).toEqual(variantPaths(still));
+    expect(artifactsOf(still).map((artifact) => artifact.path)).toEqual([
+      ...variantPaths(still),
+      "2026/still.full.abcd1234.jpg",
+    ]);
+    expect(artifactsOf(still).map((artifact) => artifact.role)).toEqual(["avif", "avif", "jpeg", "download"]);
   });
 
   it("returns for a video the poster files, the rendition and the sprite", () => {

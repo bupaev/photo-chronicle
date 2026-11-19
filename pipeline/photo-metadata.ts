@@ -46,6 +46,10 @@ export type RawExif = {
   regions?: readonly RawRegion[];
   /** `RegionInfo` was present but could not be read as a list of regions: the faces are unknown. */
   regionsUnreadable?: boolean;
+  /** EXIF Artist, else XMP Creator: copied into a photo's download. */
+  artist?: RawValue;
+  /** EXIF Copyright, else XMP Rights or IPTC Copyright Notice: copied into a photo's download. */
+  copyright?: RawValue;
   dateTimeOriginal?: RawValue;
   createDate?: RawValue;
   /** QuickTime:CreationDate, the Apple capture time of a video, with its zone. */

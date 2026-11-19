@@ -23,6 +23,7 @@ const photo = (id: string, visibility: "public" | "unlisted" | "private") => ({
   visibilityReasons: [],
   thumbhash: "AAAA",
   sourceHash: "0".repeat(64),
+  download: { ...variant, path: `2026/${id}.full.abcd1234.jpg` },
   variants: {
     avif: [{ ...variant, path: `2026/${id}.w1.abcd1234.avif` }],
     jpeg: { ...variant, path: `2026/${id}.w1.abcd1234.jpg` },

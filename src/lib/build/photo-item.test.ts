@@ -20,6 +20,7 @@ const photo: Photo = {
   visibilityReasons: [],
   thumbhash: "YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw==",
   sourceHash: "a".repeat(64),
+  download: { width: 4096, height: 2731, path: "2026/p1.full.3f9a1c72.jpg", bytes: 1 },
   variants: {
     avif: [{ width: 400, height: 267, path: "2026/p1.w400.3f9a1c72.avif", bytes: 1 }],
     jpeg: { width: 2048, height: 1365, path: "2026/p1.w2048.3f9a1c72.jpg", bytes: 1 },

@@ -63,6 +63,7 @@ const photo: Photo = {
       bytes: 1,
     },
   },
+  download: { width: 4096, height: 2731, path: "2026/20260910-dsc00454.full.3f9a1c72.jpg", bytes: 1 },
 };
 
 describe("normalizeText", () => {

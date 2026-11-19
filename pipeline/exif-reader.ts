@@ -76,6 +76,8 @@ function toRawExif(tags: TagRecord): RawExif {
     personInImage: get("PersonInImage"),
     regions: toRegions(tags["RegionInfo"]),
     regionsUnreadable: regionsUnreadable(tags["RegionInfo"]),
+    artist: get("Artist") ?? get("Creator"),
+    copyright: get("Copyright") ?? get("Rights") ?? get("CopyrightNotice"),
     dateTimeOriginal: get("DateTimeOriginal"),
     createDate: get("CreateDate"),
     creationDate: get("CreationDate"),

@@ -147,8 +147,8 @@ export function decideVideoCache(input: VideoCacheInput): VideoCacheDecision {
   return { action: "reuse" };
 }
 
-/** All variant paths of a photo (a video's poster too), relative to the media root; `artifactsOf` has every file. */
-export function variantPaths(photo: Photo): string[] {
+/** All variant paths of a photo (a video's poster too), relative to the media root; `artifactsOf` has every file (the download is checked on its own, so that a missing one does not re-encode the variants). */
+export function variantPaths(photo: Pick<Photo, "variants">): string[] {
   return [
     ...photo.variants.avif.map((variant) => variant.path),
     photo.variants.jpeg.path,

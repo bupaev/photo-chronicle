@@ -17,7 +17,7 @@ import type { PeopleRegistry } from "./people.ts";
 import { unlistedSecretProblem } from "./secret.ts";
 import { NEEDS_REVIEW, unlistedSlug } from "./visibility.ts";
 import { hashSource } from "./hash.ts";
-import { createThumbHash, encodeVariant, readSourceInfo } from "./photo-encode.ts";
+import { createThumbHash, encodeDownload, encodeVariant, readSourceInfo } from "./photo-encode.ts";
 import { ENCODING_SETTINGS, hashSettings, serializeSettings } from "./photo-variants.ts";
 import type { EncodingSettings } from "./photo-variants.ts";
 import { NO_PLACEMENT, processPhoto } from "./photo-step.ts";
@@ -66,6 +66,7 @@ export const defaultDeps: PipelineDeps = {
   readSourceInfo,
   createThumbHash,
   encodeVariant,
+  encodeDownload,
   createExifReader,
 };
 
@@ -118,6 +119,8 @@ export type PipelineResult = {
   reused: number;
   /** Photos whose metadata was re-read because the mapping changed; media untouched. */
   refreshed: number;
+  /** Photos reused from the cache whose download was made now (the cache predates it, or its settings changed); no variant encoded. */
+  repaired: number;
   removed: number;
   removedFiles: number;
   warnings: string[];
@@ -565,6 +568,7 @@ export async function runPipeline(
     processed: photoSuccesses.filter((s) => s.mode === "processed").length,
     reused: photoSuccesses.filter((s) => s.mode === "reused").length,
     refreshed: photoSuccesses.filter((s) => s.mode === "refreshed").length,
+    repaired: photoSuccesses.filter((s) => s.mode === "repaired").length,
     removed,
     removedFiles: pruned.reduce((sum, result) => sum + result.removedFiles.length, 0),
     warnings,

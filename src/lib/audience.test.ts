@@ -38,6 +38,7 @@ function photo(id: string, visibility: Visibility, extra: Partial<PhotoRecord> =
       avif: [{ ...variant, path: `${prefix}2026/${id}.w1.abcd1234.avif` }],
       jpeg: { ...variant, path: `${prefix}2026/${id}.w1.abcd1234.jpg` },
     },
+    download: { ...variant, path: `${prefix}2026/${id}.full.abcd1234.jpg` },
     ...extra,
   };
 }

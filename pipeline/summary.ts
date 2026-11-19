@@ -85,9 +85,12 @@ export function formatSummary(result: PipelineResult): string {
   const photoCount = index.photos.filter((record) => record.kind === "photo").length;
   const videoReview = new Set(result.videos.needsReview);
   const photoReview = result.access.needsReview.filter((file) => !videoReview.has(file));
+  const downloads = index.photos.flatMap((record) => (record.kind === "photo" ? [record.download] : []));
+  const downloadBytes = downloads.reduce((sum, download) => sum + download.bytes, 0);
   const mediaFiles = index.photos.reduce((sum, record) => sum + artifactsOf(record).length, 0);
   const total =
     stats.reduce((sum, stat) => sum + stat.totalBytes, 0) +
+    downloadBytes +
     index.photos.reduce(
       (sum, record) =>
         sum +
@@ -99,7 +102,8 @@ export function formatSummary(result: PipelineResult): string {
   const lines = [
     "",
     "Summary",
-    `  photos:      ${photoCount} total, ${result.processed} processed, ${result.reused} reused from cache, ${result.removed} removed${result.refreshed > 0 ? `, ${result.refreshed} metadata-only refreshed` : ""}`,
+    `  photos:      ${photoCount} total, ${result.processed} processed, ${result.reused} reused from cache, ${result.removed} removed${result.refreshed > 0 ? `, ${result.refreshed} metadata-only refreshed` : ""}${result.repaired > 0 ? `, ${result.repaired} download made` : ""}`,
+    `  downloads:   ${downloads.length} files, ${formatBytes(downloadBytes)}`,
     ...videoLines(result),
     `  albums:      ${index.albums.length}`,
     `  stories:     ${index.stories.length}`,

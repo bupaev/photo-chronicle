@@ -20,6 +20,10 @@ function avifQualityBySize(): Record<number, number> {
   return quality;
 }
 
+type DownloadSettings = { version: number; quality: number; mozjpeg: boolean; progressive: boolean };
+
+const DOWNLOAD_SETTINGS: DownloadSettings = { version: 1, quality: 80, mozjpeg: true, progressive: true };
+
 /**
  * Every encoding parameter that is not a size lives here; changing any value invalidates all
  * cached media. The variant sizes are not a setting: they come from `src/lib/media-spec.ts`, which
@@ -39,6 +43,13 @@ export const ENCODING_SETTINGS = {
     mozjpeg: true,
     progressive: true,
   },
+  /**
+   * The download (`<id>.full.<hash8>.jpg`): the source's own size, not resized. It is NOT part of
+   * `serializeSettings`, so that changing it renames and regenerates the download only, never a variant;
+   * `downloadHash8` hashes it into the download's own name. `version` is for a change of the recipe that
+   * no other value shows (the metadata written into it, say).
+   */
+  download: DOWNLOAD_SETTINGS,
   sharpen: {
     /** Only variants with a long edge up to this size are sharpened. */
     maxLongEdge: SMALL_VARIANT_MAX_EDGE,
@@ -120,7 +131,25 @@ export function planVariants(
 export function serializeSettings(
   settings: EncodingSettings = ENCODING_SETTINGS,
 ): string {
-  return JSON.stringify({ ...settings, avif: { sizes: AVIF_LONG_EDGES, ...settings.avif } });
+  // The download has an identity of its own (`downloadHash8`).
+  const variantSettings = Object.fromEntries(Object.entries(settings).filter(([key]) => key !== "download"));
+  return JSON.stringify({ ...variantSettings, avif: { sizes: AVIF_LONG_EDGES, ...settings.avif } });
+}
+
+/** What goes into a download besides the pixels: the capture time of the record (the credit comes from the source bytes). */
+type DownloadIdentity = { sourceHash: string; takenAt: string; utcOffset: string | null };
+
+/**
+ * The `hash8` of a photo's download: the first 8 hex characters of SHA-256 over the source's hash, the capture
+ * time and offset written into the file, and the download settings. Like a variant's it follows the source
+ * bytes and the encoding settings; unlike it, it also follows `takenAt`/`utcOffset` because they are inside
+ * the file (a corrected capture time renames and rebuilds the download only), and it ignores the variant
+ * settings (a change of the AVIF quality leaves it alone). Computed from the stored `sourceHash`, so the
+ * source file is not read to know the name.
+ */
+export function downloadHash8(identity: DownloadIdentity, settings: EncodingSettings = ENCODING_SETTINGS): string {
+  const text = JSON.stringify([identity.sourceHash, identity.takenAt, identity.utcOffset, settings.download]);
+  return createHash("sha256").update(text).digest("hex").slice(0, 8);
 }
 
 export function hashSettings(settings: EncodingSettings = ENCODING_SETTINGS): string {

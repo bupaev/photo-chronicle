@@ -4,6 +4,7 @@
  */
 import sharp from "sharp";
 import { rgbaToThumbHash } from "thumbhash";
+import { buildExifSegment, injectSegment } from "./exif-segment.ts";
 import { ENCODING_SETTINGS, orientedSize } from "./photo-variants.ts";
 import type { EncodingSettings, VariantPlan } from "./photo-variants.ts";
 
@@ -60,4 +61,55 @@ export async function encodeVariant(
       progressive: settings.jpeg.progressive,
     })
     .toBuffer();
+}
+
+/** What a download carries besides the pixels: the capture time of the record and the credit of the source. */
+export type DownloadMetadata = {
+  /** `2026-09-10T14:31:53`, local wall clock. */
+  takenAt: string;
+  /** `+01:00`, or null when unknown. */
+  utcOffset: string | null;
+  artist?: string;
+  copyright?: string;
+};
+
+export type EncodedDownload = { data: Buffer; width: number; height: number };
+
+/** An EXIF text value: control characters out, trimmed, at most 255 characters; undefined when nothing is left. */
+export function exifText(value: string | undefined): string | undefined {
+  const text = value?.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 255).trim();
+  return text === undefined || text === "" ? undefined : text;
+}
+
+/**
+ * Encodes a photo's download: the source at its own oriented size (no resize), sRGB, mozjpeg, and exactly
+ * this metadata: DateTimeOriginal (and OffsetTimeOriginal when known), Artist and Copyright when the
+ * source had them (`exif-segment.ts` writes them; sharp keeps no metadata of its own here, so there is no
+ * XMP, IPTC, ICC, GPS, camera, keywords or thumbnail).
+ */
+export async function encodeDownload(
+  file: string,
+  metadata: DownloadMetadata,
+  settings: EncodingSettings = ENCODING_SETTINGS,
+): Promise<EncodedDownload> {
+  const artist = exifText(metadata.artist);
+  const copyright = exifText(metadata.copyright);
+  const { data, info } = await sharp(file)
+    .rotate()
+    .toColourspace("srgb")
+    .jpeg({
+      quality: settings.download.quality,
+      mozjpeg: settings.download.mozjpeg,
+      progressive: settings.download.progressive,
+    })
+    .toBuffer({ resolveWithObject: true });
+  const segment = buildExifSegment({
+    width: info.width,
+    height: info.height,
+    dateTimeOriginal: metadata.takenAt.replace("T", " ").replaceAll("-", ":"),
+    ...(metadata.utcOffset === null ? {} : { offsetTimeOriginal: metadata.utcOffset }),
+    ...(artist === undefined ? {} : { artist }),
+    ...(copyright === undefined ? {} : { copyright }),
+  });
+  return { data: injectSegment(data, segment), width: info.width, height: info.height };
 }

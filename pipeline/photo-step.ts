@@ -1,20 +1,21 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { photoMetadataSchema } from "../src/lib/schema.ts";
-import type { Photo, PhotoMetadata, Variant } from "../src/lib/schema.ts";
-import { mediaDirPrefix, mediaDiskPath, pathWithoutPrefix, variantPath } from "../src/lib/media-spec.ts";
+import type { CachedPhoto, Download, Photo, PhotoMetadata, Variant } from "../src/lib/schema.ts";
+import { downloadPath, mediaDirPrefix, mediaDiskPath, pathWithoutPrefix, variantPath } from "../src/lib/media-spec.ts";
 import { decideCache, trustedSourceHash, variantPaths } from "./cache.ts";
 import type { Cache, CacheEntry, SourceFingerprint } from "./cache.ts";
 import type { ExifReader } from "./exif-reader.ts";
 import { moveFile, writeFileAtomic } from "./fs-utils.ts";
 import type { SourceHashes } from "./hash.ts";
 import type { PeopleRegistry } from "./people.ts";
-import { METADATA_MAPPING_VERSION, NO_FACTS, mapMetadata, stripTags } from "./photo-metadata.ts";
-import type { MappingResult, PhotoFacts } from "./photo-metadata.ts";
+import { METADATA_MAPPING_VERSION, NO_FACTS, firstString, mapMetadata, stripTags } from "./photo-metadata.ts";
+import type { MappingResult, PhotoFacts, RawExif } from "./photo-metadata.ts";
 import { resolveVisibility } from "./visibility.ts";
 import type { Container, Resolved } from "./visibility.ts";
-import { planVariants, variantExtension } from "./photo-variants.ts";
+import { downloadHash8, planVariants, variantExtension } from "./photo-variants.ts";
 import type { EncodingSettings, VariantPlan } from "./photo-variants.ts";
+import type { DownloadMetadata, EncodedDownload } from "./photo-encode.ts";
 import type { SourcePhoto } from "./scan.ts";
 
 /**
@@ -42,6 +43,12 @@ export type PhotoDeps = {
     plan: VariantPlan,
     settings: EncodingSettings,
   ) => Promise<Buffer>;
+  /** The full-size download of a photo, with its date and credit written into it. */
+  encodeDownload: (
+    file: string,
+    metadata: DownloadMetadata,
+    settings: EncodingSettings,
+  ) => Promise<EncodedDownload>;
 };
 
 /** What `processPhoto` needs besides the photo itself; the same for every photo of a run. */
@@ -78,6 +85,9 @@ export type PhotoOutcome =
       moves: MediaMove[];
     }
   | { kind: "failed"; file: string; message: string };
+
+/** The parts of a photo record that a video does not have. */
+type PhotoOnlyParts = { download: Download };
 
 export type PhotoParts = {
   source: SourcePhoto;
@@ -126,13 +136,14 @@ export function assembleBase(parts: PhotoParts) {
 }
 
 /** The one place a `Photo` record is put together, whichever way its parts were obtained. */
-function assemblePhoto(parts: PhotoParts): Photo {
-  return { kind: "photo", ...assembleBase(parts) };
+function assemblePhoto(parts: PhotoParts & PhotoOnlyParts): Photo {
+  const { download, ...rest } = parts;
+  return { kind: "photo", ...assembleBase(rest), download };
 }
 
 /** The parts of a cached photo that are kept when only its folder or metadata changes. */
 function cachedParts(
-  photo: Photo,
+  photo: CachedPhoto,
 ): Pick<PhotoParts, "size" | "thumbhash" | "variants" | "metadata"> {
   return {
     size: { width: photo.width, height: photo.height },
@@ -160,14 +171,18 @@ async function allExist(outDir: string, paths: readonly string[]): Promise<boole
   return checks.every(Boolean);
 }
 
-async function readMetadata(source: SourcePhoto, exif: ExifReader): Promise<MappingResult> {
-  const mapped = mapMetadata(await exif.read(source.absolutePath), source.fileName);
+async function readMetadata(
+  source: SourcePhoto,
+  exif: ExifReader,
+): Promise<MappingResult & { raw: RawExif }> {
+  const raw = await exif.read(source.absolutePath);
+  const mapped = mapMetadata(raw, source.fileName);
   if (!mapped) {
     throw new Error(
       "no capture time in EXIF and no YYYYMMDD date prefix in the file name",
     );
   }
-  return mapped;
+  return { ...mapped, raw };
 }
 
 /** Where a photo's files go: the audience prefix and the year of its capture time. */
@@ -256,12 +271,83 @@ export async function applyMoves(outDir: string, moves: readonly MediaMove[]): P
   for (const { from, to } of pending) await moveFile(outDir, from, to);
 }
 
+/**
+ * Writes the download of a photo to its place under `target`. The credit (Artist, Copyright) is read from the
+ * source's own tags; a source without them gets a download without them.
+ */
+async function writeDownload(
+  source: SourcePhoto,
+  sourceHash: string,
+  metadata: Pick<PhotoMetadata, "takenAt" | "utcOffset">,
+  target: Target,
+  raw: RawExif | undefined,
+  context: PhotoContext,
+): Promise<Download> {
+  const tags = raw ?? (await context.exif.read(source.absolutePath));
+  const artist = firstString(tags.artist);
+  const copyright = firstString(tags.copyright);
+  const encoded = await context.deps.encodeDownload(
+    source.absolutePath,
+    {
+      takenAt: metadata.takenAt,
+      utcOffset: metadata.utcOffset,
+      ...(artist === undefined ? {} : { artist }),
+      ...(copyright === undefined ? {} : { copyright }),
+    },
+    context.settings,
+  );
+  const hash8 = downloadHash8({ sourceHash, ...metadata }, context.settings);
+  const path = `${target.prefix}${downloadPath(target.year, source.id, hash8)}`;
+  await writeFileAtomic(
+    diskPath(context.outDir, path),
+    encoded.data,
+    path.startsWith("private/") ? { mode: 0o600, dirMode: 0o700 } : {},
+  );
+  return { path, bytes: encoded.data.length, width: encoded.width, height: encoded.height };
+}
+
+/**
+ * The download of a photo whose variants are kept (reuse or metadata refresh). A cached download is current
+ * when its name carries the hash8 the settings, the source and the capture time call for and its file is on
+ * disk with the recorded size: it is then only relocated (a rename). Otherwise, no download, an outdated
+ * one (settings or capture time changed) or a missing file, it is written again, and only it.
+ */
+async function keepOrMakeDownload(
+  source: SourcePhoto,
+  sourceHash: string,
+  metadata: Pick<PhotoMetadata, "takenAt" | "utcOffset">,
+  target: Target,
+  cached: CachedPhoto,
+  raw: RawExif | undefined,
+  context: PhotoContext,
+): Promise<{ download: Download; moves: MediaMove[]; made: boolean }> {
+  const existing = cached.kind === "photo" ? cached.download : undefined;
+  const hash8 = downloadHash8({ sourceHash, ...metadata }, context.settings);
+  if (existing !== undefined && existing.path.includes(`.full.${hash8}.`)) {
+    const size = await stat(diskPath(context.outDir, existing.path)).then(
+      (info) => (info.isFile() ? info.size : undefined),
+      () => undefined,
+    );
+    if (size === existing.bytes) {
+      const path = relocatedPath(existing.path, target);
+      const moves =
+        path === existing.path
+          ? []
+          : [{ from: mediaDiskPath(existing.path), to: mediaDiskPath(path) }];
+      return { download: { ...existing, path }, moves, made: false };
+    }
+  }
+  const download = await writeDownload(source, sourceHash, metadata, target, raw, context);
+  return { download, moves: [], made: true };
+}
+
 /** Encodes every variant and the placeholder of a photo and assembles its record. */
 async function encodePhoto(
   source: SourcePhoto,
   placement: Placement,
   hashes: SourceHashes,
   mapped: MappingResult,
+  raw: RawExif,
   resolved: Resolved,
   context: PhotoContext,
 ): Promise<Photo> {
@@ -270,10 +356,11 @@ async function encodePhoto(
   const target = targetOf(resolved, mapped.metadata.takenAt);
   const encode = (plan: VariantPlan) =>
     encodeAndWrite(source, plan, target, hashes.hash8, context);
-  const [thumbhash, avif, jpeg] = await Promise.all([
+  const [thumbhash, avif, jpeg, download] = await Promise.all([
     context.deps.createThumbHash(source.absolutePath),
     Promise.all(plans.avif.map(encode)),
     encode(plans.jpeg),
+    writeDownload(source, hashes.sourceHash, mapped.metadata, target, raw, context),
   ]);
   return assemblePhoto({
     source,
@@ -282,6 +369,7 @@ async function encodePhoto(
     size,
     thumbhash,
     variants: { avif, jpeg },
+    download,
     metadata: mapped.metadata,
     facts: mapped.facts,
     resolved,
@@ -335,13 +423,16 @@ export async function processPhoto(
       const kept = cachedParts(entry.photo);
       const facts = entry.facts ?? NO_FACTS;
       const resolved = resolveVisibility(facts, context.people, placement.container);
-      const relocated = relocateVariants(kept.variants, targetOf(resolved, kept.metadata.takenAt));
+      const target = targetOf(resolved, kept.metadata.takenAt);
+      const relocated = relocateVariants(kept.variants, target);
+      const download = await keepOrMakeDownload(source, sourceHash, kept.metadata, target, entry.photo, undefined, context);
       const photo = assemblePhoto({
         source,
         placement,
         sourceHash,
         ...kept,
         variants: relocated.variants,
+        download: download.download,
         facts,
         resolved,
         people: context.people,
@@ -350,22 +441,26 @@ export async function processPhoto(
         kind: "ok",
         photo,
         entry: { ...entry, ...common, facts, photo },
-        mode: "reused",
-        moves: relocated.moves,
+        // A download made now (the cache predates it, or its settings changed) is a repair: nothing else was encoded.
+        mode: download.made ? "repaired" : "reused",
+        moves: [...relocated.moves, ...download.moves],
       };
     }
 
-    const mapped = await readMetadata(source, context.exif);
+    const { raw, ...mapped } = await readMetadata(source, context.exif);
     const resolved = resolveVisibility(mapped.facts, context.people, placement.container);
     if (decision.action === "refresh-metadata" && entry) {
       const kept = cachedParts(entry.photo);
-      const relocated = relocateVariants(kept.variants, targetOf(resolved, mapped.metadata.takenAt));
+      const target = targetOf(resolved, mapped.metadata.takenAt);
+      const relocated = relocateVariants(kept.variants, target);
+      const download = await keepOrMakeDownload(source, sourceHash, mapped.metadata, target, entry.photo, raw, context);
       const photo = assemblePhoto({
         source,
         placement,
         sourceHash,
         ...kept,
         variants: relocated.variants,
+        download: download.download,
         metadata: mapped.metadata,
         facts: mapped.facts,
         resolved,
@@ -376,14 +471,14 @@ export async function processPhoto(
         photo,
         entry: { ...common, facts: mapped.facts, photo, warnings: mapped.warnings },
         mode: "refreshed",
-        moves: relocated.moves,
+        moves: [...relocated.moves, ...download.moves],
       };
     }
 
     // The media paths carry a hash of the bytes and the settings, so encoding needs the file read
     // even when the stored source hash was trusted (settings changed, media files missing).
     hashes ??= await context.deps.hashSource(source.absolutePath, context.settingsJson);
-    const photo = await encodePhoto(source, placement, hashes, mapped, resolved, context);
+    const photo = await encodePhoto(source, placement, hashes, mapped, raw, resolved, context);
     return {
       kind: "ok",
       photo,

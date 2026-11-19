@@ -28,6 +28,7 @@ const photo = (id: string, takenAt: string): Photo => ({
   thumbhash: "AAAA",
   sourceHash: "0".repeat(64),
   variants: { avif: [variant], jpeg: { ...variant, path: "2026/x.w1.abcd1234.jpg" } },
+  download: { ...variant, path: "2026/x.full.abcd1234.jpg" },
 });
 
 /** A video record: its poster frame fills the variants like a photo's. */

@@ -23,6 +23,19 @@ const spritePath = z
   .string()
   .regex(/^(?:(?:u\/[A-Za-z0-9_-]{22}|private)\/)?\d{4}\/[^/]+\.sprite\.[0-9a-f]{8}\.jpg$/);
 
+/** `[u/<slug>/ | private/]<year>/<id>.full.<hash8>.jpg`, the download of a photo. */
+const downloadPathSchema = z
+  .string()
+  .regex(/^(?:(?:u\/[A-Za-z0-9_-]{22}|private)\/)?\d{4}\/[^/]+\.full\.[0-9a-f]{8}\.jpg$/);
+
+/** A photo's download: a full-size JPEG at the source's own (oriented) size, with only the date and credit in it. */
+const downloadSchema = z.object({
+  path: downloadPathSchema,
+  bytes: z.number().int().positive(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
 const visibilitySchema = z.enum(["public", "unlisted", "private"]);
 
 /**
@@ -178,7 +191,7 @@ const baseRecordSchema = z.object({
   }),
 });
 
-const photoRecordSchema = baseRecordSchema.extend({ kind: z.literal("photo") });
+const photoRecordSchema = baseRecordSchema.extend({ kind: z.literal("photo"), download: downloadSchema });
 const videoRecordSchema = baseRecordSchema.extend({
   kind: z.literal("video"),
   video: videoAttachmentSchema,
@@ -253,10 +266,10 @@ const storySchema = z.object({
 
 /**
  * The format of `index.json`. Bump it when a record's shape changes. 3: every record has a `kind`
- * (`photo` | `video`) and a video carries `video`. The site and the publish tools refuse another
+ * (`photo` | `video`) and a video carries `video`. 4: every photo has a `download` (a video has none). The site and the publish tools refuse another
  * version; the pipeline writes a new one on its next run.
  */
-export const INDEX_FORMAT_VERSION = 3;
+export const INDEX_FORMAT_VERSION = 4;
 
 export const chronicleIndexSchema = z
   .object({
@@ -387,7 +400,11 @@ export const cachedPhotoSchema = z.preprocess(
       ? { ...value, kind: "photo" }
       : value,
   z.discriminatedUnion("kind", [
-    photoRecordSchema.extend({ visibility: visibilitySchema.default("public") }),
+    // A cache written before downloads existed has none; the pipeline makes it without re-encoding the photo.
+    photoRecordSchema.extend({
+      visibility: visibilitySchema.default("public"),
+      download: downloadSchema.optional(),
+    }),
     videoRecordSchema.extend({ visibility: visibilitySchema.default("public") }),
   ]),
 );
@@ -395,6 +412,10 @@ export const cachedPhotoSchema = z.preprocess(
 /** A record of the index: a photo or a video (`kind`). */
 export type Photo = z.infer<typeof photoSchema>;
 export type PhotoRecord = z.infer<typeof photoRecordSchema>;
+/** A photo's download, as the index records it. */
+export type Download = z.infer<typeof downloadSchema>;
+/** A record as the pipeline's cache holds it: a photo may still lack its `download`. */
+export type CachedPhoto = z.infer<typeof cachedPhotoSchema>;
 export type VideoRecord = z.infer<typeof videoRecordSchema>;
 export type VideoAttachment = z.infer<typeof videoAttachmentSchema>;
 export type PhotoMetadata = z.infer<typeof photoMetadataSchema>;

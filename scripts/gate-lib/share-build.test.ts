@@ -12,13 +12,14 @@ const record: ShareRecord = { id: ID, kind: "album", target: "a-1", path: shareP
 
 const variant = (name: string) => ({ width: 10, height: 10, bytes: 1, path: `private/2026/${name}` });
 const index = {
-  version: 3,
+  version: 4,
   accessPolicy: 2,
   photos: [
     {
       kind: "photo", id: "p1", file: "p1.jpg", albumId: "a-1", width: 10, height: 10, aspectRatio: 1, takenAt: "2026-01-01T10:00:00", utcOffset: null,
       tags: [], people: [], visibility: "private", visibilityReasons: ["album:a-1"], thumbhash: "AAAA", sourceHash: "0".repeat(64),
       variants: { avif: [variant("p1.w10.abcd1234.avif")], jpeg: variant("p1.w10.abcd1234.jpg") },
+      download: variant("p1.full.abcd1234.jpg"),
     },
   ],
   albums: [{ id: "a-1", dirName: "a", title: "A", date: "2026-01-01", photoIds: ["p1"], coverId: "p1", visibility: "private", type: "event" }],
@@ -48,7 +49,7 @@ describe("buildShare", () => {
     expect(report.privatePhotos).toBe(1);
     expect(readdirSync(places.distRoot)).toEqual([ID]);
     expect(readFileSync(join(places.distRoot, ID, "site", "index.html"), "utf8")).toBe("NEW\n");
-    expect(JSON.parse(readFileSync(join(places.distRoot, ID, "media.json"), "utf8")).files).toEqual(["2026/p1.w10.abcd1234.avif", "2026/p1.w10.abcd1234.jpg"]);
+    expect(JSON.parse(readFileSync(join(places.distRoot, ID, "media.json"), "utf8")).files).toEqual(["2026/p1.full.abcd1234.jpg", "2026/p1.w10.abcd1234.avif", "2026/p1.w10.abcd1234.jpg"]);
     // A second build replaces the folder as a whole: a page of the old build is gone.
     writeFileSync(join(places.distRoot, ID, "site", "old-page.html"), "OLD");
     await buildShare(record, places, env, cwd);

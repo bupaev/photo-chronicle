@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
+import { encodeDownload } from "../pipeline/photo-encode.ts";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -54,6 +55,7 @@ function photo(
       avif: [{ ...variant, path: `${prefix}2026/${id}.w1.${hash}.avif` }],
       jpeg: { ...variant, path: `${prefix}2026/${id}.w1.${hash}.jpg` },
     },
+    download: { ...variant, path: `${prefix}2026/${id}.full.${hash}.jpg` },
     ...extra,
   };
 }
@@ -355,6 +357,24 @@ describe("check:leaks", () => {
     const { code, output } = run();
     expect(code).toBe(1);
     expect(output).toMatch(/media\/2026\/pub-one\.w1\.11111111\.jpg: media-metadata: IFD0:/);
+  });
+
+  it("lets a public download carry its date and credit, and fails one with a place or a camera in it", async () => {
+    const plain = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#888" } }).jpeg().toBuffer();
+    const sourceFile = join(root, "plain.jpg");
+    writeFileSync(sourceFile, plain);
+    const { data } = await encodeDownload(sourceFile, { takenAt: "2026-01-01T10:00:00", utcOffset: "+01:00", artist: "Ada Fictitious", copyright: "(c) Ada Fictitious" });
+    write("out", "media/2026/pub-one.full.11111111.jpg", data);
+    expect(run().code).toBe(0);
+    const tagged = await sharp(plain).withExif({ IFD0: { Make: "TESTCAM", Artist: "Somebody" } }).jpeg().toBuffer();
+    write("out", "media/2026/pub-one.full.11111111.jpg", tagged);
+    const { code, output } = run();
+    expect(code).toBe(1);
+    expect(output).toMatch(/media\/2026\/pub-one\.full\.11111111\.jpg: media-metadata: IFD0:Make/);
+    // The same tags in a file that is not a download fail whatever they are.
+    write("out", "media/2026/pub-one.full.11111111.jpg", data);
+    write("out", "media/2026/pub-one.w1.11111111.jpg", data);
+    expect(run().output).toMatch(/pub-one\.w1\.11111111\.jpg: media-metadata/);
   });
 
   it("refuses an index without the access-policy version or without an explicit visibility", () => {

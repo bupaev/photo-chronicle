@@ -19,6 +19,7 @@ function photo(id: string, visibility: Visibility, reasons: string[] = [], extra
       avif: [{ ...v, path: `${prefix}2026/${id}.w400.abcd1234.avif` }, { ...v, path: `${prefix}2026/${id}.w800.abcd1234.avif` }],
       jpeg: { ...v, path: `${prefix}2026/${id}.w2048.abcd1234.jpg` },
     },
+    download: { ...v, path: `${prefix}2026/${id}.full.abcd1234.jpg` },
     ...extra,
   };
 }
@@ -67,17 +68,18 @@ describe("describeShare", () => {
   it("lists the private media of the whole share view, relative to the private root, and nothing else", () => {
     const files = describeShare(index, "album", "closed").privateMedia;
     expect(files).toEqual(
-      ["a1", "a2", "a3"].flatMap((id) => [`2026/${id}.w2048.abcd1234.jpg`, `2026/${id}.w400.abcd1234.avif`, `2026/${id}.w800.abcd1234.avif`]),
+      ["a1", "a2", "a3"].flatMap((id) => [`2026/${id}.full.abcd1234.jpg`, `2026/${id}.w2048.abcd1234.jpg`, `2026/${id}.w400.abcd1234.avif`, `2026/${id}.w800.abcd1234.avif`]),
     );
     expect(files.join()).not.toMatch(/a4|a5|open|private\//);
     // A shared photo brings its own files only; the public site's private photos are none.
-    expect(describeShare(index, "photo", "loose").privateMedia).toHaveLength(3);
+    expect(describeShare(index, "photo", "loose").privateMedia).toHaveLength(4);
   });
 
   it("includes the rendition and the sprite of a private video, and nothing of a public one", () => {
     const attach = (id: string, prefix: string): Partial<PhotoRecord> =>
       ({
         kind: "video",
+        download: undefined,
         video: {
           duration: 5, hasAudio: false,
           sources: [{ path: `${prefix}2026/${id}.video.abcd1234.mp4`, type: "video/mp4", codec: "avc1", width: 1, height: 1, bytes: 1 }],
