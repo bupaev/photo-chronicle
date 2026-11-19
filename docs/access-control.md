@@ -209,7 +209,11 @@ It reads every HTML, JSON, XML, JS, CSS and text file of `dist/` and fails, with
 - a symbolic link (except `dist/media` linked to the pipeline's media folder by `preview:local`), a
   socket, pipe or device anywhere in `dist/` or the media folder, and a file in `dist/` whose type the
   site never produces;
-- any file in the public media folder that carries EXIF, XMP, IPTC, GPS or maker metadata (every file is
+- any file in the public media folder that carries EXIF, XMP, IPTC, GPS or maker metadata, except a photo's
+  download (`<id>.full.<hash8>.jpg`): that may carry exactly `DateTimeOriginal`, `OffsetTimeOriginal`, `Artist`,
+  `Copyright` and the structural tags of its EXIF block (`ExifVersion`, `ComponentsConfiguration`, `ColorSpace`,
+  the pixel size, `YCbCrPositioning`), and anything else (GPS, make, model, lens, serial number, software, other
+  dates, comments, XMP, IPTC, a thumbnail, maker notes) fails (every file is
   read with `exiftool-vendored`; `--skip-metadata` skips this slow step for a quick local run). A public
   MP4 is read with all groups (`-a -G1 -ee`) and fails on a location of any spelling (`GPS*`, `©xyz`, ISO
   6709), any non-zero date, XMP or other metadata groups, any `Keys`, `UserData` or `ItemList` item except

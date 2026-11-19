@@ -45,7 +45,7 @@ pipeline/  (Node CLI, local)                 scan → markdown → EXIF → vari
 .chronicle/  (CHRONICLE_OUT_DIR, gitignored)
   ├── index.json                             photos, albums, stories; validated by Zod
   ├── cache.json                             per photo: hashes, size, mtime, finished Photo record, people facts
-  ├── media/<year>/<id>.w<edge>.<hash8>.<ext>             public photos
+  ├── media/<year>/<id>.w<edge>.<hash8>.<ext>             public photos (and <id>.full.<hash8>.jpg, the download)
   ├── media/u/<slug>/<year>/…                              unlisted photos (served under /u/<slug>/)
   └── media-private/<year>/…                               private photos, never uploaded
         │
@@ -207,7 +207,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `markdown/`, `collections.ts` | Front matter, story layout syntax, rendering; albums, stories and the index |
 | `photo-metadata.ts`, `exif-reader.ts` | EXIF/XMP to index fields, people and the `private` keyword; the ExifTool wrapper |
 | `people.ts`, `visibility.ts`, `audit.ts` | The people registry, the visibility rules and the unlisted slug, warnings about what the filter leaves out |
-| `photo-encode.ts`, `photo-variants.ts` | sharp encoding, ThumbHash; encoding settings and variant planning |
+| `photo-encode.ts`, `photo-variants.ts` | sharp encoding, ThumbHash; encoding settings, variant planning and the download's `hash8` |
+| `exif-segment.ts` | The EXIF block of a photo's download, written by hand (date and credit only) |
 | `hash.ts`, `fs-utils.ts`, `pool.ts` | Source hashing, atomic writes and pruning, bounded concurrency |
 | `fixtures/` | The owner's local test content; only `apply-test-metadata.test.ts` uses its script (see development.md) |
 
@@ -418,8 +419,29 @@ Run locally (`pnpm pipeline`). Steps of `runPipeline` (`pipeline/pipeline.ts`):
 
 `processPhoto` looks at the cache entry and decides between three outcomes: **reuse** (nothing
 changed; only the folder placement is re-applied), **refresh metadata** (the EXIF mapping version
-changed; media untouched) and **process** (read EXIF, encode every variant and the ThumbHash). All
-three assemble the `Photo` record through one `assemblePhoto`.
+changed; media untouched) and **process** (read EXIF, encode every variant, the ThumbHash and the
+download). All three assemble the `Photo` record through one `assemblePhoto`.
+
+**The download** (`<year>/<id>.full.<hash8>.jpg`, `download` in the record: `path`, `bytes`, `width`,
+`height`) is the file a visitor may save: the source at its own oriented size (no resize; exports are at most
+4096 px), JPEG quality 80 with mozjpeg, progressive, sRGB, EXIF orientation applied to the pixels. It carries
+metadata, and only this: `DateTimeOriginal` and `OffsetTimeOriginal` (from `takenAt`/`utcOffset`, the offset only
+when known), and `Artist` and `Copyright` copied from the source's EXIF (else XMP `Creator`, `Rights` or IPTC
+`CopyrightNotice`) when it has them, left out when it has not. No GPS, camera, lens, serial number, keywords,
+title, caption, people, XMP, IPTC, ICC profile, thumbnail or maker notes; the structural EXIF tags a validator
+asks for (version, components, colour space, pixel size, YCbCr positioning) are the only others. sharp
+keeps no metadata of its own, and the EXIF block is built in `exif-segment.ts` instead of `withExif`, because libvips
+writes every character outside ASCII as `?` (a `©` becomes `(C)`): the text goes in as UTF-8, as ExifTool writes it.
+The leak check holds the file to this list ([access-control.md](access-control.md#the-leak-check)).
+
+**Its `hash8`** is the first 8 hex of `sha256(JSON of [source hash, takenAt, utcOffset, download settings])`
+(`downloadHash8`, `photo-variants.ts`). Like a variant's it follows the source bytes and the encoding settings,
+but it is its own identity: `ENCODING_SETTINGS.download` (version, quality, mozjpeg, progressive) is left out
+of `serializeSettings`, so changing it renames and rebuilds the downloads only and no variant, and changing the
+AVIF or JPEG settings renames the variants and leaves the downloads alone. It also follows `takenAt` and
+`utcOffset`, because they are inside the file: a corrected capture time gives a new name and a new file. It is
+computed from the stored source hash, so the source is not read to know the name. Artist and Copyright follow the
+source bytes and need no part in the name. A video has no download: its download is its MP4 rendition.
 
 ### Per video (`video-step.ts`)
 
@@ -462,6 +484,14 @@ An entry holds the source hash, the settings hash, the metadata mapping version,
 `Photo`, the warnings, and the source's size and mtime. Reuse requires: same source hash, same
 encoding settings, all media files present, same mapping version.
 
+**The download is checked on its own.** A cached photo is *reused* when its variants are on disk; its download
+is current when its name carries the `hash8` the source, the capture time and the settings call for and the file
+is on disk with the recorded size. If not (a cache from before downloads, a file gone or cut short, a new
+download quality or capture time), only the download is made again, from the source, without hashing it or
+encoding a variant: the outcome is *repaired* (the summary says "N download made"). The record is then written
+with it and the old download is pruned. A moved photo (another visibility or year) has its download renamed with
+the rest.
+
 **Hash fast path.** If the source's size and mtime equal the stored ones, the stored hash is trusted
 and the file is not read (a re-run over 10,000 photos reads no photo). Otherwise the file is hashed;
 a touched file with the same content is reused (and its fingerprint updated), changed content is
@@ -486,8 +516,9 @@ without re-encoding any image.
 
 `src/lib/media-spec.ts` fixes the AVIF long edges (400, 800, 1600, 2560, 4096), the JPEG edge (2048),
 the roles (thumbnail 400, grid fallback 800, grid maximum 1600, cover source 1600, photo page maximum
-2560, zoom 4096), the never-upscale rule (`avifLongEdges`) and the file name
-`<year>/<photoId>.w<longEdge>.<hash8>.<ext>`. Encoding quality is not part of it (`photo-variants.ts`).
+2560, zoom 4096), the never-upscale rule (`avifLongEdges`) and the file names
+`<year>/<photoId>.w<longEdge>.<hash8>.<ext>` and `<year>/<photoId>.full.<hash8>.jpg` (`downloadPath`), and
+`artifactsOf` and `MEDIA_FILE_TAIL`. Encoding quality is not part of it (`photo-variants.ts`).
 Changing any encoding setting changes `hash8` and so renames every media file; the upload step must
 delete files that are no longer referenced (the pipeline prunes its own output).
 
@@ -498,6 +529,7 @@ delete files that are no longer referenced (the pipeline prunes its own output).
 | Zoom | AVIF | 4096 | Only when the visitor zooms |
 | Fallback / social image | JPEG | 2048 | `<img>` fallback, `og:image` |
 | Placeholder | ThumbHash (about 25 bytes, in the index) | | Inline, before the image loads |
+| Download | JPEG q80 (mozjpeg), the source's own size, date and credit only | the source's (at most 4096) | Only when the visitor asks for it |
 
 **One rule for where media lives:** a photo's files are in the folder of the year of its capture
 time. The site builds grid, filmstrip, palette and map URLs from `takenAt` (`media.ts`); the photo
@@ -510,7 +542,8 @@ source is smaller than their nominal size. AVIF is q50 for the thumbnail sizes a
 JPEG q80. Sizes on disk depend on the photos: the end-of-run summary of `pnpm pipeline` prints the
 count, average and total per variant for the real content (on one run of 116 photos the total
 was about 140 MB, 6 files per photo, 1.2 MB each; treat that as an order of magnitude, not a
-measurement).
+measurement). The download adds a seventh file of about **1.3 MB** a photo (measured on the owner's set:
+about 170 MB for 133 photos), roughly doubling the media.
 
 ## 7. Content model
 
@@ -591,16 +624,18 @@ turns it into the public site. The media paths carry the audience (`u/<slug>/`, 
 
 ### The index
 
-`index.json` (format version 3, `INDEX_FORMAT_VERSION`; the access-policy version is separate) holds
+`index.json` (format version 4, `INDEX_FORMAT_VERSION`; the access-policy version is separate) holds
 every field of every photo (about 2 KB per photo) plus the collections; the site never ships it to the
 browser whole (the timeline gets a compact per-year projection).
 
-- `photos[]` records have a `kind`: `photo`, or `video` with a `video` attachment (`duration`,
+- `photos[]` records have a `kind`: `photo` (with `download: { path, bytes, width, height }`, required, the
+  full-size JPEG above), or `video` (no `download`) with a `video` attachment (`duration`,
   `sources[]`, the 3 by 3 `sprite`, `hasAudio`; [video-plan.md](video-plan.md#data-model)). A video's
   poster frame fills `variants`, `thumbhash` and `color`, so covers, cards and the map treat it like a
   photo. `artifactsOf(record)` in `media-spec.ts` lists every media file of a record with its media
-  root (photo: the AVIF variants and the JPEG; video: also `<id>.video.<hash8>.mp4` and
-  `<id>.sprite.<hash8>.jpg`). Consumers that list files by hand are to move to it.
+  root and role (`avif`, `jpeg`, `download`, `video`, `sprite`; photo: the AVIF variants, the JPEG and the download;
+  video: the poster variants, `<id>.video.<hash8>.mp4` and `<id>.sprite.<hash8>.jpg`). The pipeline's cache reads
+  a photo without `download` (an older cache), the index does not. Consumers that list files by hand are to move to it.
   An index of another format version is refused with "run `pnpm pipeline` again".
 
 - `albums[]`: `id`, `dirName`, `title`, `subtitle?`, `date`, `place?`, `coordinates?`, `photoIds`

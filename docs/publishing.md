@@ -25,7 +25,7 @@ is the procedure it follows and the one to follow by hand, written for a shared 
 
 | Class | Where | Changes at the same URL? |
 |---|---|---|
-| Media | `media/<year>/<id>.w<edge>.<hash8>.<ext>` (poster variants), `<id>.video.<hash8>.mp4` (a video's rendition), `<id>.sprite.<hash8>.jpg` (its scrub sprite) | **Never.** `hash8` comes from the bytes of the source and the encoding settings, so a name always means the same bytes. A changed photo or setting gets new names. |
+| Media | `media/<year>/<id>.w<edge>.<hash8>.<ext>` (poster variants), `<id>.video.<hash8>.mp4` (a video's rendition), `<id>.sprite.<hash8>.jpg` (its scrub sprite), `<id>.full.<hash8>.jpg` (a photo's download) | **Never.** `hash8` comes from the bytes of the source and the encoding settings, so a name always means the same bytes. A changed photo or setting gets new names. |
 | Build assets | `_astro/*` (JS, CSS, fonts) | **Never.** Astro puts a content hash in every file name. |
 | Pages | `index.html`, `photo/<id>/index.html`, `album/…`, `story/…`, `albums/`, `stories/`, `search/`, `map/` | **Yes.** The same URL shows new content after a rebuild. |
 | Data | `data/*.json`: `search`, `map`, `palette`, `timeline/<year>`, `context/album/<id>`, `context/story/<id>` | **Yes**, and they are *not* versioned: a change of their format reuses the URL. |
@@ -687,9 +687,9 @@ mirror would transfer or delete; other operations (removals, renames, permission
 ### Media types and partial uploads
 
 Every file of a record comes from `artifactsOf` (`src/lib/media-spec.ts`): the poster variants (AVIF and
-JPEG) and, for a video, its rendition (`.video.<hash8>.mp4`) and sprite (`.sprite.<hash8>.jpg`). The plan, the
+JPEG), the photo's download (`.full.<hash8>.jpg`) and, for a video, its rendition (`.video.<hash8>.mp4`) and sprite (`.sprite.<hash8>.jpg`). The plan, the
 completeness check, the moves, the delete-later list, the share allowlist and the leak check use that list
-or its name pattern (`MEDIA_FILE_TAIL`), so a video's files are treated exactly like image variants: the names are
+or its name pattern (`MEDIA_FILE_TAIL`; the gate's PHP pattern for a share's `media.json` mirrors it), so a video's files and a download are treated exactly like image variants: the names are
 immutable, a re-encode puts the old files in **delete later**, and a file that is no longer public is **delete
 now** (a public video that becomes private is moved on the server like a photo).
 
@@ -707,6 +707,16 @@ folders. Nothing else matches (a real file, a name that merely contains `in.`, a
 sweep with nothing to remove is not an error. `checkSteps` allows this operation only for `media/` and
 `media-private/`.
 
+### Download budget
+
+Every photo has a full-size download (`<id>.full.<hash8>.jpg`, JPEG q80, the source's own size), a seventh media
+file. Measured on the owner's set: about **1.3 MB per photo**, about **170 MB for 133 photos**, on top of the
+poster variants (the media roughly double). One more inode per photo. A change of the download settings
+(quality) renames every download once: the old ones wait seven days in **delete later**, so the server briefly
+holds both sets. A private photo's download is in `media-private/` and is never uploaded; a share's guests get it
+from the gate like the other private files, because `media.json` lists it. The public ones carry only the capture time, `Artist` and `Copyright`,
+which `pnpm check:leaks` enforces.
+
 ### Video budget
 
 - About **61 MB a minute** of 1080p at the cap, often less; 10 GB is about 2.5 to 3 hours of video.
@@ -722,7 +732,7 @@ local `.chronicle/media-private/` and were not moved. Each deploy remembers them
 seven days old and still unused, public and private alike, without a flag; a file that is back in the tree (or
 still local) is dropped from the list instead. `--keep-later` skips the removal for one run. (`--delete-later`
 is still accepted and does nothing: it was the opt-in for what now always happens.) The only removals from
-`media-private/` are single media files (`<year>/<name>.w<edge>.<hash8>.avif|jpg`, `.video.<hash8>.mp4` or `.sprite.<hash8>.jpg`), never folders or anything else
+`media-private/` are single media files (`<year>/<name>.w<edge>.<hash8>.avif|jpg`, `.full.<hash8>.jpg`, `.video.<hash8>.mp4` or `.sprite.<hash8>.jpg`), never folders or anything else
 in the private folder; nothing in `media/` is ever deleted by a mirror.
 
 **The queue is checked against the current index on every deploy.** A public file that waits here belongs to a
@@ -834,12 +844,12 @@ The host allows about 200,000 inodes (files and directories) and 50 GB; the inod
 
 | Per photo | Inodes |
 |---|---|
-| Media: five AVIF sizes and one JPEG (fewer AVIF sizes for a small source) | 6 |
+| Media: five AVIF sizes, one JPEG and the download (fewer AVIF sizes for a small source) | 7 |
 | The photo page: the directory `photo/<id>/` and its `index.html` | 2 |
-| **Total** | **about 8** |
+| **Total** | **about 9** |
 
 On top of that, the private side of the same host counts: the full site `chronicle-private/site/` (about 2
-per photo, private ones included), the private photos' media (6 per private photo, in the total above if you
+per photo, private ones included), the private photos' media (7 per private photo, in the total above if you
 count them as photos), and **every active share**, which is a whole copy of the public site plus the shared
 item (about 2 inodes per public photo, 20,000 at 10,000 photos), and one more copy while its `<id>.new` is
 being uploaded. At 10,000 photos: about 100,000 with the full site, and 20,000 for each share, so about 4

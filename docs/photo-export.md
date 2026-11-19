@@ -4,8 +4,9 @@ How to export photos and name files and folders so the pipeline can use them. Fo
 albums and stories see [architecture.md](architecture.md#markdown-format); for adding one step by
 step see [development.md](development.md#add-an-album-or-a-story).
 
-The exported files are the **source** for the pipeline. Visitors never download them; the
-pipeline re-encodes every photo into AVIF variants. That is why the export quality is higher
+The exported files are the **source** for the pipeline. Visitors never get them as they are; the
+pipeline re-encodes every photo into AVIF variants, and into a full-size JPEG download (quality 80, at
+most the 4096 px of the export) that carries only the capture time and the credit below. That is why the export quality is higher
 than a typical "web" export. Videos are covered [below](#videos).
 
 ## Export settings
@@ -17,7 +18,7 @@ than a typical "web" export. Videos are covered [below](#videos).
 | **Size** | **Long edge 4096 px**, "Don't Enlarge" | This is the ceiling for zoom |
 | Limit file size | Off | Otherwise Lightroom silently lowers quality |
 | Output sharpening | Screen, Standard | The pipeline sharpens downscaled variants itself |
-| Metadata | All Metadata | The info panel is built from it |
+| Metadata | All Metadata | The info panel is built from it; the download's credit (Artist, Copyright) comes from it |
 | Remove Location Info | Off | Coordinates are needed for the map and captions |
 | **Remove Person Info** | **Off** (unchecked) | The face names are how the pipeline finds people ([access-control.md](access-control.md)); with it checked, a photo of a private person would look public |
 | Watermark | None | |
@@ -42,6 +43,7 @@ than a typical "web" export. Videos are covered [below](#videos).
 | Recommended | Title, Caption | Photo title and description |
 | Recommended | Keywords | Tags |
 | Recommended | GPS | Map, location line |
+| Recommended | Creator (Artist) and Copyright | Copied into the download and nothing else of the metadata is: no GPS, camera, keywords or people. Set them in the Lightroom Metadata panel or an export preset; a photo without them gets a download without them |
 | Optional | Alt Text | `alt` attribute (falls back to title, then caption, then a text with the date) |
 | Optional | Sublocation, City, State, Country | Human-readable place instead of raw coordinates |
 | Ignored | Rating, colour label, custom fields | — |
