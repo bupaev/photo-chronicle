@@ -36,6 +36,24 @@
   --shell-border: color-mix(in srgb, var(--color-text) 12%, transparent);
   --ink-on-accent: #141414;
 
+  // Form controls: one height for segments, buttons, the switch and the slider's hit area.
+  --control-height: 44px;
+
+  // Corner radii, smallest to largest: a control is always smaller than the panel it sits in.
+  --radius-sm: 4px; // key caps, small marks
+  --radius-control: 6px; // buttons, segmented tracks
+  --radius-panel: 8px; // dialogs and the palette
+  --radius-pill: 999px; // a switch track
+
+  // A raised plate inside a control (the selected segment): the page colour with a hairline and a
+  // faint drop shadow; the dark theme overrides both, where shadows do not read.
+  --surface-raised: var(--color-background);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 14%), 0 0 0 1px var(--shell-border);
+
+  // The switch knob and the slider thumb: white in both themes, so they stand out on a dark track too.
+  --knob: #fff;
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 25%);
+
   // Stacking order, lowest to highest. Dialogs, the sheet and tooltips are top-layer popovers
   // (ui-sdk), above every z-index here. Negative values (plates behind an item) stay local.
   --z-raised: 1; // inside a component: an input over its track, a story band over its photo
@@ -90,4 +108,8 @@
   --color-background: #121e2b;
   --color-contrasty: #fff;
   --color-contrasty-transparent: rgb(255 255 255 / 3%);
+
+  // The plate is lighter than its track instead of casting a shadow.
+  --surface-raised: color-mix(in srgb, var(--color-text) 14%, var(--color-background));
+  --shadow-raised: 0 0 0 1px var(--shell-border);
 }
