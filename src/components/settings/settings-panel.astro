@@ -33,9 +33,9 @@ import SettingsContent from "./settings-content.astro";
 </ui-drawer>
 
 <style lang="scss">
+  @use "../../styles/control";
   @use "../../styles/mixins";
   @use "../../styles/overlay";
-  @use "../../styles/text-button";
 
   // The dialog is the shell's panel at a narrower width; the sheet takes over on phones.
   .sheet {
@@ -88,10 +88,8 @@ import SettingsContent from "./settings-content.astro";
 
   .sheet-close button {
     width: 100%;
-    min-height: 48px;
     margin-top: 8px;
 
-    @include text-button.text-button;
-    @include text-button.accent;
+    @include control.button;
   }
 </style>

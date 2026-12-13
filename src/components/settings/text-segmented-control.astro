@@ -26,41 +26,19 @@ const { labelledby, options, defaultValue, bind } = Astro.props;
 </ui-segmented-control>
 
 <style lang="scss">
-  // Text segments in one outlined group; the chosen one is filled with the accent. The control is
-  // only shown after the panel has loaded it, so the checked state it sets is all that is needed.
+  @use "../../styles/control";
+
+  // Text segments on one recessed track; the chosen one is a raised plate. The control is only
+  // shown after the panel has loaded it, so the checked state it sets is all that is needed.
   .seg {
-    display: flex;
-    overflow: hidden;
-    border: 1px solid var(--tint-line);
-    border-radius: 10px;
+    @include control.segmented-track;
   }
 
   .seg-item {
-    display: grid;
-    place-items: center;
-    min-width: 64px;
-    height: 42px;
-    padding-inline: 12px;
-    font-family: var(--font-accent);
-    font-size: 1rem;
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-
-    &:hover {
-      background: var(--tint-hover);
-    }
-
-    & + & {
-      border-left: 1px solid var(--tint-line);
-    }
+    @include control.segment;
 
     &[aria-checked="true"] {
-      color: var(--ink-on-accent);
-      background: var(--color-accent);
+      @include control.segment-selected;
     }
   }
 </style>

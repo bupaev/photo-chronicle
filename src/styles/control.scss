@@ -1,0 +1,69 @@
+// Form controls of the settings panel: one height, one radius scale, one label style
+// (docs/ui-spec.md, "Form controls"). Sizes and radii come from the tokens.
+
+// Control text: Nunito, sentence case. Dosis uppercase is for headings and navigation only.
+@mixin label {
+  font-family: var(--font-main);
+  font-size: var(--text-body-small);
+  font-weight: var(--font-weight-semibold);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+// A secondary action: an outline button (Sign out, the sheet's Close).
+@mixin button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: 0 16px;
+  color: var(--color-text);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--tint-line);
+  border-radius: var(--radius-control);
+  -webkit-tap-highlight-color: transparent;
+
+  @include label;
+
+  &:hover {
+    background: var(--tint-hover);
+  }
+}
+
+// The recessed track that holds the segments.
+@mixin segmented-track {
+  box-sizing: border-box;
+  display: flex;
+  gap: 2px;
+  height: var(--control-height);
+  padding: 3px;
+  background: var(--tint-faint);
+  border: 1px solid var(--shell-border);
+  border-radius: var(--radius-control);
+}
+
+// One segment; it fills the track's inner height (44 - 2 x 3 padding - 2 x 1 border).
+@mixin segment {
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+  padding-inline: 12px;
+  color: var(--tint-soft);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  -webkit-tap-highlight-color: transparent;
+
+  @include label;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+// The chosen segment: a neutral raised plate, not a colour.
+@mixin segment-selected {
+  color: var(--color-text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}

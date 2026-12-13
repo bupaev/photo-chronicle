@@ -109,7 +109,7 @@ headings:
   for each of the three, the current one marked.
 - **Grid**: *Grid size* (on the rail from 769 px, so the row is hidden in the dialog there; kept in the phone
   sheet and in the dialog of the photo page, which has no rail) (the three icons from the Figma "Mode Selectors": rounded square, empty =
-  Large, split in two = Medium, mosaic = Small; the selected one is filled gold), *Spacing*
+  Large, split in two = Medium, mosaic = Small; the selected one is a raised plate, like the text segments), *Spacing*
   (see below) and *Group by month* (a switch, with the note "Applies to the timeline."). These are
   global preferences, so they are shown on every page, also where there is no grid.
 - **Navigation**: *Sidebar* (Full / Compact segmented control, dialog only), *Keyboard shortcuts*, a link-style row that closes the panel and opens the
@@ -127,9 +127,19 @@ the base capped at 8 px (x1), large uses x2. CSS derives `--gap` from `--gap-bas
 (`src/styles/timeline.scss`); the row-height formula uses `--gap`, and the `sizes` attribute is
 computed from the same mapping (`src/lib/grid/gap.ts`, unit-tested). Month headings and
 section spacing do not change. The control is a native `<input type="range" min="0" max="4"
-step="1">` styled to the site: thin track, accent thumb, five CSS tick marks and no value labels,
+step="1">` styled to the site: thin track, white thumb (the switch knob's look), five CSS tick marks and no value labels,
 44 px high, a visible "Spacing" label, `aria-valuetext` "8 px", live while dragging. The
 timeline, album and results grids all follow it.
+
+**Form controls** (`src/styles/control.scss`, sizes and radii from `tokens.scss`). One control height, 44 px
+(`--control-height`), for segments, buttons, the switch and the slider's hit area. Radii come from the
+tokens (`--radius-sm` 4 px, `--radius-control` 6 px, `--radius-panel` 8 px, `--radius-pill`), and a
+control is always smaller than the panel it sits in. Control text is Nunito semibold in sentence case;
+Dosis uppercase is for headings and navigation only. A segmented control is a recessed track with the
+chosen segment as a neutral raised plate (`--surface-raised`, `--shadow-raised`), never a gold fill; the
+slider thumb and the switch knob share one look (18 px, white in both themes, small shadow). Gold is
+used here only for an ON switch. Secondary actions (Sign out, the sheet's Close) are outline buttons.
+The link rows (Keyboard shortcuts, Sign in) end in a chevron.
 
 ## Timeline (`/`)
 

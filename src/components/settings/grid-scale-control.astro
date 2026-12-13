@@ -36,33 +36,29 @@ const scales: { value: string; label: string; icon: IconName }[] = [
 </ui-segmented-control>
 
 <style lang="scss">
+  @use "../../styles/control";
+
+  // The same track and segments as the text controls, with icons; the items are square (the
+  // track's inner height, 44 - 2 x 3 - 2 x 1 = 36 px).
   .scale {
-    display: flex;
-    gap: 2px;
+    @include control.segmented-track;
   }
 
   .scale-item {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    color: var(--color-text);
-    cursor: pointer;
-    border-radius: 10px;
-    -webkit-tap-highlight-color: transparent;
+    @include control.segment;
+
+    --scale-size: calc(var(--control-height) - 8px);
+
+    width: var(--scale-size);
+    min-width: 0;
+    padding-inline: 0;
 
     :global(.icon-body) {
       fill: none;
     }
 
-    @media (prefers-reduced-motion: no-preference) {
-      :global(.icon-body) {
-        transition: fill 150ms ease;
-      }
-    }
-
-    &:hover {
-      background: var(--tint-hover);
+    &[aria-checked="true"] {
+      @include control.segment-selected;
     }
   }
 
@@ -70,9 +66,6 @@ const scales: { value: string; label: string; icon: IconName }[] = [
   :global([data-grid-scale="small"]) .scale-item[value="small"],
   :global([data-grid-scale="medium"]) .scale-item[value="medium"],
   :global([data-grid-scale="large"]) .scale-item[value="large"] {
-    // Soft gold fill, the lines stay in the text colour (as on the rail).
-    :global(.icon-body) {
-      fill: color-mix(in srgb, var(--color-accent), transparent 65%);
-    }
+    @include control.segment-selected;
   }
 </style>
