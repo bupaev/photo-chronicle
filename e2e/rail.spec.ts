@@ -211,6 +211,26 @@ test("on a wide window the rail and the content are centred together", async ({ 
   expect(cover).toMatchObject({ x: 0, width: 2000 });
 });
 
+test("the rail moves with the content while a wide window is resized", async ({ page }) => {
+  await page.setViewportSize({ width: 2000, height: 900 });
+  await page.goto("/");
+  // Measured inside the resize event itself: a transition on the position would still be on its way.
+  const seen = page.evaluate(
+    () =>
+      new Promise<{ rail: number; content: number }>((resolve) => {
+        const edge = (css: string, side: "left" | "right") =>
+          Math.round(document.querySelector(css)?.getBoundingClientRect()[side] ?? -1);
+        addEventListener(
+          "resize",
+          () => resolve({ rail: edge(".rail", "right"), content: edge(".tl-page", "left") }),
+          { once: true },
+        );
+      }),
+  );
+  await page.setViewportSize({ width: 1700, height: 900 });
+  expect(await seen).toEqual({ rail: 234, content: 234 });
+});
+
 test("every page starts its content one gutter (24 px) from the rail, at any width", async ({
   page,
 }) => {

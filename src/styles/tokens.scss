@@ -1,6 +1,15 @@
 @use "mixins";
 
 // Design tokens as CSS custom properties. Shared with paulbu.com.
+
+// The rail's animated width (navigation-rail.astro). Registered as a length so that it can be
+// transitioned; a browser without `@property` collapses the rail without the animation.
+@property --rail-box {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0;
+}
+
 :root {
   // Dosis has no Cyrillic: Cyrillic headings fall back to Nunito, the body font, before the system fonts.
   --font-accent: "Dosis", "Nunito", "Avenir Next", "Century Gothic", sans-serif;
