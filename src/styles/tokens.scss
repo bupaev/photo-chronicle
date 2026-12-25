@@ -32,6 +32,11 @@
   --rail-width: 0px;
   --bottom-bar-height: calc(56px + env(safe-area-inset-bottom));
   --content-max-width: 1400px;
+
+  // On a window wider than the rail and the content together, the two are centred as one block:
+  // the spare width at each side, and the line where the content column starts.
+  --shell-inset: max(0px, (100vw - var(--rail-width) - var(--content-max-width)) / 2);
+  --content-start: calc(var(--shell-inset) + var(--rail-width));
   --content-padding: 8px;
   --shell-border: color-mix(in srgb, var(--color-text) 12%, transparent);
   --ink-on-accent: #141414;

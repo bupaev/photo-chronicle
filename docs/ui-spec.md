@@ -144,11 +144,13 @@ The link rows (Keyboard shortcuts, Sign in) end in a chevron.
 
 ## Timeline (`/`)
 
-- Content column: left offset = rail width, max-width 1400 px, padding 24 px. It is aligned to the left, not
-  centred (a centred column left a gutter that grew with the window: 24 px at 1440, 193 px at 1920), so every page
-  has the same 24 px gutter from the rail (`--content-padding`, `CONTENT_PADDING` in `src/lib/layout.ts`): the grids,
-  the album and story lists, the story heading and body, and the map (which takes it as its left margin and
-  still bleeds to the other three edges). Spare width stays at the right (8 px mobile).
+- Content column: starts at the rail, max-width 1400 px, padding 24 px (8 px mobile). On a window wider than the
+  rail and the column together (from 1569 px with the full rail) the two are centred as one block:
+  `--shell-inset` (tokens.scss) is the spare width at each side, `--content-start` the line where the column
+  begins. The column is never centred on its own, so every page has the same 24 px gutter from the rail
+  (`--content-padding`, `CONTENT_PADDING` in `src/lib/layout.ts`): the grids, the album and story lists, the
+  story heading and body, and the map (which takes it as its left margin, and bleeds to the other three edges
+  until the window outgrows the column). Only the story cover spans the whole window.
 - Photos newest first. With grouping on, one section per month: heading
   ("September 2026", Dosis 600, 1.25 rem, uppercase) followed by its grid. With grouping
   off the headings disappear and the grid is continuous.

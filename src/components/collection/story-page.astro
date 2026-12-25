@@ -117,7 +117,7 @@ const description =
     position: relative;
     height: 75dvh;
     min-height: 360px;
-    margin-left: calc(-1 * var(--rail-width));
+    margin-left: calc(-1 * var(--content-start));
     container-type: size;
     overflow: hidden;
     background-color: var(--bg);
@@ -145,7 +145,7 @@ const description =
     inset: 0 0 auto;
     z-index: var(--z-raised);
     padding-block: 40px 24px;
-    padding-left: var(--rail-width);
+    padding-left: var(--content-start);
 
     // (The animation is written as longhands on purpose: the build's CSS minifier folds a complete
     // set into the `animation` shorthand with the timeline in it, which not every Chromium parses.)

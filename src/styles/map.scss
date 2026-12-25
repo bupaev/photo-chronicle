@@ -1,6 +1,7 @@
 @use "mixins";
 
-// The map fills the content area: full height next to the rail, above the bottom bar on mobile.
+// The map fills the content area: full height next to the rail, above the bottom bar on mobile, and
+// no wider than the content column, so that on a wide window it is centred with the rail.
 // Leaflet's own stylesheet is imported by src/scripts/map.ts; this file sets sizes and makes the
 // controls and the popup follow the theme tokens. Specificity is raised with `.map` because
 // Leaflet's CSS is not layered.
@@ -10,6 +11,7 @@
 
   // The same gutter from the rail as the other pages' content (`--content-padding`).
   @include mixins.tablet {
+    max-width: calc(var(--content-max-width) - var(--content-padding));
     margin-left: var(--content-padding);
   }
 

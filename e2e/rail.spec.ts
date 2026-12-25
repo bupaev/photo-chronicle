@@ -186,6 +186,31 @@ test("the rail's grid size buttons follow the keys 1 to 3", async ({ page }) => 
   await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "small");
 });
 
+test("on a wide window the rail and the content are centred together", async ({ page }) => {
+  await page.setViewportSize({ width: 2000, height: 900 });
+  const gaps = (selector: string) =>
+    page.evaluate((css) => {
+      const column = document.querySelector(css)?.getBoundingClientRect();
+      const rail = document.querySelector(".rail")?.getBoundingClientRect();
+      if (!column || !rail) return null;
+      return { left: Math.round(rail.left), right: Math.round(innerWidth - column.right) };
+    }, selector);
+  for (const [path, selector] of [
+    ["/", ".tl-page"],
+    ["/albums/", ".list-page"],
+    ["/map/", ".map"],
+  ] as const) {
+    await page.goto(path);
+    await expect.poll(() => gaps(selector), path).toEqual({ left: 216, right: 216 });
+  }
+  await toggle(page).click();
+  await expect.poll(() => gaps(".map")).toEqual({ left: 272, right: 272 });
+  // The cover still spans the window.
+  await page.goto(storyPath(story));
+  const cover = await page.locator(".hero").boundingBox();
+  expect(cover).toMatchObject({ x: 0, width: 2000 });
+});
+
 test("every page starts its content one gutter (24 px) from the rail, at any width", async ({
   page,
 }) => {
