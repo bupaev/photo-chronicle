@@ -2,7 +2,6 @@
 import Icon from "@/components/icon/icon.astro";
 import type { IconName } from "@/lib/icons";
 import { en } from "@/i18n/en";
-import RailTip from "./rail-tip.astro";
 
 const scales: { value: string; label: string; icon: IconName }[] = [
   { value: "small", label: en.controls.scaleSmall, icon: "scaleSmall" },
@@ -24,17 +23,16 @@ const scales: { value: string; label: string; icon: IconName }[] = [
   data-rail-scale-group
 >
   {scales.map((scale) => (
-    <RailTip label={scale.label} always>
-      <button
-        class="scale-item"
-        type="button"
-        aria-pressed="false"
-        aria-label={scale.label}
-        data-rail-scale={scale.value}
-      >
-        <Icon name={scale.icon} />
-      </button>
-    </RailTip>
+    <button
+      class="scale-item"
+      type="button"
+      aria-pressed="false"
+      aria-label={scale.label}
+      data-rail-scale={scale.value}
+      data-rail-tip={scale.label}
+    >
+      <Icon name={scale.icon} />
+    </button>
   ))}
 </div>
 

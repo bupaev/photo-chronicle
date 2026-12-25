@@ -3,7 +3,6 @@ import Icon from "@/components/icon/icon.astro";
 import MenuIcon from "@/components/icon/menu-icon.astro";
 import RailGridScale from "./rail-grid-scale.astro";
 import RailThemeIcon from "./rail-theme-icon.astro";
-import RailTip from "./rail-tip.astro";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS, SEARCH_ITEM, type NavSection } from "@/lib/nav";
 import { ariaKeyShortcuts } from "@/lib/shortcuts/markup";
@@ -21,73 +20,79 @@ const RAIL_ICON_SIZE = 40;
 
 <div class="rail">
   <nav class="rail-top" aria-label={en.nav.railSearch}>
-    <RailTip label={SEARCH_ITEM.label}>
-      <a
-        class="rail-link"
-        href={SEARCH_ITEM.href}
-        data-overlay-trigger="palette"
-        aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
-      >
-        <span class="rail-icon"><Icon name={SEARCH_ITEM.icon} /></span>
-        <span class="rail-label">{SEARCH_ITEM.label}</span>
-      </a>
-    </RailTip>
+    <a
+      class="rail-link"
+      href={SEARCH_ITEM.href}
+      data-rail-tip={SEARCH_ITEM.label}
+      data-rail-tip-compact
+      data-overlay-trigger="palette"
+      aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
+    >
+      <span class="rail-icon"><Icon name={SEARCH_ITEM.icon} /></span>
+      <span class="rail-label">{SEARCH_ITEM.label}</span>
+    </a>
   </nav>
   <nav class="rail-sections" aria-label={en.nav.rail}>
     <ul>
       {NAV_ITEMS.map((item) => (
         <li>
-          <RailTip label={item.label}>
-            <a
-              class="rail-link"
-              href={item.href}
-              aria-current={current === item.id ? "page" : undefined}
-            >
-              <MenuIcon name={item.menuIcon} size={RAIL_ICON_SIZE} />
-              <span class="rail-label">{item.label}</span>
-            </a>
-          </RailTip>
+          <a
+            class="rail-link"
+            href={item.href}
+            data-rail-tip={item.label}
+            data-rail-tip-compact
+            aria-current={current === item.id ? "page" : undefined}
+          >
+            <MenuIcon name={item.menuIcon} size={RAIL_ICON_SIZE} />
+            <span class="rail-label">{item.label}</span>
+          </a>
         </li>
       ))}
     </ul>
   </nav>
   <div class="rail-controls" role="group" aria-label={en.nav.railTools}>
     <RailGridScale />
-    <RailTip label={en.nav.darkTheme}>
-      <button
-        class="rail-link rail-link--theme"
-        type="button"
-        role="switch"
-        aria-checked="false"
-        aria-label={en.nav.darkTheme}
-        data-rail-theme
-      >
-        <span class="rail-icon"><RailThemeIcon /></span>
-        <span class="rail-label theme-labels" aria-hidden="true">
-          <span class="theme-label theme-label--light">{en.controls.themeLight}</span>
-          <span class="theme-label theme-label--dark">{en.controls.themeDark}</span>
-        </span>
-      </button>
-    </RailTip>
-    <RailTip label={en.nav.settings}>
-      <button class="rail-link" type="button" data-overlay-trigger="settings">
-        <span class="rail-icon"><Icon name="settings" /></span>
-        <span class="rail-label">{en.nav.settings}</span>
-      </button>
-    </RailTip>
-    <RailTip label={en.nav.collapseRail} always>
-      <button
-        class="rail-toggle"
-        type="button"
-        data-rail-toggle
-        aria-label={en.nav.collapseRail}
-        aria-keyshortcuts={ariaKeyShortcuts(shortcutById("rail"), false)}
-      >
-        <Icon name="chevronLeft" class="rail-toggle-collapse" />
-        <Icon name="chevronRight" class="rail-toggle-expand" />
-      </button>
-    </RailTip>
+    <button
+      class="rail-link rail-link--theme"
+      type="button"
+      role="switch"
+      aria-checked="false"
+      aria-label={en.nav.darkTheme}
+      data-rail-tip={en.nav.darkTheme}
+      data-rail-tip-compact
+      data-rail-theme
+    >
+      <span class="rail-icon"><RailThemeIcon /></span>
+      <span class="rail-label theme-labels" aria-hidden="true">
+        <span class="theme-label theme-label--light">{en.controls.themeLight}</span>
+        <span class="theme-label theme-label--dark">{en.controls.themeDark}</span>
+      </span>
+    </button>
+    <button
+      class="rail-link"
+      type="button"
+      data-overlay-trigger="settings"
+      data-rail-tip={en.nav.settings}
+      data-rail-tip-compact
+    >
+      <span class="rail-icon"><Icon name="settings" /></span>
+      <span class="rail-label">{en.nav.settings}</span>
+    </button>
+    <button
+      class="rail-toggle"
+      type="button"
+      data-rail-tip={en.nav.collapseRail}
+      data-rail-toggle
+      aria-label={en.nav.collapseRail}
+      aria-keyshortcuts={ariaKeyShortcuts(shortcutById("rail"), false)}
+    >
+      <Icon name="chevronLeft" class="rail-toggle-collapse" />
+      <Icon name="chevronRight" class="rail-toggle-expand" />
+    </button>
   </div>
+  <!-- The one tooltip of the rail, filled and placed by src/scripts/rail-tips.ts. It only repeats
+    the trigger's accessible name; in the top layer, so the rail's overflow does not clip it. -->
+  <div class="rail-tip" popover="manual" aria-hidden="true" data-rail-tip-popover></div>
 </div>
 
 <style lang="scss">
@@ -117,6 +122,35 @@ const RAIL_ICON_SIZE = 40;
         transition: width 160ms ease;
       }
     }
+  }
+
+  // Hidden unless open: a browser without popover drops the `:popover-open` rule, so the text
+  // never appears in the rail. Placed by the script at the trigger's right.
+  .rail-tip {
+    position: fixed;
+    inset: auto;
+    display: none;
+    padding: 4px 10px;
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: 1rem;
+    font-weight: var(--font-weight-normal);
+    color: var(--color-text);
+    white-space: nowrap;
+    pointer-events: none;
+    background: var(--color-background);
+    border: 1px solid var(--shell-border);
+    border-radius: var(--radius-control);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+    translate: 0 -50%;
+
+    &:popover-open {
+      display: block;
+    }
+  }
+
+  :global([data-color-scheme="dark"]) .rail-tip {
+    background: color-mix(in srgb, var(--color-background) 88%, var(--color-text));
   }
 
   .rail-controls {

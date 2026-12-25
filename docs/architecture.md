@@ -166,7 +166,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `hotkeys.ts` | The one global `keydown` dispatcher; `onShortcut(id, handler)`. Widget-local handlers exist beside it (the palette input's Home/End and Ctrl/Cmd+Enter, the keys of Leaflet and of the ui-sdk widgets) |
 | `overlays/` | The overlay host (`host.ts`, `registry.ts`, `init.ts`, `bind-dialog.ts`) and the three overlays (`palette`, `settings`, `shortcuts`) |
 | `preferences/` | The typed preference store, theme, control binding, browser wiring |
-| `rail.ts` | Navigation rail collapse, `[` key, tooltips |
+| `rail.ts` | Navigation rail collapse, `[` key, quick controls |
+| `rail-tips.ts` | The rail's tooltips: one shared popover |
 | `grid-gestures.ts` | Grid scale by Ctrl+wheel, pinch and keys 1/2/3 (started by `app.ts` on grid pages) |
 | `grid-settings.ts`, `grid-sizes.ts` | Grid `sizes` follow the preferences |
 | `timeline-loader.ts` | Progressive loading by year, the `?at=` deep link |
@@ -376,8 +377,8 @@ fitted width. The view is clamped to the window. `zoom.ts` is the only writer of
 
 ### 5.9 Other pieces
 
-- **Navigation rail** (`data-rail`): full or compact column through `--rail-width`; tooltips from
-  `ui-tooltip` loaded when idle.
+- **Navigation rail** (`data-rail`): full or compact column through `--rail-width`; tooltips are one
+  shared popover of our own (`rail-tips.ts`).
 - **Settings panel:** one content component, two containers (`ui-dialog` from 769 px, `ui-drawer`
   below), loaded on first use.
 - **Command palette:** `ui-dialog` around `ui-command`; its data files are fetched on first open;
@@ -726,7 +727,8 @@ browser whole (the timeline gets a compact per-year projection).
   scripts, and openstreetmap.org is reachable from Russia. Swap `lib/map/config.ts` if the usage
   policy becomes a problem.
 - **ui-sdk.dev (`@ui-sdk/web`) for widgets with real behaviour** (dialog, drawer, command, segmented
-  control, tooltip); simple toggles are native buttons with `aria-pressed`. Pinned exactly, loaded per
+  control); simple toggles are native buttons with `aria-pressed`, and the rail's tooltips are our
+  own popover (`ui-tooltip` weighed about 40 KB gzip on every page). Pinned exactly, loaded per
   component. Base UI is React-only and would force islands.
 - **The pipeline shares only the schema and the media spec with the site** (lint-enforced), so the two
   cannot grow tangled.

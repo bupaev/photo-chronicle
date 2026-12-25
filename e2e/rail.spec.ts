@@ -55,12 +55,20 @@ test("the compact rail shows each item's label in a tooltip on hover and on focu
   await page.addInitScript(() => localStorage.setItem("pc:rail", "compact"));
   await page.goto("/");
   const tooltip = (name: string) =>
-    page.locator("ui-tooltip-content:popover-open", { hasText: name });
+    page.locator(".rail-tip:popover-open", { hasText: name });
 
   await rail(page).getByRole("link", { name: "Map" }).hover();
   await expect(tooltip("Map")).toBeVisible();
   await page.mouse.move(700, 400);
   await expect(tooltip("Map")).toBeHidden();
+
+  // Expanding by key under a resting pointer: the label is visible now, so the tip closes.
+  await rail(page).getByRole("link", { name: "Map" }).hover();
+  await expect(tooltip("Map")).toBeVisible();
+  await page.keyboard.press("[");
+  await expect(tooltip("Map")).toBeHidden();
+  await page.keyboard.press("[");
+  await page.mouse.move(700, 400);
 
   await rail(page).getByRole("link", { name: "Albums" }).focus();
   await page.keyboard.press("Shift+Tab");
@@ -71,22 +79,20 @@ test("the compact rail shows each item's label in a tooltip on hover and on focu
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(tooltip("Expand sidebar")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip("Expand sidebar")).toBeHidden();
 });
 
 test("on the full rail the item tooltips stay off", async ({ page }) => {
   await page.goto("/");
   const map = rail(page).getByRole("link", { name: "Map" });
   await map.hover();
-  // The tooltip module loads on the first hover; the item tooltips are switched off by an
-  // attribute while the labels are visible, so wait for the module and then for two frames.
-  await page.waitForFunction(() => customElements.get("ui-tooltip") !== undefined);
-  await expect(page.locator("ui-tooltip[data-rail-tip=compact]").first()).toHaveAttribute(
-    "disabled",
-  );
-  await page.evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-  );
-  await expect(page.locator("ui-tooltip-content:popover-open")).toHaveCount(0);
+  await rail(page).getByRole("button", { name: "Medium" }).hover();
+  const open = page.locator(".rail-tip:popover-open");
+  await expect(open).toHaveText("Medium");
+  // Right after a tip the next one opens at once, so no tip here means the item has none.
+  await map.hover();
+  await expect(open).toHaveCount(0);
 });
 
 test("[ toggles the rail, but not while typing or in a dialog", async ({ page }) => {

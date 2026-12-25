@@ -73,21 +73,22 @@ in the Settings dialog. Animations (slide, spin, twinkle) are off under `prefers
 
 **Compact rail** (`pc:rail` = `compact`, `data-rail` on `<html>`, restored before first paint so
 nothing jumps). From 769 px, at every width, the rail is one 56 px column of icons: icons centred,
-items 44 px or more, the labels visually hidden but still the accessible names and shown as a
-tooltip at the item's right on hover and on keyboard focus. The tooltip is `ui-tooltip` from
-`@ui-sdk/web` (it behaves: it is a popover in the top layer, so the rail's `overflow` does not clip
-it), imported when the browser is idle or on the first hover; the item tooltips are only enabled
-while the rail is compact. The active item's plate is a square around the icon with the accent
-edge on the left. `--rail-width` (tokens.scss) is 56 px in this mode, so the content offset, the
-story cover and heading offset, the map and the `sizes` of the grid images (`sizes.ts`) all follow
-it; nothing else hard-codes the width (the album and story card `sizes` in `lib/collection/
-sizes.ts` still assume the full rail). The rail's own box animates for 160 ms (none under
-reduced motion); the content offset changes at once, so the grid reflows once. Toggles: a small
-chevron button at the very bottom of the rail ("Collapse sidebar" / "Expand sidebar", with a
-tooltip in both modes), the *Sidebar* row (Full / Compact) in the Settings dialog, a palette row
-("Compact sidebar" / "Full sidebar", hint `[`) and the `[` key (not while typing or in a dialog,
-and not on phones, which have the bottom bar). The mobile bottom bar is unaffected and the sheet
-has no Sidebar row.
+items 44 px or more, the labels visually hidden but still the accessible names and shown as a tooltip
+at the item's right on hover and on keyboard focus. The tooltip is our own
+(`src/scripts/rail-tips.ts`): one `popover="manual"` element in the top layer, so the rail's `overflow`
+does not clip it. It opens after 400 ms of hover (at once when moving from one item to the next) or at
+once on keyboard focus, and closes on leaving, a press, a scroll of the rail (the tip of a focused item follows it instead),
+collapsing or expanding, or Escape; touch never opens it. The item tooltips show only while the rail is compact. The active item's plate is a square
+around the icon with the accent edge on the left. `--rail-width` (tokens.scss) is 56 px in this mode,
+so the content offset, the story cover and heading offset, the map and the `sizes` of the grid images
+(`sizes.ts`) all follow it; nothing else hard-codes the width (the album and story card `sizes` in
+`lib/collection/sizes.ts` still assume the full rail). The rail's own box animates for 160 ms (none
+under reduced motion); the content offset changes at once, so the grid reflows once. Toggles: a small
+chevron button at the very bottom of the rail ("Collapse sidebar" / "Expand sidebar", with a tooltip in
+both modes), the *Sidebar* row (Full / Compact) in the Settings dialog, a palette row ("Compact
+sidebar" / "Full sidebar", hint `[`) and the `[` key (not while typing or in a dialog, and not on
+phones, which have the bottom bar). The mobile bottom bar is unaffected and the sheet has no Sidebar
+row.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
 hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 12 px labels, 0.75 rem, so six fit at 375 px). Settings opens the settings sheet.
