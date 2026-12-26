@@ -178,7 +178,7 @@ const boundaries = [
     },
   },
   {
-    // The pipeline shares only the schema and the media spec with the site.
+    // The pipeline shares only the schema, the media spec and the slugs of URLs with the site.
     files: ["pipeline/**/*.ts"],
     rules: {
       "no-restricted-imports": [
@@ -186,9 +186,9 @@ const boundaries = [
         {
           patterns: [
             {
-              regex: String.raw`^@/|^(?:\.\.?/)+src/(?!lib/(?:schema|media-spec)(?:\.ts)?$)`,
+              regex: String.raw`^@/|^(?:\.\.?/)+src/(?!lib/(?:schema|media-spec|slug)(?:\.ts)?$)`,
               message:
-                "The pipeline may import only src/lib/schema.ts and src/lib/media-spec.ts from the site.",
+                "The pipeline may import only schema.ts, media-spec.ts and slug.ts of src/lib from the site.",
             },
           ],
         },
@@ -197,9 +197,9 @@ const boundaries = [
         "error",
         [
           {
-            pattern: String.raw`^@/|^(?:\.\.?/)+src/(?!lib/(?:schema|media-spec)(?:\.ts)?$)`,
+            pattern: String.raw`^@/|^(?:\.\.?/)+src/(?!lib/(?:schema|media-spec|slug)(?:\.ts)?$)`,
             message:
-              "The pipeline may import only src/lib/schema.ts and src/lib/media-spec.ts from the site.",
+              "The pipeline may import only schema.ts, media-spec.ts and slug.ts of src/lib from the site.",
           },
         ],
       ],

@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parse } from "yaml";
 import { z } from "zod";
-import { slugify } from "./ids.ts";
+import { slugify } from "../src/lib/slug.ts";
 
 const personEntrySchema = z.object({
   /** The name as Lightroom writes it (compared ignoring case and Unicode normalisation form). */

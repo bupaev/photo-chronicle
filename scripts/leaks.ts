@@ -19,7 +19,7 @@
  * reads the index in some other way, or a person's name typed into a photo caption all show up here.
  * Pure over the data it is given (`scanText`, `findMediaLeaks`); `check-leaks.ts` reads the files.
  */
-import { transliterate } from "../pipeline/ids.ts";
+import { transliterate } from "../src/lib/slug.ts";
 import { artifactsOf, isDownloadPath } from "../src/lib/media-spec.ts";
 import type { ChronicleIndex } from "../src/lib/schema.ts";
 
