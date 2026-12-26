@@ -1,7 +1,7 @@
 ---
 import Icon from "@/components/icon/icon.astro";
 import * as en from "@/i18n/en";
-import { currentAudience, isFullBuild } from "@/lib/build/audience";
+import { currentAudience, isDevSignedIn, isFullBuild } from "@/lib/build/audience";
 import { shortcutKey } from "@/lib/shortcuts/registry";
 import SegmentedControl from "./segmented-control.astro";
 import SpacingControl from "./spacing-control.astro";
@@ -10,9 +10,11 @@ const id = (name: string): string => `settings-${name}`;
 const labels = en.settings.rows;
 
 // The public build offers "Sign in"; the full build (served only to a signed-in visitor, by the
-// gate) says so and offers "Sign out"; the local full preview of `astro dev` has no gate, so neither.
+// gate) says so and offers "Sign out", and so does `astro dev` after a sign-in on it; a dev server
+// started with the full audience has nobody to sign out, so neither.
 const dev = import.meta.env.DEV;
-const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full" ? "none" : "sign-in";
+const signedIn = isFullBuild(dev) || (dev && isDevSignedIn());
+const account = signedIn ? "signed-in" : currentAudience(dev) === "full" ? "none" : "sign-in";
 ---
 
 <div class="settings">

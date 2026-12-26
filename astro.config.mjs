@@ -2,6 +2,7 @@
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import { chronicleAudience } from "./integrations/chronicle-audience.ts";
+import { chronicleDevLogin } from "./integrations/chronicle-dev-login.ts";
 import { chronicleMedia } from "./integrations/chronicle-media.ts";
 import { noindexDeployment, siteUrl } from "./src/lib/build/site-env.ts";
 
@@ -31,6 +32,7 @@ export default defineConfig({
     ...(gated || noindex
       ? []
       : [sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/u/") })]),
+    chronicleDevLogin(),
     chronicleMedia(),
   ],
 });

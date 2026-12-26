@@ -10,7 +10,7 @@
  * host that serves one login at a time. `gate/lib/users.php` has a dummy hash with the same
  * numbers; a test keeps them equal.
  */
-import { argon2Sync, randomBytes } from "node:crypto";
+import { argon2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
@@ -71,6 +71,16 @@ export function hashPassword(
     passes: ARGON2.passes,
   });
   return `$argon2id$v=19$m=${ARGON2.memory},t=${ARGON2.passes},p=${ARGON2.parallelism}$${unpadded(salt)}$${unpadded(tag)}`;
+}
+
+/** Whether `password` is the one behind `hash` (a hash made by `hashPassword`): the dev server's `password_verify`. */
+export function verifyPassword(password: string, hash: string): boolean {
+  const salt = hash.split("$")[4];
+  if (salt === undefined || !PHC_PATTERN.test(hash)) return false;
+  if (Buffer.byteLength(password) > MAX_PASSWORD_LENGTH) return false;
+  const expected = Buffer.from(hash);
+  const actual = Buffer.from(hashPassword(password, Buffer.from(salt, "base64")));
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 export function validateLogin(login: string): string {

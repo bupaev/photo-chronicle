@@ -1,8 +1,20 @@
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { assertFullBuildOutDir, assertShareBuildOutDir, fullAudienceHost, resolveAudience } from "./audience";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertFullBuildOutDir, assertShareBuildOutDir, currentAudience, DEV_SIGNED_IN, fullAudienceHost, resolveAudience } from "./audience";
+
+describe("the dev sign-in", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("opens the full audience in the dev server and never in a build", () => {
+    vi.stubEnv("CHRONICLE_AUDIENCE", "public");
+    expect(currentAudience(true)).toBe("public");
+    vi.stubEnv(DEV_SIGNED_IN, "1");
+    expect(currentAudience(true)).toBe("full");
+    expect(currentAudience(false)).toBe("public");
+  });
+});
 
 describe("resolveAudience", () => {
   it("is public unless told otherwise", () => {

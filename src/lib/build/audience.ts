@@ -191,8 +191,17 @@ export function resolveAudience(
   throw new Error(`CHRONICLE_AUDIENCE must be "public", "full" or "share", got "${value}".`);
 }
 
-/** The audience of the running process (`astro dev` or `astro build`). */
+/** Set in the process of a dev server whose visitor has signed in (`integrations/chronicle-dev-login.ts`). */
+export const DEV_SIGNED_IN = "CHRONICLE_DEV_SIGNED_IN";
+
+/** The visitor of this dev server has signed in, so it shows what the gate shows a signed-in visitor. */
+export function isDevSignedIn(): boolean {
+  return process.env[DEV_SIGNED_IN] === "1";
+}
+
+/** The audience of the running process (`astro dev` or `astro build`). A build never looks at the dev sign-in. */
 export function currentAudience(dev: boolean): BuildAudience {
+  if (dev && isDevSignedIn()) return "full";
   return resolveAudience(process.env["CHRONICLE_AUDIENCE"], dev, process.env["CHRONICLE_DIST_DIR"]);
 }
 

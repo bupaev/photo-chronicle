@@ -238,6 +238,12 @@ files are pruned). That is the way to revoke all of them. Do not commit it.
 
 ## Previewing everything locally
 
+`pnpm dev` starts as the public site and has a sign-in of its own: the login page (Settings, Sign in)
+checks the local user stores (`pnpm users`, `pnpm users --dev`) and switches the running server to the
+full audience until *Sign out* or its end, so Settings and the pages look as they do behind the gate. It is
+the server's state, not a session (`integrations/chronicle-dev-login.ts`): it needs a server on this machine only,
+is never part of a build, and does not replace `pnpm gate:dev`, which runs the real gate.
+
 `CHRONICLE_AUDIENCE=full pnpm dev` makes the dev server show private photos too, with a red
 **PRIVATE PREVIEW** bar on every page, so you can check them. The dev server (and a preview) with that audience listens on 127.0.0.1 only, prints a banner,
 and refuses `--host`. A build with that audience is refused unless it goes into the configured

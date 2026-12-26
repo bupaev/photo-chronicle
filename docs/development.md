@@ -265,7 +265,8 @@ Concepts and rules: [access-control.md](access-control.md).
   `getPhotos()` and friends and nothing else. A new place that shows photos needs no policy of its own.
 - Run `pnpm check:leaks` after `pnpm build` (the end-to-end preparation and CI do). Run it on the real
   content before publishing.
-- Local look at everything: `CHRONICLE_AUDIENCE=full pnpm dev`. A full *build* (`pnpm build:full`,
+- Local look at everything: sign in on `pnpm dev` with a user of `pnpm users`, or start it with
+  `CHRONICLE_AUDIENCE=full pnpm dev`. A full *build* (`pnpm build:full`,
   into `dist-full/`) is for the login gate and is refused anywhere else; see
   [Run the login gate locally](#run-the-login-gate-locally).
 

@@ -17,6 +17,7 @@ import {
   serializeUsers,
   validateLogin,
   validatePassword,
+  verifyPassword,
   writeUsers,
 } from "./users-store.ts";
 
@@ -98,6 +99,16 @@ describe("hashPassword", () => {
       ),
     );
     expect(dummy?.split("$")[5]?.length).toBe(43); // same tag length as a real hash
+  });
+});
+
+describe("verifyPassword", () => {
+  it("accepts the password behind the hash and nothing else", () => {
+    const hash = hashPassword("a fixture password");
+    expect(verifyPassword("a fixture password", hash)).toBe(true);
+    expect(verifyPassword("another password", hash)).toBe(false);
+    expect(verifyPassword("a fixture password", "")).toBe(false);
+    expect(verifyPassword("a fixture password", hash.replace("t=2", "t=1"))).toBe(false);
   });
 });
 

@@ -174,10 +174,11 @@ export function chronicleMedia(): AstroIntegration {
     hooks: {
       "astro:server:setup": ({ server }) => {
         const root = chronicleMediaDir();
-        const find =
-          currentAudience(true) === "full"
-            ? everything(root, chroniclePrivateMediaDir())
-            : publicOnly(root);
+        const forAll = publicOnly(root);
+        const forSignedIn = everything(root, chroniclePrivateMediaDir());
+        // Asked for every file: signing in on the dev server changes the answer.
+        const find: Finder = (path) =>
+          currentAudience(true) === "full" ? forSignedIn(path) : forAll(path);
         server.middlewares.use("/media", createMediaHandler(find));
       },
       "astro:build:done": async ({ dir }) => {
