@@ -1,4 +1,5 @@
 import { svgIcon } from "@/lib/icons";
+import { dataPaths } from "@/lib/data-paths";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { contextQuery, searchContext } from "@/lib/photo/context";
@@ -134,7 +135,7 @@ function start(
   renderBar();
   ui.hidden = false;
 
-  fetchJson("/data/search.json", decodeRecords)
+  fetchJson(dataPaths.search, decodeRecords)
     .then((decoded) => {
       entries = decoded;
       run();

@@ -1,3 +1,4 @@
+import { dataPaths } from "@/lib/data-paths";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { neighboursAt, type Neighbours } from "@/lib/photo/neighbours";
@@ -87,7 +88,7 @@ export function backHref(context: PhotoContext): string {
 /** Static JSON with the ordered photos of an album or a story; null for the other contexts. */
 export function contextDataUrl(context: PhotoContext): string | null {
   if (context.kind !== "album" && context.kind !== "story") return null;
-  return `/data/context/${context.kind}/${encodeURIComponent(context.id)}.json`;
+  return dataPaths.context(context.kind, context.id);
 }
 
 /** Accessible name of the Back link. `title` is the album or story title, when known. */

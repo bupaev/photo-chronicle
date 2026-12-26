@@ -7,9 +7,6 @@
 /** What the visitor chose last: the sound on, off, or nothing yet. */
 export type SoundChoice = "unmuted" | "muted" | undefined;
 
-/** The `sessionStorage` key of the choice. */
-export const SOUND_KEY = "pc:video-sound";
-
 export function parseSoundChoice(raw: unknown): SoundChoice {
   return raw === "unmuted" || raw === "muted" ? raw : undefined;
 }

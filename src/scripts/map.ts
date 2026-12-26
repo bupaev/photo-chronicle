@@ -1,5 +1,6 @@
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { dataPaths } from "@/lib/data-paths";
 import { en } from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { thumbnailUrl } from "@/lib/media";
@@ -240,7 +241,7 @@ function fail(): void {
 }
 
 if (container) {
-  fetchJson("/data/map.json", decodeMapRecords)
+  fetchJson(dataPaths.map, decodeMapRecords)
     .then((points) => {
       if (points.length === 0) throw new Error("no points");
       start(container, points);

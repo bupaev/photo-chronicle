@@ -1,3 +1,4 @@
+import { dataPaths } from "@/lib/data-paths";
 import { en } from "@/i18n/en";
 import { AT_PARAMETER } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
@@ -57,7 +58,7 @@ function start(container: HTMLElement, end: HTMLElement, manifest: unknown): voi
     const year = years[0];
     if (year === undefined) return false;
     try {
-      const items = await fetchJson(`/data/timeline/${year}.json`, decodeYear);
+      const items = await fetchJson(dataPaths.timeline(year), decodeYear);
       // Appended: a deep link may have fetched several years before anything is rendered.
       pending = [...pending, ...items.filter((item) => !rendered.has(item.id))];
     } catch {

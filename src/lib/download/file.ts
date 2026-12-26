@@ -1,3 +1,4 @@
+import { dataPaths } from "@/lib/data-paths";
 import { storyPhotoOrder } from "@/lib/collection/story-order";
 import type { Album, Photo, Story } from "@/lib/schema";
 import { downloadSource, type Downloadable } from "./source";
@@ -73,6 +74,6 @@ export function archiveEntries(file: DownloadFile): ArchiveEntry[] {
 
 /** The URL of the file for a collection of the public site, or of an unlisted section. */
 export function downloadFileHref(target: { kind: "album" | "story"; id: string } | { slug: string }): string {
-  if ("slug" in target) return `/data/downloads/u/${target.slug}.json`;
-  return `/data/downloads/${target.kind}/${encodeURIComponent(target.id)}.json`;
+  if ("slug" in target) return dataPaths.unlistedDownload(target.slug);
+  return dataPaths.download(target.kind, target.id);
 }

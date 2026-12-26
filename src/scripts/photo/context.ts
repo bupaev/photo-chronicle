@@ -23,6 +23,7 @@ import { filterEntries } from "@/lib/search/match";
 import { parseQuery } from "@/lib/search/query";
 import { decodeRecords } from "@/lib/search/records";
 import type { GridItem } from "@/lib/grid/item";
+import { dataPaths } from "@/lib/data-paths";
 import { fetchJson } from "@/scripts/fetch-json";
 import { setWarmTargets } from "@/scripts/photo/warm";
 import { photoHref } from "@/lib/photo/href";
@@ -36,7 +37,7 @@ import { photoHref } from "@/lib/photo/href";
 
 async function loadSequence(context: PhotoContext): Promise<ContextSequence | null> {
   if (context.kind === "search") {
-    const entries = await fetchJson("/data/search.json", decodeRecords);
+    const entries = await fetchJson(dataPaths.search, decodeRecords);
     const matched = filterEntries(entries, parseQuery(context.query));
     return { title: "", items: matched.map((entry) => entry.item) };
   }

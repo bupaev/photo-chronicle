@@ -1,5 +1,6 @@
+import { RECENTS_KEY } from "@/lib/storage-keys";
+
 /** The last searches the visitor chose, kept in `localStorage`. */
-export const RECENTS_KEY = "pc:search-recents";
 export const MAX_RECENTS = 5;
 
 export type Recent = { label: string; href: string };

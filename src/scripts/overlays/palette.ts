@@ -1,3 +1,4 @@
+import { dataPaths } from "@/lib/data-paths";
 import { en } from "@/i18n/en";
 import { bindDialog } from "./bind-dialog";
 import { bindCombobox, type Combobox } from "./combobox";
@@ -129,8 +130,8 @@ function loadData(): Promise<void> {
   loadState = "loading";
   render();
   loadRequest = Promise.all([
-    fetchJson("/data/search.json", decodeRecords),
-    fetchJson("/data/palette.json", decodeCollections),
+    fetchJson(dataPaths.search, decodeRecords),
+    fetchJson(dataPaths.palette, decodeCollections),
   ])
     .then(([entries, collections]) => {
       data = { entries, collections };

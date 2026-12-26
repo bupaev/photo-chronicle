@@ -1,10 +1,10 @@
 import {
   parseSoundChoice,
-  SOUND_KEY,
   startsMuted,
   unmutesOnGesture,
   type SoundChoice,
 } from "@/lib/photo/video-sound";
+import { SOUND_KEY } from "@/lib/storage-keys";
 import { getPreference } from "@/scripts/preferences";
 
 /**
@@ -45,7 +45,8 @@ function writeChoice(choice: Exclude<SoundChoice, undefined>): void {
 
 export function setUpVideo(): VideoPlayer | null {
   const figure = document.querySelector<HTMLElement>("figure.photo[data-video-src]");
-  const video = figure?.querySelector<HTMLVideoElement>("video[data-photo-video]") ?? null;
+  const video =
+    figure?.querySelector<HTMLVideoElement>("video[data-photo-video]") ?? null;
   const source = figure?.dataset["videoSrc"];
   if (!figure || !video || !source) return null;
   const stage = figure.closest<HTMLElement>(".stage");

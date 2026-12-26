@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
+import { RECENTS_KEY } from "@/lib/storage-keys";
 import { isPreferenceName, preferenceDefinitions } from "@/lib/preferences-config";
 import { describeQuery, queryChips, removeChip } from "@/lib/search/chips";
 import { EMPTY_QUERY, type SearchQuery } from "@/lib/search/query";
@@ -21,7 +22,6 @@ import {
   loadRecents,
   MAX_RECENTS,
   parseRecents,
-  RECENTS_KEY,
   saveRecents,
 } from "./recents";
 

@@ -1,5 +1,4 @@
-import { RECENTS_KEY } from "@/lib/palette/recents";
-import { TRAIL_KEY } from "@/lib/photo/trail";
+import { RECENTS_KEY, TRAIL_KEY } from "@/lib/storage-keys";
 
 /**
  * Signing out forgets what the browser kept about a signed-in visit: the recent searches and the
@@ -20,6 +19,7 @@ function clearPrivateTraces(): void {
 export function initSignOut(): void {
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (form instanceof HTMLFormElement && form.getAttribute("action") === "/logout") clearPrivateTraces();
+    if (form instanceof HTMLFormElement && form.getAttribute("action") === "/logout")
+      clearPrivateTraces();
   });
 }
