@@ -131,7 +131,10 @@ export function stripStyle(strips: Strips): string {
   );
 }
 
-/** The `<li>` elements of one strip; links keep the `contextQuery` (`?in=…` or ""). */
+/**
+ * The `<li>` elements of one strip; links keep the `contextQuery` (`?in=…` or ""). The thumbnails are
+ * neither lazy nor decoded later: Safari would leave them out of the first frame, a blink at every step.
+ */
 export function renderStripItems(
   entries: readonly StripEntry[],
   contextQuery: string,
@@ -143,7 +146,7 @@ export function renderStripItems(
       const thumb = stripThumbnail(item, base);
       const image =
         `<img src="${escapeHtml(thumb.url)}" width="${thumb.width}" height="${thumb.height}" ` +
-        `alt="${escapeHtml(resolveAlt(item))}" loading="lazy" decoding="async" fetchpriority="low">`;
+        `alt="${escapeHtml(resolveAlt(item))}" decoding="sync" fetchpriority="low">`;
       const badge = item.duration === undefined ? "" : renderBadge(item.duration);
       const name =
         item.duration === undefined
@@ -159,7 +162,7 @@ export function renderStripItems(
 
 /**
  * Both lists of the filmstrip; CSS shows the one of the viewport (`mixins.mobile`), so there is
- * no layout shift and no script is needed. The hidden list's lazy images are never fetched.
+ * no layout shift and no script is needed. Both lists show mostly the same small images.
  */
 export function renderStripLists(
   strips: Strips,
