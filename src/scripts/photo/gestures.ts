@@ -38,7 +38,8 @@ export function setUpGestures(zoom: ZoomController): void {
   const pointers = new Map<number, Tracked>();
   let mode: Mode = "idle";
   let tap = false;
-  let lastTouchToggle = 0;
+  /** Not 0: event times count from the page load, and the first tap may come right after it. */
+  let lastTouchToggle = Number.NEGATIVE_INFINITY;
   let panStart: View = zoom.view();
   let pinchStart: { view: View; mid: Point; distance: number } | undefined;
   const swipe = createSwipe(stage, figure);
