@@ -73,7 +73,7 @@ export default defineConfig({
       // suite. Install once with `pnpm exec playwright install webkit`.
       name: "webkit",
       use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
-      testMatch: /(settings|shortcuts|preferences|bfcache|zoom|video-player|video-decode|download)\.spec\.ts$/,
+      testMatch: /(settings|shortcuts|rail|search|preferences|bfcache|zoom|video-player|video-decode|download)\.spec\.ts$/,
       // The gate's specs have their own WebKit project below.
       testIgnore: /[\\/]gate[\\/]/,
     },

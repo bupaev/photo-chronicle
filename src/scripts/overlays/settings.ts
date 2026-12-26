@@ -8,7 +8,7 @@ import { bindDialog } from "./bind-dialog";
 import { bindSheetDrag } from "./sheet-drag";
 
 const binding = bindDialog("settings");
-if (binding) bindSheetDrag(binding.element, () => binding.element.close());
+if (binding) bindSheetDrag(binding.element, binding.dismiss);
 
 export function prepare(): Promise<boolean> {
   return Promise.resolve(binding !== null);

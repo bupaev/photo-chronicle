@@ -65,6 +65,38 @@ test("? does not interfere with the palette's / or with typing", async ({ page }
   await expect(dialog(page)).toBeHidden();
 });
 
+test("the page takes its keys again right after Esc, also with nothing to give the focus back to", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const palette = page.locator("dialog[data-dialog=palette]");
+  await page.keyboard.press("/");
+  await expect(palette.locator("input")).toBeFocused();
+  // One key after the other: the next overlay opens although the first one is still closing.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await page.keyboard.press("/");
+  await expect(palette.locator("input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(palette.locator("input")).not.toBeFocused();
+  await page.keyboard.press("3");
+  await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "large");
+});
+
+test("a dialog the browser closes without asking is not taken for an open one", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("?");
+  await expect(dialog(page)).toBeVisible();
+  await dialog(page).evaluate((element: HTMLDialogElement) => element.close());
+  await expect(page.locator("html")).not.toHaveAttribute("data-overlay", /./);
+  await page.keyboard.press("?");
+  await expect(dialog(page)).toBeVisible();
+});
+
 test("on a photo page the photo groups come first and its keys stand back", async ({
   page,
 }) => {

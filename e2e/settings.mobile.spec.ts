@@ -48,6 +48,25 @@ test("phones keep the bottom bar: no rail, no sidebar row, [ does nothing", asyn
   await expect(sheet.getByText("Sidebar")).toBeHidden();
 });
 
+test("the sheet slides away when it closes, while the page is already usable", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".bottom-bar [data-overlay-trigger=settings]").click();
+  const sheet = page.locator("dialog[data-dialog=settings]");
+  await expect(sheet).toBeVisible();
+  const closing = await sheet.evaluate(async (element: HTMLDialogElement) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    element.querySelector<HTMLElement>(".panel-close")?.click();
+    const state = { open: element.open, properties: [] as string[] };
+    for (const animation of element.getAnimations()) {
+      if (animation instanceof CSSTransition) state.properties.push(animation.transitionProperty);
+    }
+    return state;
+  });
+  expect(closing.open).toBe(false);
+  expect(closing.properties).toEqual(expect.arrayContaining(["translate", "visibility"]));
+  await expect(sheet).toBeHidden();
+});
+
 test.describe("dragging the sheet", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "touch moves are sent over CDP");
 
@@ -95,6 +114,9 @@ test.describe("dragging the sheet", () => {
     await drag(page, { ...title, y: y + 30 }, 100, { lift: false });
     expect(await top(page)).toBeGreaterThan(y + 80);
     await expect(sheetOf(page)).toHaveAttribute("data-dragging", "");
+    // The scrim lightens at once, by the share of the height that was dragged.
+    const scrim = await page.evaluate(() => getComputedStyle(document.body, "::after").opacity);
+    expect(Number(scrim)).toBeLessThan(0.95);
   });
 
   test("closes after a long drag, and the page is usable again", async ({ page }) => {

@@ -27,6 +27,15 @@ export const grid = {
   filmstripLinks: (page: Page) => page.locator("[data-filmstrip] ul:visible a"),
 };
 
+/**
+ * Moves the focus to the next (or previous) control. Safari's Tab stops only at text fields unless
+ * the visitor asks for more; Option+Tab always goes through every control.
+ */
+export async function pressTab(page: Page, { back = false } = {}): Promise<void> {
+  const webkit = page.context().browser()?.browserType().name() === "webkit";
+  await page.keyboard.press(`${webkit ? "Alt+" : ""}${back ? "Shift+" : ""}Tab`);
+}
+
 /** Ids of photos, in order. */
 export const ids = (list: readonly FixturePhoto[]): string[] => list.map((photo) => photo.id);
 

@@ -110,7 +110,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
   `figure.photo` and `img[data-photo-image]`, `data-photo-id`, `data-photo-sizes` and
   `data-photo-controls`, `data-preference="<name>"`, the overlay ids and their markup hooks
   (`data-overlay`, `data-overlay-trigger`, `dialog[data-dialog="<id>"]`,
-  `data-dialog-close`), and the endpoint URLs (`/data/search.json` and the others are literals in the
+  `data-dialog-close`, `data-dialog-focus`), and the endpoint URLs (`/data/search.json` and the others are literals in the
   page scripts and in `src/pages/data/`, and in the e2e routes). Renaming one means searching the
   repository; the e2e specs cover the main paths, not every use.
 - **Convention only:** the rest of CLAUDE.md (guard clauses, named exports, kebab-case files,
@@ -276,10 +276,12 @@ markup (`data-overlay-trigger="<id>"`); `init.ts` adds `aria-haspopup` and `aria
 (from the shortcut registry) and registers the toggle key of every overlay that declares one.
 Each overlay is one native `<dialog data-dialog="<id>">` shown with `showModal()`: the browser gives the
 focus trap, Escape, the inert page and the return of focus, and `bind-dialog.ts` adds the close button
-(`data-dialog-close`), a press on the backdrop and the news to the host. The scroll lock and the scrim are
+(`data-dialog-close`), the first focus (`data-dialog-focus`, else the dialog itself), a press on the backdrop
+and the news to the host. The scroll lock and the scrim are
 page CSS (`html:has(dialog:modal)` and `body::after` in `styles/base.scss`): the scrim is not the
-`::backdrop`, because that goes at once with the top layer where `overlay` cannot be animated. The motion
-is a discrete `display` transition (`styles/overlay.scss`); a browser without it shows and hides at once.
+`::backdrop`, because that goes at once with the top layer where `overlay` cannot be animated. A closed
+dialog stays laid out with `visibility: hidden`, so its motion is a plain transition
+(`styles/overlay.scss`): WebKit does not run a transition of `display` when a dialog closes.
 
 ### 5.4 Hotkey dispatcher and registry
 

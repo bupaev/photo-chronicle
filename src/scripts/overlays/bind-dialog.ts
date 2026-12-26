@@ -12,7 +12,10 @@ import type { OverlayId } from "./registry";
 type DialogBinding = {
   element: HTMLDialogElement;
   show(): void;
+  /** For the host, which knows already. */
   hide(): void;
+  /** For the visitor's own ways out. */
+  dismiss(): void;
 };
 
 const root = document.documentElement;
@@ -43,12 +46,32 @@ export function bindDialog(id: OverlayId): DialogBinding | null {
   const dialog = document.querySelector<HTMLDialogElement>(`dialog[data-dialog="${id}"]`);
   if (!dialog) return null;
 
-  // `close` is fired in a later task: the host knows already when it asked for it, and may be
-  // opening the same overlay again by then.
-  let closedByHost = false;
+  let hostKnows = false;
+
+  /** Tells the host at once: a key pressed right after may already open the next overlay. */
+  function release(): void {
+    hostKnows = true;
+    overlayClosed(id);
+  }
+
+  function dismiss(): void {
+    release();
+    dialog?.close();
+  }
+
+  // Escape (or the back gesture): the browser closes the dialog right after this event.
+  dialog.addEventListener("cancel", release);
+
+  // Fired in a later task, when the same overlay may be opening again: the host is told here only
+  // of a close it has not heard of (a browser may leave `cancel` out).
   dialog.addEventListener("close", () => {
-    if (!closedByHost) overlayClosed(id);
-    closedByHost = false;
+    if (!hostKnows) overlayClosed(id);
+    hostKnows = false;
+    if (dialog.open) return;
+    // With nothing to give the focus back to, WebKit leaves it in the hidden dialog, where the
+    // palette's input would go on taking the page's keys.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && dialog.contains(focused)) focused.blur();
   });
 
   // Only a press that starts and ends on the backdrop closes: not text selected past the edge.
@@ -59,7 +82,7 @@ export function bindDialog(id: OverlayId): DialogBinding | null {
   dialog.addEventListener("click", (event) => {
     const onClose =
       event.target instanceof Element && event.target.closest("[data-dialog-close]") !== null;
-    if (onClose || (pressedBackdrop && isOnBackdrop(dialog, event))) dialog.close();
+    if (onClose || (pressedBackdrop && isOnBackdrop(dialog, event))) dismiss();
   });
 
   return {
@@ -68,16 +91,17 @@ export function bindDialog(id: OverlayId): DialogBinding | null {
       if (dialog.open) return;
       measureScrollbar();
       dialog.showModal();
-      // The browser focuses the first control (the palette's input). A dialog that can take the
-      // focus takes it instead: no control is highlighted and a screen reader starts at the title.
-      if (dialog.hasAttribute("tabindex")) {
-        dialog.focus({ preventScroll: true });
-      }
+      // Not left to the browser: WebKit looks for a control before the dialog's styles are
+      // updated, finds all of them hidden and focuses none. Without a control of its own to start
+      // at, the dialog takes the focus: nothing is highlighted, a screen reader starts at the title.
+      const first = dialog.querySelector<HTMLElement>("[data-dialog-focus]") ?? dialog;
+      first.focus({ preventScroll: true });
     },
     hide: () => {
       if (!dialog.open) return;
-      closedByHost = true;
+      hostKnows = true;
       dialog.close();
     },
+    dismiss,
   };
 }

@@ -11,6 +11,7 @@ import { keyCap } from "@/lib/shortcuts/markup";
       <ui-command-input class="palette-input">
         <input
           type="text"
+          data-dialog-focus
           autocomplete="off"
           autocapitalize="off"
           autocorrect="off"
@@ -53,15 +54,12 @@ import { keyCap } from "@/lib/shortcuts/markup";
     @include overlay.panel-motion;
 
     inset: 12vh 0 auto;
+    display: flex;
     flex-direction: column;
     width: min(640px, calc(100vw - 32px));
     max-height: min(640px, 80vh);
     margin: 0 auto;
     overflow: hidden;
-
-    &[open] {
-      display: flex;
-    }
 
     @include mixins.mobile {
       inset: var(--palette-top, 0) 0 auto;

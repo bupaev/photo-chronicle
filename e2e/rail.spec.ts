@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/test.ts";
 import type { Page } from "@playwright/test";
 import { story } from "./fixtures/content.ts";
-import { grid, storyPath } from "./helpers";
+import { grid, pressTab, storyPath } from "./helpers";
 
 const rail = (page: Page) => page.locator(".rail");
 const toggle = (page: Page) => page.locator(".rail [data-rail-toggle]");
@@ -71,13 +71,13 @@ test("the compact rail shows each item's label in a tooltip on hover and on focu
   await page.mouse.move(700, 400);
 
   await rail(page).getByRole("link", { name: "Albums" }).focus();
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
+  await pressTab(page, { back: true });
+  await pressTab(page);
   await expect(tooltip("Albums")).toBeVisible();
 
   await toggle(page).focus();
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
+  await pressTab(page, { back: true });
+  await pressTab(page);
   await expect(tooltip("Expand sidebar")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(tooltip("Expand sidebar")).toBeHidden();

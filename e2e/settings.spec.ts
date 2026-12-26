@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/test.ts";
 import type { Page } from "@playwright/test";
 import { eventAlbum, newestPhoto } from "./fixtures/content.ts";
-import { albumPath, grid, photoPath } from "./helpers";
+import { albumPath, grid, photoPath, pressTab } from "./helpers";
 
 const dialog = (page: Page) =>
   page.locator("dialog[data-dialog=settings]");
@@ -145,7 +145,7 @@ test("a segmented control is one Tab stop and the arrow keys choose at once", as
   await page.keyboard.press("ArrowRight");
   await expect(html).toHaveAttribute("data-theme-setting", "dark");
   await expect(theme.getByRole("radio", { name: "Dark" })).toBeFocused();
-  await page.keyboard.press("Tab");
+  await pressTab(page);
   await expect(dialog(page).getByRole("slider", { name: "Spacing" })).toBeFocused();
 });
 

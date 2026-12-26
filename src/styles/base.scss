@@ -59,6 +59,11 @@ body:has(> dialog:modal)::after {
   opacity: calc(1 - var(--sheet-drag, 0)); // lightens while a sheet is dragged away
 }
 
+// It keeps up with the finger; the transition is for the release.
+body:has(> dialog[data-dragging])::after {
+  transition: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

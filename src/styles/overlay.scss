@@ -14,6 +14,7 @@
 
   position: fixed;
   z-index: var(--z-overlay); // only while it closes: an open one is in the top layer
+  display: block; // also when closed, see the motion below
   max-width: none;
   padding: 0;
   color: var(--color-text);
@@ -35,6 +36,7 @@
   }
 
   &:not([open]) {
+    visibility: hidden;
     pointer-events: none;
   }
 
@@ -43,26 +45,24 @@
   }
 }
 
-// The way in and out: a closed dialog has the "away" state, and `display` waits for the motion.
-// Browsers without discrete transitions show and hide it at once. None with reduced motion.
+// The way in and out: a closed dialog has the "away" state. `visibility` hides it after the motion,
+// not `display`: WebKit does not run a transition of `display` when a dialog closes. None with
+// reduced motion.
 @mixin -motion($time, $away) {
   @media (prefers-reduced-motion: no-preference) {
     transition:
       opacity $time,
-      translate $time,
-      display $time allow-discrete;
+      translate $time;
 
+    // Only on the way out: a dialog that is still hidden when it opens cannot take the focus.
     &:not([open]) {
+      transition:
+        opacity $time,
+        translate $time,
+        visibility $time;
+
       @each $property, $value in $away {
         #{$property}: $value;
-      }
-    }
-
-    @starting-style {
-      &[open] {
-        @each $property, $value in $away {
-          #{$property}: $value;
-        }
       }
     }
   }
