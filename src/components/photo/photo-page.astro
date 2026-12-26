@@ -265,6 +265,12 @@ const back = section && collection
     cursor: grab;
   }
 
+  // The zoomed photo must not make the page larger: Chrome on Android would let the page be zoomed out
+  // and report a larger window. The page is never smaller than the window, so nothing visible is cut.
+  :global(html[data-zoomed]) .page {
+    overflow: clip;
+  }
+
   :global(html[data-zoomed] body)::before {
     position: fixed;
     inset: 0;

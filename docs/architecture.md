@@ -382,7 +382,9 @@ Not used with reduced motion, while zoomed, below 769 px (a CSS rise instead) or
 
 Zoom (`src/scripts/photo/zoom.ts` + `lib/photo/zoom.ts`): a CSS transform on the photo box. The 4096
 variant is loaded when zooming starts; the scale at 100% is variant pixels / device pixel ratio /
-fitted width. The view is clamped to the window. `zoom.ts` is the only writer of the zoom markers.
+fitted width. The view is clamped to the window (`visualViewport`, not
+`innerWidth`: Chrome on Android enlarges that when content sticks out of the page), and the page clips the
+zoomed photo so that it never widens the page. `zoom.ts` is the only writer of the zoom markers.
 
 ### 5.9 Other pieces
 

@@ -95,9 +95,15 @@ export function createZoom(): ZoomController | null {
     return max() >= MIN_ZOOMABLE;
   }
 
-  /** Where the zoomed photo may be seen: the whole window, above the rest of the interface. */
+  /**
+   * Where the zoomed photo may be seen: the whole window, above the rest of the interface. Not
+   * `innerWidth` and `innerHeight`: Chrome on Android enlarges them when content sticks out of the page.
+   */
   function area(): DOMRect {
-    return new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    const viewport = window.visualViewport;
+    if (!viewport) return new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    const { width, height, scale } = viewport;
+    return new DOMRect(0, 0, width * scale, height * scale);
   }
 
   function clamped(next: View): View {
