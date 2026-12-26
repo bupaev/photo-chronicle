@@ -80,7 +80,7 @@ does not clip it. It opens after 400 ms of hover (at once when moving from one i
 once on keyboard focus, and closes on leaving, a press, a scroll of the rail (the tip of a focused item follows it instead),
 collapsing or expanding, or Escape; touch never opens it. The item tooltips show only while the rail is compact. The active item's plate is a square
 around the icon with the accent edge on the left. `--rail-width` (tokens.scss) is 56 px in this mode,
-so the content offset, the story cover and heading offset, the map and the `sizes` of the grid images
+so the content offset, the story cover and heading offset, the map's controls and the `sizes` of the grid images
 (`sizes.ts`) all follow it; nothing else hard-codes the width (the album and story card `sizes` in
 `lib/collection/sizes.ts` still assume the full rail). The rail's own box animates for 160 ms (none
 under reduced motion); the content offset changes at once, so the grid reflows once. Toggles: a small
@@ -148,9 +148,8 @@ The link rows (Keyboard shortcuts, Sign in) end in a chevron.
   rail and the column together (from 1569 px with the full rail) the two are centred as one block:
   `--shell-inset` (tokens.scss) is the spare width at each side, `--content-start` the line where the column
   begins. The column is never centred on its own, so every page has the same 24 px gutter from the rail
-  (`--content-padding`, `CONTENT_PADDING` in `src/lib/layout.ts`): the grids, the album and story lists, the
-  story heading and body, and the map (which takes it as its left margin, and bleeds to the other three edges
-  until the window outgrows the column). Only the story cover spans the whole window.
+  (`--content-padding`, `CONTENT_PADDING` in `src/lib/layout.ts`): the grids, the album and story lists, and
+  the story heading and body. The story cover and the map span the whole window, under the rail.
 - Photos newest first. With grouping on, one section per month: heading
   ("September 2026", Dosis 600, 1.25 rem, uppercase) followed by its grid. With grouping
   off the headings disappear and the grid is continuous.
@@ -510,7 +509,11 @@ info panel links tags, camera, lens, city and country to the matching results.
 
 ## Map (`/map/`)
 
-Fills the content area (full height next to the rail, above the bottom bar on mobile). Leaflet
+Fills the whole window (above the bottom bar on mobile). The rail keeps its place and lies over the map
+on a plate: the page colour at 88%, blurred behind, 12 px radius, a hairline border and a soft shadow, so the
+labels read over any tile (`fullBleed` of `app-layout.astro`). The zoom buttons stand where other pages'
+content starts, and the first view, the zoom to a cluster, a popup and a marker focused by keyboard
+all keep the markers clear of the rail. Leaflet
 with OpenStreetMap tiles and the attribution in the corner. Markers are 48 px square
 cover-cropped thumbnails with a 2 px border in the page colour; photos whose projected positions
 fall in the same 64 px cell at the current zoom form a cluster that shows the newest photo and a

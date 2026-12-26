@@ -10,14 +10,17 @@ import { shortcutById } from "@/lib/shortcuts/registry";
 
 type Props = {
   current?: NavSection | undefined;
+  /** A plate under the rail, for a page that runs under it (the map). */
+  plate?: boolean;
 };
 
-const { current } = Astro.props;
+const { current, plate = false } = Astro.props;
 
 /** Menu illustrations at the size of the paulbu.com menu (2em of 20 px). */
 const RAIL_ICON_SIZE = 40;
 ---
 
+{plate && <div class="rail-plate" />}
 <div class="rail">
   <nav class="rail-top" aria-label={en.nav.railSearch}>
     <a
@@ -99,7 +102,9 @@ const RAIL_ICON_SIZE = 40;
   @use "../../styles/mixins";
   @use "../../styles/rail-item";
 
-  .rail {
+  // The rail and, on the map, the plate under it share one box.
+  .rail,
+  .rail-plate {
     display: none;
 
     @include mixins.tablet {
@@ -108,15 +113,7 @@ const RAIL_ICON_SIZE = 40;
       position: fixed;
       inset: 0 auto 0 max(0px, (100vw - var(--rail-box) - var(--content-max-width)) / 2);
       z-index: var(--z-chrome);
-      display: grid;
-      grid-template-rows: 1fr auto 1fr;
       width: var(--rail-box);
-      padding-block: 24px;
-      overflow: hidden auto;
-      overscroll-behavior: contain;
-
-      // The rail stays put while pages cross-fade.
-      view-transition-name: navigation-rail;
 
       // Collapsing or expanding: the rail's own box animates (it is fixed, so the page does not
       // reflow for it); the content offset follows `--content-start` at once, in a single layout.
@@ -124,6 +121,39 @@ const RAIL_ICON_SIZE = 40;
       // transition on `left` would make the rail lag behind a window that is being resized.
       @media (prefers-reduced-motion: no-preference) {
         transition: --rail-box 160ms ease;
+      }
+    }
+  }
+
+  .rail {
+    @include mixins.tablet {
+      display: grid;
+      grid-template-rows: 1fr auto 1fr;
+      padding-block: 24px;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+
+      // The rail stays put while pages cross-fade.
+      view-transition-name: navigation-rail;
+    }
+  }
+
+  // Where the page runs under the rail (the map): a raised plate in the page colour, almost opaque,
+  // so the labels read the same over any tile. An element of its own rather than a background of
+  // `.rail`, which scrolls in a low window and is carried over between pages.
+  .rail-plate {
+    @include mixins.tablet {
+      display: block;
+
+      &::before {
+        position: absolute;
+        inset: 8px 4px;
+        content: "";
+        background: color-mix(in srgb, var(--color-background) 88%, transparent);
+        border: 1px solid var(--shell-border);
+        border-radius: 12px;
+        box-shadow: 0 2px 16px rgb(0 0 0 / 25%);
+        backdrop-filter: blur(8px);
       }
     }
   }

@@ -22,6 +22,53 @@ test("the map shows markers and a marker opens its photo", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/photo/${id}/$`));
 });
 
+test("the map fills the window under the rail, and nothing starts out behind the rail", async ({
+  page,
+}) => {
+  for (const [width, railLeft] of [
+    [2000, 216],
+    [1280, 0],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/map/");
+    await expect(page.locator(".map-marker").first()).toBeVisible();
+    expect(await page.locator(".map").boundingBox()).toEqual({ x: 0, y: 0, width, height: 900 });
+    // The rail is where every other page has it, on a plate.
+    expect((await page.locator(".rail").boundingBox())?.x).toBe(railLeft);
+    await expect(page.locator(".rail-plate")).toBeVisible();
+    const lefts = await page
+      .locator(".map-marker, .leaflet-control-zoom")
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().left));
+    expect(Math.min(...lefts)).toBeGreaterThanOrEqual(railLeft + 168);
+  }
+  await page.goto("/");
+  await expect(page.locator(".rail-plate")).toHaveCount(0);
+});
+
+test("a marker under the rail comes out from behind it on keyboard focus", async ({ page }) => {
+  await page.goto("/map/");
+  const markers = page.locator(".map-marker");
+  await expect(markers.first()).toBeVisible();
+  const lefts = () =>
+    markers.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().left));
+  const leftmost = async () => Math.min(...(await lefts()));
+
+  // Pan with the arrow key (80 px a press) until the leftmost marker is under the 168 px rail.
+  await page.locator("#map").focus();
+  for (let left = await leftmost(); left >= 120; ) {
+    await page.keyboard.press("ArrowRight");
+    const before = left;
+    await expect.poll(async () => (left = await leftmost())).toBe(before - 80);
+  }
+  const all = await lefts();
+  const hidden = markers.nth(all.indexOf(Math.min(...all)));
+  await hidden.focus();
+  await expect
+    .poll(async () => (await hidden.boundingBox())?.x ?? 0)
+    .toBeGreaterThanOrEqual(168);
+  await expect(hidden).toBeFocused();
+});
+
 test("photos at identical coordinates are reachable one by one", async ({ page }) => {
   const cluster = clusterPhotos();
   expect(cluster.every((photo) => photo.gps?.lat === CLUSTER_GPS.lat)).toBe(true);

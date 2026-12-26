@@ -32,6 +32,19 @@ const VIEW_PADDING = 0.5;
 const container = document.getElementById("map");
 const errorElement = document.getElementById("map-error");
 
+/** The right edge of the rail that lies over the map, in px; 0 on mobile, where there is none. */
+function railEdge(): number {
+  return document.querySelector(".rail")?.getBoundingClientRect().right ?? 0;
+}
+
+/** Room to keep free around markers, so that none of them ends up under the rail. */
+function clearPadding(): { paddingTopLeft: L.Point; paddingBottomRight: L.Point } {
+  return {
+    paddingTopLeft: L.point(railEdge() + MARKER_SIZE, MARKER_SIZE),
+    paddingBottomRight: L.point(MARKER_SIZE, MARKER_SIZE),
+  };
+}
+
 const altOf = (point: MapPoint): string => resolveAlt(point.item);
 
 function markerIcon(cluster: Cluster<MapPoint>, highlighted: boolean): L.DivIcon {
@@ -139,10 +152,15 @@ function start(element: HTMLElement, points: MapPoint[]): void {
       icon: markerIcon(cluster, isHighlighted),
       keyboard: true,
       zIndexOffset: isHighlighted ? 1000 : 0,
+      autoPanOnFocus: false, // it knows nothing of the rail; see the focus listener below
     });
     marker.on("click", () => onMarkerClick(cluster));
     marker.addTo(into);
-    marker.getElement()?.setAttribute("aria-label", markerLabel(cluster));
+    const icon = marker.getElement();
+    icon?.setAttribute("aria-label", markerLabel(cluster));
+    icon?.addEventListener("focus", () => {
+      if (icon.matches(":focus-visible")) map.panInside(marker.getLatLng(), clearPadding());
+    });
     return marker;
   }
 
@@ -153,16 +171,20 @@ function start(element: HTMLElement, points: MapPoint[]): void {
     }
     const [south, west, north, east] = cluster.bounds;
     const bounds = L.latLngBounds([south, west], [north, east]);
-    const target = Math.min(map.getBoundsZoom(bounds), TILE_LAYER.maxZoom);
+    const padding = clearPadding();
+    const target = Math.min(
+      map.getBoundsZoom(bounds, false, padding.paddingTopLeft.add(padding.paddingBottomRight)),
+      TILE_LAYER.maxZoom,
+    );
     if (cluster.identical || target <= map.getZoom()) {
-      const popup = L.popup({ maxWidth: 280 }).setLatLng([cluster.lat, cluster.lon]);
+      const popup = L.popup({
+        maxWidth: 280,
+        autoPanPaddingTopLeft: [railEdge() + 5, 5],
+      }).setLatLng([cluster.lat, cluster.lon]);
       popup.setContent(popupContent(cluster, () => popup.update())).openOn(map);
       return;
     }
-    map.fitBounds(bounds, {
-      maxZoom: TILE_LAYER.maxZoom,
-      padding: [MARKER_SIZE, MARKER_SIZE],
-    });
+    map.fitBounds(bounds, { maxZoom: TILE_LAYER.maxZoom, ...padding });
   }
 
   function paddedView(): ViewBounds {
@@ -206,7 +228,7 @@ function start(element: HTMLElement, points: MapPoint[]): void {
     const bounds = L.latLngBounds(
       points.map((point): L.LatLngTuple => [point.lat, point.lon]),
     );
-    map.fitBounds(bounds, { padding: [MARKER_SIZE, MARKER_SIZE], maxZoom: PHOTO_ZOOM });
+    map.fitBounds(bounds, { ...clearPadding(), maxZoom: PHOTO_ZOOM });
   }
   render();
   // Also fires after every zoom, so one listener covers panning and zooming.

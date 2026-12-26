@@ -145,10 +145,11 @@ test("at tablet width the full rail stays 80 px and the compact one is 56 px", a
   await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
 });
 
-test("the story cover and the map follow the rail width", async ({ page }) => {
+test("the story heading and the map controls follow the rail width", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("pc:rail", "compact"));
   await page.goto("/map/");
-  await expect.poll(() => geometry(page)).toEqual({ rail: 56, content: 56 });
+  const zoom = page.locator(".leaflet-control-zoom");
+  await expect.poll(async () => (await zoom.boundingBox())?.x).toBe(56 + 24);
   await page.goto(storyPath(story));
   // The cover spans the window; the heading starts after the rail.
   const heading = await page.locator("h1").first().boundingBox();
@@ -198,13 +199,12 @@ test("on a wide window the rail and the content are centred together", async ({ 
   for (const [path, selector] of [
     ["/", ".tl-page"],
     ["/albums/", ".list-page"],
-    ["/map/", ".map"],
   ] as const) {
     await page.goto(path);
     await expect.poll(() => gaps(selector), path).toEqual({ left: 216, right: 216 });
   }
   await toggle(page).click();
-  await expect.poll(() => gaps(".map")).toEqual({ left: 272, right: 272 });
+  await expect.poll(() => gaps(".list-page")).toEqual({ left: 272, right: 272 });
   // The cover still spans the window.
   await page.goto(storyPath(story));
   const cover = await page.locator(".hero").boundingBox();
@@ -247,7 +247,6 @@ test("every page starts its content one gutter (24 px) from the rail, at any wid
       ["/albums/", ".cards"],
       ["/stories/", ".cards"],
       [storyPath(story), "h1"],
-      ["/map/", ".map"],
     ] as const) {
       await page.goto(path);
       await expect.poll(() => left(selector), `${path} at ${width}`).toBe(24);

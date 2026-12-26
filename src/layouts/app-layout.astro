@@ -22,17 +22,19 @@ type Props = {
   /** See base-layout.astro. */
   noindex?: boolean;
   current?: NavSection;
+  /** The content spans the whole window and the rail lies over it on a plate (the map). */
+  fullBleed?: boolean;
 };
 
-const { current, ...head } = Astro.props;
+const { current, fullBleed = false, ...head } = Astro.props;
 ---
 
 <BaseLayout {...head}>
   <a class="skip-link" href="#main">
     {en.nav.skipToContent}
   </a>
-  <NavigationRail current={current} />
-  <main id="main" class="app-main">
+  <NavigationRail current={current} plate={fullBleed} />
+  <main id="main" class:list={["app-main", { "app-main--full-bleed": fullBleed }]}>
     <slot />
   </main>
   <BottomBar current={current} />
@@ -61,5 +63,9 @@ const { current, ...head } = Astro.props;
     min-height: 100dvh;
     padding-bottom: var(--bottom-bar-height);
     margin-left: var(--content-start);
+  }
+
+  .app-main--full-bleed {
+    margin-left: 0;
   }
 </style>

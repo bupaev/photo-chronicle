@@ -17,7 +17,7 @@ export const RAIL_WIDTH = {
 
 /**
  * The content column's padding on each side next to the rail. The column starts at the rail, so this is
- * also the one gutter between the rail and the page (the map takes it as its left margin).
+ * also the one gutter between the rail and the page.
  */
 export const CONTENT_PADDING = 24;
 
