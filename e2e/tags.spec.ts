@@ -134,3 +134,19 @@ test("the palette collects several tags before it searches", async ({ page }) =>
   await expect(page).toHaveURL(`/search/?tags=${first},${second}`);
   await expect.poll(() => shownIds(page)).toEqual(tagged(first, second));
 });
+
+test("a tag's photo does not flash the timeline's neighbours while the tag loads", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/data/context/tag/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/photo/${tagged(first)[0]}/?in=tag:${first}`);
+  await expect(page.locator("html")).toHaveAttribute("data-context-pending", "");
+  release();
+  await expect(page.locator("html")).not.toHaveAttribute("data-context-pending", "");
+  await expect(page.locator("[data-context-label]")).toContainText(first);
+});

@@ -119,6 +119,14 @@ describe("thumbnail to photo morph script", () => {
     expect(named).toEqual(["figure", "-figure"]);
   });
 
+  it("knows every page with a grid of photos", () => {
+    for (const from of ["/", "/album/a/", "/story/a/", "/tag/a/", "/search/?q=a"]) {
+      const { listeners, named } = run({ path: "/photo/p2/", activationFrom: from });
+      listeners.get("pagereveal")?.({ viewTransition: transition().value });
+      expect(named, from).toEqual(["figure", "-figure"]);
+    }
+  });
+
   it("names the thumbnail when coming back from the photo page", () => {
     const { listeners, named } = run({
       path: "/",

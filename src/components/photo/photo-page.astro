@@ -79,9 +79,9 @@ const back = section && collection
   unlisted={section !== undefined}
 >
   {!section && <script is:inline>
-    // `?in=` (album, story or search) replaces the timeline neighbours once the context has been
+    // `?in=` (album, story, tag or search) replaces the timeline neighbours once the context has been
     // fetched; until then they stay hidden so that they never flash. Fallback: show them after 2 s.
-    if (/[?&]in=(album|story|search)(%3A|:)/.test(location.search)) {
+    if (/[?&]in=(album|story|tag|search)(%3A|:)/.test(location.search)) {
       const root = document.documentElement;
       root.setAttribute("data-context-pending", "");
       setTimeout(function () {

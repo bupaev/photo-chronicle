@@ -3,8 +3,8 @@ export const HERO_NAME = "photo-hero";
 
 /** `/photo/<id>/`, capturing the encoded id. */
 const PHOTO_PATH = "^/photo/([^/]+)/?$";
-/** Pages whose photos link to the photo page: timeline, album, story and search results. */
-const GRID_PATH = "^(/|/album/[^/]+/?|/story/[^/]+/?|/search/?)$";
+/** Pages whose photos link to the photo page: timeline, album, story, tag and search results. */
+const GRID_PATH = "^(/|/album/[^/]+/?|/story/[^/]+/?|/tag/[^/]+/?|/search/?)$";
 
 /**
  * Source of the inline script that morphs a grid thumbnail into the photo page's main image
