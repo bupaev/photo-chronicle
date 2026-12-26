@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/test.ts";
 import type { Page } from "@playwright/test";
-import { story } from "./fixtures/content.ts";
-import { grid, pressTab, storyPath } from "./helpers";
+import { eventAlbum, story } from "./fixtures/content.ts";
+import { albumPath, grid, pressTab, storyPath } from "./helpers";
 
 const rail = (page: Page) => page.locator(".rail");
 const toggle = (page: Page) => page.locator(".rail [data-rail-toggle]");
@@ -185,6 +185,23 @@ test("the rail's grid size buttons follow the keys 1 to 3", async ({ page }) => 
   );
   await group.getByRole("button", { name: "Small" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "small");
+});
+
+test("the rail offers the grid size only where a photo grid is on screen", async ({ page }) => {
+  const group = rail(page).getByRole("group", { name: "Grid size" });
+  for (const path of ["/", albumPath(eventAlbum), "/search/"]) {
+    await page.goto(path);
+    await expect(grid.items(page).first()).toBeVisible();
+    await expect(group, path).toBeVisible();
+  }
+  for (const path of ["/albums/", "/stories/", "/map/", "/login/", storyPath(story)]) {
+    await page.goto(path);
+    await expect(rail(page).getByRole("switch", { name: "Dark theme" })).toBeVisible();
+    await expect(group, path).toHaveCount(0);
+  }
+  await page.goto("/search/?q=nothingmatchesthis");
+  await expect(page.locator("#search-status")).toHaveText(/^No photos match/);
+  await expect(group).toBeHidden();
 });
 
 test("on a wide window the rail and the content are centred together", async ({ page }) => {

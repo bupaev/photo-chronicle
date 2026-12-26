@@ -14,7 +14,7 @@ const scales: { value: string; label: string; icon: IconName }[] = [
   The grid size on the rail: the same `gridScale` preference as the settings control, as plain
   buttons. The selected one is read
   from `<html data-grid-scale>`; src/scripts/rail.ts sets `aria-pressed` and handles the click.
-  A row on the wide rail, a column on the narrow ones.
+  A row on the wide rail, a column on the narrow ones. Only pages with a grid have it.
 -->
 <div
   class="scale"
@@ -84,6 +84,11 @@ const scales: { value: string; label: string; icon: IconName }[] = [
     &:hover {
       background: var(--tint-hover);
     }
+  }
+
+  // A search without results has no grid to resize.
+  :global(body:has(.tl-grid:empty)) .scale {
+    display: none;
   }
 
   // The selected scale is read from <html>, so it is right before the script runs.

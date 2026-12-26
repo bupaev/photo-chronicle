@@ -26,6 +26,9 @@ type Props = {
   fullBleed?: boolean;
 };
 
+/** The pages with the justified photo grid. */
+const GRID_PAGES: readonly PageKind[] = ["grid", "album"];
+
 const { current, fullBleed = false, ...head } = Astro.props;
 ---
 
@@ -33,7 +36,7 @@ const { current, fullBleed = false, ...head } = Astro.props;
   <a class="skip-link" href="#main">
     {en.nav.skipToContent}
   </a>
-  <NavigationRail current={current} plate={fullBleed} />
+  <NavigationRail current={current} grid={GRID_PAGES.includes(head.page)} plate={fullBleed} />
   <main id="main" class:list={["app-main", { "app-main--full-bleed": fullBleed }]}>
     <slot />
   </main>

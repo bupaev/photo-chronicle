@@ -60,7 +60,8 @@ position alone.
   edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
   movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
 
-**Quick controls** (desktop rail only, JavaScript only). *Grid size*: the three scale icons as plain
+**Quick controls** (desktop rail only, JavaScript only). *Grid size* (only where a photo grid is on screen: the
+timeline, an album, a tag and results that are not empty): the three scale icons as plain
 buttons (`aria-pressed`, tooltips always on), a row of three on the wide rail and a column on the narrow
 and compact ones, over the same `gridScale` preference as everything else (keys 1 to 3 keep working and the
 buttons follow). The selected size has a soft gold fill (the accent at 35%) and keeps the text colour
@@ -114,7 +115,7 @@ headings:
   sheet and in the dialog of the photo page, which has no rail) (the three icons from the Figma "Mode Selectors": rounded square, empty =
   Large, split in two = Medium, mosaic = Small; the selected one is a raised plate, like the text segments), *Spacing*
   (see below) and *Group by month* (a switch, with the note "Applies to the timeline."). These are
-  global preferences, so they are shown on every page, also where there is no grid.
+  global preferences, so the dialog shows them on every page, also where there is no grid.
 - **Navigation**: *Sidebar* (Full / Compact segmented control, dialog only), *Keyboard shortcuts*, a link-style row that closes the panel and opens the
   shortcuts dialog (the `?` key is shown at its right).
 
