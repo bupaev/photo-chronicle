@@ -5,7 +5,7 @@ import SettingsPanel from "@/components/settings/settings-panel.astro";
 import ShortcutsDialog from "@/components/shortcuts-dialog/shortcuts-dialog.astro";
 import * as en from "@/i18n/en";
 import { bootScript } from "@/lib/boot-script";
-import { currentAudience, isFullBuild, isShareBuild } from "@/lib/build/audience";
+import { currentAudience, isDevSignedIn, isFullBuild, isShareBuild } from "@/lib/build/audience";
 import { noindexDeployment } from "@/lib/build/site-env";
 import type { PageKind } from "@/lib/shortcuts/registry";
 import { viewTransitionScript } from "@/lib/view-transition-script";
@@ -48,8 +48,9 @@ const {
   noindex = false,
 } = Astro.props;
 
-// `astro dev` with CHRONICLE_AUDIENCE=full shows private photos; say so on every page.
-const privatePreview = import.meta.env.DEV && currentAudience(true) === "full";
+// `astro dev` with CHRONICLE_AUDIENCE=full shows private photos; say so on every page. Someone who
+// signed in on it knows, and sees what the site behind the gate looks like.
+const privatePreview = import.meta.env.DEV && currentAudience(true) === "full" && !isDevSignedIn();
 // The full build (`pnpm build:full`) and a share build (`pnpm share`) are served only behind the
 // login gate: never indexed.
 const gatedBuild = isFullBuild(import.meta.env.DEV) || isShareBuild(import.meta.env.DEV);
