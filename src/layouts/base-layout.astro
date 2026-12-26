@@ -103,6 +103,7 @@ const imageUrl = image ? new URL(image, Astro.site).toString() : undefined;
 
     <script is:inline set:html={bootScript()} />
     <script is:inline set:html={viewTransitionScript()} />
+    <slot name="head" />
   </head>
   <body>
     {privatePreview && <div class="private-preview" role="note">{en.privatePreview}</div>}

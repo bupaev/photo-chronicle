@@ -356,6 +356,7 @@ test.describe("sign out", () => {
     await page.evaluate(() => {
       localStorage.setItem("pc:search-recents", '[{"label":"x","href":"/search/?q=x"}]');
       sessionStorage.setItem("pc:photo-trail", "[]");
+      sessionStorage.setItem("pc:photo-context", "{}");
     });
     await page.getByRole("button", { name: "Settings" }).first().click();
     await page
@@ -368,8 +369,9 @@ test.describe("sign out", () => {
       await page.evaluate(() => [
         localStorage.getItem("pc:search-recents"),
         sessionStorage.getItem("pc:photo-trail"),
+        sessionStorage.getItem("pc:photo-context"),
       ]),
-    ).toEqual([null, null]);
+    ).toEqual([null, null, null]);
     expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain(
       GATE_COOKIE,
     );

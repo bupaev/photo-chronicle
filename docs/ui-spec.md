@@ -273,6 +273,11 @@ Desktop / tablet:
   images, keeping `?in=` on every link. If the photo is not part of the context, the fetch fails
   or 2 s pass, the timeline neighbours are shown again, silently. While the context is pending
   the arrow keys do nothing.
+- **Steps do not blink.** A step to another photo of the context leaves that page the list and its
+  finished view (`sessionStorage` `pc:photo-context`, forgotten on sign-out). An inline script puts it
+  in place, and the first paint waits for the photo and what surrounds it (`rel="expect"`), so the
+  title, the arrows and the filmstrip are there from the first frame. The list is still fetched and
+  replaces the view if it has changed. The thumbnails of the next filmstrip page are loaded ahead.
 - **Back** says "Back" and leads to the album, the story, the results page with its query
   restored, or the timeline (the accessible name says which: "Back to album Old Port"). Next to it
   a muted label shows the context and the place in it, "Old Port · 12 / 56" ("Search results ·

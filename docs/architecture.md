@@ -248,7 +248,7 @@ JavaScript.
 | `data-page` | layout (from its `page` prop) | The page kind: `photo`, `grid`, `map`, `other` |
 | `data-overlay` | overlay host | The open overlay, absent when none |
 | `data-zoomed` | `src/scripts/photo/zoom.ts` | The photo is zoomed (the only writer) |
-| `data-context-pending` | inline script on the photo page | Context (`?in=`) not yet fetched |
+| `data-context-pending` | inline script on the photo page | Context (`?in=`) not yet known |
 
 ### 5.2 Preference store
 
@@ -361,6 +361,10 @@ anything fails, the timeline neighbours stay. The filmstrip is a fixed page of 7
 mobile) with a moving outline (`stripPage` in `lib/photo/strip.ts`); both capacities are in the
 markup and CSS shows one. Back goes through history when the visitor came from
 the list, so the list's scroll position is restored (`lib/photo/trail.ts`).
+
+Following a link to another photo of the context leaves the list and the finished view of that photo in
+`sessionStorage`; `lib/photo/context-view.ts` computes the view, and is also the source of the inline
+script that shows it before the first paint. Only the first photo opened in a context waits for the list.
 
 ### 5.8 View transitions and zoom
 

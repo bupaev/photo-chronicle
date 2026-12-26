@@ -45,13 +45,14 @@ const warm = [previous, next].map((neighbour) => (neighbour ? warmTarget(photoTo
       sizes={photoSizes(ratio, false)}
       data-photo-sizes={ratio}
     />
+    <!-- Decoded in the frame that shows it: a photo warmed by the page before never blinks through its placeholder. -->
     <img
       src={photoJpeg(photo).url}
       width={photo.width}
       height={photo.height}
       alt={alt}
       fetchpriority="high"
-      decoding="async"
+      decoding="sync"
       data-photo-image
     />
   </picture>

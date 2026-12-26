@@ -1,5 +1,5 @@
 import { setUpBack } from "@/scripts/photo/back";
-import { applyContext } from "@/scripts/photo/context";
+import { applyContext, setUpContext } from "@/scripts/photo/context";
 import { setUpGestures } from "@/scripts/photo/gestures";
 import { setUpInfoClose } from "@/scripts/photo/info";
 import { setUpInfoTransition } from "@/scripts/photo/info-transition";
@@ -30,7 +30,7 @@ setUpPhotoSizes();
 setUpInfoClose();
 setUpInfoTransition();
 bindPreferenceControls();
-void applyContext();
+setUpContext();
 // A context request cut short by leaving the page would leave the neighbours hidden: ask again.
 onPageRestore(() => {
   if (document.documentElement.hasAttribute("data-context-pending")) void applyContext();

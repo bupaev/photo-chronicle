@@ -45,8 +45,8 @@ test("swiping the photo moves through the album; a short swipe springs back", as
   // A long swipe to the left shows the next photo, to the right the previous one.
   await swipe(320, 120);
   await arrivedAt(page, new RegExp(`/photo/${ids[2]}/`));
-  // The new page's scripts (and its context) are in place: a swipe before that would be lost.
-  await expect(page.locator("[data-context-label]")).not.toBeEmpty();
+  // The new page's scripts are in place (they fill the neighbours last): a swipe before that would be lost.
+  await expect(page.locator("[data-neighbour=next]")).not.toHaveAttribute("hidden");
   await swipe(60, 300);
   await expect(page).toHaveURL(new RegExp(`/photo/${ids[1]}/`));
 });
