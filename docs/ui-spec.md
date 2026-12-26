@@ -422,8 +422,9 @@ cover is the photo marked for the tag ([photo-export.md](photo-export.md#the-cov
 A tag's page is an album page with less: the back link ("Tags"), the tag as the heading, the copy link button and
 the photo grid, newest first. Photos open with `?in=tag:<id>`, so previous, next and Back stay with the tag. Under
 the heading, **Combine with** lists the tags that some (not all) of these photos also have, with the
-number of photos, most first, at most 16: each leads to the results for both tags. They wrap; on mobile
-they are one row that scrolls sideways.
+number of photos, most first: each leads to the results for both tags. The first 10 are shown, 5 on mobile;
+a "Show all N" button after them opens the whole list and becomes "Show fewer". The label is at the top edge of the
+tags on their left, on mobile above them. Without JavaScript all the tags show.
 
 ## Album (`/album/<id>/`)
 

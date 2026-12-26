@@ -21,6 +21,7 @@ import { shortcutById } from "@/lib/shortcuts/registry";
 import { renderItem } from "@/lib/grid/markup";
 import { fetchJson } from "@/scripts/fetch-json";
 import { setUpGrid } from "@/scripts/grid";
+import { setUpTagLinks } from "@/scripts/tag-links";
 import { gridSettings } from "@/scripts/grid-settings";
 
 /**
@@ -94,7 +95,6 @@ function start(
     summarise();
     // Tags narrow a search that has started; without one the Tags page lists them all.
     tagList.innerHTML = isEmptyQuery(query) ? "" : renderTagLinks(matched, query);
-    tagList.scrollLeft = 0;
     related.hidden = tagList.childElementCount === 0;
   }
 
@@ -156,6 +156,7 @@ function start(
 }
 
 setUpGrid();
+setUpTagLinks();
 if (ui && chipList && clearAll && prompt && status && related && tagList && results && more) {
   start(ui, chipList, clearAll, prompt, status, related, tagList, results, more);
 }

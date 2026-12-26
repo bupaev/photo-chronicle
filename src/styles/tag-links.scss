@@ -6,8 +6,13 @@
 .tag-links-bar {
   display: flex;
   gap: 8px 12px;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
+
+  // The label above the tags, which need the whole width.
+  @include mixins.mobile {
+    flex-direction: column;
+  }
 
   &[hidden] {
     display: none;
@@ -33,14 +38,48 @@
     flex: none;
   }
 
-  // One row that scrolls sideways on a phone, so the photos stay near the top; the padding keeps
-  // the focus ring inside the clip.
-  @include mixins.mobile {
-    flex-wrap: nowrap;
-    padding: 4px;
-    margin: -4px;
-    overflow-x: auto;
-    scrollbar-width: none;
+  // The first tags only, until "Show all" is pressed.
+  &:not(:has([aria-expanded="true"])) > [data-extra="all"] {
+    display: none;
+  }
+
+  &:not(:has([aria-expanded="true"])) > [data-extra="mobile"] {
+    @include mixins.mobile {
+      display: none;
+    }
+  }
+
+  // Fewer tags than a wide screen shows: the button is for phones.
+  > [data-more="mobile"] {
+    display: none;
+
+    @include mixins.mobile {
+      display: block;
+    }
+  }
+}
+
+.tag-more-button {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--text-body-small);
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+// Without JavaScript the button does nothing: every tag shows.
+html:not([data-theme-setting]) .tag-links {
+  > [data-extra] {
+    display: block;
+  }
+
+  > .tag-more {
+    display: none;
   }
 }
 

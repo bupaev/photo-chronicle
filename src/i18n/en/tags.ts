@@ -13,4 +13,7 @@ export const tags = {
   /** `{label}` is a tag, `{count}` the number of photos with it and everything chosen so far. */
   combineOne: "{label}, 1 photo",
   combineMany: "{label}, {count} photos",
+  /** The button after the first tags: `{count}` is the number of all of them. */
+  showAll: "Show all {count}",
+  showFewer: "Show fewer",
 } as const;

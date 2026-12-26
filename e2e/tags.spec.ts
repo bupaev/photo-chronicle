@@ -74,6 +74,39 @@ test("tags combine: from the tag's page to the results, and one by one there", a
   await expect.poll(() => shownIds(page)).toEqual(tagged(first));
 });
 
+test("the first tags to combine with are shown, 10 or 5 on a phone, and a button shows all", async ({ page }) => {
+  // Every photo with a generated id: the search with the most tags.
+  await page.goto("/search/?q=fx");
+  const links = page.locator(".tag-link");
+  const shown = links.filter({ visible: true });
+  await expect(shown).toHaveCount(10);
+  const total = await links.count();
+  expect(total).toBeGreaterThan(10);
+
+  const list = page.locator(".tag-links");
+  const label = page.locator(".tag-links-label");
+  const top = async (of: typeof list) => (await of.boundingBox())?.y ?? -1;
+  expect(Math.abs((await top(label)) - (await top(list)))).toBeLessThanOrEqual(1);
+
+  await page.getByRole("button", { name: `Show all ${total}` }).click();
+  await expect(shown).toHaveCount(total);
+  await page.getByRole("button", { name: "Show fewer" }).click();
+  await expect(shown).toHaveCount(10);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(shown).toHaveCount(5);
+  await page.getByRole("button", { name: `Show all ${total}` }).click();
+  await expect(shown).toHaveCount(total);
+
+  // Between the two limits the button is for phones only.
+  await page.goto("/tag/berlin/");
+  await expect(shown).toHaveCount(5);
+  await expect(page.locator("[data-tags-all]")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(shown).toHaveCount(await links.count());
+  await expect(page.locator("[data-tags-all]")).toBeHidden();
+});
+
 test("the palette collects several tags before it searches", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press(await paletteShortcut(page));
