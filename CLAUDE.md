@@ -86,8 +86,8 @@ a build refuses it unless the output folder is its own, never `dist/`. `CHRONICL
   `grid/tuples.ts` and friends), which keeps Zod out of the bundles.
 - Guard clauses and early returns. Named exports (default exports only where a tool requires them).
   kebab-case files and directories. Imports in the pipeline use explicit `.ts` extensions.
-- No UI framework: plain `.astro` components and small `<script>` modules. Widgets with real behaviour
-  use `@ui-sdk/web` Web Components (pinned, imported per component).
+- No UI framework: plain `.astro` components and small `<script>` modules. Widgets are
+  native elements (`<dialog>`, popover, radio buttons) and small modules of our own; no component library.
 - Styling: scoped Astro `<style lang="scss">` and global SCSS in `src/styles/`; tokens from
   `src/styles/tokens.scss`, media queries via `src/styles/mixins.scss`. No Tailwind, no UI kits.
 - No placeholders, TODOs or mock data: the pipeline output is the only data source.

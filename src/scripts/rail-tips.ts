@@ -1,8 +1,6 @@
 /**
  * The tooltips of the navigation rail: one shared `popover="manual"` element, filled from the
- * hovered or keyboard-focused trigger's `data-rail-tip` and placed at its right. Our own instead of
- * the ui-sdk tooltip because of weight: that cost about 40 KB gzip on every page, phones included,
- * for a line of text. A trigger with `data-rail-tip-compact` has a tip only while the rail is
+ * hovered or keyboard-focused trigger's `data-rail-tip` and placed at its right. A trigger with `data-rail-tip-compact` has a tip only while the rail is
  * compact (its label is visible otherwise). Touch never opens one, and a browser without popover
  * has none.
  */

@@ -66,7 +66,7 @@ from drifting.
 |---|---|---|
 | Pure logic | `src/lib/**` except `build/` | other pure logic, `src/i18n`, `zod`; no browser or Node globals, no Astro modules, no Node built-ins, nothing from `build/`, `scripts`, `components`, `pages`, `layouts` |
 | Build-only | `src/lib/build/` | Node, `astro:content`, pure logic; not components, pages, layouts, scripts |
-| Browser | `src/scripts/**` | pure logic, `src/i18n`, ui-sdk, Leaflet; not `lib/build`, Node, components, pages, the pipeline |
+| Browser | `src/scripts/**` | pure logic, `src/i18n`, Leaflet; not `lib/build`, Node, components, pages, the pipeline |
 | Astro | `src/pages`, `src/layouts`, `src/components` | everything under `src/lib` (incl. `build`), `src/i18n`, `src/styles` |
 | Pipeline | `pipeline/**` | Node, sharp, ExifTool; from the site only `src/lib/schema.ts` and `src/lib/media-spec.ts` |
 | Tooling | `integrations/`, `scripts/` (the repository root, not `src/scripts/`), `e2e/`, `tests/` | anything (they run in Node) |
@@ -163,8 +163,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 |---|---|
 | `app.ts` | The shell entry, loaded on every page: preferences, hotkeys, overlays, sign-out |
 | `page-kind.ts` | Reads the page kind the layout declared (`data-page` on `<html>`) |
-| `hotkeys.ts` | The one global `keydown` dispatcher; `onShortcut(id, handler)`. Widget-local handlers exist beside it (the palette input's Home/End and Ctrl/Cmd+Enter, the keys of Leaflet and of the ui-sdk widgets) |
-| `overlays/` | The overlay host (`host.ts`, `registry.ts`, `init.ts`, `bind-dialog.ts`) and the three overlays (`palette`, `settings`, `shortcuts`) |
+| `hotkeys.ts` | The one global `keydown` dispatcher; `onShortcut(id, handler)`. Widget-local handlers exist beside it (the palette's list in `overlays/combobox.ts`, the keys of Leaflet) |
+| `overlays/` | The overlay host (`host.ts`, `registry.ts`, `init.ts`, `bind-dialog.ts`) the three overlays (`palette`, `settings`, `shortcuts`) and the palette's field with a list (`combobox.ts`) |
 | `preferences/` | The typed preference store, theme, control binding, browser wiring |
 | `rail.ts` | Navigation rail collapse, `[` key, quick controls (started by `app-layout.astro`, which has the rail) |
 | `rail-tips.ts` | The rail's tooltips: one shared popover |
@@ -292,8 +292,7 @@ toggles (`toggles`). The shortcuts dialog, `aria-keyshortcuts` and key hints are
 it. `src/scripts/hotkeys.ts` is the one global `keydown` dispatcher (a `document` listener); page
 code registers behaviour with `onShortcut(id, handler, { when })`, never with key literals. Keys
 that belong to a widget are handled by the widget (`handled: "widget"` in the registry): the
-palette input has its own listener for Home/End and Ctrl/Cmd+Enter, and Leaflet and the ui-sdk
-components handle theirs. `lib/shortcuts/match.ts` holds the
+palette's field has its own listener (`overlays/combobox.ts`), and Leaflet handles its keys. `lib/shortcuts/match.ts` holds the
 pure matching and the single firing policy: not while composing text, not when already handled, not
 in a text field (unless the combination has a modifier), exact modifiers, only what belongs to the
 open overlay. `tests/hotkeys-drift.test.ts` fails when the registry and the registrations disagree.
@@ -390,7 +389,9 @@ fitted width. The view is clamped to the window. `zoom.ts` is the only writer of
   shared popover of our own (`rail-tips.ts`).
 - **Settings panel:** one dialog, centred from 769 px and a bottom sheet below by CSS alone;
   `overlays/sheet-drag.ts` lets a finger drag the sheet away (`lib/sheet.ts` decides when it closes). Loaded on first use.
-- **Command palette:** a dialog around `ui-command`; its data files are fetched on first open;
+- **Command palette:** a dialog with a text field and a list, the ARIA combobox pattern: the field keeps
+  the focus and points at the active row with `aria-activedescendant` (`overlays/combobox.ts`; which
+  keys move it and where to is `lib/listbox.ts`). Its data files are fetched on first open;
   what it lists is decided by `lib/palette/`. A row is a plain link (a page, an album or story, a
 photo opened in the context of the typed query, the search results for the query or a facet, a
 recent search) or a command (theme, a preference, opening the settings or the shortcuts dialog,
@@ -399,10 +400,6 @@ showing a whole group).
   raster tiles (URL and attribution in `lib/map/config.ts`); own grid clustering
   (`lib/map/cluster.ts`: grid cells, then a merge of near neighbours through neighbouring buckets,
   near-linear: 10,000 photos in about 20 ms) and markers only for the padded viewport.
-- **`@ui-sdk/web`:** headless Web Components (light DOM, styled through `data-*` state). It is a beta;
-  the version is pinned exactly (`0.1.0-beta.5`), components are imported per entry
-  (`@ui-sdk/web/<name>`) and heavy ones load on first use. If it proves unstable the fallback is
-  native `<dialog>` / `popover`.
 - **Localization:** not implemented. All UI strings are in `src/i18n/en.ts`; the default locale will
   have no URL prefix, others `/<lang>/…`.
 
@@ -735,11 +732,12 @@ browser whole (the timeline gets a compact per-year projection).
   only third-party request; acceptable because it happens only on `/map/`, carries no cookies or
   scripts, and openstreetmap.org is reachable from Russia. Swap `lib/map/config.ts` if the usage
   policy becomes a problem.
-- **ui-sdk.dev (`@ui-sdk/web`) for the palette's list** (command: combobox and listbox
-  roles, the keyboard model); dialogs and the sheet are native `<dialog>`, simple toggles are native buttons with `aria-pressed`, a choice out of a few is native radio
-  buttons (`settings/segmented-control.astro`), and the rail's tooltips are our
-  own popover (`ui-tooltip` weighed about 40 KB gzip on every page). Pinned exactly, loaded per
-  component. Base UI is React-only and would force islands.
+- **Native elements and small modules instead of a component library.** Dialogs and the sheet are
+  native `<dialog>`, simple toggles are native buttons with `aria-pressed`, a choice out of a few is
+  native radio buttons (`settings/segmented-control.astro`), the rail's tooltips are our own popover
+  and the palette's list is our own combobox. `@ui-sdk/web`, a beta, did all of this at first: it
+  weighed about 35 KB gzip for the palette alone, and working with it took more code than the parts
+  that were used.
 - **The pipeline shares only the schema and the media spec with the site** (lint-enforced), so the two
   cannot grow tangled.
 

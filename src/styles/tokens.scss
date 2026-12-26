@@ -68,7 +68,7 @@
   --knob: #fff;
   --shadow-knob: 0 1px 3px rgb(0 0 0 / 25%);
 
-  // Stacking order, lowest to highest. Dialogs, the sheet (ui-sdk) and the rail's tooltip are
+  // Stacking order, lowest to highest. Dialogs, the sheet and the rail's tooltip are
   // top-layer popovers, above every z-index here. Negative values (plates behind an item) stay
   // local.
   --z-raised: 1; // inside a component: an input over its track, a story band over its photo
