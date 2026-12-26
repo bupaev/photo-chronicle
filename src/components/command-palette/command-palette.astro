@@ -5,40 +5,46 @@ import { keyCap } from "@/lib/shortcuts/markup";
 ---
 
 <dialog class="palette" data-dialog="palette" aria-label={en.palette.dialogTitle}>
-  <ui-command class="palette-command" filter="false">
-    <div class="palette-bar">
-      <Icon name="search" class="palette-search-icon" />
-      <ui-command-input class="palette-input">
-        <input
-          type="text"
-          data-dialog-focus
-          autocomplete="off"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck="false"
-          enterkeyhint="go"
-          aria-label={en.palette.inputLabel}
-          placeholder={en.palette.placeholder}
-        />
-      </ui-command-input>
-      <button
-        class="palette-close"
-        type="button"
-        data-dialog-close
-        aria-label={en.palette.close}
-      >
-        <span class="palette-key" aria-hidden="true">
-          {keyCap("esc", false).label.toUpperCase()}
-        </span>
-        <Icon name="close" class="palette-x" />
-      </button>
-    </div>
-    <div class="palette-body">
-      <ui-command-list class="palette-list"></ui-command-list>
-      <div class="palette-message" data-palette-message hidden></div>
-    </div>
-    <p class="visually-hidden" role="status" aria-live="polite" data-palette-status></p>
-  </ui-command>
+  <div class="palette-bar">
+    <Icon name="search" class="palette-search-icon" />
+    <input
+      class="palette-input"
+      type="text"
+      role="combobox"
+      data-dialog-focus
+      autocomplete="off"
+      autocapitalize="off"
+      autocorrect="off"
+      spellcheck="false"
+      enterkeyhint="go"
+      aria-label={en.palette.inputLabel}
+      aria-autocomplete="list"
+      aria-expanded="true"
+      aria-controls="palette-list"
+      placeholder={en.palette.placeholder}
+    />
+    <button
+      class="palette-close"
+      type="button"
+      data-dialog-close
+      aria-label={en.palette.close}
+    >
+      <span class="palette-key" aria-hidden="true">
+        {keyCap("esc", false).label.toUpperCase()}
+      </span>
+      <Icon name="close" class="palette-x" />
+    </button>
+  </div>
+  <div class="palette-body">
+    <div
+      class="palette-list"
+      id="palette-list"
+      role="listbox"
+      aria-label={en.palette.inputLabel}
+    ></div>
+    <div class="palette-message" data-palette-message hidden></div>
+  </div>
+  <p class="visually-hidden" role="status" aria-live="polite" data-palette-status></p>
 </dialog>
 
 <style lang="scss">
@@ -73,13 +79,6 @@ import { keyCap } from "@/lib/shortcuts/markup";
     }
   }
 
-  .palette-command {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
-
   .palette-bar {
     display: flex;
     flex: none;
@@ -95,25 +94,20 @@ import { keyCap } from "@/lib/shortcuts/markup";
   }
 
   .palette-input {
-    display: block;
     flex: 1;
     min-width: 0;
+    min-height: 60px;
+    padding: 0;
+    font: inherit;
+    font-size: 1.25rem;
+    color: var(--color-text);
+    outline: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
 
-    input {
-      width: 100%;
-      min-height: 60px;
-      padding: 0;
-      font: inherit;
-      font-size: 1.25rem;
-      color: var(--color-text);
-      outline: 0;
-      background: transparent;
-      border: 0;
-      box-shadow: none;
-
-      &::placeholder {
-        color: color-mix(in srgb, var(--color-text) 50%, transparent);
-      }
+    &::placeholder {
+      color: color-mix(in srgb, var(--color-text) 50%, transparent);
     }
   }
 
@@ -189,12 +183,11 @@ import { keyCap } from "@/lib/shortcuts/markup";
   }
 
   // Rows are inserted from a script, so they are styled globally within the palette.
-  .palette :global(ui-command-group) {
-    display: block;
+  .palette :global(.pal-group) {
     margin-top: 8px;
   }
 
-  .palette :global(ui-command-group-label) {
+  .palette :global(.pal-group-label) {
     display: flex;
     gap: 8px;
     align-items: center;
@@ -212,20 +205,12 @@ import { keyCap } from "@/lib/shortcuts/markup";
     }
   }
 
-  .palette :global(ui-command-item) {
-    display: block;
-    cursor: pointer;
-  }
-
-  // A link row carries the item's state on its anchor (`as-child`), a command row on the item.
-  .palette :global(.pal-row[data-highlighted]),
-  .palette :global([data-highlighted] > .pal-row) {
+  .palette :global(.pal-row[aria-selected="true"]) {
     background: var(--tint-hover);
   }
 
   // The accent marks the active row on its left edge.
-  .palette :global(.pal-row[data-highlighted])::before,
-  .palette :global([data-highlighted] > .pal-row)::before {
+  .palette :global(.pal-row[aria-selected="true"])::before {
     position: absolute;
     inset: 8px auto 8px 0;
     width: 3px;
@@ -243,6 +228,7 @@ import { keyCap } from "@/lib/shortcuts/markup";
     padding: 4px 12px;
     color: inherit;
     text-decoration: none;
+    cursor: pointer;
     scroll-margin-block: 36px 8px;
     border-radius: 6px;
   }
@@ -320,8 +306,8 @@ import { keyCap } from "@/lib/shortcuts/markup";
   }
 
   // Echoed queries keep their case.
-  .palette :global(ui-command-item[value="see-all"] .pal-label),
-  .palette :global(ui-command-item[value^="recent:"] .pal-label) {
+  .palette :global(.pal-row[data-value="see-all"] .pal-label),
+  .palette :global(.pal-row[data-value^="recent:"] .pal-label) {
     text-transform: none;
     letter-spacing: 0.02em;
   }

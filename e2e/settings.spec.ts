@@ -56,7 +56,7 @@ test("the palette's Settings row opens the panel", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("/");
   const palette = page.locator("dialog[data-dialog=palette]");
-  const row = palette.locator('ui-command-item[value="setting:open"]');
+  const row = palette.locator('[data-value="setting:open"]');
   await expect(row.locator(".pal-hint")).toHaveText("s");
   await row.click();
   await expect(palette).toBeHidden();

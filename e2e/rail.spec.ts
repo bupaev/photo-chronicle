@@ -127,7 +127,7 @@ test("the Sidebar row in the settings and the palette row toggle it", async ({
 
   await page.keyboard.press("/");
   const palette = page.locator("dialog[data-dialog=palette]");
-  const row = palette.locator('ui-command-item[value="setting:rail"]');
+  const row = palette.locator('[data-value="setting:rail"]');
   await expect(row).toContainText("Compact sidebar");
   await expect(row.locator(".pal-hint")).toHaveText("[");
   await row.click();

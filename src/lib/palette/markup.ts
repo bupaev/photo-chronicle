@@ -41,31 +41,38 @@ function body(row: PaletteItem): string {
   );
 }
 
-/** One row: a link row wraps an anchor (`as-child`), a command row is a plain item. */
-function renderRow(row: PaletteItem): string {
+/**
+ * One option of the listbox: a link or, for a command, a plain element. `data-value` is the row's
+ * id; the element's own id is its position, because a row id may hold spaces, which an id that
+ * `aria-activedescendant` refers to must not. The focus stays in the text field, so a link is no
+ * Tab stop.
+ */
+function renderRow(row: PaletteItem, index: number): string {
   const attributes =
-    `value="${escapeHtml(row.id)}" label="${escapeHtml(row.label)}"` +
+    `class="pal-row" id="palette-option-${index}" role="option" aria-selected="false" ` +
+    `data-value="${escapeHtml(row.id)}" aria-label="${escapeHtml(rowName(row))}"` +
     (row.current ? " data-current" : "");
-  // The option is the anchor of a link row and the item of a command row; it carries the name.
-  const name = `aria-label="${escapeHtml(rowName(row))}"`;
-  if (row.href !== null) {
-    return (
-      `<ui-command-item ${attributes} as-child>` +
-      `<a class="pal-row" href="${escapeHtml(row.href)}" ${name} data-palette-link>${body(row)}</a>` +
-      `</ui-command-item>`
-    );
-  }
-  return `<ui-command-item ${attributes} ${name}><span class="pal-row">${body(row)}</span></ui-command-item>`;
+  return row.href === null
+    ? `<div ${attributes}>${body(row)}</div>`
+    : `<a ${attributes} href="${escapeHtml(row.href)}" tabindex="-1">${body(row)}</a>`;
 }
 
-function renderGroup(group: PaletteGroup): string {
+function renderGroup(group: PaletteGroup, first: number): string {
+  const label = `palette-group-${group.id}`;
   return (
-    `<ui-command-group data-group="${escapeHtml(group.id)}">` +
-    `<ui-command-group-label>${icon(group.icon)}<span>${escapeHtml(group.label)}</span>` +
-    `</ui-command-group-label>${group.items.map(renderRow).join("")}</ui-command-group>`
+    `<div class="pal-group" role="group" aria-labelledby="${label}" data-group="${group.id}">` +
+    `<div class="pal-group-label" id="${label}">${icon(group.icon)}<span>${escapeHtml(group.label)}</span></div>` +
+    `${group.items.map((row, index) => renderRow(row, first + index)).join("")}</div>`
   );
 }
 
 export function renderGroups(groups: readonly PaletteGroup[]): string {
-  return groups.map(renderGroup).join("");
+  let next = 0;
+  return groups
+    .map((group) => {
+      const first = next;
+      next += group.items.length;
+      return renderGroup(group, first);
+    })
+    .join("");
 }

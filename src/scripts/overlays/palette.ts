@@ -1,6 +1,6 @@
-import "@ui-sdk/web/command";
 import { en } from "@/i18n/en";
 import { bindDialog } from "./bind-dialog";
+import { bindCombobox, type Combobox } from "./combobox";
 import { activeOverlay, closeOverlay, replaceOverlay } from "./host";
 import { decodeCollections, type PaletteCollections } from "@/lib/palette/collections";
 import {
@@ -27,9 +27,9 @@ import {
 } from "@/scripts/preferences";
 
 /**
- * The command palette: a dialog around a `ui-command`, loaded the first time it is opened.
- * The list is rendered here (the pure builders in `lib/palette` decide what is in it) and the
- * ui-sdk part provides the combobox/listbox roles and the keyboard model.
+ * The command palette: a dialog with a text field and a list, loaded the first time it is opened.
+ * The list is rendered here (the pure builders in `lib/palette` decide what is in it); the roles,
+ * the keys and the active row are `combobox.ts`.
  */
 
 type Data = { entries: SearchEntry[]; collections: PaletteCollections };
@@ -37,13 +37,13 @@ type LoadState = "loading" | "ready" | "failed";
 
 const binding = bindDialog("palette");
 const dialog = binding?.element;
-const command = dialog?.querySelector<HTMLElement>("ui-command") ?? null;
-const input = dialog?.querySelector<HTMLInputElement>("ui-command-input input") ?? null;
-const list = dialog?.querySelector<HTMLElement>("ui-command-list") ?? null;
+const input = dialog?.querySelector<HTMLInputElement>('[role="combobox"]') ?? null;
+const list = dialog?.querySelector<HTMLElement>('[role="listbox"]') ?? null;
 const message = dialog?.querySelector<HTMLElement>("[data-palette-message]") ?? null;
 const status = dialog?.querySelector<HTMLElement>("[data-palette-status]") ?? null;
 const body = dialog?.querySelector<HTMLElement>(".palette-body") ?? null;
 
+let combobox: Combobox | undefined;
 let data: Data | undefined;
 let loadState: LoadState = "loading";
 let loadRequest: Promise<void> | undefined;
@@ -117,13 +117,11 @@ function render(keep?: string): void {
     showMessage(groups.length === 0 ? en.palette.empty : "", false);
     status.textContent = paletteSummary(groups);
   }
-  if (keep !== undefined && rows.has(keep)) {
-    highlight(keep);
-    return;
-  }
+  const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+  const kept = options.find((option) => option.dataset["value"] === keep);
   // A new list starts at its first row, scrolled to the top.
-  highlight(rows.keys().next().value);
-  if (body) body.scrollTop = 0;
+  if (!kept && body) body.scrollTop = 0;
+  combobox?.activate(kept ?? options[0] ?? null);
 }
 
 function loadData(): Promise<void> {
@@ -183,76 +181,31 @@ function run(commandToRun: PaletteCommand, id: string): void {
   render(id);
 }
 
-function onAction(event: Event): void {
-  if (!(event instanceof CustomEvent)) return;
-  const id: unknown = event.detail?.value;
-  if (typeof id !== "string") return;
-  const row = rows.get(id);
-  if (row?.command) run(row.command, id);
-}
+const rowOf = (option: HTMLElement): PaletteItem | undefined =>
+  rows.get(option.dataset["value"] ?? "");
 
 function onClick(event: MouseEvent): void {
   if (!(event.target instanceof Element)) return;
-  if (event.target.closest("[data-palette-retry]")) {
-    void loadData();
+  const option = event.target.closest<HTMLElement>('[role="option"]');
+  const row = option ? rowOf(option) : undefined;
+  if (!row) return;
+  if (row.command) {
+    run(row.command, row.id);
     return;
   }
-  const anchor = event.target.closest<HTMLAnchorElement>("a[data-palette-link]");
-  if (!anchor) return;
-  const id = anchor.closest("ui-command-item")?.getAttribute("value");
-  remember((id !== undefined && id !== null ? rows.get(id)?.recent : null) ?? null);
+  remember(row.recent ?? null);
   const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0;
   if (!modified) closeOverlay();
 }
 
-/** Calls a method of the command's controller (`element.api`). */
-function callApi(method: "setValue" | "setQuery", value: string): void {
-  const api: unknown = command ? Reflect.get(command, "api") : undefined;
-  if (typeof api !== "object" || api === null) return;
-  const fn: unknown = Reflect.get(api, method);
-  if (typeof fn === "function") Reflect.apply(fn, api, [value]);
-}
-
-function highlight(id: string | null | undefined): void {
-  if (!command || id === null || id === undefined) return;
-  // Through the controller: setting the `value` property would freeze the arrow keys.
-  callApi("setValue", id);
-  requestAnimationFrame(() => {
-    // The command keeps a still-visible highlight after its own query change; ours wins.
-    callApi("setValue", id);
-    list?.querySelector("[data-highlighted]")?.scrollIntoView({ block: "nearest" });
-  });
-}
-
-/**
- * Home and End jump to the first and last row when the caret is already at that end of the
- * text (always, for an empty field); otherwise they move the caret as in any text field.
- */
-function jump(event: KeyboardEvent): void {
-  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || !input) return;
-  const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
-  const atEnd = input.selectionStart === input.value.length;
-  const toStart = event.key === "Home";
-  if (toStart ? !atStart : !atEnd) return;
-  const items = [...(list?.querySelectorAll("ui-command-item") ?? [])];
-  const target = toStart ? items[0] : items.at(-1);
-  event.preventDefault();
-  highlight(target?.getAttribute("value"));
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Home" || event.key === "End") {
-    jump(event);
+/** Enter: as a click on the row, or its link in a new tab. */
+function choose(option: HTMLElement, newTab: boolean): void {
+  if (newTab && option instanceof HTMLAnchorElement) {
+    remember(rowOf(option)?.recent ?? null);
+    window.open(option.href, "_blank", "noopener");
     return;
   }
-  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
-  const anchor = list?.querySelector<HTMLAnchorElement>("a[data-highlighted]");
-  if (!anchor) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const id = anchor.closest("ui-command-item")?.getAttribute("value");
-  remember((id !== undefined && id !== null ? rows.get(id)?.recent : null) ?? null);
-  window.open(anchor.href, "_blank", "noopener");
+  option.click();
 }
 
 /** The sheet follows the visual viewport, so the on-screen keyboard does not cover the list. */
@@ -266,7 +219,6 @@ function followViewport(): void {
 /** Starts every opening from a clean state: no query, nothing expanded, the page's own search. */
 function reset(): void {
   query = "";
-  callApi("setQuery", "");
   if (input) input.value = "";
   expanded = new Set();
   base = location.pathname.startsWith("/search")
@@ -277,26 +229,25 @@ function reset(): void {
   if (!data) void loadData();
 }
 
-if (dialog && command && input && list) {
-  command.addEventListener("action", onAction);
+if (dialog && input && list) {
+  combobox = bindCombobox(input, list, {
+    query: (text) => {
+      query = text;
+      render();
+    },
+    choose,
+  });
   list.addEventListener("click", onClick);
-  message?.addEventListener("click", onClick);
-  input.addEventListener("keydown", onKeydown, true);
-  command.addEventListener("querychange", (event) => {
-    if (!(event instanceof CustomEvent)) return;
-    const value: unknown = event.detail?.value;
-    if (typeof value !== "string") return;
-    query = value;
-    render();
+  message?.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("[data-palette-retry]")) void loadData();
   });
   window.visualViewport?.addEventListener("resize", followViewport);
   window.visualViewport?.addEventListener("scroll", followViewport);
 }
 
-export async function prepare(): Promise<boolean> {
-  if (!binding) return false;
-  await customElements.whenDefined("ui-command");
-  return true;
+export function prepare(): Promise<boolean> {
+  return Promise.resolve(combobox !== undefined);
 }
 
 export function show(): void {

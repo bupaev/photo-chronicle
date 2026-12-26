@@ -136,7 +136,7 @@ test("the filmstrip and the palette show the badge on a clip", async ({ page }) 
   const dialog = page.locator("dialog[data-dialog=palette]");
   await expect(dialog.locator("[data-palette-message]")).toBeHidden();
   await dialog.locator("input").fill("clip");
-  const row = dialog.locator(`ui-command-item[value="photo:${publicClip.id}"]`);
+  const row = dialog.locator(`[data-value="photo:${publicClip.id}"]`);
   await expect(row.locator(".video-badge")).toHaveText(BADGE);
-  await expect(row.locator("a")).toHaveAccessibleName(new RegExp(`video, ${BADGE}$`));
+  await expect(row).toHaveAccessibleName(new RegExp(`video, ${BADGE}$`));
 });

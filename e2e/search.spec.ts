@@ -15,7 +15,7 @@ test("the palette opens with the shortcut and filters; the results page has remo
 
   const input = dialog.locator("input");
   await expect(input).toBeFocused();
-  const rows = dialog.locator("ui-command-item");
+  const rows = dialog.getByRole("option");
   // The palette lists its data after the first fetch; its "Loading" message goes away with it.
   // Counting before that compares a partial list (pages and settings only) with the result of
   // the filter below, and the two can have the same length.
@@ -24,7 +24,7 @@ test("the palette opens with the shortcut and filters; the results page has remo
   const before = await rows.count();
 
   await input.fill(BERLIN_QUERY);
-  await expect(dialog.locator('ui-command-item[value="see-all"]')).toBeVisible();
+  await expect(dialog.locator('[data-value="see-all"]')).toBeVisible();
   await expect(rows).not.toHaveCount(before);
 
   // The dialog is centred in the window.
@@ -36,7 +36,7 @@ test("the palette opens with the shortcut and filters; the results page has remo
   );
   expect(box?.width ?? 0).toBeLessThanOrEqual(640);
 
-  await dialog.locator('ui-command-item[value="see-all"] a').click();
+  await dialog.locator('[data-value="see-all"]').click();
   await expect(page).toHaveURL(`/search/?q=${BERLIN_QUERY}`);
   await expect(dialog).toBeHidden();
 
@@ -89,9 +89,9 @@ test("clicking inside the open palette keeps the query and the results", async (
 
   const input = dialog.locator("input");
   await input.fill(BERLIN_QUERY);
-  const seeAll = dialog.locator('ui-command-item[value="see-all"]');
+  const seeAll = dialog.locator('[data-value="see-all"]');
   await expect(seeAll).toBeVisible();
-  const labels = await dialog.locator("ui-command-item").allInnerTexts();
+  const labels = await dialog.getByRole("option").allInnerTexts();
 
   // On the input, then on empty space in the panel (its top-left corner is padding).
   await input.click();
@@ -100,7 +100,7 @@ test("clicking inside the open palette keeps the query and the results", async (
   await expect(dialog).toBeVisible();
   await expect(input).toHaveValue(BERLIN_QUERY);
   await expect(seeAll).toBeVisible();
-  expect(await dialog.locator("ui-command-item").allInnerTexts()).toEqual(labels);
+  expect(await dialog.getByRole("option").allInnerTexts()).toEqual(labels);
 });
 
 test("a Cyrillic query finds the photos of the Cyrillic album", async ({ page }) => {

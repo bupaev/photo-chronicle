@@ -138,7 +138,7 @@ test("the palette's Settings row opens the shortcuts", async ({ page }) => {
   await page.keyboard.press(await paletteShortcut(page));
   const palette = page.locator("dialog[data-dialog=palette]");
   await expect(palette).toBeVisible();
-  const row = palette.locator('ui-command-item[value="setting:shortcuts"]');
+  const row = palette.locator('[data-value="setting:shortcuts"]');
   await expect(row.locator(".pal-hint")).toHaveText("?");
   await row.click();
   await expect(palette).toBeHidden();
