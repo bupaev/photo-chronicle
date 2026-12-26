@@ -4,7 +4,7 @@ import { formatMonth } from "@/lib/dates";
 import { EMPTY_QUERY, type SearchQuery } from "./query";
 
 /** One active search parameter as shown in the results bar. */
-type Chip = { key: string; label: string };
+export type Chip = { key: string; label: string };
 
 const FACET_CHIPS = ["country", "city", "camera", "lens"] as const;
 

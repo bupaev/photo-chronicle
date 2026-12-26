@@ -17,7 +17,9 @@ import {
 import { PREFERENCE_NAMES } from "@/lib/preferences-config";
 import { renderGroups } from "@/lib/palette/markup";
 import { addRecent, loadRecents, saveRecents, type Recent } from "@/lib/palette/recents";
-import { EMPTY_QUERY, parseQuery, type SearchQuery } from "@/lib/search/query";
+import { queryChips, removeChip } from "@/lib/search/chips";
+import { renderChips } from "@/lib/search/chip-markup";
+import { EMPTY_QUERY, parseQuery, serializeQuery, type SearchQuery } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
 import { fetchJson } from "@/scripts/fetch-json";
 import {
@@ -41,6 +43,7 @@ const dialog = binding?.element;
 const input = dialog?.querySelector<HTMLInputElement>('[role="combobox"]') ?? null;
 const list = dialog?.querySelector<HTMLElement>('[role="listbox"]') ?? null;
 const message = dialog?.querySelector<HTMLElement>("[data-palette-message]") ?? null;
+const chipList = dialog?.querySelector<HTMLElement>("[data-palette-chips]") ?? null;
 const status = dialog?.querySelector<HTMLElement>("[data-palette-status]") ?? null;
 const body = dialog?.querySelector<HTMLElement>(".palette-body") ?? null;
 
@@ -49,6 +52,8 @@ let data: Data | undefined;
 let loadState: LoadState = "loading";
 let loadRequest: Promise<void> | undefined;
 let query = "";
+/** The search on the page when the palette opened, and that search with what was chosen since. */
+let pageQuery: SearchQuery = EMPTY_QUERY;
 let base: SearchQuery = EMPTY_QUERY;
 let expanded = new Set<PaletteGroupId>();
 let rows = new Map<string, PaletteItem>();
@@ -72,6 +77,7 @@ function groupsNow(): PaletteGroup[] {
     collections: data?.collections ?? { albums: [], stories: [] },
     query,
     base,
+    changed: serializeQuery(base) !== serializeQuery(pageQuery),
     recents: loadRecents(safeStorage()),
     settings: currentSettings(),
     expanded,
@@ -125,6 +131,24 @@ function render(keep?: string): void {
   combobox?.activate(kept ?? options[0] ?? null);
 }
 
+/** Changes the search the palette refines; the text typed to find a tag has done its work. */
+function refine(next: SearchQuery): void {
+  base = next;
+  query = "";
+  expanded = new Set();
+  if (input) input.value = "";
+  renderChosen();
+  render();
+  input?.focus();
+}
+
+function renderChosen(): void {
+  if (!chipList) return;
+  const chips = queryChips(base);
+  chipList.innerHTML = renderChips(chips);
+  chipList.hidden = chips.length === 0;
+}
+
 function loadData(): Promise<void> {
   if (loadRequest) return loadRequest;
   loadState = "loading";
@@ -165,6 +189,9 @@ function run(commandToRun: PaletteCommand, id: string): void {
     case "clear-recents":
       saveRecents(safeStorage(), []);
       render();
+      return;
+    case "add-tag":
+      refine({ ...base, tags: [...base.tags, commandToRun.tag] });
       return;
     case "theme":
       setTheme(commandToRun.theme);
@@ -222,9 +249,11 @@ function reset(): void {
   query = "";
   if (input) input.value = "";
   expanded = new Set();
-  base = location.pathname.startsWith("/search")
+  pageQuery = location.pathname.startsWith("/search")
     ? parseQuery(location.search)
     : EMPTY_QUERY;
+  base = pageQuery;
+  renderChosen();
   followViewport();
   render();
   if (!data) void loadData();
@@ -239,6 +268,17 @@ if (dialog && input && list) {
     choose,
   });
   list.addEventListener("click", onClick);
+  chipList?.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const key = event.target.closest<HTMLElement>("[data-chip]")?.dataset["chip"];
+    if (key !== undefined) refine(removeChip(base, key));
+  });
+  // Backspace in the empty field takes back the last choice, as in any field with chips.
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Backspace" || event.isComposing || event.repeat || input.value !== "") return;
+    const last = queryChips(base).at(-1);
+    if (last) refine(removeChip(base, last.key));
+  });
   message?.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest("[data-palette-retry]")) void loadData();

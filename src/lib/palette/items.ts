@@ -8,7 +8,7 @@ import type { ThemeSetting } from "@/lib/theme";
 import { describeQuery } from "@/lib/search/chips";
 import { filterEntries } from "@/lib/search/match";
 import { normalizeText, queryWords } from "@/lib/search/normalize";
-import { searchHref, type FacetKey, type SearchQuery } from "@/lib/search/query";
+import { isEmptyQuery, searchHref, type FacetKey, type SearchQuery } from "@/lib/search/query";
 import type { SearchEntry } from "@/lib/search/records";
 import { formatDate, formatMonth } from "@/lib/dates";
 import type { GridItem } from "@/lib/grid/item";
@@ -42,6 +42,8 @@ export type PaletteGroupId =
 export type PaletteCommand =
   | { type: "expand"; group: PaletteGroupId }
   | { type: "clear-recents" }
+  /** Adds a tag to the search and keeps the palette open, so that several can be chosen. */
+  | { type: "add-tag"; tag: string }
   | { type: "theme"; theme: ThemeSetting }
   | { type: "preference"; name: PreferenceName; value: string }
   | { type: "overlay"; id: "settings" | "shortcuts" };
@@ -86,8 +88,10 @@ export type PaletteInput = {
   collections: PaletteCollections;
   /** What the visitor typed. */
   query: string;
-  /** The results page's current search, which the palette refines; empty elsewhere. */
+  /** The search so far, which the palette refines: the results page's, and the tags chosen here. */
   base: SearchQuery;
+  /** `base` was changed in the palette, so its photos are not on the page yet. */
+  changed: boolean;
   recents: readonly Recent[];
   settings: PaletteSettings;
   /** Groups whose "Show all" was chosen. */
@@ -390,11 +394,27 @@ function photosGroup(input: PaletteInput, words: readonly string[]): PaletteGrou
   return { id: "photos", label: en.palette.groups.photos, icon: "timeline", items: rows };
 }
 
+/** The row that shows the photos of the search put together in the palette. */
+function showGroup(input: PaletteInput): PaletteGroup | null {
+  const count = filterEntries(input.entries, input.base).length;
+  if (!input.changed || count === 0) return null;
+  const href = searchHref(input.base);
+  const row = item({
+    id: "show",
+    label: fill(count === 1 ? en.palette.showPhotosOne : en.palette.showPhotos, { count: String(count) }),
+    icon: "search",
+    href,
+    recent: isEmptyQuery(input.base) ? null : { label: describeQuery(input.base), href },
+  });
+  return { id: "photos", label: en.palette.groups.photos, icon: "timeline", items: [row] };
+}
+
 /**
  * Every group of the palette for the current input, in display order. The empty query lists
  * everything; typing filters each group (AND over words, prefix matches first) and puts matching
  * photos on top. On the results page, `base` narrows the facet counts and is kept by every
- * choice, so the palette refines the current search.
+ * choice, so the palette refines the current search. A tag is added to it with the palette still
+ * open; the tags then come first, only those that some of the photos so far also have.
  */
 export function buildPalette(input: PaletteInput): PaletteGroup[] {
   const words = queryWords(input.query);
@@ -440,13 +460,21 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
 
   const tagRows = facets.tags
     .filter(({ value }) => !base.tags.includes(value))
-    .map(({ value, count }) =>
-      filterRow(`tag:${value}`, value, count, "tag", base, {
-        tags: [...base.tags, value],
+    .map(({ value, count }) => ({
+      item: item({
+        id: `tag:${value}`,
+        label: value,
+        count,
+        icon: "tag",
+        command: { type: "add-tag" as const, tag: value },
       }),
-    );
+    }));
+  const tagsGroup = finish({ id: "tags", label: names.tags, icon: "tag" }, tagRows, words, expanded);
+  const tagsFirst = input.changed && base.tags.length > 0;
 
   const groups: (PaletteGroup | null)[] = [
+    typing ? null : showGroup(input),
+    tagsFirst ? tagsGroup : null,
     typing ? photosGroup(input, words) : null,
     finish(
       { id: "pages", label: names.pages, icon: "timeline" },
@@ -487,7 +515,7 @@ export function buildPalette(input: PaletteInput): PaletteGroup[] {
       words,
       expanded,
     ),
-    finish({ id: "tags", label: names.tags, icon: "tag" }, tagRows, words, expanded),
+    tagsFirst ? null : tagsGroup,
     finish(
       { id: "cameras", label: names.cameras, icon: "camera" },
       facetRows("camera", facets.cameras, "camera", base),

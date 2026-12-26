@@ -84,6 +84,7 @@ const input = (over: Partial<PaletteInput> = {}): PaletteInput => ({
   },
   query: "",
   base: EMPTY_QUERY,
+  changed: false,
   recents: [],
   settings: {
     theme: "system",
@@ -181,12 +182,10 @@ describe("palette items, empty query", () => {
   });
 
   it("links facet rows to the results page with counts", () => {
-    const tags = buildPalette(input()).find((group) => group.id === "tags");
-    expect(tags?.items[0]).toMatchObject({
-      label: "evening",
-      count: 2,
-      href: "/search/?tags=evening",
-      recent: { label: "Tag: evening" },
+    const places = buildPalette(input()).find((group) => group.id === "places");
+    expect(places?.items.find((row) => row.label === "Berlin")).toMatchObject({
+      href: "/search/?city=Berlin",
+      recent: { label: "City: Berlin" },
     });
     const dates = buildPalette(input()).find((group) => group.id === "dates");
     expect(dates?.items[0]?.href).toBe("/search/?year=2026");
@@ -334,8 +333,8 @@ describe("palette items, typing", () => {
   it("refines the current search: facet counts and links keep the base", () => {
     const base: SearchQuery = { ...EMPTY_QUERY, year: 2026 };
     expect(labels("places", { base })).toEqual(["Germany", "Berlin"]);
-    const tags = buildPalette(input({ base, query: "bar" })).find((g) => g.id === "tags");
-    expect(tags?.items[0]?.href).toBe("/search/?tags=bar&year=2026");
+    const places = buildPalette(input({ base, query: "berlin" })).find((g) => g.id === "places");
+    expect(places?.items[0]?.href).toBe("/search/?year=2026&city=Berlin");
     expect(labels("photos", { base, query: "zur" })).toEqual([]);
   });
 
@@ -355,11 +354,25 @@ describe("palette items, typing", () => {
 
   it("remembers a choice together with the search it refines", () => {
     const base: SearchQuery = { ...EMPTY_QUERY, tags: ["evening"] };
-    const tags = buildPalette(input({ base })).find((group) => group.id === "tags");
-    expect(tags?.items[0]?.recent).toEqual({
-      label: "Tag: evening · Tag: bar",
-      href: "/search/?tags=evening,bar",
-    });
+    const show = buildPalette(input({ base, changed: true }))[0]?.items[0];
+    expect(show?.recent).toEqual({ label: "Tag: evening", href: "/search/?tags=evening" });
+  });
+
+  it("puts several tags together: a tag row adds to the search, the first row shows its photos", () => {
+    const tag = buildPalette(input()).find((group) => group.id === "tags")?.items[0];
+    expect(tag).toMatchObject({ label: "evening", count: 2, href: null, command: { type: "add-tag", tag: "evening" } });
+
+    const base: SearchQuery = { ...EMPTY_QUERY, tags: ["evening"] };
+    const [show, tags] = buildPalette(input({ base, changed: true }));
+    expect(show?.items.map((row) => [row.label, row.href])).toEqual([["Show 2 photos", "/search/?tags=evening"]]);
+    // Only what some of those photos also have.
+    expect(tags?.items.map((row) => [row.label, row.count])).toEqual([["bar", 1]]);
+    expect(groupIds({ base, changed: true, query: "ba" })[0]).toBe("tags");
+  });
+
+  it("offers no row for the search that is on the page already", () => {
+    const base: SearchQuery = { ...EMPTY_QUERY, tags: ["evening"] };
+    expect(labels("photos", { base })).toEqual([]);
   });
 
   it("names rows with counts in words", () => {

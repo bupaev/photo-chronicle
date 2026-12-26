@@ -2,6 +2,7 @@
 import Icon from "@/components/icon/icon.astro";
 import * as en from "@/i18n/en";
 import { keyCap } from "@/lib/shortcuts/markup";
+import "@/styles/chips.scss";
 ---
 
 <dialog class="palette" data-dialog="palette" aria-label={en.palette.dialogTitle}>
@@ -35,6 +36,7 @@ import { keyCap } from "@/lib/shortcuts/markup";
       <Icon name="close" class="palette-x" />
     </button>
   </div>
+  <ul class="palette-chips" aria-label={en.palette.chosen} data-palette-chips hidden></ul>
   <div class="palette-body">
     <div
       class="palette-list"
@@ -109,6 +111,22 @@ import { keyCap } from "@/lib/shortcuts/markup";
     &::placeholder {
       color: color-mix(in srgb, var(--color-text) 50%, transparent);
     }
+  }
+
+  // What the palette refines: the results page's search and the tags chosen here.
+  .palette-chips {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 16px;
+    margin: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--shell-border);
+  }
+
+  .palette-chips[hidden] {
+    display: none;
   }
 
   .palette-close {

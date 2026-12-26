@@ -18,6 +18,11 @@ export const palette = {
   /** `{count}` photos match `{query}`. */
   seeAll: "See all {count} photos for “{query}”",
   seeAllOne: "See the 1 photo for “{query}”",
+  /** The photos of the tags chosen in the palette. */
+  showPhotos: "Show {count} photos",
+  showPhotosOne: "Show 1 photo",
+  /** Name of the row of chosen filters under the text field. */
+  chosen: "Current search",
   clearRecents: "Clear",
   groups: {
     photos: "Photos",

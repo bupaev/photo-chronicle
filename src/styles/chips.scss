@@ -1,0 +1,35 @@
+// The removable chips of a search (`lib/search/chip-markup.ts`), on the results page and in the
+// palette. Global, as scripts write them.
+
+.chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 8px 0 14px;
+  font: inherit;
+  font-size: var(--text-body-small);
+  color: var(--color-text);
+  cursor: pointer;
+  background: var(--tint-hover);
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-text) 14%, transparent);
+  }
+
+  .icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    opacity: 0.7;
+  }
+}
+
+.chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

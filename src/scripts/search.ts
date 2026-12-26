@@ -1,17 +1,19 @@
-import { svgIcon } from "@/lib/icons";
 import { dataPaths } from "@/lib/data-paths";
 import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { contextQuery, searchContext } from "@/lib/photo/context";
+import { renderChips } from "@/lib/search/chip-markup";
 import { queryChips, removeChip } from "@/lib/search/chips";
 import { filterEntries } from "@/lib/search/match";
 import {
   EMPTY_QUERY,
+  isEmptyQuery,
   parseQuery,
   serializeQuery,
   type SearchQuery,
 } from "@/lib/search/query";
 import { decodeRecords, type SearchEntry } from "@/lib/search/records";
+import { renderTagLinks } from "@/lib/search/tag-links";
 import { PAGE_SIZE, resultsSummary } from "@/lib/search/results";
 import { shortcutText as keysText } from "@/lib/shortcuts/markup";
 import { isApplePlatform } from "@/lib/shortcuts/platform";
@@ -20,7 +22,6 @@ import { renderItem } from "@/lib/grid/markup";
 import { fetchJson } from "@/scripts/fetch-json";
 import { setUpGrid } from "@/scripts/grid";
 import { gridSettings } from "@/scripts/grid-settings";
-import { escapeHtml } from "@/lib/html";
 
 /**
  * The results page: the search lives in the URL (`?q=…&tags=…&year=…`), the palette changes it,
@@ -34,9 +35,9 @@ const clearAll = document.getElementById("search-clear");
 const prompt = document.getElementById("search-prompt");
 const status = document.getElementById("search-status");
 const results = document.getElementById("search-results");
+const related = document.getElementById("search-related");
+const tagList = document.getElementById("search-tags");
 const more = document.getElementById("search-more");
-
-const CLOSE_ICON = svgIcon("close", 16, { class: "icon" });
 
 function shortcutText(): string {
   if (matchMedia("(hover: none)").matches) return en.search.promptTouch;
@@ -51,6 +52,8 @@ function start(
   clearAll: HTMLElement,
   prompt: HTMLElement,
   status: HTMLElement,
+  related: HTMLElement,
+  tagList: HTMLElement,
   results: HTMLElement,
   more: HTMLElement,
 ): void {
@@ -61,14 +64,7 @@ function start(
 
   function renderBar(): void {
     const chips = queryChips(query);
-    chipList.innerHTML = chips
-      .map(
-        (chip) =>
-          `<li><button class="chip" type="button" data-chip="${escapeHtml(chip.key)}" ` +
-          `aria-label="${escapeHtml(fill(en.search.removeChip, { label: chip.label }))}">` +
-          `<span class="chip-label">${escapeHtml(chip.label)}</span>${CLOSE_ICON}</button></li>`,
-      )
-      .join("");
+    chipList.innerHTML = renderChips(chips);
     clearAll.hidden = chips.length === 0;
     prompt.hidden = chips.length > 0;
     prompt.textContent = chips.length === 0 ? shortcutText() : "";
@@ -96,6 +92,10 @@ function start(
     shown = 0;
     results.innerHTML = `<div class="tl-grid">${renderBatch()}</div>`;
     summarise();
+    // Tags narrow a search that has started; without one the Tags page lists them all.
+    tagList.innerHTML = isEmptyQuery(query) ? "" : renderTagLinks(matched, query);
+    tagList.scrollLeft = 0;
+    related.hidden = tagList.childElementCount === 0;
   }
 
   function apply(next: SearchQuery): void {
@@ -116,6 +116,16 @@ function start(
     const key = event.target.closest<HTMLElement>("[data-chip]")?.dataset["chip"];
     if (key === undefined) return;
     change(removeChip(query, key));
+    document.querySelector<HTMLElement>(".refine")?.focus();
+  });
+
+  // One more tag is a change of this search, not another page: the file is not fetched again.
+  tagList.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest("a");
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    change(parseQuery(link.search));
     document.querySelector<HTMLElement>(".refine")?.focus();
   });
 
@@ -146,6 +156,6 @@ function start(
 }
 
 setUpGrid();
-if (ui && chipList && clearAll && prompt && status && results && more) {
-  start(ui, chipList, clearAll, prompt, status, results, more);
+if (ui && chipList && clearAll && prompt && status && related && tagList && results && more) {
+  start(ui, chipList, clearAll, prompt, status, related, tagList, results, more);
 }

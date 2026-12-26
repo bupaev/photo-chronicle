@@ -2,6 +2,8 @@
 import AppLayout from "@/layouts/app-layout.astro";
 import Icon from "@/components/icon/icon.astro";
 import * as en from "@/i18n/en";
+import "@/styles/chips.scss";
+import "@/styles/tag-links.scss";
 import "@/styles/timeline.scss";
 ---
 
@@ -31,6 +33,10 @@ import "@/styles/timeline.scss";
       <p class="status" id="search-status" role="status" aria-live="polite">
         {en.search.loading}
       </p>
+      <div class="tag-links-bar" id="search-related" hidden>
+        <span class="tag-links-label" id="search-related-label">{en.tags.combine}</span>
+        <ul class="tag-links" id="search-tags" aria-labelledby="search-related-label"></ul>
+      </div>
       <h2 class="visually-hidden">{en.search.results}</h2>
       <div class="tl-root" id="search-results"></div>
       <button class="more" type="button" id="search-more" hidden>
@@ -92,39 +98,6 @@ import "@/styles/timeline.scss";
     padding: 0;
     margin: 0;
     list-style: none;
-  }
-
-  .chips :global(.chip) {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    max-width: 100%;
-    min-height: 44px;
-    padding: 0 8px 0 14px;
-    font: inherit;
-    font-size: var(--text-body-small);
-    color: var(--color-text);
-    cursor: pointer;
-    background: var(--tint-hover);
-    border: 1px solid var(--shell-border);
-    border-radius: 6px;
-  }
-
-  .chips :global(.chip:hover) {
-    background: color-mix(in srgb, var(--color-text) 14%, transparent);
-  }
-
-  .chips :global(.chip-label) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .chips :global(.chip .icon) {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    opacity: 0.7;
   }
 
   .clear,
