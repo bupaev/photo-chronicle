@@ -88,13 +88,27 @@ export function photoPageSrcset(item: GridItem, base: string = mediaBase()): str
     .join(", ");
 }
 
-/** What the warming code needs to fetch a neighbour: its `srcset` and `sizes`. */
-export type WarmTarget = { srcset: string; sizes: string };
+/** What it takes to show a neighbour beside the photo: its shape, a stand-in, and the image itself. */
+export type WarmTarget = {
+  srcset: string;
+  sizes: string;
+  /** The smallest variant, most often already loaded by the filmstrip. */
+  thumb: string;
+  /** Six hex digits, without `#`. */
+  color: string;
+  width: number;
+  height: number;
+};
+export type WarmTargets = Record<"previous" | "next", WarmTarget | null>;
 
 export function warmTarget(item: GridItem, base: string = mediaBase()): WarmTarget {
   return {
     srcset: photoPageSrcset(item, base),
     sizes: photoSizes(aspectRatio(item), false),
+    thumb: thumbnailUrl(item, base),
+    color: item.color,
+    width: item.width,
+    height: item.height,
   };
 }
 

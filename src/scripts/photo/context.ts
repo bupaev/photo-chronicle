@@ -102,9 +102,10 @@ function apply(
   const label = document.querySelector<HTMLElement>("[data-context-label]");
   if (label) label.textContent = contextLabel(context, sequence.title, view.position, view.total);
 
-  setWarmTargets(
-    [view.previous, view.next].flatMap((item) => (item ? [warmTarget(item)] : [])),
-  );
+  setWarmTargets({
+    previous: view.previous ? warmTarget(view.previous) : null,
+    next: view.next ? warmTarget(view.next) : null,
+  });
   for (const item of [view.previous, view.next]) {
     if (!item) continue;
     const prefetch = document.createElement("link");

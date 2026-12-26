@@ -13,11 +13,12 @@ import { photoAlt, photoToItem } from "@/lib/build/photo-item";
 
 type Props = {
   photo: Photo;
-  /** Photos to warm after this one has loaded (timeline order; the browser swaps in other contexts). */
-  neighbours: Photo[];
+  /** The photos beside this one (timeline order; the browser swaps in other contexts): `scripts/photo/warm.ts`. */
+  previous: Photo | undefined;
+  next: Photo | undefined;
 };
 
-const { photo, neighbours } = Astro.props;
+const { photo, previous, next } = Astro.props;
 
 const ratio = photo.width / photo.height;
 const alt = photoAlt(photo);
@@ -25,7 +26,7 @@ const zoom = photoZoomVariant(photo);
 const video = photo.kind === "video" ? photo.video : undefined;
 const videoSrc = video ? mediaUrl(primarySource(video).path) : undefined;
 const duration = video ? formatDuration(Math.round(video.duration)) : "";
-const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
+const warm = [previous, next].map((neighbour) => (neighbour ? warmTarget(photoToItem(neighbour)) : null));
 ---
 
 <figure
@@ -81,6 +82,9 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
     </>
   )}
 </figure>
+<!-- The previous and next photos, seen only while a swipe moves the photo aside. -->
+<div class="neighbour" data-neighbour="previous" aria-hidden="true" hidden></div>
+<div class="neighbour" data-neighbour="next" aria-hidden="true" hidden></div>
 
 <style lang="scss">
   @use "../../styles/mixins";
@@ -89,10 +93,14 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
   // The box is exactly as large as the image will be: as much of the free area (a size
   // container, see the page) as fits at the photo's aspect ratio, never beyond its own pixels.
   // The ThumbHash placeholder is the background, so nothing moves when the image arrives.
-  .photo {
-    position: relative;
+  .photo,
+  .neighbour {
     width: min(100cqw, calc(100cqh * var(--w) / var(--h)), calc(var(--w) * 1px));
     aspect-ratio: var(--w) / var(--h);
+  }
+
+  .photo {
+    position: relative;
 
     --badge-inset: 10px;
     --badge-size: 0.8125rem;
@@ -104,7 +112,7 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 
   // Mobile with the info open: the stage only has a width to offer (the photo decides its own
   // height), so the height limit is the page's `--stage-max`.
-  :global(html[data-info-panel="open"]) .photo {
+  :global(html[data-info-panel="open"]) :is(.photo, .neighbour) {
     @include mixins.mobile {
       width: min(
         100cqw,
@@ -116,7 +124,8 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 
   // The zoom variant is laid over the photo once decoded (see scripts/photo/zoom.ts).
   .photo :global(picture),
-  .photo :global(img) {
+  .photo :global(img),
+  .neighbour :global(img) {
     display: block;
     width: 100%;
     height: 100%;
@@ -129,6 +138,35 @@ const warm = neighbours.map((neighbour) => warmTarget(photoToItem(neighbour)));
 
   .photo {
     touch-action: pan-y;
+  }
+
+  // Where the neighbour's own page will show it, moved aside by the swipe (scripts/photo/swipe.ts).
+  // The insets are the stage's padding.
+  .neighbour {
+    position: absolute;
+    inset: 0 72px 8px;
+    display: none;
+    margin: auto;
+    pointer-events: none;
+    background-size: 100% 100%;
+
+    @include mixins.mobile {
+      inset: 0;
+    }
+  }
+
+  :global(html[data-info-panel="open"]) .neighbour {
+    @include mixins.mobile {
+      margin-top: 0;
+    }
+  }
+
+  :global(html:not([data-zoomed]) .stage.is-swiping) {
+    position: relative;
+
+    .neighbour:not([hidden]) {
+      display: block;
+    }
   }
 
   // A video: the Play button sits over the poster; the player replaces both once playback starts.

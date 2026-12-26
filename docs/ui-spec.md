@@ -372,7 +372,10 @@ Desktop / tablet:
 - **Swipe** (touch, not zoomed): a horizontal swipe on the photo moves it with the finger
   (resisting where there is no photo in that direction) and releases to the next or previous photo of the context
   when it covers a quarter of the width or is a flick (0.5 px/ms, at least 40 px); otherwise it
-  springs back. Vertical movement is left to the browser, so the page scrolls (info open on
+  springs back. The neighbour comes in beside the photo, 16 px apart, at the size and place its own page gives it:
+  the image itself when it is already loaded (it is fetched in idle time), before that its thumbnail on its colour
+  (`[data-neighbour]`, `src/scripts/photo/warm.ts`). The page change after a swipe has no view transition: the photo is
+  already in place, and a touch during one would be lost on Android. Vertical movement is left to the browser, so the page scrolls (info open on
   mobile).
 - **Info panel** — a typographic column, no boxes. Small uppercase muted labels, values in
   body type, tabular numerals. Order: title (falls back to the formatted date), description,

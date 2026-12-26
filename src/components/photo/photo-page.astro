@@ -112,7 +112,8 @@ const back = section && collection
         <h1 class="visually-hidden">{title}</h1>
         <PhotoImage
           photo={photo}
-          neighbours={[previous, next].filter((p) => p !== undefined)}
+          previous={previous}
+          next={next}
         />
       </main>
       {zoomable && (
