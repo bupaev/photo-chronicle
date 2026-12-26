@@ -182,6 +182,9 @@ const back = section && collection
     display: grid;
     flex: 1;
     grid-template-rows: var(--toolbar-h) minmax(0, 1fr) var(--strip-h);
+
+    // Never wider than the window: a long album title in the toolbar is cut instead.
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
 
     // Previous and next are click zones sized from this box (see the toolbar).
