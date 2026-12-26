@@ -1,0 +1,102 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import BackLink from "@/components/back-link/back-link.astro";
+import CopyLink from "@/components/copy-link/copy-link.astro";
+import * as en from "@/i18n/en";
+import { fill } from "@/i18n/format";
+import AppLayout from "@/layouts/app-layout.astro";
+import { getTags } from "@/lib/build/chronicle";
+import { photoAlt, photoToItem } from "@/lib/build/photo-item";
+import { tagHref } from "@/lib/collection/href";
+import { renderGrid, renderItem } from "@/lib/grid/markup";
+import { contextQuery } from "@/lib/photo/context";
+import { photoJpeg } from "@/lib/photo/image";
+import { renderTagLinks } from "@/lib/search/tag-links";
+import "@/styles/tag-links.scss";
+import "@/styles/timeline.scss";
+
+export const getStaticPaths = (async () => {
+  return (await getTags()).map((tag) => ({ params: { id: tag.id }, props: { tag } }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { tag } = Astro.props;
+
+/** Photos loaded eagerly: about the first row. */
+const EAGER_COUNT = 6;
+
+const photoContext = contextQuery({ kind: "tag", id: tag.id });
+const gridHtml = renderGrid(
+  tag.photos
+    .map((photo, index) =>
+      renderItem(photoToItem(photo), { eager: index < EAGER_COUNT, contextQuery: photoContext }),
+    )
+    .join(""),
+);
+const jpeg = photoJpeg(tag.cover);
+const tagLinks = renderTagLinks(tag.photos, { tags: [tag.key] });
+---
+
+<AppLayout
+  page="album"
+  current="tags"
+  title={fill(en.tags.pageTitle, { title: tag.name })}
+  description={fill(tag.photos.length === 1 ? en.tags.pageDescriptionOne : en.tags.pageDescription, {
+    count: String(tag.photos.length),
+    title: tag.name,
+  })}
+  image={jpeg.url}
+  imageWidth={jpeg.width}
+  imageHeight={jpeg.height}
+  imageAlt={photoAlt(tag.cover)}
+>
+  <div class="tl-page">
+    <header class="head">
+      <BackLink href="/tags/" label={en.tags.title} ariaLabel={en.tags.backLabel} />
+      <div class="title">
+        <h1 class="heading">{tag.name}</h1>
+        <CopyLink url={new URL(tagHref(tag.id), Astro.site).toString()} />
+      </div>
+      {tagLinks !== "" && (
+        <div class="tag-links-bar">
+          <span class="tag-links-label" id="tag-links-label">{en.tags.combine}</span>
+          <ul class="tag-links" aria-labelledby="tag-links-label" set:html={tagLinks} />
+        </div>
+      )}
+    </header>
+    <h2 class="visually-hidden">{en.tags.photos}</h2>
+    <div class="tl-root" set:html={gridHtml} />
+  </div>
+</AppLayout>
+
+<script>
+  import { setUpCollectionBack } from "@/scripts/collection-back";
+  import { setUpCopyLinks } from "@/scripts/copy-link";
+  import { setUpGrid } from "@/scripts/grid";
+
+  setUpGrid();
+  setUpCollectionBack();
+  setUpCopyLinks();
+</script>
+
+<style lang="scss">
+  .head {
+    margin-bottom: 32px;
+  }
+
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .heading {
+    margin: 0;
+    font-family: var(--font-accent);
+    font-size: 1.5rem;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--leading-heading);
+  }
+</style>

@@ -72,6 +72,7 @@ test.describe("anonymous visitor", () => {
     for (const path of [
       "/",
       "/albums/",
+      "/tags/",
       "/search/",
       "/map/",
       "/data/map.json",

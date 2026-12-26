@@ -51,6 +51,9 @@ test.describe("the public site", () => {
       "/",
       "/albums/",
       "/stories/",
+      "/tags/",
+      "/tag/access/",
+      "/data/context/tag/access.json",
       "/search/",
       "/map/",
     ];
@@ -254,4 +257,17 @@ test.describe("an unlisted story", () => {
     await expect(page).toHaveURL(new RegExp(`${base}/photo/${shown[0]}/$`));
     await expect(page.locator("[data-back]")).toHaveAttribute("href", `${base}/`);
   });
+});
+
+test("tags count and show public photos only", async ({ page }) => {
+  const hidden = allPhotos.filter((photo) => !photos.includes(photo));
+  await page.goto("/tags/");
+  const cards = await page.locator(".card").allTextContents();
+  const tags = [...new Set(photos.flatMap((photo) => photo.tags))].toSorted();
+  expect(cards.map((text) => text.trim().replace(/\s+/g, " "))).toEqual(
+    tags.map((tag) => `${tag} / ${photos.filter((photo) => photo.tags.includes(tag)).length}`),
+  );
+  expect(hidden.some((photo) => photo.tags.includes("access"))).toBe(true);
+  const context = await (await page.request.get("/data/context/tag/access.json")).text();
+  for (const photo of hidden) expect(context).not.toContain(`"${photo.id}"`);
 });

@@ -1,0 +1,18 @@
+---
+import CollectionList from "@/components/collection/collection-list.astro";
+import * as en from "@/i18n/en";
+import AppLayout from "@/layouts/app-layout.astro";
+import { toTagCards } from "@/lib/build/cards";
+import { getTags } from "@/lib/build/chronicle";
+
+const cards = toTagCards(await getTags());
+---
+
+<AppLayout
+  page="other"
+  current="tags"
+  title={`${en.tags.title} — ${en.siteName}`}
+  description={en.tags.description}
+>
+  <CollectionList cards={cards} heading={en.tags.title} empty={en.tags.empty} small />
+</AppLayout>

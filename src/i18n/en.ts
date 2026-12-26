@@ -28,6 +28,7 @@ export * from "./en/shortcuts.ts";
 export * from "./en/site.ts";
 export * from "./en/stories.ts";
 export * from "./en/story.ts";
+export * from "./en/tags.ts";
 export * from "./en/timeline.ts";
 export * from "./en/video.ts";
 

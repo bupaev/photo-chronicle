@@ -8,10 +8,14 @@ type Props = {
   heading: string;
   /** Sentence shown when there are no cards. */
   empty: string;
+  /** Cards half as wide, twice as many in a row (the tags). */
+  small?: boolean;
 };
 
-const { cards, heading, empty } = Astro.props;
-const sizes = cardSizes();
+const { cards, heading, empty, small = false } = Astro.props;
+const sizes = cardSizes(small);
+/** Loaded eagerly: the first row. */
+const eagerCount = small ? 6 : 3;
 ---
 
 <div class="list-page">
@@ -19,7 +23,7 @@ const sizes = cardSizes();
   {cards.length === 0 ? (
     <p class="empty">{empty}</p>
   ) : (
-    <ul class="cards">
+    <ul class:list={["cards", { "cards--small": small }]}>
       {cards.map((card, index) => (
         <li>
           <a class="card" href={card.href} style={`--bg:${card.image.background}`}>
@@ -30,12 +34,12 @@ const sizes = cardSizes();
               width={card.image.width}
               height={card.image.height}
               alt=""
-              loading={index < 3 ? "eager" : "lazy"}
-              fetchpriority={index < 3 ? "high" : undefined}
+              loading={index < eagerCount ? "eager" : "lazy"}
+              fetchpriority={index < eagerCount ? "high" : undefined}
               decoding="async"
             />
             <span class="plate">
-              {card.heading} / <span class="date">{card.date}</span>
+              {card.heading} / <span class="detail">{card.detail}</span>
             </span>
           </a>
         </li>
@@ -71,6 +75,24 @@ const sizes = cardSizes();
 
     @include mixins.rail-wide {
       grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .cards--small {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+
+    @include mixins.rail-compact {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    @include mixins.rail-wide {
+      grid-template-columns: repeat(6, 1fr);
+    }
+
+    .plate {
+      padding: 5px 8px 6px;
+      font-size: var(--text-body-small);
     }
   }
 
@@ -116,7 +138,7 @@ const sizes = cardSizes();
     transition: background-color 200ms ease;
   }
 
-  .date {
+  .detail {
     white-space: nowrap;
   }
 

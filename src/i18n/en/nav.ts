@@ -9,6 +9,7 @@ export const nav = {
   timeline: "Timeline",
   albums: "Albums",
   stories: "Stories",
+  tags: "Tags",
   map: "Map",
   search: "Search",
   settings: "Settings",

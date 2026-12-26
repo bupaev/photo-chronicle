@@ -8,6 +8,10 @@ export function sectionBase(slug: string): string {
   return `/u/${slug}`;
 }
 
+export function tagHref(id: string): string {
+  return `/tag/${encodeURIComponent(id)}/`;
+}
+
 export function collectionHref(kind: CollectionKind, id: string): string {
   return `/${kind}/${encodeURIComponent(id)}/`;
 }

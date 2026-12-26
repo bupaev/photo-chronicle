@@ -2,7 +2,7 @@ import type { GridItem } from "@/lib/grid/item";
 import { decodeYear, encodeTuple, type TimelineTuple } from "@/lib/grid/tuples";
 
 /**
- * `/data/context/album/<id>.json` and `/data/context/story/<id>.json`: the title and the photos
+ * `/data/context/<album, story or tag>/<id>.json`: the title and the photos
  * in the order the photo page steps through them, as the compact timeline tuples (enough to
  * draw filmstrip thumbnails and to warm the neighbours).
  */

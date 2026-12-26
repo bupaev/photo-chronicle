@@ -14,9 +14,17 @@ const round = (value: number): number => Math.round(value * 100) / 100;
 
 /**
  * `sizes` for a card in the album and story lists: one column on mobile, two with the compact
- * rail, three beside the wide rail; the column is capped at the 1400 px content width.
+ * rail, three beside the wide rail; the column is capped at the 1400 px content width. The small
+ * cards of the tag list are half as wide: twice the columns.
  */
-export function cardSizes(): string {
+export function cardSizes(small = false): string {
+  if (small) {
+    return [
+      `${MOBILE_QUERY} calc((100vw - 28px) / 2)`,
+      `${COMPACT_QUERY} calc((100vw - 164px) / 4)`,
+      `calc((min(100vw - ${WIDE_TAKEN}px, ${GRID_MAX_WIDTH}px) - 60px) / 6)`,
+    ].join(", ");
+  }
   return [
     `${MOBILE_QUERY} calc(100vw - 16px)`,
     `${COMPACT_QUERY} calc((100vw - 148px) / 2)`,

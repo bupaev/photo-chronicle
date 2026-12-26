@@ -3,7 +3,7 @@ import type { MenuIconName } from "@/lib/menu-icons";
 import * as en from "@/i18n/en";
 
 /** The sections of the main navigation; detail pages highlight the section they belong to. */
-export type NavSection = "timeline" | "albums" | "stories" | "map" | "search";
+export type NavSection = "timeline" | "albums" | "stories" | "tags" | "map" | "search";
 
 /** `icon` is the 24 px icon of the command palette, `menuIcon` the illustration of the rail and bar. */
 type NavItem = {
@@ -45,6 +45,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: "stories",
     menuIcon: "stories",
     label: en.nav.stories,
+  },
+  {
+    id: "tags",
+    href: "/tags/",
+    icon: "tag",
+    menuIcon: "tags",
+    label: en.nav.tags,
   },
   { id: "map", href: "/map/", icon: "mapPin", menuIcon: "map", label: en.nav.map },
 ];

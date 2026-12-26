@@ -7,13 +7,14 @@ import { parseQuery, serializeQuery } from "@/lib/search/query";
 /**
  * The context a photo is opened from decides what "previous" and "next" mean. It travels in the
  * `in` query parameter of the (still canonical) photo URL, so links work when shared and need no
- * storage: `?in=album:<id>`, `?in=story:<id>`, `?in=search:<search query string>`; no parameter
+ * storage: `?in=album:<id>`, `?in=story:<id>`, `?in=tag:<id>`, `?in=search:<search query string>`; no parameter
  * means the timeline.
  */
 export type PhotoContext =
   | { kind: "timeline" }
   | { kind: "album"; id: string }
   | { kind: "story"; id: string }
+  | { kind: "tag"; id: string }
   /** `query` is the results page's query string without the `?` (possibly empty). */
   | { kind: "search"; query: string };
 
@@ -46,7 +47,7 @@ export function parseContext(search: string): PhotoContext {
   const kind = value.slice(0, separator);
   const payload = value.slice(separator + 1);
   if (kind === "search") return { kind, query: payload };
-  if ((kind === "album" || kind === "story") && payload !== "") {
+  if ((kind === "album" || kind === "story" || kind === "tag") && payload !== "") {
     return { kind, id: payload };
   }
   return TIMELINE_CONTEXT;
@@ -59,6 +60,7 @@ export function contextQuery(context: PhotoContext): string {
       return "";
     case "album":
     case "story":
+    case "tag":
       return `?${CONTEXT_PARAM}=${context.kind}:${encodeURIComponent(context.id)}`;
     case "search":
       return `?${CONTEXT_PARAM}=search:${encodeURIComponent(context.query)}`;
@@ -70,13 +72,14 @@ export function searchContext(search: string): PhotoContext {
   return { kind: "search", query: serializeQuery(parseQuery(search)).replace(/^\?/, "") };
 }
 
-/** Where Back goes: the album, the story, the results (query restored) or the timeline. */
+/** Where Back goes: the album, the story, the tag, the results (query restored) or the timeline. */
 export function backHref(context: PhotoContext): string {
   switch (context.kind) {
     case "timeline":
       return "/";
     case "album":
     case "story":
+    case "tag":
       return `/${context.kind}/${encodeURIComponent(context.id)}/`;
     case "search": {
       const query = serializeQuery(parseQuery(context.query));
@@ -85,13 +88,13 @@ export function backHref(context: PhotoContext): string {
   }
 }
 
-/** Static JSON with the ordered photos of an album or a story; null for the other contexts. */
+/** Static JSON with the ordered photos of an album, a story or a tag; null for the other contexts. */
 export function contextDataUrl(context: PhotoContext): string | null {
-  if (context.kind !== "album" && context.kind !== "story") return null;
+  if (context.kind === "timeline" || context.kind === "search") return null;
   return dataPaths.context(context.kind, context.id);
 }
 
-/** Accessible name of the Back link. `title` is the album or story title, when known. */
+/** Accessible name of the Back link. `title` is the album or story title or the tag, when known. */
 export function backLabel(context: PhotoContext, title: string | undefined): string {
   switch (context.kind) {
     case "timeline":
@@ -102,6 +105,8 @@ export function backLabel(context: PhotoContext, title: string | undefined): str
       return fill(en.photoContext.backToAlbum, { title: title ?? context.id });
     case "story":
       return fill(en.photoContext.backToStory, { title: title ?? context.id });
+    case "tag":
+      return fill(en.photoContext.backToTag, { title: title ?? context.id });
   }
 }
 

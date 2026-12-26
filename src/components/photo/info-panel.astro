@@ -19,7 +19,9 @@ import { primarySource } from "@/lib/photo/video-source";
 import { mapHref } from "@/lib/map/config";
 import { facetSearchHref, tagSearchHref } from "@/lib/search/query";
 import type { Photo } from "@/lib/schema";
-import type { PhotoCollection } from "@/lib/collection/href";
+import { tagHref, type PhotoCollection } from "@/lib/collection/href";
+import { getTags } from "@/lib/build/chronicle";
+import { tagKey } from "@/lib/search/normalize";
 
 type Props = {
   photo: Photo;
@@ -41,6 +43,12 @@ const exposure = formatExposure(photo.exposure);
 // A video: the resolution is the rendition's, and the duration and the sound are facts of their own.
 const video = photo.kind === "video" ? photo.video : undefined;
 const source = video ? primarySource(video) : undefined;
+// A tag that only this unlisted section has is on no tag page: it leads to the search.
+const tagIds = new Map((await getTags()).map((tag) => [tag.key, tag.id]));
+const tagLink = (tag: string): string => {
+  const id = tagIds.get(tagKey(tag));
+  return id === undefined ? tagSearchHref(tag) : tagHref(id);
+};
 ---
 
 <aside class="panel" id="info-panel" aria-label={en.photo.details} data-lights-ui>
@@ -80,7 +88,7 @@ const source = video ? primarySource(video) : undefined;
             {photo.tags.map((tag, index) => (
               <>
                 {index > 0 && ", "}
-                <a href={tagSearchHref(tag)}>{tag}</a>
+                <a href={tagLink(tag)}>{tag}</a>
               </>
             ))}
           </dd>

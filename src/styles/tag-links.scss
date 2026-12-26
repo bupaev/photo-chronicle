@@ -1,0 +1,68 @@
+@use "mixins";
+
+// The tags that narrow what a page shows (`lib/search/tag-links.ts`): on a tag's page and over the
+// search results. Global, as the results page writes them from a script.
+
+.tag-links-bar {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.tag-links-label {
+  flex: none;
+  font-size: var(--text-body-small);
+  color: var(--tint-muted);
+}
+
+.tag-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  > li {
+    flex: none;
+  }
+
+  // One row that scrolls sideways on a phone, so the photos stay near the top; the padding keeps
+  // the focus ring inside the clip.
+  @include mixins.mobile {
+    flex-wrap: nowrap;
+    padding: 4px;
+    margin: -4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+.tag-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: var(--text-body-small);
+  color: var(--color-text);
+  text-decoration: none;
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--tint-hover);
+  }
+}
+
+.tag-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--tint-muted);
+}

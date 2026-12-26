@@ -13,7 +13,7 @@ const routes: Record<keyof typeof dataPaths, readonly string[]> = {
   map: [dataPaths.map],
   palette: [dataPaths.palette],
   timeline: [dataPaths.timeline("[year]")],
-  context: (["album", "story"] as const).map((kind) => dataPaths.context(kind, "[id]")),
+  context: (["album", "story", "tag"] as const).map((kind) => dataPaths.context(kind, "[id]")),
   download: (["album", "story"] as const).map((kind) => dataPaths.download(kind, "[id]")),
   unlistedDownload: [dataPaths.unlistedDownload("[slug]")],
 };

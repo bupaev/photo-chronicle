@@ -4,7 +4,7 @@ export const search = {
   loading: "Loading photos",
   failed: "Could not load the photos. Reload the page to try again.",
   noScript:
-    "The search needs JavaScript. Browse the timeline instead, or open a tag from a photo's info panel.",
+    "The search needs JavaScript. Browse the timeline or the tags instead.",
   empty: "No photos match. Try fewer words or tags.",
   /** `{count}` is the number of matching photos. */
   resultsOne: "1 photo found",

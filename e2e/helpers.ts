@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { E2E_ENV } from "./env.ts";
 import {
   BERLIN_QUERY,
+  COVER,
   eventAlbum,
   newestPhoto,
   photosIn,
@@ -72,6 +73,8 @@ export function pageTypes(): PageType[] {
   return [
     { name: "timeline", path: "/" },
     { name: "albums", path: "/albums/" },
+    { name: "tags", path: "/tags/" },
+    { name: "tag", path: `/tag/${COVER.tag}/` },
     { name: "stories", path: "/stories/" },
     { name: "album", path: albumPath(eventAlbum) },
     { name: "story", path: storyPath(story) },

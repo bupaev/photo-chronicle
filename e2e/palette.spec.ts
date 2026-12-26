@@ -34,7 +34,7 @@ test("the field is a combobox for a listbox of named groups", async ({ page }) =
     (await list.getAttribute("id")) ?? "",
   );
   await expect(list.getByRole("group", { name: "Pages" }).getByRole("option")).toHaveText(
-    ["Timeline", "Albums", "Stories", "Map", "All photos"],
+    ["Timeline", "Albums", "Stories", "Tags", "Map", "All photos"],
   );
   // An id with a space could not be pointed at.
   const ids = await options(page).evaluateAll((rows) => rows.map((row) => row.id));

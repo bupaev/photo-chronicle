@@ -7,7 +7,7 @@ export const dataPaths = {
   map: "/data/map.json",
   palette: "/data/palette.json",
   timeline: (year: string) => `/data/timeline/${year}.json`,
-  context: (kind: "album" | "story", id: string) =>
+  context: (kind: "album" | "story" | "tag", id: string) =>
     `/data/context/${kind}/${encodeURIComponent(id)}.json`,
   download: (kind: "album" | "story", id: string) =>
     `/data/downloads/${kind}/${encodeURIComponent(id)}.json`,

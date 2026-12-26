@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures/test.ts";
 import type { Page } from "@playwright/test";
-import { eventAlbum, story } from "./fixtures/content.ts";
+import { COVER, eventAlbum, story } from "./fixtures/content.ts";
 import { albumPath, grid, pressTab, storyPath } from "./helpers";
 
 const rail = (page: Page) => page.locator(".rail");
@@ -189,12 +189,12 @@ test("the rail's grid size buttons follow the keys 1 to 3", async ({ page }) => 
 
 test("the rail offers the grid size only where a photo grid is on screen", async ({ page }) => {
   const group = rail(page).getByRole("group", { name: "Grid size" });
-  for (const path of ["/", albumPath(eventAlbum), "/search/"]) {
+  for (const path of ["/", albumPath(eventAlbum), `/tag/${COVER.tag}/`, "/search/"]) {
     await page.goto(path);
     await expect(grid.items(page).first()).toBeVisible();
     await expect(group, path).toBeVisible();
   }
-  for (const path of ["/albums/", "/stories/", "/map/", "/login/", storyPath(story)]) {
+  for (const path of ["/albums/", "/stories/", "/tags/", "/map/", "/login/", storyPath(story)]) {
     await page.goto(path);
     await expect(rail(page).getByRole("switch", { name: "Dark theme" })).toBeVisible();
     await expect(group, path).toHaveCount(0);

@@ -1,13 +1,15 @@
 import type { Album, Photo, Story } from "@/lib/schema";
 import { cardImage, type ImageAttributes } from "./cover";
-import { collectionHref, type CollectionKind } from "@/lib/collection/href";
+import { collectionHref, tagHref, type CollectionKind } from "@/lib/collection/href";
 import { formatHeading } from "@/lib/collection/headings";
+import type { Tag } from "@/lib/collection/tags";
 
 export type Card = {
   href: string;
-  /** Title and place; the date is separate so that it never breaks across lines. */
+  /** An album's title and place, or a tag. */
   heading: string;
-  date: string;
+  /** The date, or a tag's number of photos; separate so that it never breaks across lines. */
+  detail: string;
   image: ImageAttributes;
 };
 
@@ -24,9 +26,19 @@ export function toCards(
       {
         href: collectionHref(kind, entry.id),
         heading: formatHeading({ title: entry.title, place: entry.place }),
-        date: entry.date,
+        detail: entry.date,
         image: cardImage(cover),
       },
     ];
   });
+}
+
+/** Cards for the tag list, in the order given (by name). */
+export function toTagCards(tags: readonly Tag<Photo>[]): Card[] {
+  return tags.map((tag) => ({
+    href: tagHref(tag.id),
+    heading: tag.name,
+    detail: String(tag.photos.length),
+    image: cardImage(tag.cover),
+  }));
 }

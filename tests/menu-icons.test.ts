@@ -7,6 +7,7 @@ const NAMES: MenuIconName[] = [
   "timeline",
   "albums",
   "stories",
+  "tags",
   "map",
   "settings",
 ];

@@ -1,6 +1,7 @@
 import { getCollection } from "astro:content";
 import { publicView, shareView, unlistedSections } from "@/lib/audience";
 import type { UnlistedSection } from "@/lib/audience";
+import { collectTags, type Tag } from "@/lib/collection/tags";
 import type { Album, Photo, Story } from "@/lib/schema";
 import { mediaBase } from "@/lib/media";
 import { currentAudience } from "./audience";
@@ -16,6 +17,7 @@ type Chronicle = {
   photos: Photo[];
   albums: Album[];
   stories: Story[];
+  tags: Tag<Photo>[];
   sections: UnlistedSection[];
 };
 
@@ -54,10 +56,12 @@ async function load(): Promise<Chronicle> {
   // Private and unlisted media are served by this site, never by another origin.
   assertSameOriginMedia(mediaBase(), sections.length > 0 || view.photos.some((photo) => photo.visibility !== "public"));
   // Collection order is not guaranteed, so sort here.
+  const photos = [...view.photos].sort(compareByTakenAtDesc);
   return {
-    photos: [...view.photos].sort(compareByTakenAtDesc),
+    photos,
     albums: [...view.albums].sort(newestFirst),
     stories: [...view.stories].sort(newestFirst),
+    tags: collectTags(photos),
     sections,
   };
 }
@@ -81,6 +85,11 @@ export async function getAlbums(): Promise<Album[]> {
 /** The stories the public site shows, newest first. */
 export async function getStories(): Promise<Story[]> {
   return (await chronicle()).stories;
+}
+
+/** The tags of the photos the public site shows, by name; each with its photos, newest first. */
+export async function getTags(): Promise<Tag<Photo>[]> {
+  return (await chronicle()).tags;
 }
 
 /** The unlisted albums and stories: each is a section under `/u/<slug>/`. */
