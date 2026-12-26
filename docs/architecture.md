@@ -56,8 +56,8 @@ Astro build (src/content.config.ts)  ──►  dist/   HTML, CSS, JS, JSON endp
 Hostinger, photos.paulbu.com                  dist/ and media/ are synced separately
 ```
 
-`src/lib/schema.ts` (the Zod schema of `index.json`) and `src/lib/media-spec.ts` (variant sizes
-and file naming) are the only two files the pipeline and the site share; that is what keeps them
+`src/lib/schema.ts` (the Zod schema of `index.json`), `src/lib/media-spec.ts` (variant sizes
+and file naming) and `src/lib/slug.ts` (names in URLs) are the only files the pipeline and the site share; that is what keeps them
 from drifting.
 
 ## 3. Layer model and import boundaries
@@ -68,7 +68,7 @@ from drifting.
 | Build-only | `src/lib/build/` | Node, `astro:content`, pure logic; not components, pages, layouts, scripts |
 | Browser | `src/scripts/**` | pure logic, `src/i18n`, Leaflet; not `lib/build`, Node, components, pages, the pipeline |
 | Astro | `src/pages`, `src/layouts`, `src/components` | everything under `src/lib` (incl. `build`), `src/i18n`, `src/styles` |
-| Pipeline | `pipeline/**` | Node, sharp, ExifTool; from the site only `src/lib/schema.ts` and `src/lib/media-spec.ts` |
+| Pipeline | `pipeline/**` | Node, sharp, ExifTool; from the site only `src/lib/schema.ts`, `src/lib/media-spec.ts` and `src/lib/slug.ts` |
 | Tooling | `integrations/`, `scripts/` (the repository root, not `src/scripts/`), `e2e/`, `tests/` | anything (they run in Node) |
 
 What `pnpm lint` enforces (`eslint.config.mjs`): the import boundaries of the table (static imports
@@ -123,6 +123,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 |---|---|
 | `schema.ts` | Zod schema of `index.json` and the `Photo`, `Album`, `Story` types. Shared with the pipeline |
 | `media-spec.ts` | Variant sizes, their roles, `variantPath`, scaling. Shared with the pipeline |
+| `slug.ts` | A name as an ASCII URL segment (transliterated). Shared with the pipeline |
 | `audience.ts` | **The audience filter**: `publicView`, `shareView` and `unlistedSections` (see [access-control.md](access-control.md)). The only thing that decides what is visible |
 | `shares.ts` | The share-link records and `shares.json` (strict format, canonical id, expiry rules); shared with the CLI and, as a mirror, the PHP gate |
 | `media.ts` | Turns variant paths into URLs (`PUBLIC_MEDIA_BASE`), thumbnail URLs and sizes |
@@ -135,7 +136,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `nav.ts`, `icons.ts`, `html.ts`, `text.ts`, `dates.ts` | Navigation sections, the icon set, HTML escaping, text helpers, date formatting |
 | `grid/` | The photo grid: `GridItem`, the compact tuple wire format, item and grid markup, `sizes`, gap rules, the scale gesture state machine |
 | `timeline/` | Month grouping, the per-year manifest, month markup, locating a photo across lazily loaded years |
-| `collection/` | Album and story headings, hrefs, membership, story photo order, card `sizes` |
+| `collection/` | Album and story headings, hrefs, membership, story photo order, card `sizes`; the tags made from the visible photos, with their covers (`tags.ts`) |
 | `download/` | Downloads: what a record offers (`source.ts`: a photo's `download`, a video's first MP4), the per-collection list and the archive's entry names (`file.ts`), `formatBytes`, CRC-32 (`crc32.ts`), the STORE-only streaming ZIP writer with ZIP64 (`zip.ts`) and `writeArchive` (`archive.ts`: at most three fetches in flight, order kept, abortable; `fetch` and the sink are injected) |
 | `photo/` | Photo page logic: context (`?in=`), neighbours, filmstrip, `srcset`, `sizes`, zoom maths, swipe rules, the Back trail, info formatting |
 | `search/` | Query in the URL, normalisation, matching, records (`/data/search.json`), chips, result paging |
@@ -326,7 +327,7 @@ registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declar
   `tags`, `title`, `country`, `city`, `camera`, `lens`.
 - **Map record** (`lib/map/records.ts`): the tuple, then `lat`, `lon`.
 - **Palette** (`/data/palette.json`): albums and stories as `[id, title, photoCount]`.
-- **Context** (`/data/context/album/<id>.json`, `.../story/<id>.json`): `{ title, photos }`, the
+- **Context** (`/data/context/album/<id>.json`, `.../story/<id>.json`, `.../tag/<id>.json`): `{ title, photos }`, the
   photos as tuples in the order the photo page steps through them.
 
 - **Downloads** (`/data/downloads/album/<id>.json`, `.../story/<id>.json`, `.../u/<slug>.json` for an unlisted
@@ -341,17 +342,17 @@ registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declar
   `sectionOf` in `scripts/leaks.ts` lets `data/downloads/u/<slug>.json` name its own section's files).
 
 Static JSON endpoints (`src/pages/data/`): `timeline/<year>.json`, `search.json`, `palette.json`,
-`map.json`, `context/album/<id>.json`, `context/story/<id>.json`, `downloads/album/<id>.json`,
+`map.json`, `context/album/<id>.json`, `context/story/<id>.json`, `context/tag/<id>.json`, `downloads/album/<id>.json`,
 `downloads/story/<id>.json`, `downloads/u/<slug>.json`. Search filtering happens in the
 browser (fine to about 10,000 photos); the file is shared by the results page and the palette.
 
 ### 5.7 URLs and context navigation
 
 `/` timeline (`?at=<photoId>` deep link), `/photo/<id>/`, `/albums/`, `/stories/`, `/album/<id>/`,
-`/story/<id>/`, `/search/` (state in the query: `q`, `tags`, `year`, `month`, `country`, `city`,
+`/story/<id>/`, `/tags/`, `/tag/<id>/` (the slug of the tag; a second tag with the same slug gets `-2`), `/search/` (state in the query: `q`, `tags`, `year`, `month`, `country`, `city`,
 `camera`, `lens`), `/map/` (`?photo=<id>` centres on a photo).
 
-The photo page also takes `?in=album:<id>`, `?in=story:<id>` or `?in=search:<query string>`: where
+The photo page also takes `?in=album:<id>`, `?in=story:<id>`, `?in=tag:<id>` or `?in=search:<query string>`: where
 it was opened from. The canonical URL never has the parameter; it only changes what previous, next,
 the filmstrip and Back mean. The page is static and renders the timeline neighbours; with `?in=` an
 inline script sets `data-context-pending`, and `src/scripts/photo/context.ts` fetches the context and
@@ -634,6 +635,7 @@ YAML front matter (validated with Zod; unknown keys are ignored with a warning),
 | `description` | XMP-dc:Description, IPTC:Caption-Abstract, EXIF:ImageDescription |
 | `alt` | XMP-iptcCore:AltTextAccessibility |
 | `tags` | XMP-dc:Subject, IPTC:Keywords |
+| `coverTags` | The tags of the photo that one of the keyword fields lists twice, or that a second keyword says twice ("street street") |
 | `takenAt`, `utcOffset` | DateTimeOriginal + OffsetTimeOriginal, then CreateDate, then the date in the file name (with a warning) |
 | `camera`, `lens` | Make, Model, LensModel |
 | `exposure` | FocalLength, FocalLengthIn35mmFormat, FNumber, ExposureTime, ISO |

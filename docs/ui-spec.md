@@ -41,8 +41,8 @@ position alone.
   the icon. That is the `full` mode (`data-rail="full"`, the default); see "Compact rail" below.
 - Three vertical groups, as in the wireframe: top (reserved for Search), middle (sections),
   bottom (grid size, the light/dark switch, Settings and the collapse chevron). Only destinations that exist are rendered: today the middle group
-  is **Timeline**, **Albums**, **Stories** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
-- The four sections are 16 px apart (the other items touch); the rail keeps its `overflow: auto`, so on a
+  is **Timeline**, **Albums**, **Stories**, **Tags** and **Map**, and the top group holds **Search**; the detail pages of a section keep it highlighted.
+- The sections are 16 px apart (the other items touch); the rail keeps its `overflow: auto`, so on a
   short window (the 80 px tablet rail at 768 px tall) it scrolls instead of clipping.
 - Item: menu illustration (40 px; 36 px in the compact column) + label in Dosis 400, 1.25 rem,
   sentence case. The illustrations (`src/lib/menu-icons.ts`) are hand-drawn line icons in the manner of
@@ -92,7 +92,7 @@ phones, which have the bottom bar). The mobile bottom bar is unaffected and the 
 row.
 
 **Bottom bar** (mobile) — fixed, 56 px + safe-area inset, opaque page background with a
-hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 12 px labels, 0.75 rem, so six fit at 375 px). Settings opens the settings sheet.
+hairline top border. Items: Timeline, Albums, Stories, Tags, Map, Search, Settings (small 12 px labels, 0.75 rem, so seven fit at 375 px). Settings opens the settings sheet.
 
 **Settings panel.** The view preferences live in one panel, not inline in the rail. One content
 component (`src/components/settings/settings-content.astro`), one dialog in the base layout
@@ -413,6 +413,18 @@ in light theme, dark 60% in dark) holding the centred bold text `Title / Place /
 a long text wraps, the date never breaks. The place is omitted when the file has none. The
 whole card links to the page. Without entries the page shows one sentence. No grid controls.
 
+## Tag list (`/tags/`) and tag (`/tag/<id>/`)
+
+The list is the album list with cards half as wide: 6 per row on desktop, 4 on tablet, 2 on mobile, gap
+12 px, a lower plate with `tag / number of photos` in the small text size, in alphabetical order. The
+cover is the photo marked for the tag ([photo-export.md](photo-export.md#the-cover-of-a-tag)), else the newest one with it.
+
+A tag's page is an album page with less: the back link ("Tags"), the tag as the heading, the copy link button and
+the photo grid, newest first. Photos open with `?in=tag:<id>`, so previous, next and Back stay with the tag. Under
+the heading, **Combine with** lists the tags that some (not all) of these photos also have, with the
+number of photos, most first, at most 16: each leads to the results for both tags. They wrap; on mobile
+they are one row that scrolls sideways.
+
 ## Album (`/album/<id>/`)
 
 A back link sits above the heading, left-aligned with it: an arrow and the list's name ("Albums",
@@ -478,7 +490,7 @@ have a 40 px thumbnail, the title (or date) and the date. Reduced motion removes
 
 Groups, in order (empty groups are omitted): **Photos** (only while typing: up to 8 matches
 by title, description, tags, album or story title, place and file name, prefix matches first,
-then "See all N photos for “…”"); **Pages** (Timeline, Albums, Stories, Map, All photos);
+then "See all N photos for “…”"); **Pages** (Timeline, Albums, Stories, Tags, Map, All photos);
 **Recents** (the last 5 choices that led to the results page, kept in `localStorage` under
 `pc:search-recents`, with a Clear row); **Dates** (years, plus month rows when a typed word
 starts a month name); **Albums**; **Stories**; **Places** (countries, then cities); **Tags**;
@@ -497,18 +509,25 @@ with their count in words ("Berlin, 9 photos"), and a live region reads the numb
 The data (`/data/search.json`, `/data/palette.json`) is fetched on the first opening; a short
 "Loading" message shows meanwhile and a failure shows a retry button.
 
+**Several tags at once.** Choosing a tag does not leave the palette: the tag becomes a removable chip under the
+field (with the filters of the results page, when it is opened there), the text is cleared, and the list
+starts with "Show N photos", followed by the tags that photos with all the chosen ones also have. More
+tags narrow it further; Enter on the first row opens the results. Backspace in the empty field takes back the last
+chip. Once a tag is chosen, typing lists matching tags above photos.
+
 **Results page.** A sticky bar at the top shows the current search as removable chips
 (`“bar”`, `September 2026`, `Tag: evening`, `Country: …`, `City: …`, `Camera: …`,
 `Lens: …`), a "Clear all" action and a "Refine" button that opens the palette. Removing a chip
 or clearing changes the URL (a new history entry) and the results. Below it: a result count
-in an `aria-live` region and the results in the justified grid (newest first, no month
+in an `aria-live` region, the row **Combine with** of the tag page (once something is searched for; a tag there is
+added to the search) and the results in the justified grid (newest first, no month
 headings, same item markup and scale control as the timeline). With no parameters every photo
 is shown with a line that names the shortcut. All parameters combine with AND; at most 200
 results are rendered, "Show more" adds the next 200. The state lives in the URL
 (`?q=bar&tags=bar,evening&year=2026&month=9&country=Germany&city=Berlin&camera=…&lens=…`;
 `month` needs `year`; unknown parameters are ignored) and is restored on load and on
 `popstate`. Without JavaScript the page says that search needs JavaScript. The photo page's
-info panel links tags, camera, lens, city and country to the matching results.
+info panel links camera, lens, city and country to the matching results, and tags to their pages.
 
 ## Map (`/map/`)
 
