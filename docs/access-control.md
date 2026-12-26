@@ -77,7 +77,7 @@ tags, not the media files.
 ## Decisions
 
 - **The owner's name in the site description is intentional and public.** `siteDescription` in
-  `src/i18n/en.ts` ("A personal photo chronicle by …") is rendered in the meta tags of every page. The
+  `src/i18n/en/site.ts` ("A personal photo chronicle by …") is rendered in the meta tags of every page. The
   leak scanner does not exempt "the site's dictionary" any more: it exempts exactly the strings listed
   in `publicAuthorAttributions` (`src/i18n/en.ts`), declared in that one place. The same name in an alt
   text, a title, a JSON file, a tag or any other sentence is still reported as a leak (tests:

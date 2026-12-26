@@ -59,8 +59,9 @@ a build refuses it unless the output folder is its own, never `dist/`. `CHRONICL
 - View preferences: `src/lib/preferences-config.ts` (boot script, store and palette rows derive from it).
 - Media variant sizes and file naming: `src/lib/media-spec.ts` (shared with the pipeline).
 - Layout numbers mirrored in SCSS: `src/lib/layout.ts` (two copies; `tests/layout-constants.test.ts` compares the constants, not the layout).
+- Storage keys other than the preferences': `src/lib/storage-keys.ts`. URLs of the JSON files: `src/lib/data-paths.ts`.
 - Page kind: declared once as the `page` prop of the layout (`data-page` on `<html>`).
-- UI strings: `src/i18n/en.ts`, never inline in components (Leaflet's own zoom control and attribution are third-party text).
+- UI strings: `src/i18n/en/`, a file per section (`import * as en from "@/i18n/en"`), never inline in components (Leaflet's own zoom control and attribution are third-party text).
 
 ## Access control (privacy-critical; [docs/access-control.md](docs/access-control.md))
 

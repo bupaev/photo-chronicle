@@ -1,9 +1,9 @@
 # Video support: implementation plan (rev. 2, after the Codex review)
 
-Status: plan, 2026-11-18. Not implemented. Revision 2 takes in an adversarial Codex review
-(gpt-6.2-sol, high) of revision 1. When the work is done, the lasting parts move into
-architecture.md, development.md, access-control.md, photo-export.md and publishing.md, and this file is
-deleted.
+Status: implemented (phases A to D). Written on 2026-11-18 as a plan; revision 2 took in an adversarial
+Codex review (gpt-6.2-sol, high). It is kept because the other documents and the pipeline refer to it for
+the reasons behind the recipe, the metadata and the serving rules. How the site works now is in
+architecture.md, ui-spec.md, access-control.md and publishing.md.
 
 ## Fixed decisions (owner)
 

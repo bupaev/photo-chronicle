@@ -110,8 +110,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
   `figure.photo` and `img[data-photo-image]`, `data-photo-id`, `data-photo-sizes` and
   `data-photo-controls`, `data-preference="<name>"`, the overlay ids and their markup hooks
   (`data-overlay`, `data-overlay-trigger`, `dialog[data-dialog="<id>"]`,
-  `data-dialog-close`, `data-dialog-focus`), and the endpoint URLs (`/data/search.json` and the others are literals in the
-  page scripts and in `src/pages/data/`, and in the e2e routes). Renaming one means searching the
+  `data-dialog-close`, `data-dialog-focus`). Renaming one means searching the
   repository; the e2e specs cover the main paths, not every use.
 - **Convention only:** the rest of CLAUDE.md (guard clauses, named exports, kebab-case files,
   validate at boundaries).
@@ -127,6 +126,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `audience.ts` | **The audience filter**: `publicView`, `shareView` and `unlistedSections` (see [access-control.md](access-control.md)). The only thing that decides what is visible |
 | `shares.ts` | The share-link records and `shares.json` (strict format, canonical id, expiry rules); shared with the CLI and, as a mirror, the PHP gate |
 | `media.ts` | Turns variant paths into URLs (`PUBLIC_MEDIA_BASE`), thumbnail URLs and sizes |
+| `storage-keys.ts`, `data-paths.ts` | The storage keys that are not preferences; the URLs of the JSON files under `/data/` (`tests/data-paths.test.ts` compares them with the pages) |
 | `preferences-config.ts` | **Single source of truth** for the view preferences (attribute, storage key, values, fallback) |
 | `boot-script.ts` | Source of the inline head script that restores preferences and theme before first paint (generated from the config) |
 | `view-transition-script.ts` | Source of the inline script that names the one element that morphs between thumbnail and photo |
@@ -194,7 +194,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `components/icon` | Renders an icon from `lib/icons.ts` |
 | `pages/` | Routes (see section 5.7); `pages/data/*.json.ts` are the JSON endpoints |
 | `styles/` | Global SCSS: tokens, mixins, typography, the grid (`timeline.scss`), overlay chrome, map |
-| `i18n/en.ts`, `format.ts` | The one UI dictionary (every string the site writes itself; Leaflet's own zoom control and attribution are third-party text) and placeholder filling |
+| `i18n/en.ts`, `i18n/en/`, `format.ts` | The one UI dictionary, a file per section gathered by `en.ts`, so that a page loads only the sections its scripts name (every string the site writes itself; Leaflet's own zoom control and attribution are third-party text) and placeholder filling |
 
 ### `pipeline` (Node, local)
 
@@ -400,7 +400,7 @@ showing a whole group).
   raster tiles (URL and attribution in `lib/map/config.ts`); own grid clustering
   (`lib/map/cluster.ts`: grid cells, then a merge of near neighbours through neighbouring buckets,
   near-linear: 10,000 photos in about 20 ms) and markers only for the padded viewport.
-- **Localization:** not implemented. All UI strings are in `src/i18n/en.ts`; the default locale will
+- **Localization:** not implemented. All UI strings are in `src/i18n/en/`; the default locale will
   have no URL prefix, others `/<lang>/…`.
 
 ### 5.9a Downloads
@@ -751,21 +751,16 @@ browser whole (the timeline gets a compact per-year projection).
   collaborators tests replace as plain arguments (`PipelineDeps`); nothing else is injected.
 - **No CSS codegen.** Layout numbers needed in TypeScript are mirrored by hand and guarded by
   `tests/layout-constants.test.ts`.
-- **Video is in the data model and the pipeline; the UI does not show it yet.** The record has a
-  `kind` and a `video` attachment, the pipeline makes the rendition, poster and sprite, and
-  `integrations/chronicle-media.ts` serves MP4 with byte ranges in dev
-  ([video-plan.md](video-plan.md); [development.md](development.md#add-a-new-media-kind) for what a new kind touches).
 - **No server, no database, no client-side router, no CDN.**
 
 ## 10. Status and roadmap
 
 Done: pipeline (scan, EXIF, variants, cache, index), timeline with progressive loading, photo page
-(info, zoom, swipe, context navigation), albums, stories, search (palette and results), map,
+(info, zoom, swipe, context navigation), videos (badge and scrubbing in the grids, the player), albums, stories, search (palette and results), map,
 settings, shortcuts, navigation rail, theme, hermetic end-to-end tests.
 
 Not done:
 
-- **Video in the UI** (grid badge and scrubbing, player), the gate's Range support and the deploy rules ([video-plan.md](video-plan.md), phases B to D).
 - **Panoramas** wider than 4096 px (the pipeline handles them as ordinary photos; no special viewer).
 - **PWA** (manifest, offline).
 - **Localization** (strings are centralised; no routing or content variants).

@@ -4,7 +4,7 @@ The UI contract: shell, timeline, photo page, albums, stories, search and map, a
 shortcuts. How it is built is in [architecture.md](architecture.md). Sources: Figma "Design" page
 (visual style), wireframes in [wireframes/](wireframes/) (structure), paulbu.com (brand),
 Samsung Gallery and photos.sambecker.com (minimalism). UI language: English; every string the
-site writes comes from `src/i18n/en.ts` (Leaflet's zoom control and attribution are Leaflet's own).
+site writes comes from `src/i18n/en/` (Leaflet's zoom control and attribution are Leaflet's own).
 
 ## Principles
 

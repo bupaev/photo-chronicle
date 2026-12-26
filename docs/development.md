@@ -31,8 +31,9 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    `1`/`2`/`3` keys), `photo`, `map` or `other`. Pass `current` for the highlighted navigation section.
 3. Page behaviour goes in a `src/scripts/<name>.ts` module imported from a `<script>` in the page.
    Page-specific styles are scoped in the `.astro` file; shared ones in `src/styles/`.
-4. Every string goes in `src/i18n/en.ts` (the dictionary). A dictionary key nothing uses fails
-   `pnpm check:dead`.
+4. Every string goes in the dictionary, `src/i18n/en/<section>.ts` (a new section is also a line in
+   `src/i18n/en.ts`); read it with `import * as en from "@/i18n/en"`. A script gets the sections it names
+   and no others. A key nothing uses fails `pnpm check:dead`.
 5. If it is a new navigation section: add it to `NavSection` and `NAV_ITEMS` in `src/lib/nav.ts`, an icon
    (see [Add an icon](#add-an-icon)) and the label in `en.nav`; the rail and the bottom bar render from
    that list. The palette's "Pages" group has its own keywords in `en.palette.pageKeywords`.
@@ -51,7 +52,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    the view-transition script: `GRID_PATH` in `src/lib/view-transition-script.ts`, a regular
    expression of the routes whose thumbnails morph into the photo. It is a list because the new
    page decides at `pagereveal` from the *previous* URL, where no page kind is available.
-10. Data a page script fetches: a static endpoint under `src/pages/data/` (see
+10. Data a page script fetches: a static endpoint under `src/pages/data/` with its URL in `src/lib/data-paths.ts` (see
    [Add a field to a wire format](#add-a-field-to-a-wire-format)).
 
 ## Add a preference
@@ -64,7 +65,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    `data-preference="<name>"` (each radio button of a `SegmentedControl` chooses its value, a range input sets the
    position, a checkbox the "on" state, a button toggles). Dictionary labels go in `en.settings` /
    `en.controls`.
-4. Palette row (optional): add `<name>` to `en.palette.settings.preferences` in `src/i18n/en.ts` with
+4. Palette row (optional): add `<name>` to `en.palette.settings.preferences` in `src/i18n/en/palette.ts` with
    `values` (and `label` with `{value}` when it has more than two values) and `keywords`;
    `src/lib/palette/items.ts` builds the rows from the definitions. A key hint comes from
    `shortcutKey` there if the preference has a shortcut.
@@ -83,7 +84,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    `en.shortcuts.actions`), `keys` (alternatives, each a combination of tokens), `handled`
    (`dispatcher`, `widget` or `gesture`), `appliesTo` page kinds if not global, `scope` or `toggles`
    for overlay keys.
-2. Add the description to `en.shortcuts.actions` in `src/i18n/en.ts` (`registry.test.ts` fails on a
+2. Add the description to `en.shortcuts.actions` in `src/i18n/en/shortcuts.ts` (`registry.test.ts` fails on a
    missing or unused string).
 3. For `handled: "dispatcher"` register the behaviour in `src/scripts/`:
    `onShortcut("<id>", handler, { when })` from `src/scripts/hotkeys.ts`. No key literals in handlers.
@@ -179,7 +180,7 @@ Example: a new EXIF/XMP value (say a `film` stock) that the info panel shows and
    `pipeline/photo-metadata.test.ts`, and **bump `METADATA_MAPPING_VERSION`**: cached photos are
    then refreshed (EXIF re-read, nothing re-encoded) and the field appears for the existing ones.
 4. **Info panel.** A row in `src/components/photo/info-panel.astro` (rows without data are not
-   rendered), its label in `en.photo` in `src/i18n/en.ts`, any formatting in
+   rendered), its label in `en.photo` in `src/i18n/en/photo.ts`, any formatting in
    `src/lib/photo/format.ts`.
 5. **Searchable.** Add the value to `searchText` in `src/lib/build/search-record.ts` (the normalised
    text free-text queries match) and extend its test in `src/lib/search/search.test.ts`.
@@ -296,7 +297,7 @@ pnpm pipeline --concurrency 2  # photos in parallel (default: half the CPUs)
 ## What `pnpm check:dead` does and does not see
 
 `scripts/check-dead.ts` reports exports that no other file imports and dictionary keys
-(`en.ts`) that no file names. It is **export-level, not reachability**: a function exported and
+(`src/i18n/en/`) that no file names. It is **export-level, not reachability**: a function exported and
 imported by something that is itself unused counts as used; **tests count as consumers**, so an
 export used only by its test passes; dictionary keys are found by a regular expression over `en.<path>` chains in the source, so a key
 reached through a variable is not seen as used (it needs an allowlist entry) and a mention in a
