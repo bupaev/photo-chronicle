@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 
 /** `340 KB`, `1.3 MB`, `17.6 MB`, `1.24 GB` (decimal units, as the operating systems show file sizes). */
 export function formatBytes(bytes: number): string {

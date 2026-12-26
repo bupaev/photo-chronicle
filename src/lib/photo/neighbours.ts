@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 
 export type Neighbours<T> = {
   /** The photo before the current one in the sequence (the newer one on the timeline); wraps to the last. */
@@ -31,6 +31,6 @@ export function neighboursAt<T>(photos: readonly T[], index: number): Neighbours
 
 /** Accessible name of the previous / next link; says so when it wraps around. */
 export function stepLabel(direction: "previous" | "next", wraps: boolean): string {
-  if (direction === "previous") return wraps ? en.photo.previousWrap : en.photo.previous;
-  return wraps ? en.photo.nextWrap : en.photo.next;
+  if (direction === "previous") return wraps ? en.photoContext.previousWrap : en.photoContext.previous;
+  return wraps ? en.photoContext.nextWrap : en.photoContext.next;
 }

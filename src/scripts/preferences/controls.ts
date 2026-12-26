@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { gapBase, parseGapIndex } from "@/lib/grid/gap";
 import { isPreferenceName, type PreferenceName } from "@/lib/preferences-config";

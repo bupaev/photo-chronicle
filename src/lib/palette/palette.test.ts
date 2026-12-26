@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { RECENTS_KEY } from "@/lib/storage-keys";
 import { isPreferenceName, preferenceDefinitions } from "@/lib/preferences-config";
 import { describeQuery, queryChips, removeChip } from "@/lib/search/chips";

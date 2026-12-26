@@ -4,7 +4,7 @@ import Icon from "@/components/icon/icon.astro";
 import InfoPanel from "@/components/photo/info-panel.astro";
 import PhotoImage from "@/components/photo/photo-image.astro";
 import PhotoToolbar from "@/components/photo/photo-toolbar.astro";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import BaseLayout from "@/layouts/base-layout.astro";
 import { formatLocation, resolveTitle } from "@/lib/photo/format";
@@ -60,7 +60,7 @@ const download = {
 const back = section && collection
   ? {
       href: collection.href,
-      label: fillText(collection.kind === "album" ? en.photo.backToAlbum : en.photo.backToStory, {
+      label: fillText(collection.kind === "album" ? en.photoContext.backToAlbum : en.photoContext.backToStory, {
         title: collection.title,
       }),
     }

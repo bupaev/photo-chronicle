@@ -1,4 +1,4 @@
-import type { Dictionary } from "@/i18n/en";
+import type { shortcuts } from "@/i18n/en";
 
 /**
  * Every keyboard shortcut the site has, in one place: the keyboard-shortcuts dialog is built from
@@ -8,7 +8,7 @@ import type { Dictionary } from "@/i18n/en";
  * `tests/` that every dispatched shortcut has its handler).
  *
  * A shortcut has alternatives (`keys`), each one a combination of key tokens pressed together.
- * A token is a key name from `en.shortcuts.keys` (`mod` is Cmd on Apple platforms, Ctrl
+ * A token is a key name from `en.keys.caps` (`mod` is Cmd on Apple platforms, Ctrl
  * elsewhere) or a single character as `KeyboardEvent.key` reports it.
  */
 
@@ -54,8 +54,8 @@ export function isPageKind(value: unknown): value is PageKind {
  */
 type Handling = "dispatcher" | "widget" | "gesture";
 
-type ActionKey = keyof Dictionary["shortcuts"]["actions"];
-type GroupKey = keyof Dictionary["shortcuts"]["groups"];
+type ActionKey = keyof typeof shortcuts.actions;
+type GroupKey = keyof typeof shortcuts.groups;
 
 export type Shortcut = {
   /** Unique across the registry. */

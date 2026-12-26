@@ -1,0 +1,28 @@
+export const settings = {
+  title: "Settings",
+  description: "Choose how the photos are shown.",
+  close: "Close",
+  groups: {
+    appearance: "Appearance",
+    grid: "Grid",
+    navigation: "Navigation",
+    video: "Video",
+    account: "Account",
+  },
+  rows: {
+    theme: "Theme",
+    gridScale: "Grid size",
+    spacing: "Spacing",
+    dateGrouping: "Group by month",
+    dateGroupingNote: "Applies to the timeline.",
+    videoAutoplay: "Play videos automatically",
+    videoAutoplayNote: "Starts muted when a video's page opens. Never in grids.",
+    sidebar: "Sidebar",
+    sidebarFull: "Full",
+    sidebarCompact: "Compact",
+    shortcuts: "Keyboard shortcuts",
+    signIn: "Sign in",
+    signedIn: "Signed in",
+    signOut: "Sign out",
+  },
+} as const;

@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { onPageLeave } from "@/scripts/page-lifecycle";
 
 /**

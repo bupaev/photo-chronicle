@@ -1,5 +1,5 @@
 import type { IconName } from "@/lib/icons";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { NAV_ITEMS, SEARCH_ITEM } from "@/lib/nav";
 import { contextQuery, searchContext } from "@/lib/photo/context";

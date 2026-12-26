@@ -1,7 +1,7 @@
 ---
 import Icon from "@/components/icon/icon.astro";
 import ShareNotice from "@/components/share-notice/share-notice.astro";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { stepLabel } from "@/lib/photo/neighbours";
 import { photoHref } from "@/lib/photo/href";
@@ -36,7 +36,7 @@ const {
   canonical,
   hrefBase = "",
   backHref = "/",
-  backLabel = en.photo.backLabel,
+  backLabel = en.photoContext.backLabel,
   zoomable = true,
   download,
 } = Astro.props;

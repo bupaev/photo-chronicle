@@ -1,5 +1,5 @@
 import { dataPaths } from "@/lib/data-paths";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { AT_PARAMETER } from "@/lib/timeline/locate";
 import { groupByMonth } from "@/lib/timeline/grouping";
 import { parseManifest } from "@/lib/timeline/manifest";

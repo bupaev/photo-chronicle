@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { onShortcut } from "@/scripts/hotkeys";
 import { THEME_ATTRIBUTE } from "@/lib/preferences-config";
 import {

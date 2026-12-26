@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { SPRITE_COLUMNS, SPRITE_ROWS } from "@/lib/media-spec";
 

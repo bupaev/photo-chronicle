@@ -1,5 +1,5 @@
 import { dataPaths } from "@/lib/data-paths";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { neighboursAt, type Neighbours } from "@/lib/photo/neighbours";
 import { parseQuery, serializeQuery } from "@/lib/search/query";
@@ -95,13 +95,13 @@ export function contextDataUrl(context: PhotoContext): string | null {
 export function backLabel(context: PhotoContext, title: string | undefined): string {
   switch (context.kind) {
     case "timeline":
-      return en.photo.backLabel;
+      return en.photoContext.backLabel;
     case "search":
-      return en.photo.backToSearch;
+      return en.photoContext.backToSearch;
     case "album":
-      return fill(en.photo.backToAlbum, { title: title ?? context.id });
+      return fill(en.photoContext.backToAlbum, { title: title ?? context.id });
     case "story":
-      return fill(en.photo.backToStory, { title: title ?? context.id });
+      return fill(en.photoContext.backToStory, { title: title ?? context.id });
   }
 }
 
@@ -113,8 +113,8 @@ export function contextLabel(
   total: number,
 ): string {
   if (context.kind === "timeline") return "";
-  const name = context.kind === "search" ? en.photo.contextSearch : (title ?? context.id);
-  return fill(en.photo.contextPosition, {
+  const name = context.kind === "search" ? en.photoContext.searchTitle : (title ?? context.id);
+  return fill(en.photoContext.position, {
     title: name,
     position: String(position),
     total: String(total),

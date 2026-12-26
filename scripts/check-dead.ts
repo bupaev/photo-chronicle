@@ -1,6 +1,6 @@
 /**
  * Dead-code check (`pnpm check:dead`): lists exports that nothing imports, exports that are only
- * used inside their own file (a unit test importing a helper counts as a use), and dictionary keys (`src/i18n/en.ts`) that no
+ * used inside their own file (a unit test importing a helper counts as a use), and dictionary keys (`src/i18n/en/`) that no
  * code references. Exit code 1 when anything is found.
  *
  * It reads the sources with the TypeScript parser (no type checker, so it takes about a second)
@@ -24,7 +24,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_DIRS = ["src", "pipeline", "integrations", "e2e", "scripts", "tests"];
 const EXTENSIONS = [".ts", ".astro", ".mjs"];
 const SKIP_DIRS = new Set(["node_modules", "dist", ".astro", ".chronicle", "fixtures"]);
-const DICTIONARY_FILE = "src/i18n/en.ts";
+/** One file per section; `src/i18n/en.ts` gathers them. */
+const DICTIONARY_DIR = "src/i18n/en";
 
 type AllowedExport = { file: string; names: string[]; reason: string };
 type AllowedKey = { key: string; reason: string };
@@ -239,9 +240,9 @@ function checkExports(files: FileInfo[], allowlist: Allowlist): string[] {
 
 // --- dictionary ----------------------------------------------------------------------------
 
-function dictionaryPaths(): string[] {
-  const text = readFileSync(join(ROOT, DICTIONARY_FILE), "utf8");
-  const sourceFile = ts.createSourceFile(DICTIONARY_FILE, text, ts.ScriptTarget.Latest, true);
+function dictionaryPaths(path: string): string[] {
+  const text = readFileSync(join(ROOT, path), "utf8");
+  const sourceFile = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const leaves: string[] = [];
   const walkObject = (node: ts.ObjectLiteralExpression, prefix: string): void => {
     for (const property of node.properties) {
@@ -257,11 +258,14 @@ function dictionaryPaths(): string[] {
     }
   };
   for (const statement of sourceFile.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
+    // An exported constant is a section, or a string of its own.
+    if (!ts.isVariableStatement(statement) || !hasModifier(statement, ts.SyntaxKind.ExportKeyword)) continue;
     for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name)) continue;
       const init = declaration.initializer;
       const value = init && ts.isAsExpression(init) ? init.expression : init;
-      if (value && ts.isObjectLiteralExpression(value)) walkObject(value, "");
+      if (value && ts.isObjectLiteralExpression(value)) walkObject(value, declaration.name.text);
+      else leaves.push(declaration.name.text);
     }
   }
   return leaves;
@@ -273,7 +277,7 @@ function referencedChains(files: FileInfo[]): { chains: Set<string>; wholesale: 
   // Prefixes whose children are reached some other way: `en.nav` assigned or indexed by a variable.
   const wholesale = new Set<string>();
   for (const file of files) {
-    if (file.path === DICTIONARY_FILE) continue;
+    if (file.path.startsWith(DICTIONARY_DIR)) continue;
     const original = readFileSync(join(ROOT, file.path), "utf8");
     // Whole file text: it covers the markup of `.astro` files and the code of `.ts` files alike.
     for (const match of original.matchAll(/(?<![\w$.])en((?:\.[A-Za-z_$][\w$]*)+)(\[)?/g)) {
@@ -289,11 +293,14 @@ function checkDictionary(files: FileInfo[], allowlist: Allowlist): string[] {
   const { chains, wholesale } = referencedChains(files);
   const allowed = new Set(allowlist.dictionary.map((entry) => entry.key));
   const findings: string[] = [];
-  for (const leaf of dictionaryPaths()) {
+  const sections = files.map((file) => file.path).filter((path) => path.startsWith(`${DICTIONARY_DIR}/`));
+  const leaves = sections.flatMap((path) => dictionaryPaths(path).map((leaf) => ({ path, leaf })));
+  if (leaves.length === 0) findings.push(`${DICTIONARY_DIR}: no strings found, the check reads nothing`);
+  for (const { path, leaf } of leaves) {
     if (allowed.has(leaf)) continue;
     const used = [...chains].some((chain) => chain === leaf || leaf.startsWith(`${chain}.`));
     const viaIndex = [...wholesale].some((prefix) => leaf.startsWith(`${prefix}.`));
-    if (!used && !viaIndex) findings.push(`${DICTIONARY_FILE}: "${leaf}" is never referenced`);
+    if (!used && !viaIndex) findings.push(`${path}: "${leaf}" is never referenced`);
   }
   return findings;
 }

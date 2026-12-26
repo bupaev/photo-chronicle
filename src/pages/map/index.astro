@@ -1,6 +1,6 @@
 ---
 import AppLayout from "@/layouts/app-layout.astro";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { getPhotos } from "@/lib/build/chronicle";
 
 const hasPhotos = (await getPhotos()).some((photo) => photo.gps !== undefined);

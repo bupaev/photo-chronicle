@@ -1,5 +1,5 @@
 import { fill } from "@/i18n/format";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 
 /** Results rendered at a time; "Show more" adds the next batch. */
 export const PAGE_SIZE = 200;

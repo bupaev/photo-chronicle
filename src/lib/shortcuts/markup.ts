@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import {
   NAMED_KEYS,
   orderGroups,
@@ -17,15 +17,15 @@ function isNamed(token: string): token is NamedKey {
 
 type KeyCap = { label: string; name: string | null };
 
-const LABELS: Partial<Record<NamedKey, string>> = en.shortcuts.keys;
-const NAMES: Partial<Record<NamedKey, string>> = en.shortcuts.keyNames;
+const LABELS: Partial<Record<NamedKey, string>> = en.keys.caps;
+const NAMES: Partial<Record<NamedKey, string>> = en.keys.names;
 
 /** What a key token looks like: the platform decides what `mod` is. */
 export function keyCap(token: string, apple: boolean): KeyCap {
   if (!isNamed(token)) return { label: token.toUpperCase(), name: null };
   if (token === "mod") {
     const id = apple ? "modApple" : "modOther";
-    return { label: en.shortcuts.keys[id], name: en.shortcuts.keyNames[id] };
+    return { label: en.keys.caps[id], name: en.keys.names[id] };
   }
   return { label: LABELS[token] ?? token, name: NAMES[token] ?? null };
 }

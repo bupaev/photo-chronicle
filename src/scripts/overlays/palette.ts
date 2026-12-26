@@ -1,5 +1,5 @@
 import { dataPaths } from "@/lib/data-paths";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { bindDialog } from "./bind-dialog";
 import { bindCombobox, type Combobox } from "./combobox";
 import { activeOverlay, closeOverlay, replaceOverlay } from "./host";

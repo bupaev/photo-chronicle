@@ -1,4 +1,4 @@
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { FileFailure, writeArchive } from "@/lib/download/archive";
 import { formatBytes } from "@/lib/download/bytes";

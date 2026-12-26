@@ -1,6 +1,6 @@
 import { svgIcon } from "@/lib/icons";
 import { dataPaths } from "@/lib/data-paths";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { contextQuery, searchContext } from "@/lib/photo/context";
 import { queryChips, removeChip } from "@/lib/search/chips";

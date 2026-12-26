@@ -1,6 +1,6 @@
 import type { IconName } from "@/lib/icons";
 import type { MenuIconName } from "@/lib/menu-icons";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 
 /** The sections of the main navigation; detail pages highlight the section they belong to. */
 export type NavSection = "timeline" | "albums" | "stories" | "map" | "search";

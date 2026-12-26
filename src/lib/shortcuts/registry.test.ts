@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { ariaKeyShortcuts, keyCap, renderShortcuts, shortcutText } from "./markup";
 import {
   NAMED_KEYS,

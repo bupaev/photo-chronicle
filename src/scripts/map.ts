@@ -1,7 +1,7 @@
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { dataPaths } from "@/lib/data-paths";
-import { en } from "@/i18n/en";
+import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import { thumbnailUrl } from "@/lib/media";
 import { clusterPoints, clustersWithin, type Cluster, type ViewBounds } from "@/lib/map/cluster";
