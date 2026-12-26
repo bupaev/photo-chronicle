@@ -3,9 +3,8 @@ import Icon from "@/components/icon/icon.astro";
 import { en } from "@/i18n/en";
 import { currentAudience, isFullBuild } from "@/lib/build/audience";
 import { shortcutKey } from "@/lib/shortcuts/registry";
-import GridScaleControl from "./grid-scale-control.astro";
+import SegmentedControl from "./segmented-control.astro";
 import SpacingControl from "./spacing-control.astro";
-import TextSegmentedControl from "./text-segmented-control.astro";
 
 type Props = {
   /** The sidebar only exists from 769 px; the sheet for phones leaves the row out. */
@@ -33,10 +32,10 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
       <span class="row-label" id={id("theme")}>
         {labels.theme}
       </span>
-      <TextSegmentedControl
+      <SegmentedControl
         labelledby={id("theme")}
         defaultValue="system"
-        bind={{ "data-preference": "theme" }}
+        preference="theme"
         options={[
           { value: "system", label: en.controls.themeSystem },
           { value: "light", label: en.controls.themeLight },
@@ -54,7 +53,16 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
       <span class="row-label" id={id("scale")}>
         {labels.gridScale}
       </span>
-      <GridScaleControl labelledby={id("scale")} />
+      <SegmentedControl
+        labelledby={id("scale")}
+        defaultValue="medium"
+        preference="gridScale"
+        options={[
+          { value: "small", label: en.controls.scaleSmall, icon: "scaleSmall" },
+          { value: "medium", label: en.controls.scaleMedium, icon: "scaleMedium" },
+          { value: "large", label: en.controls.scaleLarge, icon: "scaleLarge" },
+        ]}
+      />
     </div>
     <div class="row">
       <label class="row-label" for={id("spacing")}>
@@ -118,10 +126,10 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
         <span class="row-label" id={id("sidebar")}>
           {labels.sidebar}
         </span>
-        <TextSegmentedControl
+        <SegmentedControl
           labelledby={id("sidebar")}
           defaultValue="full"
-          bind={{ "data-preference": "rail" }}
+          preference="rail"
           options={[
             { value: "full", label: labels.sidebarFull },
             { value: "compact", label: labels.sidebarCompact },
@@ -277,14 +285,7 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
     height: var(--control-height);
 
     input {
-      position: absolute;
-      inset: 0;
-      z-index: var(--z-raised);
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      cursor: pointer;
-      opacity: 0;
+      @include control.invisible-input;
     }
   }
 
@@ -321,15 +322,7 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
     }
   }
 
-  // The invisible input takes the keyboard focus, the track shows it.
-  input:focus-visible {
-    outline: 0;
-    box-shadow: none;
-  }
-
   input:focus-visible + .switch-track {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 1px var(--color-contrasty);
+    @include control.focus-ring;
   }
 </style>

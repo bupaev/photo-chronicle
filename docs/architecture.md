@@ -726,8 +726,9 @@ browser whole (the timeline gets a compact per-year projection).
   only third-party request; acceptable because it happens only on `/map/`, carries no cookies or
   scripts, and openstreetmap.org is reachable from Russia. Swap `lib/map/config.ts` if the usage
   policy becomes a problem.
-- **ui-sdk.dev (`@ui-sdk/web`) for widgets with real behaviour** (dialog, drawer, command, segmented
-  control); simple toggles are native buttons with `aria-pressed`, and the rail's tooltips are our
+- **ui-sdk.dev (`@ui-sdk/web`) for widgets with real behaviour** (dialog, drawer,
+  command); simple toggles are native buttons with `aria-pressed`, a choice out of a few is native radio
+  buttons (`settings/segmented-control.astro`), and the rail's tooltips are our
   own popover (`ui-tooltip` weighed about 40 KB gzip on every page). Pinned exactly, loaded per
   component. Base UI is React-only and would force islands.
 - **The pipeline shares only the schema and the media spec with the site** (lint-enforced), so the two

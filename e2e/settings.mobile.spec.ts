@@ -20,7 +20,7 @@ test("the bottom bar opens the settings sheet with the same controls", async ({
     "Navigation",
     "Account",
   ]);
-  await sheet.locator("ui-segmented-control-item[value=large]").click();
+  await sheet.getByRole("radio", { name: "Large" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "large");
   await sheet.getByRole("slider", { name: "Spacing" }).fill("0");
   await expect(page.locator("html")).toHaveAttribute("data-grid-gap", "0");

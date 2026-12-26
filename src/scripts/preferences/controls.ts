@@ -8,8 +8,8 @@ import type { Theme } from "./theme";
 
 /**
  * Binds the controls in the markup to preferences with one attribute, `data-preference="<name>"`
- * (`theme` is the theme setting); what the control is decides how it binds: a segmented control
- * sets the value of its segment, a range input the position, a checkbox the "on" state of a
+ * (`theme` is the theme setting); what the control is decides how it binds: a radio button
+ * chooses its value, a range input sets the position, a checkbox the "on" state of a
  * two-state preference, and a button toggles it.
  */
 
@@ -31,17 +31,6 @@ function bindings(): Binding[] {
   });
 }
 
-/**
- * The segmented controls upgrade only when the settings panel is first opened, so the chosen
- * segment is also their initial value (`default-value`), not only the current one (`value`).
- */
-function setSegment(control: Element, value: string): void {
-  if (control.getAttribute("default-value") !== value) {
-    control.setAttribute("default-value", value);
-  }
-  if (control.getAttribute("value") !== value) control.setAttribute("value", value);
-}
-
 export function bindControls(store: PreferenceStore, theme: Theme): () => void {
   const found = bindings();
 
@@ -50,8 +39,8 @@ export function bindControls(store: PreferenceStore, theme: Theme): () => void {
 
   function sync(): void {
     for (const { element, name } of found) {
-      if (element.localName === "ui-segmented-control") {
-        setSegment(element, textOf(name));
+      if (element instanceof HTMLInputElement && element.type === "radio") {
+        element.checked = element.value === textOf(name);
       } else if (element instanceof HTMLInputElement && element.type === "range") {
         const value = textOf(name);
         if (element.value !== value) element.value = value;
@@ -71,12 +60,9 @@ export function bindControls(store: PreferenceStore, theme: Theme): () => void {
   }
 
   for (const { element, name } of found) {
-    if (element.localName === "ui-segmented-control") {
-      element.addEventListener("valuechange", (event) => {
-        if (!(event instanceof CustomEvent)) return;
-        const value: unknown = event.detail?.value;
-        if (typeof value === "string") choose(name, value);
-      });
+    if (element instanceof HTMLInputElement && element.type === "radio") {
+      // `change` fires on the radio that became checked, never on the one it replaced.
+      element.addEventListener("change", () => choose(name, element.value));
     } else if (element instanceof HTMLInputElement && element.type === "range") {
       // `input` fires while dragging, so the grid follows live.
       element.addEventListener("input", () => choose(name, element.value));

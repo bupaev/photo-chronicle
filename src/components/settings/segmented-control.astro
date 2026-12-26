@@ -1,0 +1,87 @@
+---
+/**
+ * One choice out of a few, as native radio buttons: the browser gives the arrow keys, the single
+ * Tab stop and the state. The group's name must differ between the two copies of the panel (a
+ * name shared by both would make them one group), so it is the id of the label.
+ */
+import Icon from "@/components/icon/icon.astro";
+import type { IconName } from "@/lib/icons";
+import type { PreferenceName } from "@/lib/preferences-config";
+
+type Props = {
+  /** Id of the element that names the control (the row label); unique per copy of the panel. */
+  labelledby: string;
+  /** With an icon the label is the segment's accessible name and tooltip. */
+  options: { value: string; label: string; icon?: IconName }[];
+  /** The option checked in the HTML; the script checks the stored one before the panel shows. */
+  defaultValue: string;
+  /** What the control sets (see scripts/preferences/controls.ts). */
+  preference: PreferenceName | "theme";
+};
+
+const { labelledby, options, defaultValue, preference } = Astro.props;
+---
+
+<div class="seg" role="radiogroup" aria-labelledby={labelledby}>
+  {options.map(({ value, label, icon }) => (
+    <label class="seg-item" title={icon && label}>
+      <input
+        type="radio"
+        name={labelledby}
+        value={value}
+        checked={value === defaultValue}
+        aria-label={icon && label}
+        data-preference={preference}
+      />
+      <span class:list={["seg-face", { "seg-face--icon": icon }]}>
+        {icon ? <Icon name={icon} /> : label}
+      </span>
+    </label>
+  ))}
+</div>
+
+<style lang="scss">
+  @use "../../styles/control";
+
+  // Segments on one recessed track; the chosen one is a raised plate.
+  .seg {
+    @include control.segmented-track;
+  }
+
+  .seg-item {
+    position: relative;
+    display: grid;
+  }
+
+  // Invisible, over the whole segment: it takes the press and the focus, the face shows them.
+  input {
+    @include control.invisible-input;
+  }
+
+  .seg-face {
+    @include control.segment;
+  }
+
+  // Square: the track's inner height (44 - 2 x 3 - 2 x 1 = 36 px).
+  .seg-face--icon {
+    width: calc(var(--control-height) - 8px);
+    min-width: 0;
+    padding-inline: 0;
+
+    :global(.icon-body) {
+      fill: none;
+    }
+  }
+
+  .seg-item:hover .seg-face {
+    color: var(--color-text);
+  }
+
+  input:checked + .seg-face {
+    @include control.segment-selected;
+  }
+
+  input:focus-visible + .seg-face {
+    @include control.focus-ring;
+  }
+</style>

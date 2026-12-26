@@ -61,7 +61,7 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    preference. The boot script and the store's types follow automatically.
 2. Make CSS react to the attribute (`html[data-your-attribute="value"]` in the relevant SCSS).
 3. Add the control to `src/components/settings/settings-content.astro` with
-   `data-preference="<name>"` (a segmented control sets the value of its segment, a range input the
+   `data-preference="<name>"` (each radio button of a `SegmentedControl` chooses its value, a range input sets the
    position, a checkbox the "on" state, a button toggles). Dictionary labels go in `en.settings` /
    `en.controls`.
 4. Palette row (optional): add `<name>` to `en.palette.settings.preferences` in `src/i18n/en.ts` with

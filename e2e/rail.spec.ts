@@ -119,9 +119,9 @@ test("the Sidebar row in the settings and the palette row toggle it", async ({
   await page.keyboard.press("s");
   const dialog = page.locator("ui-dialog[data-settings-dialog] ui-dialog-content");
   await expect(dialog).toBeVisible();
-  await dialog.locator("ui-segmented-control-item[value=compact]").click();
+  await dialog.getByRole("radio", { name: "Compact" }).click();
   await expect(html).toHaveAttribute("data-rail", "compact");
-  await dialog.locator("ui-segmented-control-item[value=full]").click();
+  await dialog.getByRole("radio", { name: "Full" }).click();
   await expect(html).toHaveAttribute("data-rail", "full");
   await page.keyboard.press("Escape");
 

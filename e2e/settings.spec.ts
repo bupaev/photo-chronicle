@@ -121,7 +121,7 @@ test("theme, grid size and grouping apply and persist across a reload", async ({
   ).not.toBeChecked();
 
   // System follows the device again and removes the cookie.
-  await dialog(page).locator("ui-segmented-control-item[value=system]").click();
+  await dialog(page).getByRole("radio", { name: "System" }).click();
   await expect(html).toHaveAttribute("data-theme-setting", "system");
   await expect(html).toHaveAttribute("data-color-scheme", "light");
   expect(
@@ -129,6 +129,22 @@ test("theme, grid size and grouping apply and persist across a reload", async ({
   ).toBe(false);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(html).toHaveAttribute("data-color-scheme", "dark");
+});
+
+test("a segmented control is one Tab stop and the arrow keys choose at once", async ({ page }) => {
+  await page.goto("/");
+  await openSettings(page);
+  const theme = dialog(page).getByRole("radiogroup", { name: "Theme" });
+  const html = page.locator("html");
+  await theme.getByRole("radio", { name: "System" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(theme.getByRole("radio", { name: "Light" })).toBeChecked();
+  await expect(html).toHaveAttribute("data-theme-setting", "light");
+  await page.keyboard.press("ArrowRight");
+  await expect(html).toHaveAttribute("data-theme-setting", "dark");
+  await expect(theme.getByRole("radio", { name: "Dark" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("slider", { name: "Spacing" })).toBeFocused();
 });
 
 /** Expected gap in pixels per slider position for each grid scale on desktop (base x 1, 2, 3). */

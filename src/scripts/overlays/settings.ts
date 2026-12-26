@@ -25,10 +25,7 @@ export async function prepare(): Promise<boolean> {
   const phone = matchMedia(MOBILE_QUERY).matches;
   const binding = phone ? drawerBinding : dialogBinding;
   if (!binding) return false;
-  await Promise.all([
-    import("@ui-sdk/web/segmented-control"),
-    phone ? import("@ui-sdk/web/drawer") : import("@ui-sdk/web/dialog"),
-  ]);
+  await (phone ? import("@ui-sdk/web/drawer") : import("@ui-sdk/web/dialog"));
   await customElements.whenDefined(phone ? "ui-drawer" : "ui-dialog");
   prepared = binding;
   return true;

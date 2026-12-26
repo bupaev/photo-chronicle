@@ -136,8 +136,8 @@ timeline, album and results grids all follow it.
 (`--control-height`), for segments, buttons, the switch and the slider's hit area. Radii come from the
 tokens (`--radius-sm` 4 px, `--radius-control` 6 px, `--radius-panel` 8 px, `--radius-pill`), and a
 control is always smaller than the panel it sits in. Control text is Nunito semibold in sentence case;
-Dosis uppercase is for headings and navigation only. A segmented control is a recessed track with the
-chosen segment as a neutral raised plate (`--surface-raised`, `--shadow-raised`), never a gold fill; the
+Dosis uppercase is for headings and navigation only. A segmented control is a group of native radio
+buttons (one Tab stop, the arrow keys choose at once) drawn as a recessed track with the chosen segment as a neutral raised plate (`--surface-raised`, `--shadow-raised`), never a gold fill; the
 slider thumb and the switch knob share one look (18 px, white in both themes, small shadow). Gold is
 used here only for an ON switch. Secondary actions (Sign out, the sheet's Close) are outline buttons.
 The link rows (Keyboard shortcuts, Sign in) end in a chevron.
