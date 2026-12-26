@@ -1,15 +1,14 @@
 ---
 /**
  * One choice out of a few, as native radio buttons: the browser gives the arrow keys, the single
- * Tab stop and the state. The group's name must differ between the two copies of the panel (a
- * name shared by both would make them one group), so it is the id of the label.
+ * Tab stop and the state. The group's name is the id of the label.
  */
 import Icon from "@/components/icon/icon.astro";
 import type { IconName } from "@/lib/icons";
 import type { PreferenceName } from "@/lib/preferences-config";
 
 type Props = {
-  /** Id of the element that names the control (the row label); unique per copy of the panel. */
+  /** Id of the element that names the control (the row label). */
   labelledby: string;
   /** With an icon the label is the segment's accessible name and tooltip. */
   options: { value: string; label: string; icon?: IconName }[];

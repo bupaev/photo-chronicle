@@ -208,7 +208,7 @@ test.describe("signed in", () => {
       "noindex, nofollow",
     );
     await page.getByRole("button", { name: "Settings" }).first().click();
-    const dialog = page.locator("ui-dialog[data-settings-dialog] ui-dialog-content");
+    const dialog = page.locator("dialog[data-dialog=settings]");
     await expect(dialog.getByText("Signed in")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Sign out" })).toBeVisible();
     await expect(dialog.getByRole("link", { name: "Sign in" })).toHaveCount(0);
@@ -339,7 +339,7 @@ test.describe("a cookie that is not a valid session", () => {
     await page.getByRole("button", { name: "Settings" }).first().click();
     await expect(
       page
-        .locator("ui-dialog[data-settings-dialog]")
+        .locator("dialog[data-dialog=settings]")
         .getByRole("link", { name: "Sign in" }),
     ).toBeVisible();
   });
@@ -359,7 +359,7 @@ test.describe("sign out", () => {
     });
     await page.getByRole("button", { name: "Settings" }).first().click();
     await page
-      .locator("ui-dialog[data-settings-dialog]")
+      .locator("dialog[data-dialog=settings]")
       .getByRole("button", { name: "Sign out" })
       .click();
     await expect(page).toHaveURL(/\/$/);
@@ -383,7 +383,7 @@ test.describe("sign out", () => {
     await page.getByRole("button", { name: "Settings" }).first().click();
     await expect(
       page
-        .locator("ui-dialog[data-settings-dialog]")
+        .locator("dialog[data-dialog=settings]")
         .getByRole("link", { name: "Sign in" }),
     ).toBeVisible();
   });

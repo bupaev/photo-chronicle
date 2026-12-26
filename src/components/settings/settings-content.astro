@@ -6,15 +6,7 @@ import { shortcutKey } from "@/lib/shortcuts/registry";
 import SegmentedControl from "./segmented-control.astro";
 import SpacingControl from "./spacing-control.astro";
 
-type Props = {
-  /** The sidebar only exists from 769 px; the sheet for phones leaves the row out. */
-  showSidebar?: boolean;
-  /** Keeps the ids unique: the content is rendered once per container (dialog and sheet). */
-  idSuffix: string;
-};
-
-const { idSuffix, showSidebar = true } = Astro.props;
-const id = (name: string): string => `settings-${name}-${idSuffix}`;
+const id = (name: string): string => `settings-${name}`;
 const labels = en.settings.rows;
 
 // The public build offers "Sign in"; the full build (served only to a signed-in visitor, by the
@@ -121,22 +113,20 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
     <h3 class="group-title" id={id("navigation")}>
       {en.settings.groups.navigation}
     </h3>
-    {showSidebar && (
-      <div class="row">
-        <span class="row-label" id={id("sidebar")}>
-          {labels.sidebar}
-        </span>
-        <SegmentedControl
-          labelledby={id("sidebar")}
-          defaultValue="full"
-          preference="rail"
-          options={[
-            { value: "full", label: labels.sidebarFull },
-            { value: "compact", label: labels.sidebarCompact },
-          ]}
-        />
-      </div>
-    )}
+    <div class="row row--rail">
+      <span class="row-label" id={id("sidebar")}>
+        {labels.sidebar}
+      </span>
+      <SegmentedControl
+        labelledby={id("sidebar")}
+        defaultValue="full"
+        preference="rail"
+        options={[
+          { value: "full", label: labels.sidebarFull },
+          { value: "compact", label: labels.sidebarCompact },
+        ]}
+      />
+    </div>
     <button class="row row--link" type="button" data-overlay-trigger="shortcuts">
       <span class="row-label">{labels.shortcuts}</span>
       <span class="row-end">
@@ -221,6 +211,13 @@ const account = isFullBuild(dev) ? "signed-in" : currentAudience(dev) === "full"
       :global(html:not([data-page="photo"])) & {
         display: none;
       }
+    }
+  }
+
+  // The sidebar only exists from 769 px.
+  .row--rail {
+    @include mixins.mobile {
+      display: none;
     }
   }
 

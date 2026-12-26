@@ -56,7 +56,7 @@ test.describe("anonymous visitor", () => {
   }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Settings" }).first().click();
-    const dialog = page.locator("ui-dialog[data-settings-dialog] ui-dialog-content");
+    const dialog = page.locator("dialog[data-dialog=settings]");
     await expect(dialog.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/login/",

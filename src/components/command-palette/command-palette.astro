@@ -4,42 +4,41 @@ import { en } from "@/i18n/en";
 import { keyCap } from "@/lib/shortcuts/markup";
 ---
 
-<ui-dialog class="palette" data-palette>
-  <ui-dialog-backdrop class="palette-backdrop" hidden></ui-dialog-backdrop>
-  <ui-dialog-content class="palette-content" initial-focus="input" hidden>
-    <ui-dialog-title class="visually-hidden">{en.palette.dialogTitle}</ui-dialog-title>
-    <ui-command class="palette-command" filter="false">
-      <div class="palette-bar">
-        <Icon name="search" class="palette-search-icon" />
-        <ui-command-input class="palette-input">
-          <input
-            type="text"
-            autocomplete="off"
-            autocapitalize="off"
-            autocorrect="off"
-            spellcheck="false"
-            enterkeyhint="go"
-            aria-label={en.palette.inputLabel}
-            placeholder={en.palette.placeholder}
-          />
-        </ui-command-input>
-        <ui-dialog-close class="palette-close">
-          <button type="button" aria-label={en.palette.close}>
-            <span class="palette-key" aria-hidden="true">
-              {keyCap("esc", false).label.toUpperCase()}
-            </span>
-            <Icon name="close" class="palette-x" />
-          </button>
-        </ui-dialog-close>
-      </div>
-      <div class="palette-body">
-        <ui-command-list class="palette-list"></ui-command-list>
-        <div class="palette-message" data-palette-message hidden></div>
-      </div>
-      <p class="visually-hidden" role="status" aria-live="polite" data-palette-status></p>
-    </ui-command>
-  </ui-dialog-content>
-</ui-dialog>
+<dialog class="palette" data-dialog="palette" aria-label={en.palette.dialogTitle}>
+  <ui-command class="palette-command" filter="false">
+    <div class="palette-bar">
+      <Icon name="search" class="palette-search-icon" />
+      <ui-command-input class="palette-input">
+        <input
+          type="text"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="go"
+          aria-label={en.palette.inputLabel}
+          placeholder={en.palette.placeholder}
+        />
+      </ui-command-input>
+      <button
+        class="palette-close"
+        type="button"
+        data-dialog-close
+        aria-label={en.palette.close}
+      >
+        <span class="palette-key" aria-hidden="true">
+          {keyCap("esc", false).label.toUpperCase()}
+        </span>
+        <Icon name="close" class="palette-x" />
+      </button>
+    </div>
+    <div class="palette-body">
+      <ui-command-list class="palette-list"></ui-command-list>
+      <div class="palette-message" data-palette-message hidden></div>
+    </div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-palette-status></p>
+  </ui-command>
+</dialog>
 
 <style lang="scss">
   @use "../../styles/kbd";
@@ -48,26 +47,21 @@ import { keyCap } from "@/lib/shortcuts/markup";
   @use "../../styles/overlay";
   @use "../../styles/text-button";
 
-  .palette-backdrop {
-    @include overlay.backdrop;
-    @include overlay.backdrop-motion;
-  }
-
-  // Centred with equal insets and automatic side margins, not `left: 50%` plus a transform: it
-  // does not depend on the popover's user-agent box. The chrome is the shared overlay panel.
-  .palette-content {
+  // Centred with equal insets and automatic side margins. The chrome is the shared overlay panel.
+  .palette {
     @include overlay.panel;
     @include overlay.panel-motion;
 
-    position: fixed;
     inset: 12vh 0 auto;
-    display: flex;
     flex-direction: column;
     width: min(640px, calc(100vw - 32px));
     max-height: min(640px, 80vh);
-    padding: 0;
     margin: 0 auto;
     overflow: hidden;
+
+    &[open] {
+      display: flex;
+    }
 
     @include mixins.mobile {
       inset: var(--palette-top, 0) 0 auto;
@@ -126,20 +120,16 @@ import { keyCap } from "@/lib/shortcuts/markup";
   }
 
   .palette-close {
-    display: block;
+    display: grid;
     flex: none;
-
-    button {
-      display: grid;
-      place-items: center;
-      min-width: 44px;
-      min-height: 44px;
-      padding: 0;
-      color: var(--color-text);
-      cursor: pointer;
-      background: none;
-      border: 0;
-    }
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    color: var(--color-text);
+    cursor: pointer;
+    background: none;
+    border: 0;
   }
 
   // Keyboard hint on pointer devices, a close button where there is no Escape key.

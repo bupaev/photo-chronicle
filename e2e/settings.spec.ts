@@ -4,7 +4,7 @@ import { eventAlbum, newestPhoto } from "./fixtures/content.ts";
 import { albumPath, grid, photoPath } from "./helpers";
 
 const dialog = (page: Page) =>
-  page.locator("ui-dialog[data-settings-dialog] ui-dialog-content");
+  page.locator("dialog[data-dialog=settings]");
 
 async function openSettings(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Settings" }).first().click();
@@ -26,7 +26,9 @@ test("the rail button opens the settings, Esc closes them and focus returns", as
     "Navigation",
     "Account",
   ]);
-  await expect(page.locator("main")).toHaveJSProperty("inert", true);
+  // The page behind is inert: nothing in it can take the focus.
+  await page.locator("main a").first().evaluate((link: HTMLElement) => link.focus());
+  await expect(page.locator("main a").first()).not.toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(opener).toBeFocused();
@@ -43,7 +45,7 @@ test("s opens and closes the settings, and not while typing or over another dial
 
   // Over the palette, in its input, the key is text.
   await page.keyboard.press("/");
-  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const palette = page.locator("dialog[data-dialog=palette]");
   await expect(palette).toBeVisible();
   await page.keyboard.type("s");
   await expect(palette.locator("input")).toHaveValue("s");
@@ -53,7 +55,7 @@ test("s opens and closes the settings, and not while typing or over another dial
 test("the palette's Settings row opens the panel", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("/");
-  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const palette = page.locator("dialog[data-dialog=palette]");
   const row = palette.locator('ui-command-item[value="setting:open"]');
   await expect(row.locator(".pal-hint")).toHaveText("s");
   await row.click();
@@ -66,7 +68,7 @@ test("the settings row opens the keyboard shortcuts in its place", async ({ page
   await openSettings(page);
   await dialog(page).getByRole("button", { name: "Keyboard shortcuts" }).click();
   await expect(dialog(page)).toBeHidden();
-  await expect(page.locator("ui-dialog[data-shortcuts] ui-dialog-content")).toBeVisible();
+  await expect(page.locator("dialog[data-dialog=shortcuts]")).toBeVisible();
 });
 
 test("the photo page has a settings button", async ({ page }) => {

@@ -1,36 +1,41 @@
-// Chrome shared by every overlay: the palette, the shortcuts and settings dialogs (through
-// `components/dialog-shell`) and the settings sheet. Each overlay adds its own placement.
+@use "mixins";
 
-// The backdrop popover covers the viewport (the user-agent popover box is reset).
-@mixin backdrop($blur: true) {
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  padding: 0;
-  margin: 0;
-  background: var(--scrim);
-  border: 0;
+// Chrome and motion shared by every overlay (`<dialog data-dialog="…">`): the palette and the
+// shortcuts and settings dialogs (through `components/dialog-shell`). Each adds its own placement.
+// The scrim and the scroll lock belong to the page: `styles/base.scss`.
 
-  @if $blur {
-    backdrop-filter: blur(3px);
-  }
-}
-
-// The raised panel. While a dialog is open the page is locked with `scrollbar-gutter: stable`
-// (ui-sdk sets `--scrollbar-width`), so on systems with classic scrollbars the fixed box is that
-// much narrower than the window; half of it is added back to keep the panel under the middle of
-// the window, like the backdrop. A little lighter than the page in the dark theme, so that the
-// panel reads as raised.
+// The box of a modal dialog without the user-agent look, and the raised panel. While a dialog is
+// open the page keeps the room of a classic scrollbar (`--scrollbar-width`, measured by
+// scripts/overlays/bind-dialog.ts), so the fixed box is that much narrower than the window; half
+// of it is added back to keep the panel under the middle of the window. A little lighter than the
+// page in the dark theme, so that the panel reads as raised.
 @mixin panel {
+  --panel-shift: calc(var(--scrollbar-width, 0px) / 2);
+
+  position: fixed;
+  z-index: var(--z-overlay); // only while it closes: an open one is in the top layer
+  max-width: none;
+  padding: 0;
   color: var(--color-text);
   background: var(--color-background);
   border: 1px solid var(--shell-border);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-overlay);
-  translate: calc(var(--scrollbar-width, 0px) / 2) 0;
+  translate: var(--panel-shift) 0;
 
-  &[hidden] {
-    display: none;
+  // The dialog itself takes the focus when it opens; that needs no ring.
+  &:focus {
+    outline: 0;
+    box-shadow: var(--shadow-overlay);
+  }
+
+  // The dim is the page's scrim, which can fade out after the dialog has left the top layer.
+  &::backdrop {
+    background: transparent;
+  }
+
+  &:not([open]) {
+    pointer-events: none;
   }
 
   :global([data-color-scheme="dark"]) & {
@@ -38,28 +43,54 @@
   }
 }
 
-// Fade and a small drop for the panel, a fade for the backdrop; none with reduced motion.
-@mixin panel-motion {
+// The way in and out: a closed dialog has the "away" state, and `display` waits for the motion.
+// Browsers without discrete transitions show and hide it at once. None with reduced motion.
+@mixin -motion($time, $away) {
   @media (prefers-reduced-motion: no-preference) {
     transition:
-      opacity 120ms ease,
-      translate 120ms ease;
+      opacity $time,
+      translate $time,
+      display $time allow-discrete;
 
-    &[data-starting-style],
-    &[data-ending-style] {
-      opacity: 0;
-      translate: calc(var(--scrollbar-width, 0px) / 2) -8px;
+    &:not([open]) {
+      @each $property, $value in $away {
+        #{$property}: $value;
+      }
+    }
+
+    @starting-style {
+      &[open] {
+        @each $property, $value in $away {
+          #{$property}: $value;
+        }
+      }
     }
   }
 }
 
-@mixin backdrop-motion {
-  @media (prefers-reduced-motion: no-preference) {
-    transition: opacity 120ms ease;
+// A fade and a small drop.
+@mixin panel-motion {
+  @include -motion(
+    120ms ease,
+    (
+      opacity: 0,
+      translate: var(--panel-shift) -8px,
+    )
+  );
+}
 
-    &[data-starting-style],
-    &[data-ending-style] {
-      opacity: 0;
-    }
+// A sheet slides from the bottom edge, and follows the finger while it is dragged
+// (scripts/overlays/sheet-drag.ts).
+@mixin sheet-motion {
+  @include -motion(
+    300ms cubic-bezier(0.32, 0.72, 0, 1),
+    (
+      opacity: 1,
+      translate: 0 100%,
+    )
+  );
+
+  &[data-dragging] {
+    transition: none;
   }
 }

@@ -44,7 +44,7 @@ test("an open overlay does not survive leaving the page", async ({ page }) => {
   await leaveToCache(page);
   await expect(page.locator("html")).not.toHaveAttribute("data-overlay", /./);
   await restoreFromCache(page);
-  await expect(page.locator("ui-dialog[data-palette]")).not.toHaveAttribute("open", /.*/);
+  await expect(page.locator("dialog[data-dialog=palette]")).not.toHaveAttribute("open", /.*/);
   // The page takes its shortcuts again.
   await page.keyboard.press("3");
   await expect(page.locator("html")).toHaveAttribute("data-grid-scale", "large");

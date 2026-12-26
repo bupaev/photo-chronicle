@@ -40,10 +40,10 @@ function onClick(event: MouseEvent): void {
   event.preventDefault();
   // Safari does not focus a button that was clicked, so the dialog would have nothing to give the
   // focus back to when it closes (it returns it to the element focused at opening).
-  if (trigger instanceof HTMLElement && !trigger.closest("ui-dialog, ui-drawer")) {
+  if (trigger instanceof HTMLElement && !trigger.closest("dialog")) {
     trigger.focus({ preventScroll: true });
   }
-  if (activeOverlay() !== null && trigger.closest("ui-dialog, ui-drawer")) replaceOverlay(id);
+  if (activeOverlay() !== null && trigger.closest("dialog")) replaceOverlay(id);
   else void openOverlay(id);
 }
 

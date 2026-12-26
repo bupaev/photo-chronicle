@@ -4,92 +4,51 @@ import { en } from "@/i18n/en";
 import SettingsContent from "./settings-content.astro";
 ---
 
-<!-- One content, two containers: a centred dialog from 769 px, a bottom sheet below. -->
+<!-- One dialog: centred from 769 px, a bottom sheet with a wide close button below. -->
 <DialogShell
+  id="settings"
   title={en.settings.title}
   closeLabel={en.settings.close}
   width={520}
-  bind={{ "data-settings-dialog": "" }}
-  tabletUp
+  sheet
 >
-  <div class="dialog-body">
-    <SettingsContent idSuffix="dialog" />
+  <div class="panel-body">
+    <p class="phone-only panel-description">{en.settings.description}</p>
+    <SettingsContent />
+    <button class="phone-only panel-close" type="button" data-dialog-close>
+      {en.settings.close}
+    </button>
   </div>
 </DialogShell>
-
-<ui-drawer class="sheet" data-settings-drawer>
-  <ui-drawer-backdrop class="sheet-backdrop" hidden></ui-drawer-backdrop>
-  <ui-drawer-content class="sheet-content" hidden>
-    <div class="sheet-grip" aria-hidden="true"></div>
-    <ui-drawer-title class="sheet-title">{en.settings.title}</ui-drawer-title>
-    <ui-drawer-description class="sheet-description">
-      {en.settings.description}
-    </ui-drawer-description>
-    <SettingsContent idSuffix="sheet" showSidebar={false} />
-    <ui-drawer-close class="sheet-close">
-      <button type="button">{en.settings.close}</button>
-    </ui-drawer-close>
-  </ui-drawer-content>
-</ui-drawer>
 
 <style lang="scss">
   @use "../../styles/control";
   @use "../../styles/mixins";
-  @use "../../styles/overlay";
 
-  // The dialog is the shell's panel at a narrower width; the sheet takes over on phones.
-  .sheet {
-    @include mixins.tablet {
-      display: none;
+  .panel-body {
+    padding: 16px 24px 12px;
+
+    @include mixins.mobile {
+      padding: 0 20px calc(20px + env(safe-area-inset-bottom));
     }
   }
 
-  .sheet-backdrop {
-    @include overlay.backdrop($blur: false);
-  }
-
-  .dialog-body {
-    padding: 16px 24px 12px;
-  }
-
-  .sheet-content {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: 100%;
-    max-height: calc(100dvh - 48px);
-    padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
-    overflow-y: auto;
-    color: var(--color-text);
-    background: var(--color-background);
-    border-radius: 20px 20px 0 0;
-    box-shadow: 0 -1px 0 var(--shell-border);
-  }
-
-  // `display: flex` above would otherwise override the `hidden` attribute of a closed sheet.
-  .sheet-content[hidden] {
-    display: none;
-  }
-
-  .sheet-grip {
-    align-self: center;
-    width: 40px;
-    height: 4px;
-    margin-bottom: 8px;
-    background: var(--shell-border);
-    border-radius: 2px;
-  }
-
-  .sheet-description {
-    margin-bottom: 8px;
+  .panel-description {
+    margin-bottom: 16px;
     font-size: var(--text-body-small);
     opacity: 0.75;
   }
 
-  .sheet-close button {
+  .panel-close {
     width: 100%;
-    margin-top: 8px;
+    margin-top: 16px;
 
     @include control.button;
+  }
+
+  .phone-only {
+    @include mixins.tablet {
+      display: none;
+    }
   }
 </style>

@@ -67,7 +67,7 @@ test("arriving from the list, Esc and the link go back through history and keep 
 
 test("Esc with the palette open on an album only closes the palette", async ({ page }) => {
   await page.goto(albumPath(eventAlbum));
-  const dialog = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const dialog = page.locator("dialog[data-dialog=palette]");
   await page.keyboard.press(await paletteShortcut(page));
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
@@ -150,7 +150,7 @@ test("the shortcuts dialog lists Esc on albums and stories", async ({ page }) =>
   for (const path of [albumPath(eventAlbum), storyPath(story)]) {
     await page.goto(path);
     await page.keyboard.press("?");
-    const dialog = page.locator("ui-dialog[data-shortcuts] ui-dialog-content");
+    const dialog = page.locator("dialog[data-dialog=shortcuts]");
     await expect(dialog).toContainText("Back to the list of albums or stories");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();

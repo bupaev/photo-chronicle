@@ -14,7 +14,7 @@ test("opening the palette and moving between pages logs nothing", async ({ page 
   const problems = collectProblems(page);
   await page.goto("/");
   await page.keyboard.press(await paletteShortcut(page));
-  await expect(page.locator("ui-dialog[data-palette] ui-dialog-content")).toBeVisible();
+  await expect(page.locator("dialog[data-dialog=palette]")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator('a[href="/albums/"]:visible').first().click();
   await page.waitForLoadState("networkidle");

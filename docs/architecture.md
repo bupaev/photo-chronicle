@@ -109,8 +109,8 @@ The documents use "single source of truth" and "enforced"; this is what that mea
   specs share. The timeline markup (`.tl-root`, `.tl-month`, `.tl-heading`, `.tl-grid`, `.tl-item`),
   `figure.photo` and `img[data-photo-image]`, `data-photo-id`, `data-photo-sizes` and
   `data-photo-controls`, `data-preference="<name>"`, the overlay ids and their markup hooks
-  (`data-overlay`, `data-overlay-trigger`, `ui-dialog[data-palette]`, `data-settings-dialog`,
-  `data-shortcuts`), and the endpoint URLs (`/data/search.json` and the others are literals in the
+  (`data-overlay`, `data-overlay-trigger`, `dialog[data-dialog="<id>"]`,
+  `data-dialog-close`), and the endpoint URLs (`/data/search.json` and the others are literals in the
   page scripts and in `src/pages/data/`, and in the e2e routes). Renaming one means searching the
   repository; the e2e specs cover the main paths, not every use.
 - **Convention only:** the rest of CLAUDE.md (guard clauses, named exports, kebab-case files,
@@ -274,7 +274,12 @@ current, so closing or replacing an overlay while it prepares can never leave a 
 explicit replacement. Anything that asks "is a modal open?" calls `activeOverlay()`. Triggers are
 markup (`data-overlay-trigger="<id>"`); `init.ts` adds `aria-haspopup` and `aria-keyshortcuts`
 (from the shortcut registry) and registers the toggle key of every overlay that declares one.
-`ui-dialog` / `ui-drawer` from `@ui-sdk/web` provide focus trap, Escape, backdrop and inert page.
+Each overlay is one native `<dialog data-dialog="<id>">` shown with `showModal()`: the browser gives the
+focus trap, Escape, the inert page and the return of focus, and `bind-dialog.ts` adds the close button
+(`data-dialog-close`), a press on the backdrop and the news to the host. The scroll lock and the scrim are
+page CSS (`html:has(dialog:modal)` and `body::after` in `styles/base.scss`): the scrim is not the
+`::backdrop`, because that goes at once with the top layer where `overlay` cannot be animated. The motion
+is a discrete `display` transition (`styles/overlay.scss`); a browser without it shows and hides at once.
 
 ### 5.4 Hotkey dispatcher and registry
 
@@ -381,9 +386,9 @@ fitted width. The view is clamped to the window. `zoom.ts` is the only writer of
 
 - **Navigation rail** (`data-rail`): full or compact column through `--rail-width`; tooltips are one
   shared popover of our own (`rail-tips.ts`).
-- **Settings panel:** one content component, two containers (`ui-dialog` from 769 px, `ui-drawer`
-  below), loaded on first use.
-- **Command palette:** `ui-dialog` around `ui-command`; its data files are fetched on first open;
+- **Settings panel:** one dialog, centred from 769 px and a bottom sheet below by CSS alone;
+  `overlays/sheet-drag.ts` lets a finger drag the sheet away (`lib/sheet.ts` decides when it closes). Loaded on first use.
+- **Command palette:** a dialog around `ui-command`; its data files are fetched on first open;
   what it lists is decided by `lib/palette/`. A row is a plain link (a page, an album or story, a
 photo opened in the context of the typed query, the search results for the query or a facet, a
 recent search) or a command (theme, a preference, opening the settings or the shortcuts dialog,
@@ -728,8 +733,8 @@ browser whole (the timeline gets a compact per-year projection).
   only third-party request; acceptable because it happens only on `/map/`, carries no cookies or
   scripts, and openstreetmap.org is reachable from Russia. Swap `lib/map/config.ts` if the usage
   policy becomes a problem.
-- **ui-sdk.dev (`@ui-sdk/web`) for widgets with real behaviour** (dialog, drawer,
-  command); simple toggles are native buttons with `aria-pressed`, a choice out of a few is native radio
+- **ui-sdk.dev (`@ui-sdk/web`) for the palette's list** (command: combobox and listbox
+  roles, the keyboard model); dialogs and the sheet are native `<dialog>`, simple toggles are native buttons with `aria-pressed`, a choice out of a few is native radio
   buttons (`settings/segmented-control.astro`), and the rail's tooltips are our
   own popover (`ui-tooltip` weighed about 40 KB gzip on every page). Pinned exactly, loaded per
   component. Base UI is React-only and would force islands.

@@ -8,7 +8,7 @@ test("the palette opens with the shortcut and filters; the results page has remo
   page,
 }) => {
   await page.goto("/");
-  const dialog = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const dialog = page.locator("dialog[data-dialog=palette]");
   await expect(dialog).toBeHidden();
   await page.keyboard.press(await paletteShortcut(page));
   await expect(dialog).toBeVisible();
@@ -82,7 +82,7 @@ test("a photo opened from results steps through the results and Back restores th
 
 test("clicking inside the open palette keeps the query and the results", async ({ page }) => {
   await page.goto("/");
-  const dialog = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const dialog = page.locator("dialog[data-dialog=palette]");
   await page.keyboard.press(await paletteShortcut(page));
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("[data-palette-message]")).toBeHidden();

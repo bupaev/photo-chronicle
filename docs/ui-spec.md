@@ -94,10 +94,12 @@ row.
 hairline top border. Items: Timeline, Albums, Stories, Map, Search, Settings (small 12 px labels, 0.75 rem, so six fit at 375 px). Settings opens the settings sheet.
 
 **Settings panel.** The view preferences live in one panel, not inline in the rail. One content
-component (`src/components/settings/settings-content.astro`), two containers in the base layout
-(so every page has them, the photo page included): a centred `ui-dialog` from 769 px (max 520 px,
-the shared dialog shell: radius, backdrop, shadow, header with a close button), and the
-`ui-drawer` bottom sheet below. Both are loaded on first use (`src/scripts/overlays/settings.ts`; only the overlay host is in
+component (`src/components/settings/settings-content.astro`), one dialog in the base layout
+(so every page has it, the photo page included): centred from 769 px (max 520 px,
+the shared dialog shell: radius, backdrop, shadow, header with a close button), a bottom
+sheet below with a grip and a wide Close button. The sheet slides in from the bottom edge and can be dragged down from
+anywhere on it while its content is at the top: past the middle, or with a flick, it closes, otherwise it goes back.
+It is loaded on first use (`src/scripts/overlays/settings.ts`; only the overlay host is in
 the initial load); changes apply immediately, there is no Save button.
 Rows are label at the left, control at the right, in this order, under small uppercase muted
 headings:
@@ -583,7 +585,7 @@ groups from 769 px, one below; the panel scrolls inside when it is taller than t
   and the close button. Also from the Settings panel (the rail has no button for it), from an icon button in the photo page's top-right group (tooltip and name "Keyboard shortcuts
   (?)") and from the palette's Settings group. The photo page's button is hidden without JavaScript and on
   `(hover: none)`; the bottom bar and the settings sheet do not have one.
-- **Dialog behaviour.** A `ui-dialog` loaded on first use, styled like the palette (radius,
+- **Dialog behaviour.** A native dialog loaded on first use, styled like the palette (radius,
   backdrop, shadow, Dosis headings, Nunito text). Focus is trapped and returns to the opener, the
   page is inert, and while it is open the photo page's keys, grid gestures and the palette
   shortcuts do nothing (`data-overlay` on `<html>` names the open overlay, see "Overlays" in

@@ -2,79 +2,61 @@
 import Icon from "@/components/icon/icon.astro";
 
 type Props = {
+  /** Id of the overlay (`scripts/overlays/registry.ts`). */
+  id: string;
   title: string;
   closeLabel: string;
   /** Panel width in px on a wide window; narrower windows leave a margin. */
   width: number;
-  /** Attributes of the `ui-dialog`: the hooks that the overlay's module and the tests look for. */
-  bind: Record<string, string>;
-  /** The dialog only exists from 769 px (a sheet takes over below). */
-  tabletUp?: boolean;
+  /**
+   * A bottom sheet up to 768 px: a grip in place of the close button, so the content brings its
+   * own (any element with `data-dialog-close`).
+   */
+  sheet?: boolean;
 };
 
-const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
+const { id, title, closeLabel, width, sheet = false } = Astro.props;
 ---
 
 <!--
   The panel of the shortcuts and settings dialogs: a title bar that stays in view, a close button
-  and the body in the default slot (which brings its own padding). Placement and chrome are the
+  and the body in the default slot (which brings its own padding). Chrome and motion are the
   shared overlay mixins (styles/overlay.scss), which the palette uses too.
 -->
-<ui-dialog class:list={["shell", { "shell--tablet": tabletUp }]} {...bind}>
-  <ui-dialog-backdrop class="shell-backdrop" hidden></ui-dialog-backdrop>
-  <ui-dialog-content
-    class="shell-content"
-    initial-focus="content"
-    style={`--shell-width: ${width}px`}
-    hidden
-  >
-    <header class="shell-head">
-      <ui-dialog-title class="shell-title">{title}</ui-dialog-title>
-      <ui-dialog-close class="shell-close">
-        <button type="button" aria-label={closeLabel}>
-          <Icon name="close" />
-        </button>
-      </ui-dialog-close>
-    </header>
-    <slot />
-  </ui-dialog-content>
-</ui-dialog>
+<dialog
+  class:list={["shell", { "shell--sheet": sheet }]}
+  data-dialog={id}
+  aria-labelledby={`${id}-title`}
+  tabindex="-1"
+  style={`--shell-width: ${width}px`}
+>
+  <header class="shell-head">
+    <h2 class="shell-title" id={`${id}-title`}>{title}</h2>
+    <button class="shell-close" type="button" data-dialog-close aria-label={closeLabel}>
+      <Icon name="close" />
+    </button>
+  </header>
+  <slot />
+</dialog>
 
 <style lang="scss">
   @use "../../styles/icon-button";
   @use "../../styles/mixins";
   @use "../../styles/overlay";
 
-  .shell--tablet {
-    @include mixins.mobile {
-      display: none;
-    }
-  }
-
-  .shell-backdrop {
-    @include overlay.backdrop;
-    @include overlay.backdrop-motion;
-  }
-
   // Centred with equal insets and automatic margins. The panel itself scrolls when it is taller
   // than the window; the title bar stays in view.
-  .shell-content {
+  .shell {
     @include overlay.panel;
     @include overlay.panel-motion;
 
-    position: fixed;
     inset: 0;
     width: min(var(--shell-width), calc(100vw - 32px));
     height: fit-content;
     max-height: calc(100dvh - 48px);
-    padding: 0;
     margin: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-
-    &:focus {
-      outline: 0;
-    }
 
     @include mixins.mobile {
       width: calc(100vw - 24px);
@@ -96,7 +78,6 @@ const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
   }
 
   .shell-title {
-    display: block;
     font-family: var(--font-accent);
     font-size: 1.25rem;
     font-weight: var(--font-weight-semibold);
@@ -105,13 +86,46 @@ const { title, closeLabel, width, bind, tabletUp = false } = Astro.props;
   }
 
   .shell-close {
-    display: block;
+    @include icon-button.icon-button;
+
+    --hover-bg: var(--tint-hover);
+
     flex: none;
+  }
 
-    button {
-      @include icon-button.icon-button;
+  .shell--sheet {
+    @include mixins.mobile {
+      @include overlay.sheet-motion;
 
-      --hover-bg: var(--tint-hover);
+      inset: auto 0 0;
+      width: 100%;
+      max-height: calc(100dvh - 48px);
+      margin: 0;
+      border-width: 1px 0 0;
+      border-radius: 20px 20px 0 0;
+      box-shadow: none;
+      translate: 0 0;
+
+      .shell-head {
+        padding: 24px 20px 4px;
+        border-bottom: 0;
+
+        // The grip.
+        &::before {
+          position: absolute;
+          top: 8px;
+          left: calc(50% - 20px);
+          width: 40px;
+          height: 4px;
+          content: "";
+          background: var(--tint-line);
+          border-radius: 2px;
+        }
+      }
+
+      .shell-close {
+        display: none;
+      }
     }
   }
 </style>

@@ -133,7 +133,7 @@ test("the filmstrip and the palette show the badge on a clip", async ({ page }) 
   await expect(page.locator("[data-filmstrip] ul:visible .video-badge")).toHaveText(BADGE);
 
   await page.keyboard.press(await paletteShortcut(page));
-  const dialog = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const dialog = page.locator("dialog[data-dialog=palette]");
   await expect(dialog.locator("[data-palette-message]")).toBeHidden();
   await dialog.locator("input").fill("clip");
   const row = dialog.locator(`ui-command-item[value="photo:${publicClip.id}"]`);

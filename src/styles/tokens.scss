@@ -79,6 +79,8 @@
   --z-zoom-backdrop: 20; // the opaque cover behind a zoomed photo
   --z-zoom-stage: 30; // the zoomed photo
   --z-zoom-controls: 40; // the way out of the zoom
+  --z-scrim: 90; // the dimmed page behind a dialog, over all of the page
+  --z-overlay: 91; // a dialog that is closing (an open one is in the top layer)
   --z-skip-link: 100; // the skip link, over everything while it has the focus
 
   // Tints of the text colour for surfaces, lines and secondary text (they follow the theme).

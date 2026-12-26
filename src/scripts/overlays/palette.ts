@@ -1,4 +1,3 @@
-import "@ui-sdk/web/dialog";
 import "@ui-sdk/web/command";
 import { en } from "@/i18n/en";
 import { bindDialog } from "./bind-dialog";
@@ -28,23 +27,22 @@ import {
 } from "@/scripts/preferences";
 
 /**
- * The command palette: a `ui-dialog` around a `ui-command`, loaded the first time it is opened.
+ * The command palette: a dialog around a `ui-command`, loaded the first time it is opened.
  * The list is rendered here (the pure builders in `lib/palette` decide what is in it) and the
- * ui-sdk parts provide the dialog, focus handling, combobox/listbox roles and keyboard model.
+ * ui-sdk part provides the combobox/listbox roles and the keyboard model.
  */
 
 type Data = { entries: SearchEntry[]; collections: PaletteCollections };
 type LoadState = "loading" | "ready" | "failed";
 
-const dialog = document.querySelector<HTMLElement>("ui-dialog[data-palette]");
+const binding = bindDialog("palette");
+const dialog = binding?.element;
 const command = dialog?.querySelector<HTMLElement>("ui-command") ?? null;
 const input = dialog?.querySelector<HTMLInputElement>("ui-command-input input") ?? null;
 const list = dialog?.querySelector<HTMLElement>("ui-command-list") ?? null;
 const message = dialog?.querySelector<HTMLElement>("[data-palette-message]") ?? null;
 const status = dialog?.querySelector<HTMLElement>("[data-palette-status]") ?? null;
 const body = dialog?.querySelector<HTMLElement>(".palette-body") ?? null;
-const content = dialog?.querySelector<HTMLElement>("ui-dialog-content") ?? null;
-const binding = dialog ? bindDialog(dialog, "palette") : null;
 
 let data: Data | undefined;
 let loadState: LoadState = "loading";
@@ -260,9 +258,9 @@ function onKeydown(event: KeyboardEvent): void {
 /** The sheet follows the visual viewport, so the on-screen keyboard does not cover the list. */
 function followViewport(): void {
   const viewport = window.visualViewport;
-  if (!viewport || !content) return;
-  content.style.setProperty("--palette-height", `${viewport.height}px`);
-  content.style.setProperty("--palette-top", `${viewport.offsetTop}px`);
+  if (!viewport || !dialog) return;
+  dialog.style.setProperty("--palette-height", `${viewport.height}px`);
+  dialog.style.setProperty("--palette-top", `${viewport.offsetTop}px`);
 }
 
 /** Starts every opening from a clean state: no query, nothing expanded, the page's own search. */
@@ -297,7 +295,6 @@ if (dialog && command && input && list) {
 
 export async function prepare(): Promise<boolean> {
   if (!binding) return false;
-  await customElements.whenDefined("ui-dialog");
   await customElements.whenDefined("ui-command");
   return true;
 }

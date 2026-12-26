@@ -1,7 +1,7 @@
 /**
  * Every overlay the page can open: a modal dialog or sheet whose code is loaded on first use.
- * A new overlay is one entry here plus a module that exports `prepare`, `show` and `close` (and binds its
- * `ui-dialog` / `ui-drawer` with `bindDialog`), markup that uses the dialog shell, and a
+ * A new overlay is one entry here plus a module that exports `prepare`, `show` and `close` (and binds
+ * its `<dialog data-dialog="<id>">` with `bindDialog`), markup that uses the dialog shell, and a
  * `toggles` entry in `src/lib/shortcuts/registry.ts` if it has a key.
  */
 

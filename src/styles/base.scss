@@ -1,3 +1,5 @@
+@use "mixins";
+
 @layer base {
   body {
     font-family: var(--font-main);
@@ -21,6 +23,40 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
   box-shadow: 0 0 0 1px var(--color-contrasty);
+}
+
+// The page behind a modal dialog: it does not scroll, and a scrim dims it. The scrim is a layer of
+// the page, not the dialog's `::backdrop`, which some browsers drop at once when a dialog closes.
+html:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: var(--scrollbar-gutter, auto);
+}
+
+body::after {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-scrim);
+  visibility: hidden;
+  width: 100vw;
+  pointer-events: none;
+  content: "";
+  background: var(--scrim);
+  opacity: 0;
+
+  @include mixins.tablet {
+    backdrop-filter: blur(3px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 200ms ease,
+      visibility 200ms;
+  }
+}
+
+body:has(> dialog:modal)::after {
+  visibility: visible;
+  opacity: calc(1 - var(--sheet-drag, 0)); // lightens while a sheet is dragged away
 }
 
 .visually-hidden {

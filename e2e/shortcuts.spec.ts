@@ -4,7 +4,7 @@ import { newestPhoto } from "./fixtures/content.ts";
 import { paletteShortcut, photoPath } from "./helpers";
 
 const dialog = (page: Page) =>
-  page.locator("ui-dialog[data-shortcuts] ui-dialog-content");
+  page.locator("dialog[data-dialog=shortcuts]");
 const headings = (page: Page) => dialog(page).locator(".sc-heading");
 
 test("? opens the shortcuts on the timeline, groups of the page first; Esc closes and returns focus", async ({
@@ -29,8 +29,10 @@ test("? opens the shortcuts on the timeline, groups of the page first; Esc close
     "Search palette",
     "Map",
   ]);
-  // The page behind is inert.
-  await expect(page.locator("main")).toHaveJSProperty("inert", true);
+  // The page behind is inert: nothing in it can take the focus.
+  const link = page.locator("main a").first();
+  await link.evaluate((element: HTMLElement) => element.focus());
+  await expect(link).not.toBeFocused();
 
   // ? again closes it.
   await page.keyboard.press("?");
@@ -56,7 +58,7 @@ test("? opens the shortcuts on the timeline, groups of the page first; Esc close
 test("? does not interfere with the palette's / or with typing", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("/");
-  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const palette = page.locator("dialog[data-dialog=palette]");
   await expect(palette).toBeVisible();
   await page.keyboard.type("?");
   await expect(palette.locator("input")).toHaveValue("?");
@@ -102,7 +104,7 @@ test("the photo page button opens the shortcuts", async ({ page }) => {
 test("the palette's Settings row opens the shortcuts", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press(await paletteShortcut(page));
-  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const palette = page.locator("dialog[data-dialog=palette]");
   await expect(palette).toBeVisible();
   const row = palette.locator('ui-command-item[value="setting:shortcuts"]');
   await expect(row.locator(".pal-hint")).toHaveText("?");
@@ -131,5 +133,5 @@ test("shortcuts work by the physical key on a Russian layout", async ({ page }) 
   await press("д", "KeyL");
   await expect(html).toHaveAttribute("data-lights", "normal");
   await press("ы", "KeyS");
-  await expect(page.locator("ui-dialog[data-settings-dialog] ui-dialog-content")).toBeVisible();
+  await expect(page.locator("dialog[data-dialog=settings]")).toBeVisible();
 });

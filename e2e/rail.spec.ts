@@ -104,7 +104,7 @@ test("[ toggles the rail, but not while typing or in a dialog", async ({ page })
   await expect(html).toHaveAttribute("data-rail", "full");
 
   await page.keyboard.press("/");
-  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const palette = page.locator("dialog[data-dialog=palette]");
   await expect(palette).toBeVisible();
   await page.keyboard.type("[");
   await expect(palette.locator("input")).toHaveValue("[");
@@ -117,7 +117,7 @@ test("the Sidebar row in the settings and the palette row toggle it", async ({
   await page.goto("/");
   const html = page.locator("html");
   await page.keyboard.press("s");
-  const dialog = page.locator("ui-dialog[data-settings-dialog] ui-dialog-content");
+  const dialog = page.locator("dialog[data-dialog=settings]");
   await expect(dialog).toBeVisible();
   await dialog.getByRole("radio", { name: "Compact" }).click();
   await expect(html).toHaveAttribute("data-rail", "compact");
@@ -126,7 +126,7 @@ test("the Sidebar row in the settings and the palette row toggle it", async ({
   await page.keyboard.press("Escape");
 
   await page.keyboard.press("/");
-  const palette = page.locator("ui-dialog[data-palette] ui-dialog-content");
+  const palette = page.locator("dialog[data-dialog=palette]");
   const row = palette.locator('ui-command-item[value="setting:rail"]');
   await expect(row).toContainText("Compact sidebar");
   await expect(row.locator(".pal-hint")).toHaveText("[");

@@ -103,8 +103,8 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 
 1. Create `src/scripts/overlays/<name>.ts` exporting `prepare(options?)` (async: imports, waiting for
    custom elements, data; no visible effect; resolves `false` when there is nothing to show), a
-   synchronous `show(options?)` and `close()`; bind its `ui-dialog` / `ui-drawer` with `bindDialog`
-   (`bind-dialog.ts`). The host calls `show` only if the open was not closed or replaced while
+   synchronous `show(options?)` and `close()`; get its `<dialog data-dialog="<name>">` with
+   `bindDialog("<name>")` (`bind-dialog.ts`). The host calls `show` only if the open was not closed or replaced while
    `prepare` was pending, so a module cannot show a dialog the host no longer tracks.
 2. Add `{ id: "<name>", load: () => import("./<name>") }` to `overlays` in
    `src/scripts/overlays/registry.ts`.
