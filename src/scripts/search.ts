@@ -17,8 +17,8 @@ import { isApplePlatform } from "@/lib/shortcuts/platform";
 import { shortcutById } from "@/lib/shortcuts/registry";
 import { renderItem } from "@/lib/grid/markup";
 import { fetchJson } from "@/scripts/fetch-json";
+import { setUpGrid } from "@/scripts/grid";
 import { gridSettings } from "@/scripts/grid-settings";
-import { setUpGridSizes } from "@/scripts/grid-sizes";
 import { escapeHtml } from "@/lib/html";
 
 /**
@@ -144,7 +144,7 @@ function start(
     });
 }
 
-setUpGridSizes();
+setUpGrid();
 if (ui && chipList && clearAll && prompt && status && results && more) {
   start(ui, chipList, clearAll, prompt, status, results, more);
 }

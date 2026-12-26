@@ -7,8 +7,8 @@ import type { GridItem } from "@/lib/grid/item";
 import { decodeYear } from "@/lib/grid/tuples";
 import { fetchJson } from "@/scripts/fetch-json";
 import { onPageLeave } from "@/scripts/page-lifecycle";
+import { setUpGrid } from "@/scripts/grid";
 import { gridSettings } from "@/scripts/grid-settings";
-import { setUpGridSizes } from "@/scripts/grid-sizes";
 import { renderMonth } from "@/lib/timeline/markup";
 
 /**
@@ -206,7 +206,7 @@ function showPhoto(container: HTMLElement, id: string): void {
 }
 
 if (root && sentinel && manifestElement) {
-  setUpGridSizes();
+  setUpGrid();
   try {
     start(root, sentinel, JSON.parse(manifestElement.textContent ?? "[]"));
   } catch {

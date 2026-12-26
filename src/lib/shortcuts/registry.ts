@@ -28,8 +28,8 @@ export type NamedKey =
   | "scroll";
 
 /**
- * What the page offers, to put the groups that matter there first and to load what the kind
- * needs. Every page declares its kind once, through the `page` prop of its layout (which writes
+ * What the page offers, to put the groups that matter there first and to limit a
+ * shortcut to the pages that act on it. Every page declares its kind once, through the `page` prop of its layout (which writes
  * `data-page` on `<html>`); `src/scripts/page-kind.ts` reads it back. `tests/page-kinds.test.ts`
  * checks that every kind is declared by some page.
  */
@@ -39,12 +39,9 @@ export type PageKind = (typeof PAGE_KINDS)[number];
 /**
  * The kinds that show the photo grid and take its keys and gestures: the timeline and the
  * results (`grid`) and the album, which is a grid page that also leads back to a list (`album`).
+ * Their scripts call `setUpGrid()` (`src/scripts/grid.ts`), which registers the keys.
  */
 const GRID_KINDS = ["grid", "album"] as const satisfies readonly PageKind[];
-
-export function isGridPage(kind: PageKind): boolean {
-  return GRID_KINDS.some((candidate) => candidate === kind);
-}
 
 export function isPageKind(value: unknown): value is PageKind {
   return PAGE_KINDS.some((kind) => kind === value);

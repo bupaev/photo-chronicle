@@ -4,7 +4,6 @@ import { ariaKeyShortcuts, keyCap, renderShortcuts, shortcutText } from "./marku
 import {
   NAMED_KEYS,
   PAGE_KINDS,
-  isGridPage,
   orderGroups,
   physicalKey,
   shortcutGroups,
@@ -117,11 +116,7 @@ describe("page order", () => {
 });
 
 describe("page kinds", () => {
-  it("treats the timeline, results and albums as grid pages, and only those", () => {
-    expect(PAGE_KINDS.filter((kind) => isGridPage(kind))).toEqual(["grid", "album"]);
-  });
-
-  it("gives the grid shortcuts to every grid page", () => {
+  it("gives the grid shortcuts to the timeline, the results and albums only", () => {
     const grids = shortcutGroups.find((group) => group.id === "grids");
     for (const shortcut of grids?.shortcuts ?? []) {
       const applies: readonly PageKind[] = shortcut.appliesTo ?? [];

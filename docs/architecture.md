@@ -161,14 +161,16 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 
 | Path | Responsibility |
 |---|---|
-| `app.ts` | The shell entry, loaded on every page: preferences, hotkeys, overlays, rail, and what the page kind needs |
+| `app.ts` | The shell entry, loaded on every page: preferences, hotkeys, overlays, sign-out |
 | `page-kind.ts` | Reads the page kind the layout declared (`data-page` on `<html>`) |
 | `hotkeys.ts` | The one global `keydown` dispatcher; `onShortcut(id, handler)`. Widget-local handlers exist beside it (the palette input's Home/End and Ctrl/Cmd+Enter, the keys of Leaflet and of the ui-sdk widgets) |
 | `overlays/` | The overlay host (`host.ts`, `registry.ts`, `init.ts`, `bind-dialog.ts`) and the three overlays (`palette`, `settings`, `shortcuts`) |
 | `preferences/` | The typed preference store, theme, control binding, browser wiring |
-| `rail.ts` | Navigation rail collapse, `[` key, quick controls |
+| `rail.ts` | Navigation rail collapse, `[` key, quick controls (started by `app-layout.astro`, which has the rail) |
 | `rail-tips.ts` | The rail's tooltips: one shared popover |
-| `grid-gestures.ts` | Grid scale by Ctrl+wheel, pinch and keys 1/2/3 (started by `app.ts` on grid pages) |
+| `grid.ts` | `setUpGrid()`: starts the grid modules below; called by the pages with a grid (timeline, album, search), loaded by no other |
+| `grid-gestures.ts` | Grid scale by Ctrl+wheel, pinch and keys 1/2/3 |
+| `grid-scrub.ts` | Hover scrubbing of video tiles |
 | `grid-settings.ts`, `grid-sizes.ts` | Grid `sizes` follow the preferences |
 | `timeline-loader.ts` | Progressive loading by year, the `?at=` deep link |
 | `search.ts` | The results page |
@@ -302,9 +304,9 @@ End, Enter) and `+`/`-`.
 ### 5.5 Page kinds
 
 Each page declares its kind once, as the `page` prop of its layout; the layout writes
-`data-page`; `src/scripts/page-kind.ts` reads it. Shortcuts use it (`appliesTo`, group order), and
-`src/scripts/app.ts` starts what a kind needs (grid gestures on the grid pages: `grid` and `album`,
-`isGridPage`). `album` and `story` exist for the Esc that goes back to their list. `PAGE_KINDS` is in the
+`data-page`; `src/scripts/page-kind.ts` reads it. Shortcuts use it (`appliesTo`, group order).
+It does not load anything: a page's own script starts what the page needs (`setUpGrid()` on the grid
+pages, kinds `grid` and `album`). `album` and `story` exist for the Esc that goes back to their list. `PAGE_KINDS` is in the
 registry; `tests/page-kinds.test.ts` fails if a kind the registry uses is declared by no page.
 
 ### 5.6 Wire formats

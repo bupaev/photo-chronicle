@@ -45,8 +45,8 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
    styles expect (`.tl-root` holding `.tl-month` sections with `.tl-heading` and `.tl-grid`, each
    photo an `.tl-item`, all produced by `renderMonth` / `renderItem` in `src/lib/timeline/markup.ts`
    and `src/lib/grid/markup.ts`), `import "@/styles/timeline.scss"`, and a script that calls
-   `setUpGridSizes()` (`src/scripts/grid-sizes.ts`) so the `sizes` attributes follow the grid
-   preferences (see `src/components/collection/album-page.astro` and `src/scripts/search.ts`).
+   `setUpGrid()` (`src/scripts/grid.ts`) so the `sizes` attributes follow the grid preferences and
+   the gestures, the keys 1/2/3 and the video scrubbing work (see `src/components/collection/album-page.astro` and `src/scripts/search.ts`).
 9. **A page whose photos open the photo page** (or the photo page's own kind) also needs its path in
    the view-transition script: `GRID_PATH` in `src/lib/view-transition-script.ts`, a regular
    expression of the routes whose thumbnails morph into the photo. It is a list because the new

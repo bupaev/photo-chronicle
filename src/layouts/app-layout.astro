@@ -40,6 +40,12 @@ const { current, fullBleed = false, ...head } = Astro.props;
   <BottomBar current={current} />
 </BaseLayout>
 
+<script>
+  import { initRail } from "@/scripts/rail";
+
+  initRail();
+</script>
+
 <style lang="scss">
   .skip-link {
     position: fixed;
