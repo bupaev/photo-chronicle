@@ -17,7 +17,11 @@ const CONTROLS_STRIP = 64;
 
 type Tracked = { id: number; startX: number; startY: number; swiping: boolean };
 
-export function setUpVideoSwipe(stage: HTMLElement, figure: HTMLElement): void {
+export function setUpVideoSwipe(
+  stage: HTMLElement,
+  figure: HTMLElement,
+  signal: AbortSignal,
+): void {
   const swipe = createSwipe(stage, figure);
   let tracked: Tracked | undefined;
 
@@ -73,6 +77,7 @@ export function setUpVideoSwipe(stage: HTMLElement, figure: HTMLElement): void {
     tracked = undefined;
     swipe.rest();
   }
-  onPageLeave(rest);
-  onPageRestore(rest);
+  onPageLeave(rest, signal);
+  onPageRestore(rest, signal);
+  signal.addEventListener("abort", rest, { once: true });
 }

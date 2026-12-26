@@ -47,9 +47,10 @@ function onClick(event: MouseEvent): void {
   else void openOverlay(id);
 }
 
-export function initOverlays(): void {
+/** Says on every trigger inside `root` that it opens a dialog, and which key does the same. */
+export function describeTriggers(root: ParentNode): void {
   const apple = isApplePlatform();
-  for (const trigger of document.querySelectorAll(SELECTOR)) {
+  for (const trigger of root.querySelectorAll(SELECTOR)) {
     const id = overlayOf(trigger);
     if (!isOverlayId(id)) continue;
     trigger.setAttribute("aria-haspopup", "dialog");
@@ -57,6 +58,10 @@ export function initOverlays(): void {
     const keys = shortcut ? ariaKeyShortcuts(shortcut, apple) : "";
     if (keys !== "") trigger.setAttribute("aria-keyshortcuts", keys);
   }
+}
+
+export function initOverlays(): void {
+  describeTriggers(document);
   document.addEventListener("click", onClick);
   // A modal must not be waiting in a page that comes back from the back/forward cache.
   onPageLeave(closeOverlay);

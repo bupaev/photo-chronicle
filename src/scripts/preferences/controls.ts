@@ -23,16 +23,21 @@ const RANGE_TEXT: Partial<Record<PreferenceName, (value: string) => string>> = {
 
 type Binding = { element: Element; name: PreferenceName | "theme" };
 
-function bindings(): Binding[] {
-  return [...document.querySelectorAll(SELECTOR)].flatMap<Binding>((element) => {
+function bindings(root: ParentNode): Binding[] {
+  return [...root.querySelectorAll(SELECTOR)].flatMap<Binding>((element) => {
     const name = element.getAttribute("data-preference");
     if (name === "theme") return [{ element, name }];
     return isPreferenceName(name) ? [{ element, name }] : [];
   });
 }
 
-export function bindControls(store: PreferenceStore, theme: Theme): () => void {
-  const found = bindings();
+export function bindControls(
+  store: PreferenceStore,
+  theme: Theme,
+  root: ParentNode = document,
+): () => void {
+  const found = bindings(root);
+  const lifetime = new AbortController();
 
   const textOf = (name: Binding["name"]): string =>
     name === "theme" ? theme.get() : store.get(name);
@@ -81,9 +86,10 @@ export function bindControls(store: PreferenceStore, theme: Theme): () => void {
   ];
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) sync();
-  });
+  }, { signal: lifetime.signal });
   sync();
   return () => {
+    lifetime.abort();
     for (const stop of stops) stop();
   };
 }

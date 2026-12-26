@@ -22,14 +22,14 @@ function readTrail(): Trail | null {
  * it, otherwise built from the referrer and the previous page's trail. Remembered in the
  * entry's state and in `sessionStorage` (for the next page).
  */
-function currentTrail(): Trail | null {
+function currentTrail(referrer: string): Trail | null {
   const state: unknown = history.state;
   const stored =
     typeof state === "object" && state !== null && "pcTrail" in state
       ? parseTrail(state.pcTrail)
       : null;
   const trail =
-    stored ?? extendTrail(document.referrer, location.href, readTrail(), location.origin);
+    stored ?? extendTrail(referrer, location.href, readTrail(), location.origin);
   if (trail === null) return null;
   try {
     history.replaceState(
@@ -43,6 +43,11 @@ function currentTrail(): Trail | null {
   return trail;
 }
 
+/** Adds the history entry just made for a step from the photo at `from` to the trail. */
+export function extendHistoryTrail(from: string): void {
+  currentTrail(from);
+}
+
 /**
  * Back goes through history when the visitor came from the page it leads to (the timeline, the
  * album, the story or the very results page), however many photos they stepped through since:
@@ -52,6 +57,6 @@ function currentTrail(): Trail | null {
 export function setUpBack(): void {
   const back = document.querySelector<HTMLAnchorElement>("[data-back]");
   if (!back) return;
-  const trail = currentTrail();
+  const trail = currentTrail(document.referrer);
   bindHistoryBack(back, () => stepsBack(trail, back.href, location.origin));
 }

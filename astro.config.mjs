@@ -24,8 +24,6 @@ export default defineConfig({
   ...(CHRONICLE_CACHE_DIR ? { cacheDir: CHRONICLE_CACHE_DIR } : {}),
   ...(CHRONICLE_ENV_DIR ? { vite: { envDir: CHRONICLE_ENV_DIR } } : {}),
   site: siteUrl(),
-  // Only links marked `data-astro-prefetch` are prefetched (the previous and next photo).
-  prefetch: { prefetchAll: false, defaultStrategy: "hover" },
   integrations: [
     chronicleAudience(),
     // The unlisted sections (`/u/<slug>/`) are reachable by their secret link only.

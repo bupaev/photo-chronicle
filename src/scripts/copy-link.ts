@@ -9,7 +9,7 @@ import { onPageLeave } from "@/scripts/page-lifecycle";
 
 const STATUS_MS = 2500;
 
-function setUpOne(button: HTMLButtonElement): void {
+function setUpOne(button: HTMLButtonElement, signal: AbortSignal | undefined): void {
   const status = button.closest("[data-copy]")?.querySelector<HTMLElement>("[data-copy-status]");
   if (!status) return;
   const url = button.dataset["copyLink"] ?? location.href;
@@ -27,7 +27,7 @@ function setUpOne(button: HTMLButtonElement): void {
   onPageLeave(() => {
     window.clearTimeout(timer);
     status.textContent = "";
-  });
+  }, signal);
 
   button.addEventListener("click", () => {
     navigator.clipboard.writeText(url).then(
@@ -37,8 +37,8 @@ function setUpOne(button: HTMLButtonElement): void {
   });
 }
 
-export function setUpCopyLinks(): void {
+export function setUpCopyLinks(signal?: AbortSignal): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy-link]")) {
-    setUpOne(button);
+    setUpOne(button, signal);
   }
 }

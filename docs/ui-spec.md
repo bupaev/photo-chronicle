@@ -273,11 +273,12 @@ Desktop / tablet:
   images, keeping `?in=` on every link. If the photo is not part of the context, the fetch fails
   or 2 s pass, the timeline neighbours are shown again, silently. While the context is pending
   the arrow keys do nothing.
-- **Steps do not blink.** A step to another photo of the context leaves that page the list and its
-  finished view (`sessionStorage` `pc:photo-context`, forgotten on sign-out). An inline script puts it
-  in place, and the first paint waits for the photo and what surrounds it (`rel="expect"`), so the
-  title, the arrows and the filmstrip are there from the first frame. The list is still fetched and
-  replaces the view if it has changed. The thumbnails of the next filmstrip page are loaded ahead.
+- **Steps do not blink.** A step to another photo (a swipe, an arrow, a key, the filmstrip) stays in the same
+  document: the neighbours' pages are fetched ahead, and the next one replaces the content once its
+  photo and thumbnails can be painted (`src/scripts/photo/step.ts`). A real navigation makes Chrome on
+  Android repaint its own bars. The address, the title and the history entry are those of the photo;
+  the album's list is fetched once. The arrows remain links: a new tab, a failed request or a newer
+  build of the site opens the page the ordinary way. The new photo's title is announced.
 - **Back** says "Back" and leads to the album, the story, the results page with its query
   restored, or the timeline (the accessible name says which: "Back to album Old Port"). Next to it
   a muted label shows the context and the place in it, "Old Port · 12 / 56" ("Search results ·
@@ -379,8 +380,7 @@ Desktop / tablet:
   when it covers a quarter of the width or is a flick (0.5 px/ms, at least 40 px); otherwise it
   springs back. The neighbour comes in beside the photo, 16 px apart, at the size and place its own page gives it:
   the image itself when it is already loaded (it is fetched in idle time), before that its thumbnail on its colour
-  (`[data-neighbour]`, `src/scripts/photo/warm.ts`). The page change after a swipe has no view transition: the photo is
-  already in place, and a touch during one would be lost on Android. Vertical movement is left to the browser, so the page scrolls (info open on
+  (`[data-neighbour]`, `src/scripts/photo/warm.ts`). Vertical movement is left to the browser, so the page scrolls (info open on
   mobile).
 - **Info panel** — a typographic column, no boxes. Small uppercase muted labels, values in
   body type, tabular numerals. Order: title (falls back to the formatted date), description,

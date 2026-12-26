@@ -8,7 +8,6 @@ import * as en from "@/i18n/en";
 import { fill } from "@/i18n/format";
 import BaseLayout from "@/layouts/base-layout.astro";
 import { formatLocation, resolveTitle } from "@/lib/photo/format";
-import { contextViewScript } from "@/lib/photo/context-view";
 import { photoJpeg } from "@/lib/photo/image";
 import type { Photo } from "@/lib/schema";
 import { formatDate } from "@/lib/dates";
@@ -79,12 +78,9 @@ const back = section && collection
   ogType="article"
   unlisted={section !== undefined}
 >
-  <!-- The first paint waits for the photo and what surrounds it, so that a step between photos never blinks. -->
-  <link slot="head" rel="expect" href="#photo-main" blocking="render" />
-
   {!section && <script is:inline>
-    // `?in=` (album, story, tag or search) replaces the timeline neighbours once the context is known
-    // (left by the previous photo page, or fetched); until then they stay hidden so that they never flash. Fallback: show them after 2 s.
+    // `?in=` (album, story, tag or search) replaces the timeline neighbours once the context has been
+    // fetched; until then they stay hidden so that they never flash. Fallback: show them after 2 s.
     if (/[?&]in=(album|story|tag|search)(%3A|:)/.test(location.search)) {
       const root = document.documentElement;
       root.setAttribute("data-context-pending", "");
@@ -99,7 +95,7 @@ const back = section && collection
     style={`--ar:${(photo.width / photo.height).toFixed(4)};--pw:${photo.width}`}
     data-photo-id={photo.id}
   >
-    <div class="main" id="photo-main">
+    <div class="main">
       <PhotoToolbar
         previous={previous}
         next={next}
@@ -145,11 +141,12 @@ const back = section && collection
           })),
         }}
       />
-      {!section && <script is:inline set:html={contextViewScript()} />}
     </div>
 
     <InfoPanel photo={photo} collection={collection} linkOut={section === undefined} />
   </div>
+  <!-- Names the photo a step has brought in (`scripts/photo/step.ts`). -->
+  <p class="visually-hidden" role="status" data-step-status></p>
 </BaseLayout>
 
 <script>

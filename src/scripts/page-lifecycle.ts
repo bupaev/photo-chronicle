@@ -5,16 +5,19 @@
  * that other pages can change must be re-read when it comes back.
  */
 
-/** Runs when the page goes into the back/forward cache (the only way it can be seen again). */
-export function onPageLeave(handler: () => void): void {
+/**
+ * Runs when the page goes into the back/forward cache (the only way it can be seen again), until
+ * `signal` aborts.
+ */
+export function onPageLeave(handler: () => void, signal?: AbortSignal): void {
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) handler();
-  });
+  }, signal ? { signal } : {});
 }
 
 /** Runs when the page is shown again from the back/forward cache (not on a first load). */
-export function onPageRestore(handler: () => void): void {
+export function onPageRestore(handler: () => void, signal?: AbortSignal): void {
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) handler();
-  });
+  }, signal ? { signal } : {});
 }

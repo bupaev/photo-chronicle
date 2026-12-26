@@ -133,7 +133,7 @@ export function stripStyle(strips: Strips): string {
 
 /**
  * The `<li>` elements of one strip; links keep the `contextQuery` (`?in=…` or ""). The thumbnails are
- * neither lazy nor decoded later: Safari would leave them out of the first frame, a blink at every step.
+ * neither lazy nor decoded later: Safari would leave them out of the first frame.
  */
 export function renderStripItems(
   entries: readonly StripEntry[],

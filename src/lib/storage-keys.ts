@@ -7,10 +7,5 @@
 export const RECENTS_KEY = "pc:search-recents";
 /** `sessionStorage`: the trail of pages behind a photo's Back; cleared when the visitor signs out. */
 export const TRAIL_KEY = "pc:photo-trail";
-/**
- * `sessionStorage`: the album, story, tag or search being stepped through, for the next photo page;
- * cleared when the visitor signs out.
- */
-export const CONTEXT_KEY = "pc:photo-context";
 /** `sessionStorage`: whether the visitor turned the sound of a video on or off. */
 export const SOUND_KEY = "pc:video-sound";

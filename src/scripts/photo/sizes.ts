@@ -18,7 +18,9 @@ function updatePhotoSizes(): void {
   }
 }
 
-export function setUpPhotoSizes(): void {
+export function setUpPhotoSizes(signal: AbortSignal): void {
   updatePhotoSizes();
-  subscribePreference("infoPanel", updatePhotoSizes);
+  signal.addEventListener("abort", subscribePreference("infoPanel", updatePhotoSizes), {
+    once: true,
+  });
 }

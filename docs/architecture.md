@@ -176,7 +176,7 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `timeline-loader.ts` | Progressive loading by year, the `?at=` deep link |
 | `search.ts` | The results page |
 | `map.ts` | The map page (Leaflet) |
-| `photo/` | The photo page: `index.ts` wires `zoom`, `gestures`, `keys`, `context`, `back`, `sizes`, `warm`, `info`, `info-transition` |
+| `photo/` | The photo page: `index.ts` wires `zoom`, `gestures`, `keys`, `context`, `back`, `sizes`, `warm`, `info`, `info-transition`; `step` goes to another photo without a navigation |
 | `download-all.ts` | "Download all" of the album and story pages: list, question above 500 MB, picker or Blob, progress, Cancel (`[data-download-all]`; markup in `components/download/`) |
 | `copy-link.ts` | The copy-link buttons of the photo, album and story pages (`[data-copy-link]` in a `[data-copy]` group with its live region) |
 | `fetch-json.ts` | Fetch and decode a JSON file |
@@ -362,9 +362,10 @@ mobile) with a moving outline (`stripPage` in `lib/photo/strip.ts`); both capaci
 markup and CSS shows one. Back goes through history when the visitor came from
 the list, so the list's scroll position is restored (`lib/photo/trail.ts`).
 
-Following a link to another photo of the context leaves the list and the finished view of that photo in
-`sessionStorage`; `lib/photo/context-view.ts` computes the view, and is also the source of the inline
-script that shows it before the first paint. Only the first photo opened in a context waits for the list.
+One document shows many photos: `src/scripts/photo/step.ts` puts the `.page` of the next photo's page in place
+of the current one, with the context already in it, and adds the history entry; Back and Forward between
+photos take the same way. What `src/scripts/photo/index.ts` sets up for a photo lives as long as its visit: a
+listener outside `.page` (window, document, shortcuts, preferences) takes the visit's `AbortSignal`.
 
 ### 5.8 View transitions and zoom
 

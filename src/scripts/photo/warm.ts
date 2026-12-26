@@ -5,13 +5,12 @@ import type { WarmTarget, WarmTargets } from "@/lib/photo/strip";
  * brings into view (`swipe.ts`). A box has the photo's size, its colour and its thumbnail at once; after the main
  * image has loaded, idle time adds the image itself, with the `sizes` the next page will start with
  * (panel closed), so that page finds it in the browser's cache. The targets are those of the timeline until
- * the context (album, story, tag, search) replaces them; it also names the thumbnails of their filmstrips.
+ * the context (album, story, tag, search) replaces them.
  */
 
 const SIDES = ["previous", "next"] as const;
 
 let targets: WarmTargets = { previous: null, next: null };
-let thumbs: readonly string[] = [];
 let started = false;
 
 function isTarget(value: unknown): value is WarmTarget {
@@ -65,11 +64,6 @@ function warm(): void {
     image.srcset = target.srcset;
     element.append(image);
   }
-  for (const url of thumbs) {
-    const image = new Image();
-    image.fetchPriority = "low";
-    image.src = url;
-  }
 }
 
 function whenIdle(): void {
@@ -80,14 +74,14 @@ function whenIdle(): void {
 }
 
 /** Replaces the neighbours; works before and after the main image has loaded. */
-export function setWarmTargets(next: WarmTargets, stripThumbs: readonly string[] = []): void {
+export function setWarmTargets(next: WarmTargets): void {
   targets = next;
-  thumbs = stripThumbs;
   outline();
   if (started) whenIdle();
 }
 
 export function setUpWarming(): void {
+  started = false;
   const figure = document.querySelector<HTMLElement>("[data-warm]");
   const image = document.querySelector<HTMLImageElement>("img[data-photo-image]");
   if (!figure || !image) return;

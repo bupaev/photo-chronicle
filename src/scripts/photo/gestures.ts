@@ -33,7 +33,7 @@ type Tracked = {
 };
 type Mode = "idle" | "undecided" | "pan" | "pinch" | "swipe";
 
-export function setUpGestures(zoom: ZoomController): void {
+export function setUpGestures(zoom: ZoomController, signal: AbortSignal): void {
   const { stage, figure } = zoom;
   const pointers = new Map<number, Tracked>();
   let mode: Mode = "idle";
@@ -185,6 +185,7 @@ export function setUpGestures(zoom: ZoomController): void {
     zoom.setDragging(false);
     zoom.reset(false);
   }
-  onPageLeave(rest);
-  onPageRestore(rest);
+  onPageLeave(rest, signal);
+  onPageRestore(rest, signal);
+  signal.addEventListener("abort", rest, { once: true });
 }

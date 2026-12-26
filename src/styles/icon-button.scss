@@ -16,8 +16,15 @@
   border-radius: 50%;
   -webkit-tap-highlight-color: transparent;
 
-  &:hover {
+  &:active {
     background: var(--hover-bg);
+  }
+
+  // Not on touch, where the hover would stay on the button after a tap.
+  @media (hover: hover) {
+    &:hover {
+      background: var(--hover-bg);
+    }
   }
 
   &[aria-pressed="true"] {

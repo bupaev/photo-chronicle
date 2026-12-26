@@ -98,7 +98,6 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       href={previous ? photoHref(previous.id, "", hrefBase) : undefined}
       rel="prev"
       aria-label={stepLabel("previous", wrapsPrevious)}
-      data-astro-prefetch={previous ? "load" : undefined}
       hidden={!previous}
     >
       <span class="arrow"><Icon name="chevronLeft" /></span>
@@ -163,7 +162,6 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
       href={next ? photoHref(next.id, "", hrefBase) : undefined}
       rel="next"
       aria-label={stepLabel("next", wrapsNext)}
-      data-astro-prefetch={next ? "load" : undefined}
       hidden={!next}
     >
       <span class="arrow"><Icon name="chevronRight" /></span>
@@ -327,7 +325,6 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
         transition: opacity 150ms;
       }
 
-      &:hover::before,
       &:focus-visible::before {
         opacity: 1;
       }
@@ -344,10 +341,21 @@ const shortcutsLabel = fill(en.photo.shortcuts, {
         box-shadow: 0 0 0 1px var(--color-contrasty);
       }
 
-      &:hover .arrow,
       &:focus-visible .arrow {
         background: var(--hover-bg);
         opacity: 1;
+      }
+
+      // Not on touch, where the hover would stay after a tap.
+      @media (hover: hover) {
+        &:hover::before {
+          opacity: 1;
+        }
+
+        &:hover .arrow {
+          background: var(--hover-bg);
+          opacity: 1;
+        }
       }
     }
   }

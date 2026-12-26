@@ -60,7 +60,7 @@ function prefersReducedMotion(): boolean {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function createZoom(): ZoomController | null {
+export function createZoom(signal: AbortSignal): ZoomController | null {
   const stage = document.querySelector<HTMLElement>(".stage");
   const figure = stage?.querySelector<HTMLElement>("figure.photo") ?? null;
   const image = figure?.querySelector<HTMLImageElement>("img[data-photo-image]") ?? null;
@@ -192,10 +192,12 @@ export function createZoom(): ZoomController | null {
   }
 
   // The box depends on the stage (window size, info panel): measure again or start over.
-  new ResizeObserver(() => {
+  const resized = new ResizeObserver(() => {
     if (isZoomed(view)) apply(FIT_VIEW, false);
     else measureCenter();
-  }).observe(stage);
+  });
+  resized.observe(stage);
+  signal.addEventListener("abort", () => resized.disconnect(), { once: true });
 
   for (const button of buttons) {
     button.addEventListener("click", () => controller.toggle());

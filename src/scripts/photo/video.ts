@@ -43,7 +43,7 @@ function writeChoice(choice: Exclude<SoundChoice, undefined>): void {
   }
 }
 
-export function setUpVideo(): VideoPlayer | null {
+export function setUpVideo(signal: AbortSignal): VideoPlayer | null {
   const figure = document.querySelector<HTMLElement>("figure.photo[data-video-src]");
   const video =
     figure?.querySelector<HTMLVideoElement>("video[data-photo-video]") ?? null;
@@ -82,8 +82,8 @@ export function setUpVideo(): VideoPlayer | null {
       unmuteOnGesture = false;
       setMuted(false);
     };
-    document.addEventListener("pointerdown", apply, true);
-    document.addEventListener("keydown", apply, true);
+    document.addEventListener("pointerdown", apply, { capture: true, signal });
+    document.addEventListener("keydown", apply, { capture: true, signal });
   }
 
   /** Attaches the file on first use and plays. Must be called inside the gesture for a manual start. */
@@ -120,7 +120,8 @@ export function setUpVideo(): VideoPlayer | null {
 
   // Leaving the page (also into the back/forward cache) stops the sound. Coming back keeps the
   // playhead and never starts again by itself.
-  window.addEventListener("pagehide", () => video.pause());
+  window.addEventListener("pagehide", () => video.pause(), { signal });
+  signal.addEventListener("abort", () => video.pause(), { once: true });
 
   if (getPreference("videoAutoplay") === "on") start(true);
 

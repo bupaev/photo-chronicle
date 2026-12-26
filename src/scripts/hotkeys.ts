@@ -22,6 +22,8 @@ type Handler = (event: KeyboardEvent, match: ShortcutMatch) => void;
 type Options = {
   /** The handler applies only while this is true (otherwise the next registration is tried). */
   when?: () => boolean;
+  /** Removes the registration when it aborts. */
+  signal?: AbortSignal;
 };
 
 type Registration = { handler: Handler; when: (() => boolean) | undefined };
@@ -29,16 +31,16 @@ type Registration = { handler: Handler; when: (() => boolean) | undefined };
 const registrations = new Map<string, Registration[]>();
 const platform = currentPlatform();
 
-/** Registers what a shortcut does; returns a function that removes it. */
-export function onShortcut(id: DispatchedId, handler: Handler, options: Options = {}): () => void {
+/** Registers what a shortcut does. */
+export function onShortcut(id: DispatchedId, handler: Handler, options: Options = {}): void {
   const entry: Registration = { handler, when: options.when };
   registrations.set(id, [...(registrations.get(id) ?? []), entry]);
-  return () => {
+  options.signal?.addEventListener("abort", () => {
     registrations.set(
       id,
       (registrations.get(id) ?? []).filter((candidate) => candidate !== entry),
     );
-  };
+  });
 }
 
 /** Fields that take text, but not a slider, switch, checkbox or button: single keys are typing there. */

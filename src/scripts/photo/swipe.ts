@@ -32,14 +32,6 @@ function link(direction: "prev" | "next"): HTMLAnchorElement | null {
   return document.querySelector<HTMLAnchorElement>(`a[rel="${direction}"]:not([hidden])`);
 }
 
-/**
- * The next photo is already in its place, so there is nothing to fade; and while a view transition
- * runs, Chrome on Android takes a touch for its own pan and a quick second swipe would be lost.
- */
-function skipTransition(event: PageSwapEvent): void {
-  event.viewTransition?.skipTransition();
-}
-
 export function createSwipe(stage: HTMLElement, figure: HTMLElement): Swipe {
   let samples: { x: number; t: number }[] = [];
   let dx = 0;
@@ -107,10 +99,7 @@ export function createSwipe(stage: HTMLElement, figure: HTMLElement): Swipe {
         return;
       }
       place(outcome === "next" ? -step() : step(), SWIPE_OUT_MS);
-      navigation = window.setTimeout(() => {
-        window.addEventListener("pageswap", skipTransition, { once: true });
-        target.click();
-      }, SWIPE_OUT_MS);
+      navigation = window.setTimeout(() => target.click(), SWIPE_OUT_MS);
     },
     cancel: spring,
     snap: () => place(0, 0),
