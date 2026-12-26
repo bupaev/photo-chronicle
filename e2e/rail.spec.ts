@@ -215,20 +215,22 @@ test("the rail moves with the content while a wide window is resized", async ({ 
   await page.setViewportSize({ width: 2000, height: 900 });
   await page.goto("/");
   // Measured inside the resize event itself: a transition on the position would still be on its way.
-  const seen = page.evaluate(
-    () =>
-      new Promise<{ rail: number; content: number }>((resolve) => {
-        const edge = (css: string, side: "left" | "right") =>
-          Math.round(document.querySelector(css)?.getBoundingClientRect()[side] ?? -1);
+  // The handle resolves once the listener is there, so the resize cannot come before it.
+  const seen = await page.evaluateHandle(() => {
+    const edge = (css: string, side: "left" | "right") =>
+      Math.round(document.querySelector(css)?.getBoundingClientRect()[side] ?? -1);
+    return {
+      edges: new Promise<{ rail: number; content: number }>((resolve) => {
         addEventListener(
           "resize",
           () => resolve({ rail: edge(".rail", "right"), content: edge(".tl-page", "left") }),
           { once: true },
         );
       }),
-  );
+    };
+  });
   await page.setViewportSize({ width: 1700, height: 900 });
-  expect(await seen).toEqual({ rail: 234, content: 234 });
+  expect(await seen.evaluate(({ edges }) => edges)).toEqual({ rail: 234, content: 234 });
 });
 
 test("every page starts its content one gutter (24 px) from the rail, at any width", async ({
