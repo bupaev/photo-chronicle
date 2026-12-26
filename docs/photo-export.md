@@ -41,12 +41,20 @@ than a typical "web" export. Videos are covered [below](#videos).
 |---|---|---|
 | Required | Capture time | Timeline order. Camera, lens, shutter, aperture, ISO, focal length are written automatically |
 | Recommended | Title, Caption | Photo title and description |
-| Recommended | Keywords | Tags |
+| Recommended | Keywords | Tags. To choose the cover of a tag, see [below](#the-cover-of-a-tag) |
 | Recommended | GPS | Map, location line |
 | Recommended | Creator (Artist) and Copyright | Copied into the download and nothing else of the metadata is: no GPS, camera, keywords or people. Set them in the Lightroom Metadata panel or an export preset; a photo without them gets a download without them |
 | Optional | Alt Text | `alt` attribute (falls back to title, then caption, then a text with the date) |
 | Optional | Sublocation, City, State, Country | Human-readable place instead of raw coordinates |
 | Ignored | Rating, colour label, custom fields | — |
+
+## The cover of a tag
+
+On the Tags page a tag is shown with its newest photo. To choose another one, name the tag twice in that
+photo: next to the keyword `street`, add a second keyword that says it twice, `street street`. The second
+keyword is only the mark and is not published as a tag. (Typing `street, street` in Lightroom does nothing:
+it keeps each keyword of a photo once and exports it once. A file in which another program wrote the keyword
+twice works as well.) Of several marked photos the newest wins.
 
 ## Private photos and people
 

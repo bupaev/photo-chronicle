@@ -24,6 +24,8 @@ export type FixturePhoto = {
   title?: string;
   description?: string;
   tags: string[];
+  /** One of its tags, of which it is the cover: the file has the tag a second time, as "tag tag". */
+  coverTag?: string;
   gps?: { lat: number; lon: number };
   city?: string;
   country?: string;
@@ -180,6 +182,9 @@ const CAMERAS: readonly [FixtureCamera, FixtureCamera] = [
   { make: "FixCam", model: "FX-2", lens: "FX 85mm f/1.4" },
 ];
 
+/** The photo marked as the cover of a tag; the tag has newer photos. */
+export const COVER = { n: 4, tag: "architecture" } as const;
+
 const TAGS = ["street", "park", "portrait", "night", "architecture", "food"] as const;
 
 const BERLIN = { lat: 52.52, lon: 13.405 };
@@ -322,6 +327,7 @@ function buildPhotos(): FixturePhoto[] {
       ...(title === undefined ? {} : { title }),
       ...(n % 3 === 1 ? { description: `Description of photo ${n}.` } : {}),
       tags: [...new Set(tags)],
+      ...(n === COVER.n ? { coverTag: COVER.tag } : {}),
       ...placeOf(n, folder, random),
       camera,
     };

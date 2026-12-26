@@ -110,6 +110,8 @@ export const photoMetadataSchema = z.object({
   description: z.string().min(1).optional(),
   alt: z.string().min(1).optional(),
   tags: z.array(z.string().min(1)),
+  /** The tags this photo was chosen to stand for: written twice in the file (docs/photo-export.md). */
+  coverTags: z.array(z.string().min(1)).optional(),
   camera: cameraSchema.optional(),
   lens: z.string().min(1).optional(),
   exposure: exposureSchema.optional(),

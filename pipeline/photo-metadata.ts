@@ -85,7 +85,7 @@ export type RawExif = {
  * Bump when the tag-to-field mapping changes: cached photos are re-mapped (without
  * re-encoding) on the next run.
  */
-export const METADATA_MAPPING_VERSION = 4;
+export const METADATA_MAPPING_VERSION = 5;
 
 /**
  * What the tags say about who and what is in a photo and whether it may be shown
@@ -136,15 +136,15 @@ export type MappingResult = {
   warnings: string[];
 };
 
-function toList(value: RawValue): string[] {
+/** The trimmed, non-empty texts of a value, as often as they are listed. */
+function toItems(value: RawValue): string[] {
   if (value === undefined) return [];
   const items = typeof value === "object" ? value : [value];
-  const result: string[] = [];
-  for (const item of items) {
-    const text = String(item).trim();
-    if (text !== "" && !result.includes(text)) result.push(text);
-  }
-  return result;
+  return items.map((item) => String(item).trim()).filter((text) => text !== "");
+}
+
+function toList(value: RawValue): string[] {
+  return [...new Set(toItems(value))];
 }
 
 /** First non-empty trimmed string among the candidates, in priority order. */
@@ -270,7 +270,8 @@ export function extractFacts(raw: RawExif): PhotoFacts {
  * The tags to publish: the leaf of every keyword of the union, once each, except a keyword that
  * is `private` or has a person's name (any of `names`, case and Unicode form ignored) as its leaf
  * or as any level of its path, and any keyword filed under a `People` parent. A hierarchy that
- * names a person never leaks its other levels as tags.
+ * names a person never leaks its other levels as tags. A keyword that only says another one twice is
+ * the mark of a cover (`doubledTags`), not a tag.
  */
 export function stripTags(keywords: readonly string[], names: readonly string[]): string[] {
   const hidden = new Set([PRIVATE_KEYWORD, ...names.map(normalizeName)]);
@@ -286,7 +287,40 @@ export function stripTags(keywords: readonly string[], names: readonly string[])
     seen.add(key);
     tags.push(leaf);
   }
-  return tags;
+  return tags.filter((tag) => {
+    const twice = saidTwice(tag);
+    return twice === null || !seen.has(twice);
+  });
+}
+
+/** The tag that `keyword` says twice: "street" for "street street", null for anything else. */
+function saidTwice(keyword: string): string | null {
+  const words = normalizeName(keyword).split(/\s+/);
+  const half = words.length / 2;
+  const first = words.slice(0, half).join(" ");
+  return Number.isInteger(half) && first === words.slice(half).join(" ") ? first : null;
+}
+
+/**
+ * The tags of `tags` that the photo names twice, which makes it their cover: the keyword is listed
+ * twice in one field, or a second keyword says it twice ("street" and "street street"; Lightroom
+ * itself never writes the same keyword twice). Several fields that each hold a keyword once are the
+ * normal case and mean nothing.
+ */
+export function doubledTags(raw: RawExif, tags: readonly string[]): string[] {
+  const doubled = new Set<string>();
+  for (const field of [raw.xmpSubject, raw.iptcKeywords, raw.weightedFlatSubject, raw.hierarchicalSubject]) {
+    const seen = new Set<string>();
+    for (const keyword of toItems(field)) {
+      const leaf = normalizeName(keywordLeaf(keyword));
+      const path = keywordLevels(keyword).map(normalizeName).join(PATH_SEPARATOR);
+      if (seen.has(path)) doubled.add(leaf);
+      seen.add(path);
+      const twice = saidTwice(leaf);
+      if (twice !== null) doubled.add(twice);
+    }
+  }
+  return tags.filter((tag) => doubled.has(normalizeName(tag)));
 }
 
 function toNumber(value: RawValue): number | undefined {
@@ -416,6 +450,9 @@ export function mapMetadata(raw: RawExif, fileName: string): MappingResult | nul
   const capture = resolveCaptureTime(raw, fileName);
   if (!capture) return null;
   const facts = extractFacts(raw);
+  // Person names are also keywords in Lightroom's output: they never become tags.
+  const tags = stripTags(facts.keywords, facts.names);
+  const coverTags = doubledTags(raw, tags);
   const metadata: PhotoMetadata = {
     takenAt: capture.time.takenAt,
     utcOffset: capture.time.utcOffset,
@@ -426,8 +463,8 @@ export function mapMetadata(raw: RawExif, fileName: string): MappingResult | nul
       raw.exifImageDescription,
     ),
     alt: firstString(raw.xmpAltText),
-    // Person names are also keywords in Lightroom's output: they never become tags.
-    tags: stripTags(facts.keywords, facts.names),
+    tags,
+    coverTags: coverTags.length === 0 ? undefined : coverTags,
     camera: pickDefined({ make: firstString(raw.make), model: firstString(raw.model) }),
     lens: firstString(raw.lensModel),
     exposure: mapExposure(raw),

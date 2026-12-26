@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  doubledTags,
   extractFacts,
   firstList,
   firstString,
@@ -36,6 +37,44 @@ describe("firstString / firstList", () => {
     expect(firstList(undefined, "solo")).toEqual(["solo"]);
     expect(firstList([], ["a"])).toEqual(["a"]);
     expect(firstList(undefined)).toEqual([]);
+  });
+});
+
+describe("doubledTags", () => {
+  const cover = (raw: RawExif) => {
+    const facts = extractFacts(raw);
+    const tags = stripTags(facts.keywords, facts.names);
+    return { tags, cover: doubledTags(raw, tags) };
+  };
+
+  it("finds a keyword listed twice in one field, whatever its case", () => {
+    expect(cover({ xmpSubject: ["street", "Berlin", "Street"] })).toEqual({
+      tags: ["street", "Berlin"],
+      cover: ["street"],
+    });
+  });
+
+  it("ignores a keyword that several fields hold once each", () => {
+    const keywords = ["street", "berlin"];
+    expect(cover({ xmpSubject: keywords, iptcKeywords: keywords, weightedFlatSubject: keywords }).cover).toEqual([]);
+  });
+
+  it("takes a second keyword that says the first twice as the mark, not as a tag", () => {
+    expect(cover({ xmpSubject: ["Night walk", "night walk night walk", "Berlin"] })).toEqual({
+      tags: ["Night walk", "Berlin"],
+      cover: ["Night walk"],
+    });
+  });
+
+  it("keeps a real tag that repeats a word", () => {
+    expect(cover({ xmpSubject: ["Bora Bora", "sea"] })).toEqual({ tags: ["Bora Bora", "sea"], cover: [] });
+  });
+
+  it("never marks a person", () => {
+    expect(cover({ xmpSubject: ["Ada Testova", "Ada Testova", "sea"], personInImage: ["Ada Testova"] })).toEqual({
+      tags: ["sea"],
+      cover: [],
+    });
   });
 });
 
@@ -196,6 +235,7 @@ describe("mapMetadata", () => {
       description: "Caption from IPTC",
       alt: "A grey street",
       tags: ["berlin", "street"],
+      coverTags: ["berlin"],
       camera: { make: "SONY", model: "ILCE-7CM2" },
       lens: "FE 20-70mm F4 G",
       exposure: {

@@ -118,6 +118,7 @@ function exifArgs(photo: FixturePhoto): string[] {
   if (photo.title) args.push(`-XMP-dc:Title=${photo.title}`);
   if (photo.description) args.push(`-XMP-dc:Description=${photo.description}`);
   for (const tag of photo.tags) args.push(`-XMP-dc:Subject+=${tag}`, `-IPTC:Keywords+=${tag}`);
+  if (photo.coverTag) args.push(`-XMP-dc:Subject+=${photo.coverTag} ${photo.coverTag}`);
   if (photo.gps) {
     const { lat, lon } = photo.gps;
     args.push(
