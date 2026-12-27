@@ -67,8 +67,8 @@ position alone.
 timeline, an album, a tag and results that are not empty): the three scale icons as plain
 buttons (`aria-pressed`, tooltips always on), a row of three on the wide rail and a column on the narrow
 and compact ones, over the same `gridScale` preference as everything else (keys 1 to 3 keep working and the
-buttons follow). The selected size has a soft gold fill (the accent at 35%) and keeps the text colour
-for its lines, so they are white in the dark theme and dark in the light one. *Light/dark switch*: a rail
+buttons follow). The selected size has a solid gold fill (the accent) and keeps the text colour
+for its lines; in the dark theme a small dark shadow parts the white lines from the gold. *Light/dark switch*: a rail
 item like Settings (same row, icon box, Dosis label, hover sweep and tooltip on the compact rail) whose icon is
 the animated sun and moon of paulbu.com (`rail-theme-icon.astro`): both on a track that slides, the
 two names cross-fading; the sun spins and the moon pulses and twinkles on hover. It is a `role="switch"` ("Dark theme", on in the dark look), shows the look in force

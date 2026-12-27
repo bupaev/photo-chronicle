@@ -71,13 +71,24 @@ const scales: { value: string; label: string; icon: IconName }[] = [
     border-radius: 10px;
     -webkit-tap-highlight-color: transparent;
 
-    :global(.icon-body) {
-      fill: none;
+    // The gold of the selected size, under the lines so that their shadow falls on it: the
+    // rounded square of the icon (18 of its 24 px).
+    &::before {
+      grid-area: 1 / 1;
+      width: 18px;
+      height: 18px;
+      content: "";
+      border-radius: 5px;
+    }
+
+    :global(svg) {
+      position: relative;
+      grid-area: 1 / 1;
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      :global(.icon-body) {
-        transition: fill 150ms ease;
+      &::before {
+        transition: background-color 150ms ease;
       }
     }
 
@@ -95,9 +106,17 @@ const scales: { value: string; label: string; icon: IconName }[] = [
   :global([data-grid-scale="small"]) .scale-item[data-rail-scale="small"],
   :global([data-grid-scale="medium"]) .scale-item[data-rail-scale="medium"],
   :global([data-grid-scale="large"]) .scale-item[data-rail-scale="large"] {
-    // Soft gold fill, the lines stay in the text colour (white in the dark theme).
-    :global(.icon-body) {
-      fill: color-mix(in srgb, var(--color-accent), transparent 65%);
+    &::before {
+      background: var(--color-accent);
     }
+
+    :global(svg) {
+      filter: var(--line-shadow, none);
+    }
+  }
+
+  // White lines on gold need a dark edge; around the icon it is lost on the dark page.
+  :global([data-color-scheme="dark"]) .scale-item {
+    --line-shadow: drop-shadow(0 0 1px rgb(0 0 0 / 31%));
   }
 </style>
