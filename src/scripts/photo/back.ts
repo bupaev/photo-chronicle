@@ -51,12 +51,14 @@ export function extendHistoryTrail(from: string): void {
 /**
  * Back goes through history when the visitor came from the page it leads to (the timeline, the
  * album, the story or the very results page), however many photos they stepped through since:
- * that restores the scroll position of the list. The target is read at click time because the
- * context may have changed it.
+ * that restores the scroll position of the list. The target and the trail are read at click time: the
+ * context may have changed the one, and a step whose photo is still on its way has extended the other.
  */
 export function setUpBack(): void {
   const back = document.querySelector<HTMLAnchorElement>("[data-back]");
   if (!back) return;
-  const trail = currentTrail(document.referrer);
-  bindHistoryBack(back, () => stepsBack(trail, back.href, location.origin));
+  currentTrail(document.referrer);
+  bindHistoryBack(back, () =>
+    stepsBack(currentTrail(document.referrer), back.href, location.origin),
+  );
 }

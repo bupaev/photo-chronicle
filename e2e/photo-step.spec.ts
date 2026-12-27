@@ -73,6 +73,17 @@ test("Back and Forward go through the photos, and the Back link to the album", a
   expect(await page.evaluate(() => history.length)).toBe(entries);
 });
 
+test("Back pressed while the next photo is still on its way leads to the album", async ({ page }) => {
+  await page.goto(albumPath(eventAlbum));
+  await grid.items(page).nth(1).click();
+  await shows(page, 1);
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>("a[rel=next]")?.click();
+    document.querySelector<HTMLElement>("[data-back]")?.click();
+  });
+  await expect(page).toHaveURL(new RegExp(`${albumPath(eventAlbum)}$`));
+});
+
 test("the controls of a photo that was stepped to work, once each", async ({ page }) => {
   await page.goto(path(1));
   await shows(page, 1);
