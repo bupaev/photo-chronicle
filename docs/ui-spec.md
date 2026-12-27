@@ -51,14 +51,14 @@ position alone.
   element uses that one stroke (no dash patterns: a dotted route read as noise at 30 px).
   Search is a lens over a photo; Timeline a piece of film strip, upright, gently bent, with
   scissor-cut ends, perforations down both edges and three frames (a peak in the middle one); Albums
-  an open folder (tab on the back sheet, slanted front flap) with a print of peaks and sun peeking
+  an open folder (tab on the back sheet, slanted front flap) with a landscape (2:1) print of peaks and sun peeking
   out; Stories a page with a picture set into the text, lines beside it and below it; Map a pin
   standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
   (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
   button (Search, Settings, the collapse chevron, the grid sizes) uses the simple 24 px line
   icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. The marks
   (`src/styles/rail-item.scss`, colours in `tokens.scss`): the active item's icon is filled with solid gold under
-  its lines, like the chosen grid size; the photos drawn in it and the holes stay empty, and in the dark theme the
+  its lines, like the chosen grid size; the photos drawn in it (but for the sun of Albums) and the holes stay empty, and in the dark theme the
   white lines cast a small dark shadow on the gold. Hover, the active item included, as in the paulbu.com menu: a skewed gold gradient with rounded corners sweeps in behind the label in 250 ms and
   the icon grows by 5%; a press enlarges the highlight by 10%. The mobile bottom bar fills
   the active icon the same way.
