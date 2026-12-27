@@ -50,9 +50,11 @@ position alone.
   `currentColor` only, a few small details each (sun and peaks, sprocket holes, two roads); every
   element uses that one stroke (no dash patterns: a dotted route read as noise at 30 px).
   Search is a lens over a photo; Timeline a piece of film strip, upright, gently bent, with
-  scissor-cut ends, perforations down both edges and three frames (a peak in the middle one); Albums
-  an open folder (tab on the back sheet, slanted front flap) with a landscape (2:1) print of peaks and sun peeking
-  out; Stories a page with a picture set into the text, lines beside it and below it; Map a pin
+  scissor-cut ends, perforations down both edges and two frames, a landscape (peaks) and a portrait; Albums
+  an open folder (tab on the back sheet, slanted front flap) with a landscape (2:1) print of peaks and sun,
+  tilted, peeking out in front of the tab; Stories a page led by the same two pictures as Timeline, set across it
+  from each other, with short lines of text beside each; Tags two tags of the same size, the one behind moved
+  aside so that it shows by an even gap; Map a pin
   standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
   (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
   button (Search, Settings, the collapse chevron, the grid sizes) uses the simple line
