@@ -192,9 +192,14 @@ export function createZoom(signal: AbortSignal): ZoomController | null {
   }
 
   // The box depends on the stage (window size, info panel): measure again or start over.
+  const stageSize = (): string => `${stage.offsetWidth} ${stage.offsetHeight}`;
+  let measured = stageSize();
   const resized = new ResizeObserver(() => {
-    if (isZoomed(view)) apply(FIT_VIEW, false);
-    else measureCenter();
+    // The first call only reports the size there is: a zoom made before it stays.
+    const changed = stageSize() !== measured;
+    measured = stageSize();
+    if (!isZoomed(view)) measureCenter();
+    else if (changed) apply(FIT_VIEW, false);
   });
   resized.observe(stage);
   signal.addEventListener("abort", () => resized.disconnect(), { once: true });
