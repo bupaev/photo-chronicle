@@ -26,6 +26,8 @@ test("a photo swiped out of view is back on the stage when the page is restored"
       true,
     );
   });
+  // While the photo is still opening, touches land on the transition's snapshot, not on the page.
+  await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition"));
   const session = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number) =>
     session.send("Input.dispatchTouchEvent", {
