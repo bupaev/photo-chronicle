@@ -71,7 +71,8 @@ buttons follow). The selected size has a solid gold fill (the accent) and keeps 
 for its lines; in the dark theme a small dark shadow parts the white lines from the gold. *Light/dark switch*: a rail
 item like Settings (same row, icon box, Dosis label, hover sweep and tooltip on the compact rail) whose icon is
 the animated sun and moon of paulbu.com (`rail-theme-icon.astro`): both on a track that slides, the
-two names cross-fading; the sun spins and the moon pulses and twinkles on hover. It is a `role="switch"` ("Dark theme", on in the dark look), shows the look in force
+two names cross-fading; the sun is gold, the moon light blue (the hue of the dark page) with paler stars;
+the sun spins and the moon pulses and twinkles on hover. It is a `role="switch"` ("Dark theme", on in the dark look), shows the look in force
 (System included) and a press sets the other one explicitly (cookie as for Light and Dark); System is chosen
 in the Settings dialog. Animations (slide, spin, twinkle) are off under `prefers-reduced-motion`.
 
