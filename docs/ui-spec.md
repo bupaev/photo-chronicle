@@ -56,9 +56,12 @@ position alone.
   standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
   (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
   button (Search, Settings, the collapse chevron, the grid sizes) uses the simple 24 px line
-  icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. Active item: soft accent plate (accent at 20%) with a solid 3 px accent left
-  edge and rounded corners. Hover: a skewed accent highlight sweeps in behind the label; no
-  movement. The mobile bottom bar uses the same plate, around the icon and its label, with the solid edge on top.
+  icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. The marks are those of the
+  paulbu.com menu (`src/styles/rail-item.scss`, colours in `tokens.scss`). Active item: a plate over the icon only
+  (44 x 48 px, a gold gradient, a thin gold line, a soft glow) with a solid 2 px accent left edge. Hover, the
+  active item included: a skewed gold gradient with rounded corners sweeps in behind the label in 250 ms and
+  the icon grows by 5%; a press enlarges the highlight by 10%. The mobile bottom bar uses the same plate, over
+  the icon and its label, with the solid edge on top.
 
 **Quick controls** (desktop rail only, JavaScript only). *Grid size* (only where a photo grid is on screen: the
 timeline, an album, a tag and results that are not empty): the three scale icons as plain

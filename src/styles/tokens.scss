@@ -85,10 +85,44 @@
 
   // Tints of the text colour for surfaces, lines and secondary text (they follow the theme).
   --tint-faint: color-mix(in srgb, var(--color-text) 5%, transparent); // a key cap's face
-  --tint-hover: color-mix(in srgb, var(--color-text) 9%, transparent); // a hovered control
-  --tint-line: color-mix(in srgb, var(--color-text) 25%, transparent); // a control's outline
-  --tint-muted: color-mix(in srgb, var(--color-text) 60%, transparent); // group titles, counts
-  --tint-soft: color-mix(in srgb, var(--color-text) 70%, transparent); // secondary text, icons
+  --tint-hover: color-mix(
+    in srgb,
+    var(--color-text) 9%,
+    transparent
+  ); // a hovered control
+
+  --tint-line: color-mix(
+    in srgb,
+    var(--color-text) 25%,
+    transparent
+  ); // a control's outline
+
+  --tint-muted: color-mix(
+    in srgb,
+    var(--color-text) 60%,
+    transparent
+  ); // group titles, counts
+
+  --tint-soft: color-mix(
+    in srgb,
+    var(--color-text) 70%,
+    transparent
+  ); // secondary text, icons
+
+  // The menu's marks (rail-item.scss): the plate of the current item and the highlight under a pointer.
+  --marker-fill: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 25%, transparent),
+    color-mix(in srgb, var(--color-accent) 10%, transparent)
+  );
+  --marker-line: color-mix(in srgb, var(--color-accent) 25%, transparent);
+  --marker-glow: 0 4px 12px color-mix(in srgb, var(--color-accent) 15%, transparent);
+  --sweep-fill: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 55%, transparent),
+    color-mix(in srgb, var(--color-accent) 35%, transparent)
+  );
+  --sweep-glow: 0 2px 6px color-mix(in srgb, var(--color-accent) 10%, transparent);
 
   // Overlays: the dimmed page behind a dialog and the raised panel's shadow.
   --scrim: rgb(0 0 0 / 45%);
@@ -123,6 +157,13 @@
 
   --color-text: #fafafa;
   --color-background: #121e2b;
+  --marker-fill: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 20%, transparent),
+    color-mix(in srgb, var(--color-accent) 5%, transparent)
+  );
+  --marker-line: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  --marker-glow: 0 4px 12px color-mix(in srgb, var(--color-accent) 10%, transparent);
   --color-contrasty: #fff;
   --color-contrasty-transparent: rgb(255 255 255 / 3%);
 

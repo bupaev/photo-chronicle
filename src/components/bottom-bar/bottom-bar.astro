@@ -37,6 +37,7 @@ const BAR_ICON_SIZE = 30;
 
 <style lang="scss">
   @use "../../styles/mixins";
+  @use "../../styles/rail-item";
 
   .bottom-bar {
     position: fixed;
@@ -79,21 +80,15 @@ const BAR_ICON_SIZE = 30;
     height: 30px;
   }
 
-  // Same soft accent plate as the rail's active item, around the icon and its label, with the
-  // solid edge on top.
+  // The same plate as the rail's current item, over the icon and its label, with the solid edge on top.
   .item {
     position: relative;
     isolation: isolate;
 
     &::before {
-      position: absolute;
+      @include rail-item.marker(top);
+
       inset: 3px 4px;
-      z-index: -1;
-      content: "";
-      background: color-mix(in srgb, var(--color-accent), transparent 80%);
-      border-top: 3px solid var(--color-accent);
-      border-radius: 6px;
-      opacity: 0;
     }
 
     &[aria-current="page"]::before {

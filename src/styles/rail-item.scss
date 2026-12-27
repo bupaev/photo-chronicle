@@ -1,20 +1,36 @@
 @use "mixins";
 
+// The menu's two marks, the same as in the menu of paulbu.com: the current item has a glowing plate
+// over its icon, and a pointer draws a skewed highlight behind the label.
+
+// The plate; `$edge` is its solid side. The caller places it and shows it.
+@mixin marker($edge) {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  content: "";
+  background: var(--marker-fill);
+  border: 1px solid var(--marker-line);
+  border-#{$edge}: 2px solid var(--color-accent);
+  border-radius: 4px;
+  box-shadow: var(--marker-glow);
+  opacity: 0;
+}
+
 // Item of the navigation rail: icon with a label to its right on the wide rail, label under the
-// icon on the compact one. Shared by the Timeline link and the rail toggles.
+// icon on the compact one. Shared by the section links and the rail's buttons.
 @mixin rail-item {
   position: relative;
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
   justify-content: flex-start;
   width: 100%;
   min-height: 48px;
-  padding: 6px 20px;
+  padding: 4px 20px;
   font-family: var(--font-accent);
   font-size: 1.25rem;
   font-weight: var(--font-weight-normal);
-  line-height: 1.1;
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
@@ -26,59 +42,81 @@
     flex-direction: column;
     gap: 4px;
     justify-content: center;
-    padding: 8px 4px;
+    padding: 4px;
     font-size: 0.8125rem;
     text-align: center;
   }
 
-  .menu-icon {
+  .menu-icon,
+  .rail-icon {
     flex: none;
   }
 
-  // Soft accent plate with a solid left edge behind the active item, as on paulbu.com.
+  // 44 px wide round the 40 px icon.
   &::before {
-    position: absolute;
-    inset: 4px 10px;
-    z-index: -1;
-    content: "";
-    background: color-mix(in srgb, var(--color-accent), transparent 80%);
-    border-left: 3px solid var(--color-accent);
-    border-radius: 6px;
-    opacity: 0;
-  }
+    @include marker(left);
 
-  // Skewed accent highlight that sweeps in behind the label on hover; nothing moves.
-  .rail-label {
-    position: relative;
+    top: 0;
+    left: 18px;
+    width: 44px;
+    height: 48px;
 
-    &::after {
-      position: absolute;
-      inset: -3px -8px;
-      z-index: -1;
-      content: "";
-      background: color-mix(in srgb, var(--color-accent), transparent 55%);
-      transform: skewX(-15deg) scaleX(0);
-      transform-origin: left;
+    @include mixins.rail-compact {
+      left: calc(50% - 22px);
     }
   }
 
-  &:hover .rail-label::after {
-    transform: skewX(-15deg) scaleX(1);
+  .rail-label {
+    position: relative;
+    height: 1.6em;
+
+    // The top padding centres the letters in the highlight: the font leaves more space below them.
+    padding: 0.115em 0.15rem 0;
+    line-height: normal;
+    white-space: nowrap;
+
+    &::after {
+      position: absolute;
+      top: 0;
+      left: -0.2em;
+      z-index: -1;
+      width: 0;
+      height: 1.6em;
+      content: "";
+      background: var(--sweep-fill);
+      border-radius: 4px;
+      box-shadow: var(--sweep-glow);
+      opacity: 0;
+      transform: skew(-15deg);
+    }
+  }
+
+  &:hover {
+    .rail-label::after {
+      width: calc(100% + 0.4em);
+      opacity: 1;
+    }
+
+    .menu-icon,
+    .rail-icon {
+      transform: scale(1.05);
+    }
+  }
+
+  &:active .rail-label::after {
+    transform: scale(1.1) skew(-15deg);
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .rail-label::after {
+      transition:
+        width 250ms ease,
+        opacity 250ms ease;
+    }
+
+    .menu-icon,
+    .rail-icon {
       transition: transform 200ms ease;
     }
-  }
-}
-
-@mixin rail-item-current {
-  &::before {
-    opacity: 1;
-  }
-
-  .rail-label::after {
-    display: none;
   }
 }

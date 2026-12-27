@@ -244,8 +244,8 @@ const RAIL_ICON_SIZE = 40;
   .rail-link {
     @include rail-item.rail-item;
 
-    &[aria-current="page"] {
-      @include rail-item.rail-item-current;
+    &[aria-current="page"]::before {
+      opacity: 1;
     }
   }
 
@@ -291,7 +291,7 @@ const RAIL_ICON_SIZE = 40;
       padding: 0;
 
       &::before {
-        inset: 2px 6px;
+        left: 6px;
       }
 
       // 56 px column: the 40 px drawing would touch the plate, so it shrinks to 36 px.
@@ -310,10 +310,11 @@ const RAIL_ICON_SIZE = 40;
       }
     }
 
-    .rail-label {
+    .rail-link .rail-label {
       position: absolute;
       width: 1px;
       height: 1px;
+      padding: 0;
       margin: -1px;
       overflow: hidden;
       white-space: nowrap;
