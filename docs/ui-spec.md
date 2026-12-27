@@ -55,8 +55,9 @@ position alone.
   out; Stories a page with a picture set into the text, lines beside it and below it; Map a pin
   standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
   (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
-  button (Search, Settings, the collapse chevron, the grid sizes) uses the simple 24 px line
-  icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. The marks
+  button (Search, Settings, the collapse chevron, the grid sizes) uses the simple line
+  icons of the photo toolbar (`src/lib/icons.ts`) at 80% of the illustrations' size, with their line
+  weight, centred in a box of the full size (`--rail-icon`: 40 px, 36 px on the compact rail), so 32 and 29 px. The marks
   (`src/styles/rail-item.scss`, colours in `tokens.scss`): the active item's icon is filled with solid gold under
   its lines, like the chosen grid size; the photos drawn in it (but for the sun of Albums) and the holes stay empty, and in the dark theme the
   white lines cast a small dark shadow on the gold. Hover, the active item included, as in the paulbu.com menu: a skewed gold gradient with rounded corners sweeps in behind the label in 250 ms and
@@ -71,7 +72,7 @@ buttons follow). The selected size has a solid gold fill (the accent) and keeps 
 for its lines; in the dark theme a small dark shadow parts the white lines from the gold. *Light/dark switch*: a rail
 item like Settings (same row, icon box, Dosis label, hover sweep and tooltip on the compact rail) whose icon is
 the animated sun and moon of paulbu.com (`rail-theme-icon.astro`): both on a track that slides, the
-two names cross-fading; the sun is gold, the moon light blue (the hue of the dark page) with paler stars;
+two names cross-fading; the sun is a gold outline, thicker than the other icons as gold is faint on white, the moon light blue (the hue of the dark page) with paler stars;
 the sun spins and the moon pulses and twinkles on hover. It is a `role="switch"` ("Dark theme", on in the dark look), shows the look in force
 (System included) and a press sets the other one explicitly (cookie as for Light and Dark); System is chosen
 in the Settings dialog. Animations (slide, spin, twinkle) are off under `prefers-reduced-motion`.

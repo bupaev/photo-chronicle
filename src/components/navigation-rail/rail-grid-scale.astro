@@ -72,13 +72,15 @@ const scales: { value: string; label: string; icon: IconName }[] = [
     -webkit-tap-highlight-color: transparent;
 
     // The gold of the selected size, under the lines so that their shadow falls on it: the
-    // rounded square of the icon (18 of its 24 px).
+    // rounded square of the icon (18 of its 24 units, with corners of 5).
     &::before {
+      --unit: calc(var(--rail-icon) * 0.8 / 24);
+
       grid-area: 1 / 1;
-      width: 18px;
-      height: 18px;
+      width: calc(var(--unit) * 18);
+      height: calc(var(--unit) * 18);
       content: "";
-      border-radius: 5px;
+      border-radius: calc(var(--unit) * 5);
     }
 
     :global(svg) {

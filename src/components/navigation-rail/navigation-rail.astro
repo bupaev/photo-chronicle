@@ -18,7 +18,7 @@ type Props = {
 
 const { current, grid = false, islands = false } = Astro.props;
 
-/** Menu illustrations at the size of the paulbu.com menu (2em of 20 px). */
+/** Menu illustrations at the size of the paulbu.com menu (2em of 20 px); `--rail-icon` in the styles. */
 const RAIL_ICON_SIZE = 40;
 ---
 
@@ -34,7 +34,7 @@ const RAIL_ICON_SIZE = 40;
     >
       <span class="rail-icon">
         {current === SEARCH_ITEM.id && (
-          <svg class="icon-fill" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <svg class="icon icon-fill" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
           </svg>
         )}
@@ -117,7 +117,17 @@ const RAIL_ICON_SIZE = 40;
   @use "../../styles/rail-item";
 
   .rail {
+    --rail-icon: 40px;
+
     display: none;
+
+    // The simple line icons (24 units) of the other buttons: 80% of the menu illustrations, with the
+    // same line weight (1.25 px at 40 px).
+    :global(.icon) {
+      width: calc(var(--rail-icon) * 0.8);
+      height: calc(var(--rail-icon) * 0.8);
+      stroke-width: 0.94;
+    }
 
     @include mixins.tablet {
       --rail-box: var(--rail-width);
@@ -226,13 +236,13 @@ const RAIL_ICON_SIZE = 40;
     gap: 16px;
   }
 
-  // A menu illustration, or a simple line icon in a box of its size, so every label and axis lines up.
   .rail-icon {
     @include rail-item.icon-box;
 
+    // One box for both sizes, so every label and axis lines up.
     flex: none;
-    width: 40px;
-    height: 40px;
+    width: var(--rail-icon);
+    height: var(--rail-icon);
   }
 
   // The theme and grid controls need JavaScript (like the collapse button).
@@ -276,8 +286,9 @@ const RAIL_ICON_SIZE = 40;
     width: 100%;
     min-height: 44px;
 
-    // 28 px puts the chevron on the axis of the 40 px menu illustrations.
-    padding: 0 28px;
+
+    // 24 px puts the 32 px chevron on the axis of the 40 px menu illustrations.
+    padding: 0 24px;
     color: var(--color-text);
     cursor: pointer;
     background: none;
@@ -302,6 +313,11 @@ const RAIL_ICON_SIZE = 40;
   // Compact rail: a single 56 px column of icons. The labels stay as the accessible names (visually
   // hidden) and show as tooltips, so a pointer tints the icon's square instead.
   :global([data-rail="compact"]) {
+    // 56 px column: a 40 px drawing would touch the tinted square, so they shrink to 36 px.
+    .rail {
+      --rail-icon: 36px;
+    }
+
     .rail-link {
       flex-direction: row;
       gap: 0;
@@ -315,12 +331,6 @@ const RAIL_ICON_SIZE = 40;
         z-index: -1;
         content: "";
         border-radius: 10px;
-      }
-
-      // 56 px column: the 40 px drawing would touch the tinted square, so it shrinks to 36 px.
-      .rail-icon {
-        width: 36px;
-        height: 36px;
       }
 
       &:hover::before {
