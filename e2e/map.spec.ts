@@ -32,30 +32,44 @@ test("the map fills the window under the rail, and nothing starts out behind the
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/map/");
     await expect(page.locator(".map-marker").first()).toBeVisible();
-    expect(await page.locator(".map").boundingBox()).toEqual({ x: 0, y: 0, width, height: 900 });
-    // The rail is where every other page has it, on a plate.
+    expect(await page.locator(".map").boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width,
+      height: 900,
+    });
+    // The rail is where every other page has it, on islands with the live map between them.
     expect((await page.locator(".rail").boundingBox())?.x).toBe(railLeft);
-    await expect(page.locator(".rail-plate")).toBeVisible();
+    await expect(page.locator(".rail--islands")).toBeVisible();
+    const between = await page.locator(".rail-top").evaluate((top, x) => {
+      const y = top.getBoundingClientRect().bottom + 40;
+      return document.elementFromPoint(x, y)?.closest(".map") !== null;
+    }, railLeft + 84);
+    expect(between).toBe(true);
     const lefts = await page
       .locator(".map-marker, .leaflet-control-zoom")
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().left));
     expect(Math.min(...lefts)).toBeGreaterThanOrEqual(railLeft + 168);
   }
   await page.goto("/");
-  await expect(page.locator(".rail-plate")).toHaveCount(0);
+  await expect(page.locator(".rail--islands")).toHaveCount(0);
 });
 
-test("a marker under the rail comes out from behind it on keyboard focus", async ({ page }) => {
+test("a marker under the rail comes out from behind it on keyboard focus", async ({
+  page,
+}) => {
   await page.goto("/map/");
   const markers = page.locator(".map-marker");
   await expect(markers.first()).toBeVisible();
   const lefts = () =>
-    markers.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().left));
+    markers.evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().left),
+    );
   const leftmost = async () => Math.min(...(await lefts()));
 
   // Pan with the arrow key (80 px a press) until the leftmost marker is under the 168 px rail.
   await page.locator("#map").focus();
-  for (let left = await leftmost(); left >= 120; ) {
+  for (let left = await leftmost(); left >= 120;) {
     await page.keyboard.press("ArrowRight");
     const before = left;
     await expect.poll(async () => (left = await leftmost())).toBe(before - 80);
@@ -80,7 +94,9 @@ test("photos at identical coordinates are reachable one by one", async ({ page }
   await expect(page).toHaveURL(new RegExp(`/photo/${target}/$`));
 });
 
-test("a cluster that cannot be split lists every photo, a page at a time", async ({ page }) => {
+test("a cluster that cannot be split lists every photo, a page at a time", async ({
+  page,
+}) => {
   const photos = bigClusterPhotos();
   expect(photos.length).toBeGreaterThan(12);
   await page.goto("/map/");
@@ -107,17 +123,23 @@ test("a cluster that cannot be split lists every photo, a page at a time", async
 
 test("only the markers near the viewport exist as elements", async ({ page }) => {
   const parisCluster = bigClusterPhotos().length;
-  const berlin = geoPhotos().find((photo) => photo.city === "Berlin" && photo.folder === "berlin");
+  const berlin = geoPhotos().find(
+    (photo) => photo.city === "Berlin" && photo.folder === "berlin",
+  );
   expect(berlin).toBeDefined();
 
   // The whole world of photos is in view at first: the far cluster has a marker.
   await page.goto("/map/");
-  await expect(page.locator(".map-marker", { hasText: String(parisCluster) })).toBeVisible();
+  await expect(
+    page.locator(".map-marker", { hasText: String(parisCluster) }),
+  ).toBeVisible();
 
   // Zoomed in on one photo, markers of places far outside the window are not in the page.
   await page.goto(`/map/?photo=${berlin?.id ?? ""}`);
   await expect(page.locator(".map-marker.is-highlighted")).toBeVisible();
-  await expect(page.locator(".map-marker", { hasText: String(parisCluster) })).toHaveCount(0);
+  await expect(
+    page.locator(".map-marker", { hasText: String(parisCluster) }),
+  ).toHaveCount(0);
   const lisbon = geoPhotos().filter((photo) => photo.city === "Lisbon");
   expect(lisbon.length).toBeGreaterThan(0);
   for (const photo of lisbon) {
@@ -128,7 +150,9 @@ test("only the markers near the viewport exist as elements", async ({ page }) =>
   await page.mouse.move(700, 450);
   await expect(async () => {
     await page.mouse.wheel(0, 800);
-    await expect(page.locator(".map-marker", { hasText: String(parisCluster) })).toBeVisible({
+    await expect(
+      page.locator(".map-marker", { hasText: String(parisCluster) }),
+    ).toBeVisible({
       timeout: 500,
     });
   }).toPass({ timeout: 15_000 });

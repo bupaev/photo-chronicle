@@ -22,7 +22,7 @@ type Props = {
   /** See base-layout.astro. */
   noindex?: boolean;
   current?: NavSection;
-  /** The content spans the whole window and the rail lies over it on a plate (the map). */
+  /** The content spans the whole window and the rail lies over it on islands (the map). */
   fullBleed?: boolean;
 };
 
@@ -36,7 +36,7 @@ const { current, fullBleed = false, ...head } = Astro.props;
   <a class="skip-link" href="#main">
     {en.nav.skipToContent}
   </a>
-  <NavigationRail current={current} grid={GRID_PAGES.includes(head.page)} plate={fullBleed} />
+  <NavigationRail current={current} grid={GRID_PAGES.includes(head.page)} islands={fullBleed} />
   <main id="main" class:list={["app-main", { "app-main--full-bleed": fullBleed }]}>
     <slot />
   </main>

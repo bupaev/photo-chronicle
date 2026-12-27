@@ -12,18 +12,17 @@ type Props = {
   current?: NavSection | undefined;
   /** The page shows a photo grid, so its size can be changed here. */
   grid?: boolean;
-  /** A plate under the rail, for a page that runs under it (the map). */
-  plate?: boolean;
+  /** Each group of the rail on an island of its own, for a page that runs under it (the map). */
+  islands?: boolean;
 };
 
-const { current, grid = false, plate = false } = Astro.props;
+const { current, grid = false, islands = false } = Astro.props;
 
 /** Menu illustrations at the size of the paulbu.com menu (2em of 20 px). */
 const RAIL_ICON_SIZE = 40;
 ---
 
-{plate && <div class="rail-plate" />}
-<div class="rail">
+<div class:list={["rail", { "rail--islands": islands }]}>
   <nav class="rail-top" aria-label={en.nav.railSearch}>
     <a
       class="rail-link"
@@ -33,7 +32,9 @@ const RAIL_ICON_SIZE = 40;
       data-overlay-trigger="palette"
       aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
     >
-      <span class="rail-icon"><Icon name={SEARCH_ITEM.icon} /></span>
+      <span class="rail-icon">
+        <Icon name={SEARCH_ITEM.icon} />
+      </span>
       <span class="rail-label">{SEARCH_ITEM.label}</span>
     </a>
   </nav>
@@ -67,7 +68,9 @@ const RAIL_ICON_SIZE = 40;
       data-rail-tip-compact
       data-rail-theme
     >
-      <span class="rail-icon"><RailThemeIcon /></span>
+      <span class="rail-icon">
+        <RailThemeIcon />
+      </span>
       <span class="rail-label theme-labels" aria-hidden="true">
         <span class="theme-label theme-label--light">{en.controls.themeLight}</span>
         <span class="theme-label theme-label--dark">{en.controls.themeDark}</span>
@@ -80,7 +83,9 @@ const RAIL_ICON_SIZE = 40;
       data-rail-tip={en.nav.settings}
       data-rail-tip-compact
     >
-      <span class="rail-icon"><Icon name="settings" /></span>
+      <span class="rail-icon">
+        <Icon name="settings" />
+      </span>
       <span class="rail-label">{en.nav.settings}</span>
     </button>
     <button
@@ -104,9 +109,7 @@ const RAIL_ICON_SIZE = 40;
   @use "../../styles/mixins";
   @use "../../styles/rail-item";
 
-  // The rail and, on the map, the plate under it share one box.
-  .rail,
-  .rail-plate {
+  .rail {
     display: none;
 
     @include mixins.tablet {
@@ -115,7 +118,15 @@ const RAIL_ICON_SIZE = 40;
       position: fixed;
       inset: 0 auto 0 max(0px, (100vw - var(--rail-box) - var(--content-max-width)) / 2);
       z-index: var(--z-chrome);
+      display: grid;
+      grid-template-rows: 1fr auto 1fr;
       width: var(--rail-box);
+      padding-block: 24px;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+
+      // The rail stays put while pages cross-fade.
+      view-transition-name: navigation-rail;
 
       // Collapsing or expanding: the rail's own box animates (it is fixed, so the page does not
       // reflow for it); the content offset follows `--content-start` at once, in a single layout.
@@ -127,35 +138,41 @@ const RAIL_ICON_SIZE = 40;
     }
   }
 
-  .rail {
+  // Where the page runs under the rail (the map): each group lies on an island of its own in the page
+  // colour, almost opaque, so the labels read the same over any tile. The islands are drawn round the
+  // groups, so the items stand where every other page has them, and the map between them stays live.
+  .rail--islands {
     @include mixins.tablet {
-      display: grid;
-      grid-template-rows: 1fr auto 1fr;
-      padding-block: 24px;
-      overflow: hidden auto;
-      overscroll-behavior: contain;
+      row-gap: 28px;
+      pointer-events: none;
 
-      // The rail stays put while pages cross-fade.
-      view-transition-name: navigation-rail;
-    }
-  }
+      // A named element is a backdrop of its own: the islands would have no map behind them to blur.
+      view-transition-name: none;
 
-  // Where the page runs under the rail (the map): a raised plate in the page colour, almost opaque,
-  // so the labels read the same over any tile. An element of its own rather than a background of
-  // `.rail`, which scrolls in a low window and is carried over between pages.
-  .rail-plate {
-    @include mixins.tablet {
-      display: block;
+      .rail-top,
+      .rail-sections,
+      .rail-controls {
+        position: relative;
+        pointer-events: auto;
+        isolation: isolate;
 
-      &::before {
-        position: absolute;
-        inset: 8px 4px;
-        content: "";
-        background: color-mix(in srgb, var(--color-background) 88%, transparent);
-        border: 1px solid var(--shell-border);
-        border-radius: 12px;
-        box-shadow: 0 2px 16px rgb(0 0 0 / 25%);
-        backdrop-filter: blur(8px);
+        &::before {
+          position: absolute;
+          inset: -8px 4px;
+          z-index: -1;
+          content: "";
+          background: color-mix(in srgb, var(--color-background) 88%, transparent);
+          border: 1px solid var(--shell-border);
+          border-radius: 12px;
+
+          // Small: the rail clips what is outside its box.
+          box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+          backdrop-filter: blur(8px);
+        }
+      }
+
+      .rail-top {
+        align-self: start;
       }
     }
   }

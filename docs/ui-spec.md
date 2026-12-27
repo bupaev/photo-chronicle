@@ -544,8 +544,9 @@ info panel links camera, lens, city and country to the matching results, and tag
 ## Map (`/map/`)
 
 Fills the whole window (above the bottom bar on mobile). The rail keeps its place and lies over the map
-on a plate: the page colour at 88%, blurred behind, 12 px radius, a hairline border and a soft shadow, so the
-labels read over any tile (`fullBleed` of `app-layout.astro`). The zoom buttons stand where other pages'
+on three islands, one for each group (Search; the sections; the controls): the page colour at 88%, blurred
+behind, 12 px radius, a hairline border and a soft shadow, so the labels read over any tile. The map shows
+and can be dragged between them (`fullBleed` of `app-layout.astro`). The zoom buttons stand where other pages'
 content starts, and the first view, the zoom to a cluster, a popup and a marker focused by keyboard
 all keep the markers clear of the rail. Leaflet
 with OpenStreetMap tiles and the attribution in the corner. Markers are 48 px square

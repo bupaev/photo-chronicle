@@ -1,6 +1,6 @@
 @use "mixins";
 
-// The map fills the window; the rail lies over it on a plate (`fullBleed` in app-layout.astro). On
+// The map fills the window; the rail lies over it on islands (`fullBleed` in app-layout.astro). On
 // mobile it ends above the bottom bar.
 // Leaflet's own stylesheet is imported by src/scripts/map.ts; this file sets sizes and makes the
 // controls and the popup follow the theme tokens. Specificity is raised with `.map` because
