@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOTTOM_BAR_ITEMS, NAV_ITEMS } from "@/lib/nav";
-import { menuIconSvg, type MenuIconName } from "@/lib/menu-icons";
+import { menuIconFillSvg, menuIconSvg, type MenuIconName } from "@/lib/menu-icons";
 
 const NAMES: MenuIconName[] = [
   "search",
@@ -27,6 +27,16 @@ describe("menu illustrations", () => {
     const svg = menuIconSvg(name, 30);
     expect(svg.match(/stroke-width=/g)).toHaveLength(1);
     expect(svg).not.toMatch(/stroke-dasharray|transform=|fill="currentColor"/);
+  });
+
+  it("has a fill for every section, on the grid of its lines", () => {
+    for (const { menuIcon } of [...NAV_ITEMS, ...BOTTOM_BAR_ITEMS]) {
+      const svg = menuIconFillSvg(menuIcon, 40);
+      expect(svg).toContain('viewBox="0 0 48 48"');
+      expect(svg).toContain('fill="currentColor"');
+      expect(svg).not.toContain("stroke");
+    }
+    expect(menuIconFillSvg("settings", 40)).toBe("");
   });
 
   it("covers every navigation entry", () => {

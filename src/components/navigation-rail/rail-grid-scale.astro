@@ -111,12 +111,7 @@ const scales: { value: string; label: string; icon: IconName }[] = [
     }
 
     :global(svg) {
-      filter: var(--line-shadow, none);
+      filter: var(--line-shadow);
     }
-  }
-
-  // White lines on gold need a dark edge; around the icon it is lost on the dark page.
-  :global([data-color-scheme="dark"]) .scale-item {
-    --line-shadow: drop-shadow(0 0 1px rgb(0 0 0 / 31%));
   }
 </style>

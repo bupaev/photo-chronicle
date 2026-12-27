@@ -33,6 +33,11 @@ const RAIL_ICON_SIZE = 40;
       aria-current={current === SEARCH_ITEM.id ? "page" : undefined}
     >
       <span class="rail-icon">
+        {current === SEARCH_ITEM.id && (
+          <svg class="icon-fill" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+          </svg>
+        )}
         <Icon name={SEARCH_ITEM.icon} />
       </span>
       <span class="rail-label">{SEARCH_ITEM.label}</span>
@@ -49,7 +54,9 @@ const RAIL_ICON_SIZE = 40;
             data-rail-tip-compact
             aria-current={current === item.id ? "page" : undefined}
           >
-            <MenuIcon name={item.menuIcon} size={RAIL_ICON_SIZE} />
+            <span class="rail-icon">
+              <MenuIcon name={item.menuIcon} size={RAIL_ICON_SIZE} filled={current === item.id} />
+            </span>
             <span class="rail-label">{item.label}</span>
           </a>
         </li>
@@ -219,11 +226,11 @@ const RAIL_ICON_SIZE = 40;
     gap: 16px;
   }
 
-  // A simple line icon in a box the size of a menu illustration, so every label and axis lines up.
+  // A menu illustration, or a simple line icon in a box of its size, so every label and axis lines up.
   .rail-icon {
-    display: grid;
+    @include rail-item.icon-box;
+
     flex: none;
-    place-items: center;
     width: 40px;
     height: 40px;
   }
@@ -260,10 +267,6 @@ const RAIL_ICON_SIZE = 40;
 
   .rail-link {
     @include rail-item.rail-item;
-
-    &[aria-current="page"]::before {
-      opacity: 1;
-    }
   }
 
   .rail-toggle {
@@ -297,8 +300,7 @@ const RAIL_ICON_SIZE = 40;
   }
 
   // Compact rail: a single 56 px column of icons. The labels stay as the accessible names (visually
-  // hidden) and show as tooltips; the plate around the active icon is a square with the accent
-  // edge on the left.
+  // hidden) and show as tooltips, so a pointer tints the icon's square instead.
   :global([data-rail="compact"]) {
     .rail-link {
       flex-direction: row;
@@ -308,22 +310,21 @@ const RAIL_ICON_SIZE = 40;
       padding: 0;
 
       &::before {
-        left: 6px;
+        position: absolute;
+        inset: 2px 6px;
+        z-index: -1;
+        content: "";
+        border-radius: 10px;
       }
 
-      // 56 px column: the 40 px drawing would touch the plate, so it shrinks to 36 px.
-      .menu-icon,
+      // 56 px column: the 40 px drawing would touch the tinted square, so it shrinks to 36 px.
       .rail-icon {
         width: 36px;
         height: 36px;
       }
 
       &:hover::before {
-        opacity: 0.55;
-      }
-
-      &[aria-current="page"]::before {
-        opacity: 1;
+        background: var(--tint-hover);
       }
     }
 

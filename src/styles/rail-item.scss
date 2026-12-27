@@ -1,20 +1,29 @@
 @use "mixins";
 
-// The menu's two marks, the same as in the menu of paulbu.com: the current item has a glowing plate
-// over its icon, and a pointer draws a skewed highlight behind the label.
+// The menu's two marks: the current item's icon is filled with gold, and a pointer draws a skewed
+// highlight behind the label (as in the menu of paulbu.com).
 
-// The plate; `$edge` is its solid side. The caller places it and shows it.
-@mixin marker($edge) {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  content: "";
-  background: var(--marker-fill);
-  border: 1px solid var(--marker-line);
-  border-#{$edge}: 2px solid var(--color-accent);
-  border-radius: 4px;
-  box-shadow: var(--marker-glow);
-  opacity: 0;
+// The box of an icon: the gold (`.icon-fill`, only in the current item) lies under the lines, and in
+// the dark theme they cast a small shadow on it. The drawings come from `set:html`, without a scope.
+@mixin icon-box {
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+
+  > :global(svg) {
+    grid-area: 1 / 1;
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  > :global(.icon-fill) {
+    color: var(--color-accent);
+  }
+
+  > :global(.icon-fill + svg) {
+    position: relative;
+    filter: var(--line-shadow);
+  }
 }
 
 // Item of the navigation rail: icon with a label to its right on the wide rail, label under the
@@ -47,23 +56,8 @@
     text-align: center;
   }
 
-  .menu-icon,
   .rail-icon {
     flex: none;
-  }
-
-  // 44 px wide round the 40 px icon.
-  &::before {
-    @include marker(left);
-
-    top: 0;
-    left: 18px;
-    width: 44px;
-    height: 48px;
-
-    @include mixins.rail-compact {
-      left: calc(50% - 22px);
-    }
   }
 
   .rail-label {
@@ -97,7 +91,6 @@
       opacity: 1;
     }
 
-    .menu-icon,
     .rail-icon {
       transform: scale(1.05);
     }
@@ -114,7 +107,6 @@
         opacity 250ms ease;
     }
 
-    .menu-icon,
     .rail-icon {
       transition: transform 200ms ease;
     }

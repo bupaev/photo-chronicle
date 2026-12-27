@@ -109,20 +109,16 @@
     transparent
   ); // secondary text, icons
 
-  // The menu's marks (rail-item.scss): the plate of the current item and the highlight under a pointer.
-  --marker-fill: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 25%, transparent),
-    color-mix(in srgb, var(--color-accent) 10%, transparent)
-  );
-  --marker-line: color-mix(in srgb, var(--color-accent) 25%, transparent);
-  --marker-glow: 0 4px 12px color-mix(in srgb, var(--color-accent) 15%, transparent);
+  // The highlight behind a menu label under a pointer (rail-item.scss).
   --sweep-fill: linear-gradient(
     135deg,
     color-mix(in srgb, var(--color-accent) 55%, transparent),
     color-mix(in srgb, var(--color-accent) 35%, transparent)
   );
   --sweep-glow: 0 2px 6px color-mix(in srgb, var(--color-accent) 10%, transparent);
+
+  // The lines of an icon filled with gold: white ones (the dark theme) need a dark edge on it.
+  --line-shadow: none;
 
   // Overlays: the dimmed page behind a dialog and the raised panel's shadow.
   --scrim: rgb(0 0 0 / 45%);
@@ -157,13 +153,7 @@
 
   --color-text: #fafafa;
   --color-background: #121e2b;
-  --marker-fill: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 20%, transparent),
-    color-mix(in srgb, var(--color-accent) 5%, transparent)
-  );
-  --marker-line: color-mix(in srgb, var(--color-accent) 15%, transparent);
-  --marker-glow: 0 4px 12px color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --line-shadow: drop-shadow(0 0 1px rgb(0 0 0 / 31%));
   --color-contrasty: #fff;
   --color-contrasty-transparent: rgb(255 255 255 / 3%);
 

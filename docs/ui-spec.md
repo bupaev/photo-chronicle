@@ -56,12 +56,12 @@ position alone.
   standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
   (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
   button (Search, Settings, the collapse chevron, the grid sizes) uses the simple 24 px line
-  icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. The marks are those of the
-  paulbu.com menu (`src/styles/rail-item.scss`, colours in `tokens.scss`). Active item: a plate over the icon only
-  (44 x 48 px, a gold gradient, a thin gold line, a soft glow) with a solid 2 px accent left edge. Hover, the
-  active item included: a skewed gold gradient with rounded corners sweeps in behind the label in 250 ms and
-  the icon grows by 5%; a press enlarges the highlight by 10%. The mobile bottom bar uses the same plate, over
-  the icon and its label, with the solid edge on top.
+  icons of the photo toolbar (`src/lib/icons.ts`), centred in a 40 px box on the same axis. The marks
+  (`src/styles/rail-item.scss`, colours in `tokens.scss`): the active item's icon is filled with solid gold under
+  its lines, like the chosen grid size; the photos drawn in it and the holes stay empty, and in the dark theme the
+  white lines cast a small dark shadow on the gold. Hover, the active item included, as in the paulbu.com menu: a skewed gold gradient with rounded corners sweeps in behind the label in 250 ms and
+  the icon grows by 5%; a press enlarges the highlight by 10%. The mobile bottom bar fills
+  the active icon the same way.
 
 **Quick controls** (desktop rail only, JavaScript only). *Grid size* (only where a photo grid is on screen: the
 timeline, an album, a tag and results that are not empty): the three scale icons as plain
@@ -82,8 +82,8 @@ at the item's right on hover and on keyboard focus. The tooltip is our own
 (`src/scripts/rail-tips.ts`): one `popover="manual"` element in the top layer, so the rail's `overflow`
 does not clip it. It opens after 400 ms of hover (at once when moving from one item to the next) or at
 once on keyboard focus, and closes on leaving, a press, a scroll of the rail (the tip of a focused item follows it instead),
-collapsing or expanding, or Escape; touch never opens it. The item tooltips show only while the rail is compact. The active item's plate is a square
-around the icon with the accent edge on the left. `--rail-width` (tokens.scss) is 56 px in this mode,
+collapsing or expanding, or Escape; touch never opens it. The item tooltips show only while the rail is compact. A pointer tints a
+square around the icon there, as the label has no room for its highlight. `--rail-width` (tokens.scss) is 56 px in this mode,
 so the content offset, the story cover and heading offset, the map's controls and the `sizes` of the grid images
 (`sizes.ts`) all follow it; nothing else hard-codes the width (the album and story card `sizes` in
 `lib/collection/sizes.ts` still assume the full rail). The rail's own box animates for 160 ms (none

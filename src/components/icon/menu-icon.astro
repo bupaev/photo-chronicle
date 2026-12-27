@@ -1,17 +1,16 @@
 ---
-import { menuIconSvg, type MenuIconName } from "@/lib/menu-icons";
+import { menuIconFillSvg, menuIconSvg, type MenuIconName } from "@/lib/menu-icons";
 
 type Props = {
   name: MenuIconName;
   /** Rendered size in px (the rail 40, the bottom bar 30). */
   size: number;
-  class?: string | undefined;
+  /** The current section: a gold fill lies under the lines (`rail-item.icon-box` stacks the two). */
+  filled?: boolean;
 };
 
-const { name, size, class: className } = Astro.props;
-const icon = menuIconSvg(name, size, {
-  class: ["menu-icon", className].filter(Boolean).join(" "),
-});
+const { name, size, filled = false } = Astro.props;
+const icon = (filled ? menuIconFillSvg(name, size) : "") + menuIconSvg(name, size);
 ---
 
 <Fragment set:html={icon} />

@@ -22,7 +22,7 @@ const BAR_ICON_SIZE = 30;
       aria-current={current === item.id ? "page" : undefined}
     >
       <span class="item-icon">
-        <MenuIcon name={item.menuIcon} size={BAR_ICON_SIZE} />
+        <MenuIcon name={item.menuIcon} size={BAR_ICON_SIZE} filled={current === item.id} />
       </span>
       <span class="item-label">{item.label}</span>
     </a>
@@ -75,24 +75,9 @@ const BAR_ICON_SIZE = 30;
   }
 
   .item-icon {
-    display: grid;
-    place-items: center;
+    @include rail-item.icon-box;
+
+    width: 30px;
     height: 30px;
-  }
-
-  // The same plate as the rail's current item, over the icon and its label, with the solid edge on top.
-  .item {
-    position: relative;
-    isolation: isolate;
-
-    &::before {
-      @include rail-item.marker(top);
-
-      inset: 3px 4px;
-    }
-
-    &[aria-current="page"]::before {
-      opacity: 1;
-    }
   }
 </style>

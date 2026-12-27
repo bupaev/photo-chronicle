@@ -6,7 +6,8 @@ import { svgElement } from "@/lib/icons";
  * details (photo sun and peaks, sprocket holes, two roads). They are drawn on a 48 unit grid with a
  * 1.5 unit stroke (about 1.2 px at the rail's 40 px, 0.9 px at the bar's 30 px; the paulbu.com icons
  * are about 2.8 % of their size), every element with that one stroke: no dash patterns or
- * transforms. Only `currentColor`, so themes and the active state apply.
+ * transforms. Only `currentColor`, so themes apply. The current section's drawing gets a second
+ * `<svg>` under its lines, with the areas to fill: apart, so that the lines can cast a shadow on it.
  * The 24 px UI icons (toolbar, palette, dialogs) stay in `icons.ts`.
  */
 const MENU_ICON_VIEWBOX = 48;
@@ -30,6 +31,19 @@ const menuIconPaths = {
 
 export type MenuIconName = keyof typeof menuIconPaths;
 
+/** The filled areas of a drawing; the photos in it and the holes stay empty. Settings is no section. */
+const menuIconFills: Readonly<Record<Exclude<MenuIconName, "settings">, string>> = {
+  search: "M20 5.5a14.5 14.5 0 1 0 0 29 14.5 14.5 0 0 0 0-29z",
+  timeline:
+    "M34.2 3.7 8.5 8.1Q14.1 25 13.5 44.3L39.4 42.1Q39.7 21.1 34.2 3.7zM28.4 9.2Q28.1 7.9 26.9 8.2L17.8 10.7Q16.5 11 16.8 12.3L18 16.9Q18.3 18.2 19.6 17.9L28.8 16Q30 15.7 29.7 14.4zM31 20.9Q30.8 19.6 29.5 19.9L20.3 21.5Q19 21.7 19.2 23L19.8 27.5Q19.9 28.8 21.2 28.7L30.6 27.9Q31.9 27.7 31.7 26.4zM32.2 33Q32.2 31.7 30.9 31.8L21.5 32.3Q20.2 32.4 20.2 33.7L20.4 38.6Q20.4 39.9 21.7 39.8L31.1 39.7Q32.4 39.7 32.4 38.4z",
+  albums:
+    "M5.6 40.4V12.8Q5.6 11 7.4 11h6.4q1.1 0 1.7.9l1.5 2.1h.7L18.9 22.6H41.2Q42.8 22.6 42.5 24.2L38.9 40.4Q38.6 42 37 42H7.2Q5.6 42 5.6 40.4z",
+  stories:
+    "M9.6 5.4Q24 5 38.4 5.6Q40.2 5.6 40.2 7.4V40.4Q40.2 42.2 38.4 42.2Q24 42.6 9.6 42.2Q7.8 42.2 7.8 40.4V7.2Q7.8 5.4 9.6 5.4zM12 10.4V22H25.4V10.4z",
+  tags: "M5.9 23.1 20.4 8.4Q21.5 7.3 23 7.3L36.3 6.9Q38.3 6.9 38.3 8.9L38 22.2Q38 23.7 36.9 24.8L22.4 39.2Q20.8 40.6 19.3 39.1L6 26Q4.5 24.6 5.9 23.1zM31.4 11.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z",
+  map: "M19.6 26.4H10.6Q9.6 26.4 9.2 27.4L4.6 40.6Q4.2 42 5.6 42H42.4Q43.8 42 43.4 40.6L38.8 27.4Q38.4 26.4 37.4 26.4H28.4C30.2 22.6 31.4 17.6 31.4 13.4a7.4 7.4 0 0 0-14.8 0C16.6 17.6 17.8 22.6 19.6 26.4zM24 10.6a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z",
+};
+
 /** The `<svg>` of a menu illustration; `attrs` are escaped and come first (see `svgElement`). */
 export function menuIconSvg(
   name: MenuIconName,
@@ -42,5 +56,15 @@ export function menuIconSvg(
     MENU_ICON_VIEWBOX,
     MENU_ICON_STROKE,
     attrs,
+  );
+}
+
+/** The filled areas of a menu illustration, to lie under its lines; empty for one without any. */
+export function menuIconFillSvg(name: MenuIconName, size: number): string {
+  if (name === "settings") return "";
+  return (
+    `<svg class="icon-fill" width="${size}" height="${size}" ` +
+    `viewBox="0 0 ${MENU_ICON_VIEWBOX} ${MENU_ICON_VIEWBOX}" fill="currentColor" ` +
+    `aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="${menuIconFills[name]}"/></svg>`
   );
 }
