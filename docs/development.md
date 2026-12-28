@@ -19,7 +19,6 @@ Before any change: `pnpm lint && pnpm check && pnpm test` must exit 0 (see
 - [Add a person or change who can see what](#add-a-person-or-change-who-can-see-what)
 - [Run and debug the pipeline](#run-and-debug-the-pipeline)
 - [Run the tests](#run-the-tests)
-- [The owner's local fixtures](#the-owners-local-fixtures)
 - [Commits and pre-commit checks](#commits-and-pre-commit-checks)
 
 ## Add a page
@@ -428,16 +427,6 @@ installed locally (`php -v`; Homebrew's `php` is fine). Nothing in it needs Comp
   live site, so `pnpm run deploy` and `pnpm gate:config` get them from `.env.production`, loaded on top of `.env`, and a
   plain `pnpm build` or `pnpm dev` is local (default URL, no noindex). `CHRONICLE_SITE_URL` is also the gate's
   origin and the share links' base.
-
-## The owner's local fixtures
-
-`pipeline/fixtures/` reproduces the owner's local development content (private photos):
-`test-metadata.json` and `apply-test-metadata.ts` (`pnpm pipeline:test-metadata`) write titles,
-descriptions, keywords and places into those photos' metadata, and `test-content/` holds the album
-and story markdown to copy by hand into the matching folders of the content root. Only one test touches
-it: `apply-test-metadata.test.ts` checks how the script builds its ExifTool arguments; no test uses the
-photos or the markdown. The end-to-end and integration tests use synthetic content (`e2e/`, temporary
-folders). Keep these files while the owner's content root depends on them.
 
 ## Commits and pre-commit checks
 

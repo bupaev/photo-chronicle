@@ -218,7 +218,6 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `photo-encode.ts`, `photo-variants.ts` | sharp encoding, ThumbHash; encoding settings, variant planning and the download's `hash8` |
 | `exif-segment.ts` | The EXIF block of a photo's download, written by hand (date and credit only) |
 | `hash.ts`, `fs-utils.ts`, `pool.ts` | Source hashing, atomic writes and pruning, bounded concurrency |
-| `fixtures/` | The owner's local test content; only `apply-test-metadata.test.ts` uses its script (see development.md) |
 
 ### Tooling and tests
 

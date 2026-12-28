@@ -101,7 +101,6 @@ photos for all persons until it stops. Do not share photos that must stay secret
 |---|---|
 | `pnpm dev` | Astro dev server (serves `.chronicle/media` at `/media`) |
 | `pnpm pipeline` | Process the content root into `.chronicle/` (`--force`, `--verbose`, `--concurrency N`) |
-| `pnpm pipeline:test-metadata` | Owner's local fixtures: write test metadata into the development photos |
 | `pnpm build` | Static build to `dist/` |
 | `pnpm build:full` | The full build (private and unlisted photos, `noindex`) to `dist-full/`, for the login gate only |
 | `pnpm preview` | Preview the built site |

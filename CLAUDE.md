@@ -15,7 +15,6 @@ original brief (historical).
 - `pnpm dev` — Astro dev server (serves `.chronicle/media` at `/media`); the owner runs it on port 4321, never start another
 - `pnpm secret:new` — prints a random key for `CHRONICLE_SECRET` (`--hex` for the session secret)
 - `pnpm pipeline` — process the content root into `.chronicle/` (incremental; `--force`, `--verbose`, `--concurrency N`)
-- `pnpm pipeline:test-metadata` — owner's local fixtures only (`pipeline/fixtures/`); the tests use only its argument builder
 - `pnpm build` — static public build to `dist/` (no media)
 - `pnpm build:full` — the full build (private and unlisted photos included, `noindex`, no sitemap) to `dist-full/`; it is served only behind the login gate and writes only into the configured full-build root
 - `pnpm share [--dev] add <album|story|photo> <id> [--days N] [--note text]` | `list` | `extend <share id> --days N` | `revoke <share id>` | `prune` — share links for people without an account: one private or unlisted item behind `/s/<id>`, 14 days by default and 90 at most, in `.chronicle-private/shares.json` (`--dev`: `.chronicle-private-dev/`), each build in `dist-shares/<id>/` (the id is printed only by `add` and `list`; [docs/access-control.md](docs/access-control.md#share-links-phase-3), [docs/publishing.md](docs/publishing.md#share-links))

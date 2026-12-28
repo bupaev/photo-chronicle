@@ -32,7 +32,6 @@
     "format": "prettier --write .",
     "test": "vitest run --passWithNoTests",
     "test:php": "php gate/tests/run.php",
-    "pipeline:test-metadata": "node --env-file-if-exists=.env pipeline/fixtures/apply-test-metadata.ts",
     "test:e2e": "playwright test --project=chromium --project=mobile-chrome --project=gate",
     "test:e2e:decode": "playwright test --project=chrome",
     "test:e2e:webkit": "playwright test --project=webkit --project=webkit-mobile",
