@@ -364,7 +364,9 @@ the list, so the list's scroll position is restored (`lib/photo/trail.ts`).
 
 One document shows many photos: `src/scripts/photo/step.ts` puts the `.page` of the next photo's page in place
 of the current one, with the context already in it, and adds the history entry; Back and Forward between
-photos take the same way. What `src/scripts/photo/index.ts` sets up for a photo lives as long as its visit: a
+photos take the same way. An arrow pressed while a photo is still on its way counts from that photo: the
+step goes on to the one after it, with a history entry for each press, and the photo in between is not
+shown; a held key waits for the photo instead. What `src/scripts/photo/index.ts` sets up for a photo lives as long as its visit: a
 listener outside `.page` (window, document, shortcuts, preferences) takes the visit's `AbortSignal`.
 
 ### 5.8 View transitions and zoom

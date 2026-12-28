@@ -48,6 +48,11 @@ export function extendHistoryTrail(from: string): void {
   currentTrail(from);
 }
 
+/** Takes up the trail of the entry the browser's Back or Forward led to: the next step extends that one. */
+export function restoreHistoryTrail(): void {
+  currentTrail(document.referrer);
+}
+
 /**
  * Back goes through history when the visitor came from the page it leads to (the timeline, the
  * album, the story or the very results page), however many photos they stepped through since:

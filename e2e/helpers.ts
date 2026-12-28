@@ -104,13 +104,17 @@ export async function arrivedAt(page: Page, url: RegExp): Promise<void> {
   await expect(page.locator("html")).not.toHaveAttribute("data-context-pending", "");
 }
 
-/** Presses a key that navigates and waits until the next page is there and its scripts run. */
+/**
+ * Presses a key that steps to another photo and waits until that photo is in place: the address
+ * changes at once, while the photo before it stays on screen until the next one can be painted.
+ */
 export async function pressAndArrive(page: Page, key: string): Promise<void> {
   const before = page.url();
   await page.keyboard.press(key);
   await expect(page).not.toHaveURL(before);
   await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("html")).not.toHaveAttribute("data-context-pending", "");
+  await expect(page.locator(".page")).toHaveAttribute("data-photo-id", photoId(page.url()));
 }
 
 /**
