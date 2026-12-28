@@ -69,6 +69,11 @@ const eagerCount = small ? 6 : 3;
     margin: 0;
     list-style: none;
 
+    // The cards are as far from each other as from the edge of the screen.
+    @include mixins.mobile {
+      gap: var(--content-padding);
+    }
+
     @include mixins.rail-compact {
       grid-template-columns: repeat(2, 1fr);
     }
@@ -81,6 +86,10 @@ const eagerCount = small ? 6 : 3;
   .cards--small {
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
+
+    @include mixins.mobile {
+      gap: var(--content-padding);
+    }
 
     @include mixins.rail-compact {
       grid-template-columns: repeat(4, 1fr);

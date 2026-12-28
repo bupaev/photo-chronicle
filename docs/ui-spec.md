@@ -425,7 +425,7 @@ Desktop / tablet:
 ## Album list (`/albums/`) and story list (`/stories/`)
 
 Same page, same cards, newest first. Content column as on the timeline. Grid of cards, 3 per
-row on desktop, 2 on tablet, 1 on mobile, gap 20 px. A card is the cover photo cropped to 3:2
+row on desktop, 2 on tablet, 1 on mobile, gap 20 px (on mobile 8 px, the margin at the edge of the screen). A card is the cover photo cropped to 3:2
 (`object-fit: cover`, square corners) with a translucent plate along its bottom edge (white 70%
 in light theme, dark 60% in dark) holding the centred bold text `Title / Place / 2026-06-04`;
 a long text wraps, the date never breaks. The place is omitted when the file has none. The
@@ -434,7 +434,7 @@ whole card links to the page. Without entries the page shows one sentence. No gr
 ## Tag list (`/tags/`) and tag (`/tag/<id>/`)
 
 The list is the album list with cards half as wide: 6 per row on desktop, 4 on tablet, 2 on mobile, gap
-12 px, a lower plate with `tag / number of photos` in the small text size, in alphabetical order. The
+12 px (on mobile 8 px too), a lower plate with `tag / number of photos` in the small text size, in alphabetical order. The
 cover is the photo marked for the tag ([photo-export.md](photo-export.md#the-cover-of-a-tag)), else the newest one with it.
 
 A tag's page is an album page with less: the back link ("Tags"), the tag as the heading, the copy link button and
