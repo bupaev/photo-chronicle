@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "demo": "node e2e/prepare.ts && CHRONICLE_OUT_DIR=.chronicle-e2e astro dev",
     "build": "astro build",
     "build:full": "CHRONICLE_AUDIENCE=full CHRONICLE_DIST_DIR=dist-full astro build",
     "preview": "astro preview",

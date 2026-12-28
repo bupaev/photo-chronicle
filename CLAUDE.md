@@ -13,6 +13,7 @@ original brief (historical).
 ## Commands
 
 - `pnpm dev` — Astro dev server (serves `.chronicle/media` at `/media`); the owner runs it on port 4321, never start another
+- `pnpm demo` — the site on the generated end-to-end content, no content root needed (`e2e/prepare.ts`, then the dev server)
 - `pnpm secret:new` — prints a random key for `CHRONICLE_SECRET` (`--hex` for the session secret)
 - `pnpm pipeline` — process the content root into `.chronicle/` (incremental; `--force`, `--verbose`, `--concurrency N`)
 - `pnpm build` — static public build to `dist/` (no media)
