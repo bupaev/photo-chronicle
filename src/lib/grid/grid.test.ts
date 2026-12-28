@@ -5,7 +5,8 @@ import { renderItem, srcsetFor } from "./markup";
 import {
   feedWheel,
   INITIAL_WHEEL,
-  pinchStep,
+  pinchGrid,
+  pinchRelease,
   stepScale,
 } from "./scale-gesture";
 import { sizesFor } from "./sizes";
@@ -209,11 +210,48 @@ describe("grid scale gestures", () => {
     expect(feedWheel(INITIAL_WHEEL, -10, 0).step).toBe(0);
   });
 
-  it("steps for a pinch that spreads or closes enough", () => {
-    expect(pinchStep(100, 120)).toBe(0);
-    expect(pinchStep(100, 140)).toBe(1);
-    expect(pinchStep(100, 70)).toBe(-1);
-    expect(pinchStep(0, 70)).toBe(0);
+  it("zooms with the fingers and changes the size half way to the next one", () => {
+    expect(pinchGrid("medium", "medium", 1.3, "mobile")).toEqual({ scale: "medium", zoom: 1.3 });
+    // Two photos in a row become one: twice as wide, so the zoom halves.
+    expect(pinchGrid("medium", "medium", 1.6, "mobile")).toEqual({ scale: "large", zoom: 0.8 });
+    expect(pinchGrid("medium", "medium", 0.6, "mobile").scale).toBe("small");
+  });
+
+  it("goes through all three sizes in one pinch, and back", () => {
+    const large = pinchGrid("small", "small", 3, "mobile");
+    expect(large.scale).toBe("large");
+    expect(large.zoom).toBeCloseTo(1);
+    const small = pinchGrid("small", "large", 1, "mobile");
+    expect(small.scale).toBe("small");
+    expect(small.zoom).toBeCloseTo(1);
+  });
+
+  it("does not flicker between two sizes at the middle", () => {
+    const middle = Math.SQRT2;
+    expect(pinchGrid("medium", "medium", middle, "mobile").scale).toBe("medium");
+    expect(pinchGrid("medium", "large", middle, "mobile").scale).toBe("large");
+  });
+
+  it("gives way only a little past the ends", () => {
+    const larger = pinchGrid("large", "large", 3, "mobile");
+    expect(larger.scale).toBe("large");
+    expect(larger.zoom).toBeGreaterThan(1);
+    expect(larger.zoom).toBeLessThan(1.5);
+    const smaller = pinchGrid("small", "small", 0.3, "mobile");
+    expect(smaller.scale).toBe("small");
+    expect(smaller.zoom).toBeGreaterThan(0.6);
+    expect(smaller.zoom).toBeLessThan(1);
+  });
+
+  it("finishes a short pinch when the fingers leave", () => {
+    const release = (scale: "small" | "medium" | "large", zoom: number) =>
+      pinchRelease("medium", { scale, zoom }, "mobile").scale;
+    expect(release("medium", 1.1)).toBe("medium");
+    expect(release("medium", 1.25)).toBe("large");
+    expect(release("medium", 0.8)).toBe("small");
+    // It has changed the size already: that one stays.
+    expect(release("large", 0.75)).toBe("large");
+    expect(pinchRelease("large", { scale: "large", zoom: 1.3 }, "mobile").scale).toBe("large");
   });
 });
 

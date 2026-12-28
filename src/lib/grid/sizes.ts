@@ -33,7 +33,7 @@ const HEADROOM = 1.1;
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
 
-type Breakpoint = "mobile" | "compact" | "wide";
+export type Breakpoint = "mobile" | "compact" | "wide";
 
 /** Width of an item in a justified row: its share of a 3:2 slot, `ar / 1.5` of the slot width. */
 function slotWidth(

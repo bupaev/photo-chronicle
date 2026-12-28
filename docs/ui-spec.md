@@ -225,11 +225,15 @@ The link rows (Keyboard shortcuts, Sign in) end in a chevron.
   `at` parameter is removed with `history.replaceState` in every case, so a reload does not jump
   again.
 - **Grid scale by gesture** (every page with the justified grid: timeline, album, results).
-  Ctrl/Cmd + mouse wheel (a trackpad pinch arrives as ctrl + wheel) and a two-finger pinch on
-  touch step between the three stops (small, medium, large). A gesture is one step however long
-  it lasts: wheel distance accumulates to a threshold (60 px) and the gesture is spent until the
-  wheel has been quiet for 250 ms; a pinch steps when the finger distance changes by a factor of
-  1.3. The browser's page zoom is prevented only for these gestures over the grid (`touch-action:
+  Ctrl/Cmd + mouse wheel (a trackpad pinch arrives as ctrl + wheel) steps between the three stops
+  (small, medium, large), one step per gesture however long it lasts: wheel distance accumulates to
+  a threshold (60 px) and the gesture is spent until the wheel has been quiet for 250 ms.
+  A two-finger pinch on touch works as in the photo apps: the grid grows and shrinks with the fingers
+  around the point between them, is laid out anew at the next stop about half way there (so one
+  pinch can go through all three), gives way only a little past the smallest and the largest, and
+  glides to the exact size in 220 ms when a finger is lifted (reduced motion: at once). A short
+  pinch, from a factor of 1.2, still goes one stop.
+  The browser's page zoom is prevented only for these gestures over the grid (`touch-action:
   pan-x pan-y` on the grid; scrolling is untouched). The photo under the pointer (or in the
   middle of the screen, for keys) keeps its place: its viewport offset is restored by scrolling,
   once at once and again a frame later. Everything goes through the preferences module, so the

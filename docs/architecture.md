@@ -170,7 +170,9 @@ The documents use "single source of truth" and "enforced"; this is what that mea
 | `rail.ts` | Navigation rail collapse, `[` key, quick controls (started by `app-layout.astro`, which has the rail) |
 | `rail-tips.ts` | The rail's tooltips: one shared popover |
 | `grid.ts` | `setUpGrid()`: starts the grid modules below; called by the pages with a grid (timeline, album, search), loaded by no other |
-| `grid-gestures.ts` | Grid scale by Ctrl+wheel, pinch and keys 1/2/3 |
+| `grid-gestures.ts` | Grid scale by Ctrl+wheel and keys 1/2/3; starts the pinch |
+| `grid-pinch.ts` | Grid scale by a two-finger pinch: the grid follows the fingers |
+| `grid-anchor.ts` | Keeps the photo under the pointer in place while the grid changes its size |
 | `grid-scrub.ts` | Hover scrubbing of video tiles |
 | `grid-settings.ts`, `grid-sizes.ts` | Grid `sizes` follow the preferences |
 | `timeline-loader.ts` | Progressive loading by year, the `?at=` deep link |

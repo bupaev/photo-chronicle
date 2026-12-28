@@ -11,6 +11,11 @@
   @include mixins.mobile {
     padding-top: 8px;
   }
+
+  // A grid drawn larger under two fingers must not make the page scroll sideways.
+  &:has(.is-pinched) {
+    overflow-x: clip;
+  }
 }
 
 // Spacing slider (Settings): `data-grid-gap` on <html> is the position 0-4, the base gap is
@@ -53,7 +58,7 @@
 
   container-type: inline-size;
 
-  // A two-finger pinch over the grid changes the grid scale (scripts/grid-gestures.ts), so the
+  // A two-finger pinch over the grid changes the grid scale (scripts/grid-pinch.ts), so the
   // browser must not zoom the page; one-finger scrolling is untouched.
   touch-action: pan-x pan-y;
 
@@ -65,6 +70,10 @@
   @include mixins.rail-compact {
     --n: 2;
   }
+}
+
+.tl-root.is-pinched {
+  will-change: transform;
 }
 
 .tl-grid {
@@ -100,6 +109,12 @@
   padding: 4px;
   margin: -4px;
   content-visibility: auto;
+
+  // During a pinch every month has its real height: a skipped one keeps the height it had at the
+  // size before, and the photo between the fingers would jump by the difference.
+  .is-pinched & {
+    content-visibility: visible;
+  }
 }
 
 .tl-month + .tl-month {
