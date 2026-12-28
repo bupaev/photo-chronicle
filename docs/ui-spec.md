@@ -56,7 +56,7 @@ position alone.
   from each other, with short lines of text beside each; Tags two tags of the same size, the one behind moved
   aside so that it shows by an even gap; Map a pin
   standing on a map drawn in perspective with a road and its branch. The mobile bar draws the same set
-  (and Settings, Search) at 30 px. Only the four sections and the mobile bar use these; every other rail
+  (and Search, and Settings as the same plain sliders as on the rail) at 30 px. Only the four sections and the mobile bar use these; every other rail
   button (Search, Settings, the collapse chevron, the grid sizes) uses the simple line
   icons of the photo toolbar (`src/lib/icons.ts`) at 80% of the illustrations' size, with their line
   weight, centred in a box of the full size (`--rail-icon`: 40 px, 36 px on the compact rail), so 32 and 29 px. The marks
