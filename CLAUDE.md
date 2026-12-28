@@ -7,7 +7,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing structure (lay
 runtime mechanisms, decisions). Tasks ("add a page / preference / shortcut / overlay / icon / variant
 size / wire-format field / media kind", run the pipeline, run the tests): [docs/development.md](docs/development.md).
 UI contract: [docs/ui-spec.md](docs/ui-spec.md). Export and naming rules:
-[docs/photo-export.md](docs/photo-export.md). [docs/requirements.md](docs/requirements.md) is the
+[docs/photo-export.md](docs/photo-export.md). Owner's setup, publishing and sharing steps: [docs/guide.md](docs/guide.md). [docs/requirements.md](docs/requirements.md) is the
 original brief (historical).
 
 ## Commands

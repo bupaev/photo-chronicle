@@ -81,7 +81,7 @@ twice works as well.) Of several marked photos the newest wins.
 A video is content on par with a photo: it has a poster frame, a place in the timeline, an album or a
 story, and the same privacy rules. The pipeline makes one 1080p H.264/AAC MP4 of it (at most 30 frames
 a second, no metadata at all), a poster with the photo variants, and a 3 by 3 sprite of nine frames
-for hover scrubbing. It needs `ffmpeg` and `ffprobe` (see the README prerequisites).
+for hover scrubbing. It needs `ffmpeg` and `ffprobe` (see the [prerequisites](guide.md#prerequisites)).
 
 **Export from Lightroom as "Original".** Do not export H.264: Lightroom then drops the GPS and writes
 the export time as the capture time, and it adds a second re-encoding. "Original" copies the camera
