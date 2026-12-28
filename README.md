@@ -156,7 +156,7 @@ Three habits made it work:
 
 ## Try it
 
-You need Node.js 22.23+, 24 or 26+, pnpm 10 and ffmpeg. No photos are required: the demo generates numbered
+You need Node.js 24.16+ or 26.3+, pnpm 10 and ffmpeg. No photos are required: the demo generates numbered
 colour cards with full metadata, a few videos, albums and stories.
 
 ```bash

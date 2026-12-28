@@ -120,7 +120,7 @@ and also `cat2017usa`.
 **The reader (`pipeline/lightroom-catalog.ts`, standalone, not wired into the pipeline yet).**
 - `catalogs.yaml` is a map of year to the `.lrcat` path, e.g. `"2017": /Users/me/Pictures/CATALOGs/cat2017/cat2017.lrcat`;
   it replaces the discovered catalogues that cover only that year.
-- `node:sqlite` is built in and unflagged on every Node in `engines` (22.23+, 24, 26); Node 22 and 24 print
+- `node:sqlite` is built in and unflagged on every Node in `engines` (24.16+, 26.3+); Node 24 prints
   an `ExperimentalWarning` once.
 - **Opening.** With no `-wal` or an empty one the file is opened with `immutable=1` (nothing is written, no
   side file appears). With a non-empty `-wal` (Lightroom open) immutable would hide the committed WAL

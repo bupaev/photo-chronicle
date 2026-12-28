@@ -5,9 +5,9 @@ see the site without any photos of your own, run `pnpm demo`.
 
 ## Prerequisites
 
-- Node.js 22.23.4 or newer on the 22 line, 24, or 26 and later (`engines` in `package.json`; `.nvmrc`
-  names the oldest). The floor is the locked Astro (`>=22.23.4`); Vitest excludes 23 and 25, and
-  the pipeline and the tooling run `.ts` files directly, which needs 22.18+. Developed on 26.
+- Node.js 24.16 or newer on the 24 line, or 26.3 and later (`engines` in `package.json`; `.nvmrc`
+  names the oldest). The floor is the locked development tools; the login gate's passwords also need
+  24.7+ (`crypto.argon2Sync`, which Node 22 does not have). Developed on 26.
 - pnpm 10 (`packageManager` pins 10.12.1 for Corepack). `.npmrc` sets `engine-strict`, so
   `pnpm install` refuses an unsupported Node.
 - ExifTool is vendored (`exiftool-vendored`); it needs Perl, which macOS and most Linux systems have.
