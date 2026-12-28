@@ -117,6 +117,9 @@
   );
   --sweep-glow: 0 2px 6px color-mix(in srgb, var(--color-accent) 10%, transparent);
 
+  // The second tone of an icon filled with gold: what lies behind its solid parts (rail-item.scss).
+  --accent-soft: color-mix(in srgb, var(--color-accent) 45%, transparent);
+
   // The lines of an icon filled with gold: white ones (the dark theme) need a dark edge on it.
   --line-shadow: none;
 
@@ -154,6 +157,9 @@
   --color-text: #fafafa;
   --color-background: #121e2b;
   --line-shadow: drop-shadow(0 0 1px rgb(0 0 0 / 31%));
+
+  // Amber: see-through gold turns olive on the navy page.
+  --accent-soft: rgb(255 176 0 / 65%);
   --color-contrasty: #fff;
   --color-contrasty-transparent: rgb(255 255 255 / 3%);
 

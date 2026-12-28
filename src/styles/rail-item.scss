@@ -20,6 +20,10 @@
     color: var(--color-accent);
   }
 
+  > :global(.icon-fill > .icon-fill-soft) {
+    fill: var(--accent-soft);
+  }
+
   > :global(.icon-fill + svg) {
     position: relative;
     filter: var(--line-shadow);

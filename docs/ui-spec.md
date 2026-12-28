@@ -60,8 +60,10 @@ position alone.
   button (Search, Settings, the collapse chevron, the grid sizes) uses the simple line
   icons of the photo toolbar (`src/lib/icons.ts`) at 80% of the illustrations' size, with their line
   weight, centred in a box of the full size (`--rail-icon`: 40 px, 36 px on the compact rail), so 32 and 29 px. The marks
-  (`src/styles/rail-item.scss`, colours in `tokens.scss`): the active item's icon is filled with solid gold under
-  its lines, like the chosen grid size; the photos drawn in it (but for the sun of Albums) and the holes stay empty, and in the dark theme the
+  (`src/styles/rail-item.scss`, colours in `tokens.scss`): the active item's icon is filled under its lines in
+  two tones: solid gold, like the chosen grid size, for its body and for what its pictures show (peaks, sun, person,
+  the pin), and a soft one (`--accent-soft`: see-through gold, in the dark theme amber, as gold turns olive on navy)
+  for what lies behind (the skies of photos, the second tag, the land); holes stay empty. In the dark theme the
   white lines cast a small dark shadow on the gold. Hover, the active item included, as in the paulbu.com menu: a skewed gold gradient with rounded corners sweeps in behind the label in 250 ms and
   the icon grows by 5%; a press enlarges the highlight by 10%. The mobile bottom bar fills
   the active icon the same way.

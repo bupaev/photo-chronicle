@@ -35,6 +35,8 @@ describe("menu illustrations", () => {
       expect(svg).toContain('viewBox="0 0 48 48"');
       expect(svg).toContain('fill="currentColor"');
       expect(svg).not.toContain("stroke");
+      expect(svg.match(/<path /g)).toHaveLength(2); // the soft tone under the solid one
+      expect(svg.indexOf("icon-fill-soft")).toBeLessThan(svg.indexOf("evenodd"));
     }
     expect(menuIconFillSvg("settings", 40)).toBe("");
   });
