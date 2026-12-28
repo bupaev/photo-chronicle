@@ -286,7 +286,8 @@ Desktop / tablet:
   document: the neighbours' pages are fetched ahead, and the next one replaces the content once its
   photo and thumbnails can be painted (`src/scripts/photo/step.ts`). A real navigation makes Chrome on
   Android repaint its own bars. The address, the title and the history entry are those of the photo;
-  the album's list is fetched once. The arrows remain links: a new tab, a failed request or a newer
+  the album's list is fetched once. Quick presses add up: an arrow pressed (or clicked) while a photo is on its way
+  goes one further from that photo, which is then not shown; a held key waits for each photo. The arrows remain links: a new tab, a failed request or a newer
   build of the site opens the page the ordinary way. The new photo's title is announced.
 - **Back** says "Back" and leads to the album, the story, the results page with its query
   restored, or the timeline (the accessible name says which: "Back to album Old Port"). Next to it
