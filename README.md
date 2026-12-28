@@ -1,140 +1,189 @@
-# Photo Chronicle
+<p align="center">
+  <img src="docs/media/hero.webp" width="1280" alt="Photo Chronicle: the timeline on a desktop in the dark theme and the albums on a phone in the light theme">
+</p>
 
-Personal photo gallery for [photos.paulbu.com](https://photos.paulbu.com): a static
-[Astro](https://astro.build) site fed by a local photo pipeline. Photos are exported from Lightroom,
-processed locally into AVIF and JPEG variants plus a JSON index, and the site is built from that index.
-Media is produced outside the Astro build and synced to the server separately.
+**Photo Chronicle is a photo gallery with practically no backend. The folder of photos is the database.**
 
-## Prerequisites
+Everything the site shows is already stored next to the pictures, in formats that will outlive any app:
 
-- Node.js 22.23.4 or newer on the 22 line, 24, or 26 and later (`engines` in `package.json`; `.nvmrc`
-  names the oldest). The floor is the locked Astro (`>=22.23.4`); Vitest excludes 23 and 25, and
-  the pipeline and the tooling run `.ts` files directly, which needs 22.18+. Developed on 26.
-- pnpm 10 (`packageManager` pins 10.12.1 for Corepack). `.npmrc` sets `engine-strict`, so
-  `pnpm install` refuses an unsupported Node.
-- ExifTool is vendored (`exiftool-vendored`); it needs Perl, which macOS and most Linux systems have.
-- `ffmpeg` and `ffprobe` with `libx264` and `aac`, only when the content root has videos
-  (`brew install ffmpeg`; HDR sources also need the `zscale` filter, `brew install ffmpeg-full`).
-  Videos take their keywords and caption from the Lightroom catalogue: set `CHRONICLE_LIGHTROOM_CATALOGS`
-  ([docs/photo-export.md](docs/photo-export.md#videos)).
-- A content root: a folder outside this repository with album folders of exported JPEGs and markdown (see
-  [docs/photo-export.md](docs/photo-export.md)).
+- **The photos** carry their own titles, captions, tags, places, dates and camera data in EXIF and XMP.
+- **The folders** group them. A name like `20260910 - Rain in Lisbon` already holds a date and a title.
+- **A Markdown file** in a folder turns it into an album or a story, and holds its text.
 
-## Quick start
+There is no database to run, back up or migrate, and no admin panel to keep in sync with the archive. Edit a
+caption in Lightroom, rename a folder or write a few lines of text, and the next build picks it up. Copy the folder, and you
+have copied everything.
 
-```
+A local pipeline reads that folder and builds a fast static website from it. It is designed for about 10,000 photos on
+ordinary shared hosting, and it keeps private photos out of the public site.
+
+| 18 KB | ~1 second | 1,711 tests | 0 private photos |
+|:---:|:---:|:---:|:---:|
+| JavaScript the timeline loads at start, gzip | to build 210 pages, because media stays outside the build | 1,289 unit and 422 in Chromium, WebKit and touch browsers | in the public build: a scanner reads the finished files and stops the deploy if it finds one |
+
+[Look around](#look-around) · [How it works](#how-it-works) · [Privacy](#privacy) · [Quality](#quality) · [Working with AI](#working-with-ai) · [Try it](#try-it)
+
+## Look around
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/media/photo-dark.webp">
+        <img src="docs/media/photo-light.webp" alt="A photo page with the info panel open: date, album, tags, place, camera and exposure">
+      </picture>
+      <br><b>Photo.</b> Zoom, swipe, a filmstrip, and the camera data. Previous and next stay inside the album, tag or search you came from.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/story-dark.webp" alt="A story page with a full-width cover photo of the Budapest parliament at dusk">
+      <br><b>Story.</b> Text and photos from one Markdown file, written in any editor.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/media/palette-dark.webp" alt="The search palette with results grouped into photos, stories, places and tags">
+      <br><b>Search.</b> One palette for photos, albums, places, cameras and settings. It runs in the browser on one static file.
+    </td>
+    <td valign="top">
+      <img src="docs/media/map-dark.webp" alt="A map of Europe with photo markers grouped in Berlin and Budapest">
+      <br><b>Map.</b> Leaflet with my own marker clustering, tested with 10,000 photos.
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="300">
+      <img src="docs/media/pinch.webp" width="280" alt="Animation: two fingers pinch the timeline on a phone and the photos change size under them">
+    </td>
+    <td valign="top">
+      <h3>Details that took the most care</h3>
+      <p><b>Pinch to change the grid.</b> The photo between your fingers stays between them, within a pixel, while the rows around it are laid out again.</p>
+      <p><b>From thumbnail to photo.</b> A thumbnail grows into the full photo through native view transitions. There is no client-side router.</p>
+      <p><b>Video in the grid.</b> Move the pointer across a clip to scrub through it. The player loads nothing until you press Play.</p>
+      <p><b>Downloads.</b> A whole album is zipped in the browser as a stream, by a ZIP64 writer with no dependencies.</p>
+      <p><b>Keyboard.</b> Every shortcut comes from one registry, which also builds the help dialog and the ARIA labels.</p>
+    </td>
+  </tr>
+</table>
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/architecture-dark.svg">
+  <img src="docs/media/architecture-light.svg" alt="Lightroom exports and Markdown go through a local pipeline into one JSON index. Astro builds a public site and a full site behind a sign-in from that index.">
+</picture>
+
+| Decision | Why |
+|---|---|
+| **Static HTML from [Astro](https://astro.build), plain TypeScript in the browser** | Most of the client code is gestures, zoom, map and video. A framework would not make it shorter, and reading should not wait for JavaScript. |
+| **Media lives outside the build** | Names contain a content hash, so files are cached for a year and never encoded twice. A rebuild stays fast as the archive grows. |
+| **One generated index, checked by Zod** | It is a cache of what the folder says and can be rebuilt from it at any time. The pipeline and the site share only its schema and the list of image sizes. Lint rules keep them from importing anything else from each other. |
+| **Native elements** | `<dialog>`, `popover` and radio buttons replaced a beta component library that cost 40 KB on every page. |
+| **No CDN and no third-party scripts** | The site has to work in Russia too. Map tiles are the only external request, and only on the map page. |
+
+The reasoning, the rejected options and the module map are in [docs/architecture.md](docs/architecture.md).
+
+## Privacy
+
+A gallery with friends and family in it needs more than a hidden link. A photo is public only if nothing
+says otherwise: a `private` keyword, a private album, or a person who has not agreed to be shown.
+
+1. **One filter.** Every page reads the index through one audience filter. A test fails if any code goes around it.
+2. **Two builds.** The public site is built without the private photos. The full site sits behind a
+   [small PHP gate](docs/access-control.md) with accounts and share links that expire.
+3. **A leak check.** It trusts neither of the above. It searches the finished files for private ids, people's
+   names in several spellings and encodings, secret links, and leftover GPS or camera metadata in the images.
+   The deploy stops if it finds anything.
+
+The [threat model and accepted risks](docs/access-control.md#threat-model) are written down, along with what
+each review found and what was done about it.
+
+## Quality
+
+- **Tests that need no private data.** A generator makes about 90 photos and several clips with full metadata.
+  The browser tests run on those and fail on any request to another host.
+- **Architecture held by tools.** ESLint enforces the layer boundaries. Drift tests compare values that have to
+  exist twice, such as layout numbers in TypeScript and SCSS. A dead-code check covers exports and interface texts.
+- **Documentation that cannot go stale quietly.** A test fails when a document names a file, command or heading that
+  no longer exists.
+- **Accessibility.** Browsing, search, the photo page and the settings work from the keyboard, focus returns to where it was, and reduced motion is respected.
+
+<details>
+<summary><b>What each page loads</b></summary>
+
+<br>
+
+Gzip, measured on the public build of version 1.0.0. The images are extra.
+
+| Page | JavaScript | CSS |
+|---|---:|---:|
+| Albums | 9.7 KB | 8.7 KB |
+| Timeline | 18 KB | 8.7 KB |
+| Search | 23 KB | 8.7 KB |
+| Photo | 24 KB | 9.7 KB |
+| Map, with Leaflet | 58 KB | 15.8 KB |
+
+A photo is encoded as AVIF at up to five widths from 400 to 4096 px. A typical thumbnail is 12 KB at 400 px and 37 KB at 800 px.
+
+</details>
+
+## Working with AI
+
+I built this project with AI agents, and that was part of the goal: to find out how far they can go when the
+engineering around them is strict. Models wrote nearly all of the code. Each commit names the model that worked on it.
+
+**My part** was the product: the requirements and [wireframes](docs/wireframes/), the visual design, the
+trade-offs, and testing on real phones. I decided what was good enough and what had to be done again.
+
+**The agents' part** had roles, much like a team:
+
+| Role | Who | What it did |
+|---|---|---|
+| Architect | Claude Opus | Planned the work, split it into tasks, reviewed the results |
+| Developer | mostly Claude Sonnet | Wrote code and tests from those plans |
+| Outside reviewers | GPT in Codex, Gemini in Antigravity | Reviewed the architecture independently of each other, and tried to break the login gate and the deployment |
+
+Three habits made it work:
+
+- **Rules a machine can check.** An agent forgets a guideline but cannot get past a failing test. So the conventions in
+  [CLAUDE.md](CLAUDE.md) are backed by lint rules, drift tests and the leak check wherever possible.
+- **Independent opinions before big decisions.** Three models got the same questions about the frontend. They agreed on
+  three out of four, and [the comparison](docs/reviews/2026-11-19-frontend-architecture-review.md) became the plan that
+  removed the component library.
+- **Measure, then believe.** Sizes, timings and gesture accuracy were measured on the built site. One reviewer's claim
+  about bundle size stayed marked "not verified" until someone looked at the chunks.
+
+## Try it
+
+You need Node.js 22.23+, 24 or 26+, pnpm 10 and ffmpeg. No photos are required: the demo generates numbered
+colour cards with full metadata, a few videos, albums and stories.
+
+```bash
 pnpm install
-cp .env.example .env        # local work only: set CHRONICLE_CONTENT_DIR to your content root
-pnpm pipeline               # photos -> .chronicle/ (incremental; the first run encodes everything)
-pnpm dev                    # http://localhost:4321, media served at /media
+pnpm demo
 ```
 
-`pnpm build` writes the static site to `dist/` (without media); `pnpm preview:local` builds and links the
-media folder so a production build can be checked locally. Private photos are shown to signed-in
-visitors by a small PHP login gate in front of a second, full build (`pnpm build:full`):
-[docs/access-control.md](docs/access-control.md), [docs/publishing.md](docs/publishing.md#the-login-gate).
+The first start takes about half a minute, then the site is at http://localhost:4321.
 
-Settings live in two files. `.env` is for work on this computer: the content root and the output
-folder. `.env.production` is for the live site: its address, the gate's secret, FTP and, while it is
-tested, `CHRONICLE_NOINDEX=1`. Only `pnpm run deploy`, `pnpm gate:config` and the share and leak tools
-read it ([.env.production.example](.env.production.example)).
-
-## Workflow: publish and share photos
-
-Do these steps on your computer. The site gets all its data from the content root.
-
-### Publish an album
-
-1. Export the photos from Lightroom with the settings in [docs/photo-export.md](docs/photo-export.md).
-2. Put the photos in a new album folder in the content root.
-3. Write `album.md` in the album folder: the title, the date, the place and the visibility.
-4. Set the visibility:
-   - `public`: all visitors see the album.
-   - `unlisted`: only the people who have its secret link see it.
-   - `private`: only signed-in people see it.
-   - To make one photo private, add the keyword `private` to it in Lightroom.
-5. Make sure that `people.yaml` in the content root lists each named person. A person with
-   `public: false`, or a person who is not in the list, makes all photos with that person private.
-6. Run `pnpm pipeline`. Read the summary: make sure the number of public and private photos is correct.
-7. Run `pnpm dev` and examine the site at http://localhost:4321. To see the private photos as a
-   signed-in visitor, run `pnpm gate:dev` (http://127.0.0.1:4403).
-8. Commit your code changes. The deploy does not start when the code has changes that are not committed.
-9. Run `pnpm run deploy`. It builds the site, examines it for private data, and uploads only the
-   changed files.
-10. Open https://photos.paulbu.com and examine the album.
-
-To make a photo or an album private later, change the keyword or the visibility, then do steps 6 to 10.
-The deploy removes the public copies first.
-
-### Share photos
-
-| Who sees the photos | What to do |
-|---|---|
-| All visitors (public) | Send the page link. |
-| People with the link (unlisted) | Open the album, click the copy-link button, and send the link. |
-| People with an account (private) | Send the page link. The person signs in at `/login/`. |
-| A person without an account (private) | Make a share link (below). |
-
-To give an account to a person:
-
-1. Run `pnpm users add <login>`. Type the password two times (12 characters or more).
-2. Run `pnpm run deploy`.
-3. Send the login and the password to the person through a safe channel.
-
-To make a share link for a private album, story or photo:
-
-1. Run `pnpm share list` to see the current links.
-2. Run `pnpm share add album <album-id> --days 14 --note "for Anna"`. The default is 14 days.
-   The maximum is 90 days.
-3. Run `pnpm run deploy`.
-4. Send the link that `pnpm share add` shows.
-
-To stop a share link before its end date, run `pnpm share revoke <id>`, then `pnpm run deploy`.
-To make the time longer, run `pnpm share extend <id> --days <n>`, then `pnpm run deploy`.
-
-**CAUTION:** Each person who gets a share link can send it to other persons. The link opens the
-photos for all persons until it stops. Do not share photos that must stay secret.
-
-## Scripts
-
-| Command | What it does |
-|---|---|
-| `pnpm dev` | Astro dev server (serves `.chronicle/media` at `/media`) |
-| `pnpm pipeline` | Process the content root into `.chronicle/` (`--force`, `--verbose`, `--concurrency N`) |
-| `pnpm build` | Static build to `dist/` |
-| `pnpm build:full` | The full build (private and unlisted photos, `noindex`) to `dist-full/`, for the login gate only |
-| `pnpm preview` | Preview the built site |
-| `pnpm preview:local` | Build with media linked into `dist/`, then preview |
-| `pnpm check` | Astro and TypeScript checks, then `pnpm check:dead` |
-| `pnpm check:dead` | Unused exports and dictionary keys |
-| `pnpm lint` | ESLint (with import boundaries) and Stylelint |
-| `pnpm format` | Prettier |
-| `pnpm test` | Vitest: unit and drift tests, and the PHP tests of the login gate |
-| `pnpm test:php` | Only the PHP tests of the login gate (`php` 8.1 or newer) |
-| `pnpm users [--dev] add\|remove\|list\|revoke <login>` | The login gate's users (`.chronicle-private/users.json`; `--dev`: the local gate's own store) |
-| `pnpm secret:new` | Print a random key for `CHRONICLE_SECRET` (`--hex`: for the session secret) |
-| `pnpm publish:plan` | Lists to upload, to delete now (privacy) and to delete later; `--record`, `--rollback <manifest>` |
-| `pnpm share [--dev] add\|list\|extend\|revoke\|prune ...` | Share links for people without an account (`.chronicle-private/shares.json`) |
-| `pnpm build:shares [--dev]` | Rebuild every active share from the current index |
-| `pnpm check:leaks` | Scan `dist/` and the share builds for anything private (run after `pnpm build`) |
-| `pnpm run deploy [--skip-build] [--dry-run [--connect]] [--verbose] [--keep-later] [--force-login] [--check]` | Build and publish over FTPS with lftp (alias `pnpm ship`; needs `.env.production`; only committed code; password from the macOS Keychain; one FTP session and login, no retries, `CHRONICLE_FTP_PARALLEL` 1 to 4 (default 3); `--force-login` after a refused login, `--check` runs `check:live` afterwards; [docs/publishing.md](docs/publishing.md#deploying-with-pnpm-deploy)) |
-| `pnpm check:live` | A polite check of the live site: at most seven requests (a video range probe when there is a public video), one second apart; prints a PASS/FAIL table ([docs/publishing.md](docs/publishing.md#the-live-check)) |
-| `pnpm gate:config` | Write the gate's `config.php` and `gate.php` from `.env.production` |
-| `pnpm gate:dev` | The site with its login gate on this machine (`php -S`, port 4403) |
-| `pnpm test:e2e` | Playwright end-to-end tests (Chromium, touch) against generated synthetic content (first run: `pnpm exec playwright install chromium`) |
-| `pnpm test:e2e:webkit` | WebKit smoke run of the dialog, focus, preference, bfcache and zoom specs (`pnpm exec playwright install webkit`) |
-| `pnpm test:e2e:webkit-gate` | The login gate's specs in WebKit, best effort (the Secure cookie on http fails some) |
-| `pnpm test:e2e:ui` | The same in Playwright's UI mode |
+To use your own photos, publish them and share private ones, follow the [owner's guide](docs/guide.md).
 
 ## Documentation
 
-| Document | Covers |
+| Document | What is inside |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | Entry point for coding agents: commands, layer rules, conventions, commit rules |
-| [docs/architecture.md](docs/architecture.md) | The system: constraints, data flow, layers, module map, runtime mechanisms, pipeline, testing, decisions, roadmap |
-| [docs/development.md](docs/development.md) | How-tos: add a page, preference, shortcut, overlay, icon, variant size, media kind; run the pipeline and tests |
-| [docs/ui-spec.md](docs/ui-spec.md) | The UI contract |
-| [docs/publishing.md](docs/publishing.md) | Publishing to the static host: what is immutable, upload order, cache headers, rollback, limits, privacy checklist |
-| [docs/photo-export.md](docs/photo-export.md) | Lightroom export settings, file and folder naming, metadata |
-| [docs/requirements.md](docs/requirements.md) | The original product brief (historical) |
-| [docs/wireframes/](docs/wireframes/) | Wireframes (PNG) |
+| [Owner's guide](docs/guide.md) | Setup, publishing, sharing, every command |
+| [Architecture](docs/architecture.md) | Data flow, layers, runtime, pipeline, decisions |
+| [UI specification](docs/ui-spec.md) | How every screen and control behaves |
+| [Access control](docs/access-control.md) | Threat model, the login gate, share links, the leak check |
+| [Development](docs/development.md) | How to add a page, a preference, a shortcut, a media type |
+| [Publishing](docs/publishing.md) | Deployment, caching, rollback |
+| [Photo export](docs/photo-export.md) | Lightroom settings and metadata |
+| [Original brief](docs/requirements.md) | Where the project started |
+
+**Built with** Astro, TypeScript, SCSS, Leaflet, sharp, ExifTool, ffmpeg, Zod, PHP, Vitest and Playwright.
+
+## License
+
+The code is under the [MIT license](LICENSE). The photographs, including those in the screenshots, are
+© Paul Buramensky, all rights reserved.
